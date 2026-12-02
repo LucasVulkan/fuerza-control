@@ -597,9 +597,11 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastD
  */
 export function progressionChip(exConfig, def, recent, t) {
   // Reps y Tiempo no cuentan la descarga: su total no es una meta (T12 §3.1).
+  // La tarjeta pasa `[lastExercise]`, que es null la primera vez.
+  recent = (recent ?? []).filter(Boolean);
   const prog = resolveProgressionConfig(exConfig, def);
   if ((prog.type === 'reps' || prog.type === 'time') && prog.hold !== 'deload') {
-    const kept = (recent ?? []).filter((ex) => !ex.deload);
+    const kept = recent.filter((ex) => !ex.deload);
     if (kept.length) recent = kept;
   }
   const last = recent?.[0]?.sets;

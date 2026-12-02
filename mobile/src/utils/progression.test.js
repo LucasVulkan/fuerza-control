@@ -986,6 +986,9 @@ describe('T12-01 — motor de progresión', () => {
     const recent = [{ deload: true, sets: rowsOf('', [12, 12]) }, { sets: rowsOf('', [12, 12, 10]) }];
     expect(progressionChip(cfg, BB, recent, tk)).toMatchObject({ goal: { total: 37, misses: 0 }, perSet: [13, 12, 12] });
   });
+  it('primera vez: [null] no rompe (crash 1.0.3)', () => {
+    expect(progressionChip({ progression: { type: 'reps' } }, BB, [null], tk)).toBeNull();
+  });
   it('§3.1 si todas son de descarga, se calcula como hasta ahora', () => {
     const cfg = { sets: 2, minReps: 8, maxReps: 12, progression: { type: 'reps' } };
     expect(progressionChip(cfg, BB, [{ deload: true, sets: rowsOf('', [12, 12]) }], tk).goal.total).toBe(26);
