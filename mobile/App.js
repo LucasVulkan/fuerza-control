@@ -39,7 +39,7 @@ import { navigationRef } from './src/navigation/navigationRef';
 import { parseInviteUrl } from './src/config/web';
 import RootNavigator from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
-import { registerBackupTask } from './src/tasks/driveBackupTask';
+import { registerBackupTask, unregisterBackupTask } from './src/tasks/driveBackupTask';
 import { RC_ANDROID_API_KEY, RC_IOS_API_KEY } from './src/config/revenuecat';
 import { useStore } from './store/useStore';
 
@@ -143,11 +143,6 @@ export default function App() {
     requestNotificationPermissions().catch(() => {});
   }, []);
 
-  // Register background Drive backup task (safe to call on every launch; ignored if already registered)
-  useEffect(() => {
-    registerBackupTask().catch(() => {});
-  }, []);
-
   // If the user is a client connected to a trainer, silently pull program updates
   // on startup AND every time the app comes back to the foreground. Startup alone
   // was not enough: something the trainer sends while the client has the app open
@@ -204,6 +199,11 @@ export default function App() {
     if (!hasHydrated) return;
     useStore.getState().retrySendQueue().catch(() => {});
     useStore.getState().saveClients().catch(() => {});   // C10-05: lo que quedó sin guardar al cerrar la app
+    // La tarea de fondo de Drive solo con copia programada: registrada para
+    // todos, Android despertaba la app sin JS y expo-task-manager petaba (NPE
+    // en TaskService.executeTask). Quitarla limpia a los que ya la tenían.
+    const { enabled, frequency } = useStore.getState().driveBackup;
+    (enabled && frequency !== 'session' ? registerBackupTask : unregisterBackupTask)().catch(() => {});
   }, [hasHydrated]);
   useEffect(() => {
     if (!hasHydrated) return;
