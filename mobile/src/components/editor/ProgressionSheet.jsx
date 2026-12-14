@@ -338,7 +338,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
       ? nx('goalPart', { goal: goalTxt, need: majority, n: sets }) + (repsFixed || isTime ? '' : nx('goalMin', { min: minReps }))
       : nx('goalAll', { goal: goalTxt, series: t('progression.next.seriesAll', { count: sets }) });
     const fail = prog.down === 'fail'
-      ? [' ', nx(assist ? 'failRaise' : 'failDrop', { pct: Math.round(BIG_FAIL * 100) })]
+      ? [' ', nx(assist ? 'failRaise' : 'failDrop', { pct: Math.round(BIG_FAIL * 100), what: nx(isTime ? 'failWhatTime' : 'failWhatReps') })]
       : [nx(assist ? 'failKeepAssist' : 'failKeep')];
     nextLines.push(
       [K(nx(assist ? 'remove' : 'raise')), ' ', A(jump)],
