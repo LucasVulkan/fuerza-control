@@ -3,7 +3,7 @@
 > Tema: conexión
 > En corto: Lo que los entrenadores hacen hoy en hojas de cálculo con macros, dentro de la app: dar de alta a un cliente en un solo formulario, apuntar medidas y tests, pedir una revisión periódica que el cliente rellena desde su móvil, calcular pesos por % del 1RM (y progresar así) y sacar el programa o un informe de progreso en PDF.
 > Inicio: 2026-12-14
-> Fase C11-01 · pendiente · Alta en un solo formulario · §3
+> Fase C11-01 · hecho · Alta en un solo formulario · §3
 > Fase C11-02 · hecho · Medidas y tests · §4
 > Fase C11-03 · pendiente · Revisión: el entrenador la pide · §5
 > Fase C11-04 · pendiente · Revisión: el cliente la rellena y la envía · §6
@@ -145,7 +145,9 @@ De arriba abajo:
 
 Detalle por sección:
 
-- **Cliente.** «Con app / Sin app» tal cual el sheet de hoy, con su candado PRO
+- **Cliente.** Con cuenta de entrenador, la sección está hecha con nombre **y**
+  con/sin app elegido (ninguno viene marcado, como en el sheet de hoy, así que
+  sin elegir no se puede crear). «Con app / Sin app» tal cual el sheet de hoy, con su candado PRO
   (`gates.newConnectedClient`) y la misma regla `askClientMode`; sin cuenta de
   entrenador no se pregunta. **Cliente desde** guarda `client.createdAt`, que
   ya existe (`'YYYY-MM-DD'`, hoy lo pone `createClient`); se deja cambiar para
@@ -211,6 +213,10 @@ sección tiene lo suyo. **La app hace las cosas: nunca «te digo», «te doy»,
 | Objetivo | «Con objetivo, nivel y días, las plantillas que encajan salen primero.» | «Encajan **N plantillas** para {objetivo}, {días} días. Salen las primeras al asignar programa.» |
 | Medidas | — | «Primer punto de su gráfica, con fecha de **hoy**. Desde aquí se mide todo.» |
 | Cuestionario | «Elige cada cuánto y qué día: aquí sale la fecha del primero.» | «El primero le llega el **lunes 30 nov**.» / con Nunca: «No se le envía. Se puede activar cuando quieras desde su ficha.» |
+
+Hasta que asignar programa ordene por la ficha (spec aparcada), la línea
+encendida dice solo «Encajan **N plantillas** de Budi para {objetivo}, {días}
+días», sin prometer que salgan primero.
 
 «N plantillas» = las de Budi que da `rankArchetypes` con esas respuestas y
 puntuación ≥ la de la tercera (las que el onboarding enseña de entrada). Con un
@@ -917,7 +923,7 @@ locales). 03-05 tocan `useStore.js` y `supabaseSync.js`: de una en una.
 
 | Fase | Estado | Commit | Depende de |
 |---|---|---|---|
-| C11-01 Alta | pendiente | — | C11-02 (punto de partida) |
+| C11-01 Alta | hecho, por probar | 9d251317 | C11-02 (punto de partida) |
 | C11-02 Medidas y tests | hecho, por probar | ee322031 | — |
 | C11-03 Pedir el cuestionario | pendiente | — | schema.sql |
 | C11-04 Rellenarlo | pendiente | — | C11-03 |
