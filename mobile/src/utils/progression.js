@@ -415,7 +415,7 @@ function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist =
   if (rec != null && (assist ? w > rec : w < rec)) {
     const down = (prevFailed || cur.big) && prog.down !== 'never' && rec > 0;
     return { ...base, type: down ? 'down' : 'hold', icon: down ? '⬇' : '→', reason: 'lowerWeight',
-      why: t('progression.next.lowerWeight', { weight: t('progression.withWeight', { kg: rec }) }),
+      why: t(`progression.next.${assist ? 'lowerAssist' : 'lowerWeight'}`, { weight: t('progression.withWeight', { kg: rec }) }),
       suggestedWeight: down ? stepDown(rec, prog.step, assist) : rec };
   }
 

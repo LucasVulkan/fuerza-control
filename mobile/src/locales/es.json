@@ -2813,6 +2813,7 @@
       "toUpRepeat": "otra vez para subir",
       "streak": "Llevas {{count}} de {{of}}: {{next}}",
       "lowerWeight": "Usaste menos peso del recomendado ({{weight}}): vuelve a contar",
+      "lowerAssist": "Usaste más ayuda de la recomendada ({{weight}}): vuelve a contar",
       "toAssist": "para quitar ayuda",
       "reps_one": "{{count}} rep",
       "reps_other": "{{count}} reps",

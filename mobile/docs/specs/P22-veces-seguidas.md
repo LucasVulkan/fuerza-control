@@ -2,10 +2,12 @@
 
 > Tema: programas
 > En corto: Una opción más en «Cuándo sube»: cuántas sesiones seguidas hay que cumplir la regla de subir (1, 2 o 3) antes de que la app recomiende subir. Fallar, o usar menos peso del recomendado, pone la cuenta a cero.
-> Fase P22-01 · pendiente · El motor cuenta las veces · §3
-> Fase P22-02 · pendiente · La hoja y los textos · §4
+> Fase P22-01 · hecho · El motor cuenta las veces · §3
+> Fase P22-02 · hecho · La hoja y los textos · §4
+> Inicio: 2026-12-14
+> Fin: 2026-12-14
 >
-> Estado: **escrita, sin implementar** (14-dic-2026), en la rama
+> Estado: **implementada el 14-dic-2026, por probar en el móvil**, en la rama
 > `feat/p22-veces-seguidas`. Reglas dadas por el usuario el mismo día. Se apoya en
 > el motor de [P18](P18-motor-progresion.md) y en la hoja de
 > [P19](P19-hoja-progresion-v2.md); no cambia nada de lo que ya hacen con 1 vez.
@@ -125,7 +127,7 @@ Claves nuevas bajo `progression.next` (es / en, línea a línea):
 
 | Fase | Qué | Toca | Coste |
 |---|---|---|---|
-| P22-01 | Motor y tests | `progression.js`, test nuevo, locales (chip) | 🟢 |
-| P22-02 | Hoja y textos | `ProgressionSheet.jsx`, locales | 🟢 |
+| P22-01 | Motor y tests | `progression.js`, test nuevo, locales (chip) | 🟢 ✅ fdb136bb |
+| P22-02 | Hoja y textos | `ProgressionSheet.jsx`, `progressionForm.js`, locales | 🟢 ✅ ceedf80a |
 
 Van en orden: la 02 enseña lo que calcula la 01.

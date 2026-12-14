@@ -2813,6 +2813,7 @@
       "toUpRepeat": "again to go up",
       "streak": "You're at {{count}} of {{of}}: {{next}}",
       "lowerWeight": "You used less weight than recommended ({{weight}}): the count starts over",
+      "lowerAssist": "You used more assistance than recommended ({{weight}}): the count starts over",
       "toAssist": "to take off assistance",
       "reps_one": "{{count}} rep",
       "reps_other": "{{count}} reps",
