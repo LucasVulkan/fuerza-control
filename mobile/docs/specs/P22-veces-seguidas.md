@@ -88,10 +88,11 @@ lo de hoy.
 ### 4.1 La hoja de Progresión
 
 En la fila **Cuándo sube** de «Cómo progresa» (P19-03), bajo las tarjetas
-Todas / La mayoría, un `SegmentedControl` «Veces seguidas» con **1 · 2 · 3** y un
-pie en `label` `mutedLight`: «Hay que cumplirlo estas sesiones seguidas, con el
+Todas / La mayoría, un `SegmentedControl` «Sesiones para subir» con **1 · 2 · 3** y
+un pie en `label` `mutedLight`: «Cuántas sesiones seguidas hay que cumplirlo, con el
 mismo peso, antes de subir.». Con 2 o 3, el valor de la fila pasa a «Todas · 2
-veces» / «La mayoría · 3 veces».
+sesiones» / «La mayoría · 3 sesiones» (cambiado el 14-dic: «Veces seguidas» sonaba a
+media frase).
 
 La tarjeta «En la próxima sesión» (P19-02) añade al «al completar…» las veces:
 «al completar **12 reps en todas las series 2 sesiones seguidas**.» y el pie suma
@@ -110,7 +111,7 @@ Claves nuevas bajo `progression.next` (es / en, línea a línea):
 
 **Probar P22-02**
 
-- [ ] Cuándo sube muestra «Veces seguidas 1 · 2 · 3»; al elegir 2, la fila dice «Todas · 2 veces» y la tarjeta de arriba añade «2 sesiones seguidas».
+- [ ] Cuándo sube muestra «Sesiones para subir 1 · 2 · 3» con su explicación debajo; al elegir 2, la fila dice «Todas · 2 sesiones» y la tarjeta de arriba añade «2 sesiones seguidas».
 - [ ] Se guarda y vuelve igual al reabrir; un ejercicio propio también.
 - [ ] Reps, Tiempo y Esfuerzo no enseñan la opción.
 - [ ] En el Workout, tras el primer día cumplido, el chip dice «Llevas 1 de 2…».
