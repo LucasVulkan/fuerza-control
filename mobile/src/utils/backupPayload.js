@@ -56,6 +56,7 @@ export function buildBackupPayload(state = {}) {
     // con códigos sin nombre (fallo 25).
     tagRegistry:      state.tagRegistry ?? [],
     metrics:          state.metrics ?? {},   // C11-02: métricas propias, como las etiquetas
+    goalRegistry:     state.goalRegistry ?? [],   // C11-01: objetivos propios
     exerciseAliases:  state.exerciseAliases ?? {},
   };
 }

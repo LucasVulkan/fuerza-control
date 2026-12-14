@@ -225,7 +225,7 @@ function _pendingSig(s, c) {
 // y el temporizador lo llaman con cada cambio del store y calcular firmas de todos es lo caro.
 let _pendingMemo = null;
 function pendingSaveIds(s) {
-  const key = [s.clients, s.programs, s.sessionTemplates, s.customExercises, s.clientLogs, s.tagRegistry, s.metrics, s.trainerSync.userId, s.profile.isPro, s.profile.freeClientIds, s.ui.linking];
+  const key = [s.clients, s.programs, s.sessionTemplates, s.customExercises, s.clientLogs, s.tagRegistry, s.goalRegistry, s.metrics, s.trainerSync.userId, s.profile.isPro, s.profile.freeClientIds, s.ui.linking];
   if (_pendingMemo && key.every((v, i) => v === _pendingMemo.key[i])) return _pendingMemo.ids;
   const ids = Object.keys(s.clients).filter((id) => _pendingSig(s, s.clients[id]));
   _pendingMemo = { key, ids };
@@ -690,6 +690,7 @@ export const useStore = create(
 
       clients: {},
       tagRegistry: [],   // [{ id, name }] — global tag list
+      goalRegistry: [],  // C11-01: objetivos propios del entrenador [{ id, name }], como tagRegistry
       metrics: {},       // C11-02: métricas propias del entrenador { [id]: { id, name, unit, kind, better } }; las de serie, en metrics.js
       // { 'banca': 'bench_press_barbell' } — cómo llama cada entrenador a sus
       // ejercicios en un texto pegado (C05-trainer-logging.md §6.3). Clave normalizada.
@@ -984,7 +985,8 @@ export const useStore = create(
        * (hueco + código) en la misma llamada, con la plaza reservada (E42) hasta
        * el final. Si invitar falla, el cliente queda creado y se avisa.
        */
-      createClient: async (name, { withApp = false } = {}) => {
+      // `fields` (C11-01): lo demás del alta, en el mismo `set` que crea la ficha, así la subida ya lo lleva.
+      createClient: async (name, { withApp = false, fields = {} } = {}) => {
         if (!get().profile.isPro) {
           const reason = clientLimitReason([...Object.values(_planClients(get())), withApp ? NEW_WITH_APP : NO_SLOT]);
           if (reason) return get()._paywall(reason);
@@ -1002,6 +1004,7 @@ export const useStore = create(
           // Color de identidad: el menos usado (C08 §3.3). Se guarda para que
           // borrar a otro no se lo cambie.
           color: nextIdentityColor(Object.values(get().clients)),
+          ...fields,
         };
 
         // E42: la plaza se reserva en el mismo `set` que crea la ficha, antes del await.
@@ -1092,6 +1095,13 @@ export const useStore = create(
         if (!fitsFree(merged.map((id) => plan[id]).filter(Boolean))) return {};
         return { profile: { ...s.profile, freeClientIds: merged } };
       }),
+
+      // ── Objetivos propios (C11-01 §3.5) ───────────────────────────────────
+      createGoal: (name) => {
+        const id = generateId('goal');
+        set((s) => ({ goalRegistry: [...(s.goalRegistry ?? []), { id, name: name.trim() }] }));
+        return id;
+      },
 
       // ── Tag registry ──────────────────────────────────────────────────────
       createTag: (name) => {
@@ -3826,6 +3836,11 @@ export const useStore = create(
 
             // Métricas propias (C11-02): como las etiquetas, la del móvil gana.
             if (data.metrics) updates.metrics = { ...data.metrics, ...(s.metrics ?? {}) };
+            // Objetivos propios (C11-01): por id, la del móvil gana.
+            if (data.goalRegistry?.length) {
+              const known = new Set((s.goalRegistry ?? []).map((g) => g.id));
+              updates.goalRegistry = [...(s.goalRegistry ?? []), ...data.goalRegistry.filter((g) => !known.has(g.id))];
+            }
 
             const incomingTags = data.tagRegistry ?? [];
             if (incomingTags.length) {
@@ -5033,6 +5048,7 @@ export const useStore = create(
           const next = {
             ...s, ...progs,
             tagRegistry: card.tagRegistry,
+            goalRegistry: card.goalRegistry,
             metrics: card.metrics,
             customExercises: { ...progs.customExercises, ...(incoming.customExercises ?? {}) },
             clientLogs: { ...s.clientLogs, [clientId]: mergeClientLog(s.clientLogs[clientId], incoming.workoutLog, { update: true, deleted: s.deletedClientLogIds }) },
@@ -5040,7 +5056,7 @@ export const useStore = create(
             clients: { ...s.clients, [clientId]: { ...card.client, ...(assigned ? { activeProgramId: cur.activeProgramId } : {}), programMissing: undefined } },
           };
           next.clients[clientId].savedSig = saveSig(next, clientId);
-          return { tagRegistry: next.tagRegistry, metrics: next.metrics, programs: next.programs, sessionTemplates: next.sessionTemplates, customExercises: next.customExercises, clientLogs: next.clientLogs, clients: next.clients };
+          return { tagRegistry: next.tagRegistry, goalRegistry: next.goalRegistry, metrics: next.metrics, programs: next.programs, sessionTemplates: next.sessionTemplates, customExercises: next.customExercises, clientLogs: next.clientLogs, clients: next.clients };
         });
         if (assigned) return;
         // «Cambios sin enviar» como estaba en el móvil perdido (N-06; la marca viene en la ficha). Con
@@ -5953,6 +5969,7 @@ export const useStore = create(
         clients:     state.clients,
         tagRegistry: state.tagRegistry,
         metrics:     state.metrics,
+        goalRegistry: state.goalRegistry,
         exerciseAliases: state.exerciseAliases,
         driveBackup: state.driveBackup,
         trainerSync: state.trainerSync,

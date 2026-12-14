@@ -43,7 +43,7 @@ describe('buildClientCard', () => {
       name: 'Ana', fullName: '', phone: '600', email: '', notes: 'rodilla', billing: [{ id: 'b1', amount: 40 }],
       bodyWeight: [{ date: '2026-10-01', kg: 60 }], status: 'active', color: '#abc', createdAt: '2026-09-01',
       activeProgramId: 'p2', nextOverrides: { t2: { templateId: 't2' } }, tags: [{ id: 'tag_1', name: 'Rehab' }],
-      metricIds: [], measures: [], metrics: [],
+      metricIds: [], measures: [], metrics: [], profile: null, goals: [], checkIn: null,
       programDirty: true, overridesDirty: false,   // «Cambios sin enviar» sí viaja (N-06)
     });
     expect(Object.keys(card)).not.toContain('slotId');
@@ -155,6 +155,16 @@ describe('recuperar: applyClientCard + applyClientPrograms', () => {
     expect(Object.keys(out.metrics).sort()).toEqual(['metric_otra', 'metric_salto']);
     expect(out.client.measures).toEqual(card.measures);
     expect(out.client.metrics).toBeUndefined();
+  });
+  it('un objetivo propio viaja con su nombre y al recuperar se suma al registro (C11-01)', () => {
+    const s = edit({ ...state(), goalRegistry: [{ id: 'goal_r', name: 'Readaptación' }, { id: 'goal_x', name: 'Otro' }] },
+      'ana', { profile: { goal: 'goal_r', level: 'beginner' } });
+    const card = buildClientCard(s, 'ana');
+    expect(card.goals).toEqual([{ id: 'goal_r', name: 'Readaptación' }]);
+    const out = applyClientCard(state(), 'ana', card);
+    expect(out.goalRegistry).toEqual([{ id: 'goal_r', name: 'Readaptación' }]);
+    expect(out.client.profile.goal).toBe('goal_r');
+    expect(out.client.goals).toBeUndefined();
   });
   it('programs_json null (hueco sin programas) no rompe', () => {
     const s = { programs: { a: 1 }, sessionTemplates: {}, customExercises: {} };

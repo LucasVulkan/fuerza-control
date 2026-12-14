@@ -2536,6 +2536,132 @@
     "fieldNotes": "Notas",
     "notesPlaceholder": "Objetivos, lesiones, preferencias, observaciones...",
     "notesSavedHint": "Se guarda al salir del campo.",
+    "new": {
+      "eyebrow": "Clientes",
+      "title": "Nuevo cliente · nº {{n}}",
+      "card": {
+        "noName": "Sin nombre",
+        "start": "Escribe el nombre para empezar",
+        "today": "Alta hoy",
+        "since": "Cliente desde **{{date}}**",
+        "watch": "Ojo: {{what}}",
+        "file": "Ficha",
+        "complete": "Completa",
+        "goal": "Objetivo",
+        "level": "Nivel",
+        "week": "Semana"
+      },
+      "sec": {
+        "client": "Cliente",
+        "contact": "Contacto",
+        "profile": "Objetivo",
+        "body": "Medidas",
+        "checkin": "Cuestionario",
+        "notes": "Notas"
+      },
+      "empty": {
+        "client": "Nombre y app",
+        "contact": "Teléfono, correo",
+        "profile": "Nivel, días, material",
+        "body": "Las de hoy",
+        "checkin": "Desde su móvil",
+        "notes": "Opcional"
+      },
+      "likeOther": "Como otro cliente",
+      "likeOtherHint": "Copia su objetivo y sus etiquetas en lo que esté vacío. Nada más.",
+      "nameLabel": "Nombre o alias *",
+      "namePlaceholder": "Ej. Lucía",
+      "modeLabel": "¿Usará la app?",
+      "mode": {
+        "app": "Con app",
+        "self": "Sin app"
+      },
+      "sinceLabel": "Cliente desde",
+      "sinceShort": "desde {{date}}",
+      "sinceHelp": "Si ya entrenaba contigo antes, pon cuándo empezó.",
+      "fullName": "Nombre completo",
+      "fullNamePlaceholder": "Nombre y apellidos",
+      "email": "Correo",
+      "emailPlaceholder": "nombre@…",
+      "goalLabel": "Objetivo",
+      "newGoal": "+ Nuevo",
+      "newGoalPlaceholder": "Nuevo objetivo",
+      "goals": {
+        "muscle": "Músculo",
+        "strength": "Fuerza",
+        "glutes_legs": "Glúteo y pierna",
+        "calisthenics": "Calistenia"
+      },
+      "levelLabel": "Nivel",
+      "levels": {
+        "beginner": "Principiante",
+        "intermediate": "Intermedio",
+        "advanced": "Avanzado"
+      },
+      "levelsSub": {
+        "beginner": "hasta 6 meses",
+        "intermediate": "6 meses a 2 años",
+        "advanced": "más de 2 años"
+      },
+      "daysLabel": "Días por semana",
+      "daysN_one": "{{count}} día",
+      "daysN_other": "{{count}} días",
+      "minutesLabel": "Minutos",
+      "equipLabel": "Material",
+      "limitsLabel": "Limitaciones",
+      "limits": {
+        "none": "Ninguna",
+        "shoulder": "Hombro",
+        "lower_back": "Lumbar",
+        "knee": "Rodilla"
+      },
+      "addMeasure": "Añadir medida",
+      "checkin": {
+        "help": "Un cuestionario corto que le llega al móvil y rellena en un minuto. Sus respuestas aparecen en su ficha, en Info.",
+        "items": {
+          "sleep": "Sueño",
+          "energy": "Energía",
+          "stress": "Estrés",
+          "soreness": "Agujetas",
+          "mood": "Ánimo",
+          "bodyWeight": "Peso"
+        },
+        "sendLabel": "Enviárselo",
+        "opt0": "Nunca",
+        "opt1": "Semanal",
+        "opt2": "Cada 2 sem",
+        "opt4": "Mensual",
+        "dayLabel": "Qué día le llega",
+        "never": "No se le envía",
+        "every1": "Cada semana",
+        "every2": "Cada 2 semanas",
+        "every4": "Cada mes"
+      },
+      "oneNote": "1 nota",
+      "newTag": "+ Nueva",
+      "reward": {
+        "clientApp": "Al crearla, su **código** para conectar el móvil queda listo.",
+        "clientSelf": "Sus entrenos se apuntan **desde tu móvil**.",
+        "contact": "Llamada y WhatsApp a **un toque** desde su ficha.",
+        "profileOff": "Con objetivo, nivel y días, las plantillas que encajan salen primero.",
+        "profileOn_one": "Encaja **{{count}} plantilla** de Budi para {{goal}}, {{days}} días.",
+        "profileOn_other": "Encajan **{{count}} plantillas** de Budi para {{goal}}, {{days}} días.",
+        "body": "Primer punto de su gráfica, con fecha de **hoy**. Desde aquí se mide todo.",
+        "checkinOff": "Elige cada cuánto y qué día: aquí sale la fecha del primero.",
+        "checkinOn": "El primero le llega el **{{date}}**.",
+        "checkinNever": "No se le envía. Se puede activar cuando quieras desde su ficha."
+      },
+      "done": "Listo",
+      "skip": "Saltar",
+      "create": "Crear cliente",
+      "createN": "Crear cliente · ficha {{done}}/{{total}}",
+      "hint": {
+        "empty": "Solo el nombre es obligatorio · lo demás, cuando quieras",
+        "mode": "Falta elegir si usará la app",
+        "named": "Se puede crear ya y completar el resto desde su ficha",
+        "complete": "**Ficha completa.** Lista para programar."
+      }
+    },
     "measures": {
       "title": "Medidas",
       "weight": "Peso",

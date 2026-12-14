@@ -42,6 +42,10 @@ export function buildClientCard(state, id) {
     metricIds:       c.metricIds ?? [],
     measures:        c.measures ?? [],
     metrics:         customMetricsOf(state, c),
+    // C11-01: «Objetivo» del alta; un objetivo propio viaja con su nombre, como las etiquetas.
+    profile:         c.profile ?? null,
+    goals:           (state.goalRegistry ?? []).filter((g) => g.id === c.profile?.goal),
+    checkIn:         c.checkIn ?? null,
     status:          c.status ?? 'active',
     color:           c.color,
     createdAt:       c.createdAt,
@@ -102,10 +106,14 @@ export function saveSig(state, id) {
  * Recuperar: la ficha `id` (que ya existe en `state.clients`) con lo de `card`. Las etiquetas se
  * suman al registro por id; si el id ya existe con otro nombre se queda el del móvil.
  * Las métricas propias, igual: se suman las que falten y la del móvil gana.
- * @returns {{ client: object, tagRegistry: object[], metrics: object }}
+ * Y los objetivos propios (C11-01), por id.
+ * @returns {{ client: object, tagRegistry: object[], goalRegistry: object[], metrics: object }}
  */
 export function applyClientCard(state, id, card) {
-  const { tags = [], metrics: defs = [], ...fields } = card ?? {};
+  const { tags = [], metrics: defs = [], goals = [], ...fields } = card ?? {};
+  const goalRegistry = state.goalRegistry ?? [];
+  const knownGoals = new Set(goalRegistry.map((g) => g.id));
+  const newGoals = goals.filter((g) => g?.id && g.name && !knownGoals.has(g.id)).map(({ id: gid, name }) => ({ id: gid, name }));
   const metrics = { ...Object.fromEntries(defs.filter((m) => m?.id).map((m) => [m.id, m])), ...(state.metrics ?? {}) };
   const registry = state.tagRegistry ?? [];
   const known = new Set(registry.map((t) => t.id));
@@ -113,6 +121,7 @@ export function applyClientCard(state, id, card) {
   return {
     client:      { ...state.clients[id], ...fields, tags: tags.map((t) => t.id) },
     tagRegistry: added.length ? [...registry, ...added] : registry,
+    goalRegistry: newGoals.length ? [...goalRegistry, ...newGoals] : goalRegistry,
     metrics,
   };
 }

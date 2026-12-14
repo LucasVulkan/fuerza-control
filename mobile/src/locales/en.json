@@ -2536,6 +2536,132 @@
     "fieldNotes": "Notes",
     "notesPlaceholder": "Goals, injuries, preferences, observations...",
     "notesSavedHint": "Saved when leaving the field.",
+    "new": {
+      "eyebrow": "Clients",
+      "title": "New client · no. {{n}}",
+      "card": {
+        "noName": "No name",
+        "start": "Type the name to start",
+        "today": "Joined today",
+        "since": "Client since **{{date}}**",
+        "watch": "Careful: {{what}}",
+        "file": "Profile",
+        "complete": "Complete",
+        "goal": "Goal",
+        "level": "Level",
+        "week": "Week"
+      },
+      "sec": {
+        "client": "Client",
+        "contact": "Contact",
+        "profile": "Goal",
+        "body": "Measurements",
+        "checkin": "Check-in",
+        "notes": "Notes"
+      },
+      "empty": {
+        "client": "Name and app",
+        "contact": "Phone, email",
+        "profile": "Level, days, equipment",
+        "body": "Today's",
+        "checkin": "From their phone",
+        "notes": "Optional"
+      },
+      "likeOther": "Like another client",
+      "likeOtherHint": "Copies their goal and tags into whatever is empty. Nothing else.",
+      "nameLabel": "Name or nickname *",
+      "namePlaceholder": "E.g. Lucy",
+      "modeLabel": "Will they use the app?",
+      "mode": {
+        "app": "With app",
+        "self": "Without app"
+      },
+      "sinceLabel": "Client since",
+      "sinceShort": "since {{date}}",
+      "sinceHelp": "If they already trained with you, set when they started.",
+      "fullName": "Full name",
+      "fullNamePlaceholder": "First and last name",
+      "email": "Email",
+      "emailPlaceholder": "name@…",
+      "goalLabel": "Goal",
+      "newGoal": "+ New",
+      "newGoalPlaceholder": "New goal",
+      "goals": {
+        "muscle": "Muscle",
+        "strength": "Strength",
+        "glutes_legs": "Glutes and legs",
+        "calisthenics": "Calisthenics"
+      },
+      "levelLabel": "Level",
+      "levels": {
+        "beginner": "Beginner",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced"
+      },
+      "levelsSub": {
+        "beginner": "up to 6 months",
+        "intermediate": "6 months to 2 years",
+        "advanced": "over 2 years"
+      },
+      "daysLabel": "Days per week",
+      "daysN_one": "{{count}} day",
+      "daysN_other": "{{count}} days",
+      "minutesLabel": "Minutes",
+      "equipLabel": "Equipment",
+      "limitsLabel": "Limitations",
+      "limits": {
+        "none": "None",
+        "shoulder": "Shoulder",
+        "lower_back": "Lower back",
+        "knee": "Knee"
+      },
+      "addMeasure": "Add measurement",
+      "checkin": {
+        "help": "A short check-in that reaches their phone and takes a minute. Their answers show up in their profile, under Info.",
+        "items": {
+          "sleep": "Sleep",
+          "energy": "Energy",
+          "stress": "Stress",
+          "soreness": "Soreness",
+          "mood": "Mood",
+          "bodyWeight": "Weight"
+        },
+        "sendLabel": "Send it",
+        "opt0": "Never",
+        "opt1": "Weekly",
+        "opt2": "Every 2 wks",
+        "opt4": "Monthly",
+        "dayLabel": "Which day",
+        "never": "Not sent",
+        "every1": "Every week",
+        "every2": "Every 2 weeks",
+        "every4": "Every month"
+      },
+      "oneNote": "1 note",
+      "newTag": "+ New",
+      "reward": {
+        "clientApp": "Once created, their **code** to connect the phone is ready.",
+        "clientSelf": "Their workouts are logged **from your phone**.",
+        "contact": "Call and WhatsApp in **one tap** from their profile.",
+        "profileOff": "With goal, level and days, the templates that fit come first.",
+        "profileOn_one": "**{{count}} Budi template** fits {{goal}}, {{days}} days.",
+        "profileOn_other": "**{{count}} Budi templates** fit {{goal}}, {{days}} days.",
+        "body": "First point on their chart, dated **today**. Everything is measured from here.",
+        "checkinOff": "Choose how often and which day: the first date shows up here.",
+        "checkinOn": "The first one arrives on **{{date}}**.",
+        "checkinNever": "Not sent. You can turn it on any time from their profile."
+      },
+      "done": "Done",
+      "skip": "Skip",
+      "create": "Create client",
+      "createN": "Create client · profile {{done}}/{{total}}",
+      "hint": {
+        "empty": "Only the name is required · the rest, whenever you like",
+        "mode": "Choose whether they'll use the app",
+        "named": "You can create it now and finish the rest from their profile",
+        "complete": "**Profile complete.** Ready to program."
+      }
+    },
     "measures": {
       "title": "Measurements",
       "weight": "Weight",

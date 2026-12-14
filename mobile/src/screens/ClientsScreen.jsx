@@ -10,7 +10,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { View, ScrollView, FlatList, TouchableOpacity, Pressable, StyleSheet, KeyboardAvoidingView, Platform, RefreshControl, Share, BackHandler } from 'react-native';
 import { Text, TextInput, MAX_FONT_SCALE } from '../components/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 
 import * as Clipboard from 'expo-clipboard';
@@ -943,7 +943,8 @@ function formatBillDate(iso, lang, withYear = false) {
  * dev client. Aquí basta una rejilla y los tokens del tema.
  * Semana Lun→Dom, la misma convención que el selector semanal de Home.
  */
-function BillDateSheet({ value, lang, onPick, onClose }) {
+// `max` ('YYYY-MM-DD'): los días posteriores salen apagados y no se eligen («Cliente desde», medidas).
+export function BillDateSheet({ value, lang, onPick, onClose, max }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { t }  = useTranslation();
@@ -996,8 +997,9 @@ function BillDateSheet({ value, lang, onPick, onClose }) {
             const iso     = toIsoDate(new Date(year, month, d));
             const sel     = iso === value;
             const isToday = iso === today;
+            const off     = !!max && iso > max;
             return (
-              <TouchableOpacity key={d} style={styles.calCell} onPress={() => onPick(iso)} activeOpacity={0.7}>
+              <TouchableOpacity key={d} style={[styles.calCell, off && { opacity: 0.3 }]} disabled={off} onPress={() => onPick(iso)} activeOpacity={0.7}>
                 <View style={[styles.calDay, sel && styles.calDaySel, !sel && isToday && styles.calDayToday]}>
                   <Text style={[styles.calDayText, sel && styles.calDayTextSel]}>{d}</Text>
                 </View>
@@ -1298,7 +1300,8 @@ function LogMeasuresSheet({ client, catalog, lang, onClose }) {
       <BillDateSheet
         value={date}
         lang={lang}
-        onPick={(iso) => { if (iso <= toIsoDate(new Date())) { setDate(iso); setShowCal(false); } }}
+        max={toIsoDate(new Date())}
+        onPick={(iso) => { setDate(iso); setShowCal(false); }}
         onClose={() => setShowCal(false)}
       />
     )}
@@ -1782,6 +1785,7 @@ export default function ClientsScreen() {
   const billLang = i18n.language?.startsWith('en') ? 'en' : 'es';
   const insets     = useSafeAreaInsets();
   const navigation = useNavigation();
+  const route      = useRoute();
   // Las sesiones de la ficha: un solo acordeón entre las del programa y las
   // libres, y sin saltos al plegar cerca del final (como Inicio).
   const fold       = useSteadyFold();
@@ -1797,7 +1801,6 @@ export default function ClientsScreen() {
   const customExercises        = useStore((s) => s.customExercises);
   const profile                = useStore((s) => s.profile);
 
-  const createClient           = useStore((s) => s.createClient);
   const deleteClient           = useStore((s) => s.deleteClient);
   const updateClientInfo       = useStore((s) => s.updateClientInfo);
   const createProgramForClient = useStore((s) => s.createProgramForClient);
@@ -1903,10 +1906,6 @@ export default function ClientsScreen() {
   }
   // Filters that diverge from the default view — drives the badge + applied row.
   const activeFilterCount = tagFilter.length + (statusFilter !== 'active' ? 1 : 0);
-  const [showNewClient,    setShowNewClient]     = useState(false);
-  const [newClientName,    setNewClientName]     = useState('');
-  // Alta: 'app' | 'self' | null. Sin elegir, CREAR espera (C28 §4.0.3).
-  const [newClientMode,    setNewClientMode]     = useState(null);
   const [moveToApp,        setMoveToApp]         = useState(false);
 
   // Detail - tags input
@@ -2387,6 +2386,14 @@ export default function ClientsScreen() {
     setView('detail');
   }
 
+  // Desde el alta (C11-01): `{ openClient, tab }` abre su ficha en esa pestaña.
+  const openClientParam = route.params?.openClient;
+  useEffect(() => {
+    if (!openClientParam || !clients[openClientParam]) return;
+    openClientHistoryTab(openClientParam, route.params.tab ?? 'info');
+    navigation.setParams({ openClient: undefined, tab: undefined });
+  }, [openClientParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Abre el detalle de un cliente en la pestaña que lee su historial. */
   function openClientHistoryTab(clientId, tab) {
     setSelectedClientId(clientId);
@@ -2459,21 +2466,6 @@ export default function ClientsScreen() {
 
   function handleSelectClientHistory(clientId) {
     openClientHistoryTab(clientId, 'history');
-  }
-
-  // Sin nube no se pregunta: todos son «sin app» (C28 §4.0.2, decisión 6).
-  const askClientMode = !!trainerSync.mode && trainerSync.mode !== 'offline';
-  const canCreateClient = !!newClientName.trim() && (!askClientMode || newClientMode != null);
-
-  async function handleCreateClient() {
-    if (!canCreateClient) return;
-    const name = newClientName.trim();
-    const withApp = askClientMode && newClientMode === 'app';
-    setShowNewClient(false);
-    // Si el plan gratis lo para, el nombre se queda escrito para la próxima.
-    if (!(await createClient(name, { withApp }))) return;
-    setNewClientName('');
-    setNewClientMode(null);
   }
 
   function handleDeleteClient(clientId) {
@@ -2591,7 +2583,7 @@ export default function ClientsScreen() {
   const detailScroll  = useRef(null);
   const firstKey      = listData.find((i) => i.kind === 'client')?.key;
   const tourText      = (key) => t(`tour.${key}`, { returnObjects: true });
-  const listCovered   = showNewClient || showFilterSheet || showSortSheet || !!actionsClientId
+  const listCovered   = showFilterSheet || showSortSheet || !!actionsClientId
     || showFreeChoice || editing || !!infoSheetClientId || showSyncModal || moveToApp;
   const listSteps = view !== 'list' || listCovered ? [] : [
     { ref: hdrRef, ...tourText('clients.header') },
@@ -3312,7 +3304,7 @@ export default function ClientsScreen() {
             </View>
             {/* New client */}
             {/* Al tope abre el paywall; sin PRO dentro: no cabe en la cabecera. */}
-            <TouchableOpacity style={styles.hdrNewBtn} onPress={gate(gates.newClient, () => setShowNewClient(true))} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.hdrNewBtn} onPress={gate(gates.newClient, () => navigation.navigate('NewClient'))} activeOpacity={0.85}>
               <Text style={styles.hdrNewBtnText}>{t('clients.newBtn')}</Text>
             </TouchableOpacity>
           </View>
@@ -3526,7 +3518,7 @@ export default function ClientsScreen() {
             ghost="cards"
             title={t('empty.clientsTitle')}
             text={t('empty.clientsText')}
-            action={{ label: t('empty.clientsCta'), onPress: gate(gates.newClient, () => setShowNewClient(true)) }}
+            action={{ label: t('empty.clientsCta'), onPress: gate(gates.newClient, () => navigation.navigate('NewClient')) }}
           />
         )
       ) : (
@@ -3884,84 +3876,6 @@ export default function ClientsScreen() {
         </View>
       </DragSheet>
 
-      {/* Alta de cliente. Era un `<Modal>` centrado con sus propios botones;
-          pasa a `DragSheet` como el resto de la app — la salida vive en el
-          hueco derecho de la cabecera y abajo queda un solo botón, el que
-          avanza. */}
-      <DragSheet
-        visible={showNewClient}
-        onClose={() => { setShowNewClient(false); setNewClientMode(null); }}
-        title={t('clients.newClientModal.title')}
-        action={{ label: t('common.cancel'), onPress: () => { setShowNewClient(false); setNewClientMode(null); } }}
-      >
-        <View style={styles.formSheetBody}>
-          <View>
-            <Text style={styles.sheetLabel}>{t('clients.newClientModal.nameLabel')}</Text>
-            <TextInput
-              style={styles.sheetInput}
-              placeholder={t('clients.newClientModal.namePlaceholder')}
-              placeholderTextColor={th.colors.mutedLight}
-              value={newClientName}
-              onChangeText={setNewClientName}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleCreateClient}
-            />
-          </View>
-
-          {/* Con app o sin app (C28 §4.0.3). Ninguna marcada: es la decisión que
-              luego explica la ficha entera, así que se toma a conciencia. */}
-          {askClientMode && (
-            <View>
-              <Text style={styles.sheetLabel}>{t('clients.newClientModal.modeLabel')}</Text>
-              <View style={styles.templateList}>
-                {[
-                  { id: 'app',  icon: 'M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2' },
-                  { id: 'self', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' },
-                ].map(({ id, icon }) => {
-                  const on = newClientMode === id;
-                  // Ya tiene su cliente con app: la opción lleva PRO y no se elige.
-                  const proLock = id === 'app' ? gates.newConnectedClient : null;
-                  return (
-                    <TouchableOpacity
-                      key={id}
-                      style={[styles.templateRow, styles.modeRow, on && styles.templateRowOn]}
-                      onPress={proLock ? () => { setShowNewClient(false); gate(proLock)(); } : () => setNewClientMode(id)}
-                      activeOpacity={0.75}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: on }}
-                    >
-                      <Svg viewBox="0 0 24 24" width={22} height={22} fill="none"
-                        stroke={on ? th.colors.accent : th.colors.mutedLight}
-                        strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d={icon} />
-                      </Svg>
-                      <View style={{ flex: 1, minWidth: 0, gap: spacing.xs2 }}>
-                        <Text style={[styles.modeTitle, on && styles.templateRowNameOn]}>{t(`clients.newClientModal.mode_${id}`)}</Text>
-                        <Text style={styles.modeSub}>{t(`clients.newClientModal.mode_${id}Sub`)}</Text>
-                      </View>
-                      {/* Hueco fijo: aparecer el ✓ no puede empujar el texto. */}
-                      {proLock
-                        ? <ProBadge />
-                        : <Text style={[styles.clientCheck, styles.modeCheck, !on && { opacity: 0 }]}>✓</Text>}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <Text style={styles.modeHint}>{t('clients.newClientModal.modeHint')}</Text>
-            </View>
-          )}
-
-          <TouchableOpacity
-            style={[styles.sheetCta, !canCreateClient && { opacity: 0.4 }]}
-            disabled={!canCreateClient}
-            onPress={handleCreateClient}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.sheetCtaText}>{t('clients.newClientModal.createBtn')}</Text>
-          </TouchableOpacity>
-        </View>
-      </DragSheet>
     </View>
   );
 }
