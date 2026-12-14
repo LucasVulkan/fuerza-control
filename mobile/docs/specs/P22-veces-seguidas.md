@@ -4,7 +4,7 @@
 > En corto: Una opción más en «Cuándo sube»: cuántas sesiones seguidas hay que cumplir la regla de subir (1, 2 o 3) antes de que la app recomiende subir. Fallar, o usar menos peso del recomendado, pone la cuenta a cero.
 > Fase P22-01 · hecho · El motor cuenta las veces · §3
 > Fase P22-02 · hecho · La hoja y los textos · §4
-> Fase P22-03 · pendiente · «En la próxima sesión» por secciones (maqueta primero) · §4.3
+> Fase P22-03 · pendiente · «En la próxima sesión» por líneas · §4.3
 > Inicio: 2026-12-14
 >
 > Estado: **01-02 implementadas el 14-dic-2026, por probar en el móvil; 03 en maqueta**, en la rama
@@ -118,17 +118,45 @@ Claves nuevas bajo `progression.next` (es / en, línea a línea):
 - [ ] El texto de WhatsApp de un cliente sin app dice lo mismo que el chip.
 - [ ] En inglés, todo traducido.
 
-### 4.3 P22-03 — «En la próxima sesión» por secciones (maqueta primero)
+### 4.3 P22-03 — «En la próxima sesión» por líneas
 
-Pedido del usuario (14-dic): la tarjeta se lee como un párrafo. Pasa a ser una
-tarjeta partida en secciones, como la ficha del ejercicio en el editor
-(`EditorIdentityCard`: `surface`, radio `md`, secciones con padding `lg` y el corte
-de 4 dp del fondo): **qué se recomienda** (acción · cifra en lima) · **Al completar**
-(lo que hay que hacer y sus condiciones con check) · **Si fallas** (qué es fallar
-y qué pasa, en filas clave · valor). Maqueta:
-[`progresion-proxima-2.html`](../mockups/progresion-proxima-2.html) (v2: un solo rótulo y líneas con su palabra clave, separadas por raya fina; la v1 por secciones era demasiado grande)
-(https://claude.ai/artifact/CPxfjFLx5MCaEGdBycTUcW), por revisar. Las casillas
-**Probar P22-03** se escriben al aprobarla.
+Pedido del usuario (14-dic): la tarjeta se leía como un párrafo. Sigue siendo
+texto, con el mismo tamaño y **un solo rótulo** («En la próxima sesión»), pero
+cada idea va en **su línea**, separadas por una raya fina, y cada línea empieza
+por su palabra clave en blanco. Maqueta aprobada (v2):
+[`progresion-proxima-2.html`](../mockups/progresion-proxima-2.html)
+(https://claude.ai/artifact/CPxfjFLx5MCaEGdBycTUcW). La v1 por secciones
+(`progresion-proxima-1.html`) se descartó por grande.
+
+Estilo (sustituye a `next*` de P19-02): tarjeta `surface`, radio `md`, padding
+`lg`, hueco `sm2`. Rótulo `caps` `mutedLight`. Cada línea `body` `mutedLight`;
+de la segunda en adelante, `borderTopWidth: 1` `border` y `paddingTop: sm2`. La
+palabra clave en `bodyStrong` `text`; la cifra en `bodyStrong` `accent` con cifras
+tabulares. Se va la línea grande (`nextBig`) y el pie en `label`.
+
+| Qué sube | Línea 1 | Línea 2 | Línea 3 |
+|---|---|---|---|
+| Peso | **Se recomendará subir** +2.5 kg (o +5 %) | **Al completar** 12 reps en las 4 series. Con La mayoría: «en 3 de 4 series, sin bajar de 8» (sin rango, sin lo de bajar). Con freno: «, sin pasar de RPE 8». Con 2-3: «, **2 sesiones seguidas**». Tiempo: «45 s en las 4 series» | **Si fallas** por mucho (te faltan más del 15 % de las reps del mínimo) o 2 sesiones seguidas, se recomendará bajar el peso un 10 %. Con Nunca baja: «**Si fallas**, se recomendará mantener el mismo peso.» |
+| Ayuda | **Se recomendará quitar** 2.5 kg de ayuda | igual que Peso | … se recomendará subir la ayuda un 10 %. / … mantener la misma ayuda. |
+| Reps | **Se recomendará subir** +1 rep por serie | **Al completar** el total de reps de la última vez. | **Si haces menos** 2 sesiones seguidas, se recomendará partir de lo que hiciste. |
+| Tiempo | **Se recomendará subir** +10 s por serie | **Al completar** el total de segundos de la última vez. | **Si haces menos** 2 sesiones seguidas, se recomendará partir de lo que hiciste. |
+| Esfuerzo | **Se recomendará** el peso con el que tus 8 reps cuesten RPE 8 (cifra en lima) | Se calcula con la media de tus tres últimas sesiones. | — |
+| Nada | No se recomendará ningún cambio: verás lo que hiciste la última vez y tú decides. | — | — |
+
+Se van «Si no llegas, se recomendará mantener…» y «Si usas menos peso del
+recomendado, vuelve a contar» (decisión del usuario: no explicarlo todo).
+Claves nuevas bajo `exerciseEditor.sheet.next`, en es y en, línea a línea; las
+que dejen de usarse se borran.
+
+**Probar P22-03**
+
+- [ ] Press 4×8-12, +2.5 kg, Todas: tres líneas con raya fina entre ellas: «**Se recomendará subir** +2.5 kg», «**Al completar** 12 reps en las 4 series.» y «**Si fallas** por mucho (…) o 2 sesiones seguidas, se recomendará bajar el peso un 10 %.».
+- [ ] La mayoría: «en 3 de 4 series, sin bajar de 8». Freno RPE 8: «, sin pasar de RPE 8». 2 sesiones seguidas: «, **2 sesiones seguidas**».
+- [ ] Nunca baja: «**Si fallas**, se recomendará mantener el mismo peso.».
+- [ ] Dominada asistida: «Se recomendará quitar 2.5 kg de ayuda» y «subir la ayuda un 10 %».
+- [ ] Reps, Tiempo, Esfuerzo y Nada: sus líneas de la tabla.
+- [ ] Un solo rótulo, el texto del mismo tamaño que antes; la cifra en lima.
+- [ ] En inglés, todo traducido.
 
 ## 5. Fuera de esta spec
 
@@ -142,6 +170,6 @@ y qué pasa, en filas clave · valor). Maqueta:
 |---|---|---|---|
 | P22-01 | Motor y tests | `progression.js`, test nuevo, locales (chip) | 🟢 ✅ fdb136bb |
 | P22-02 | Hoja y textos | `ProgressionSheet.jsx`, `progressionForm.js`, locales | 🟢 ✅ ceedf80a |
-| P22-03 | Tarjeta por secciones (maqueta por revisar) | `ProgressionSheet.jsx`, locales | 🟢 |
+| P22-03 | Tarjeta por líneas | `ProgressionSheet.jsx`, locales | 🟢 |
 
 Van en orden: la 02 enseña lo que calcula la 01.
