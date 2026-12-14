@@ -38,6 +38,9 @@ const THUMB_X  = [SW_INSET, TRACK_W - THUMB - SW_INSET];
 // `TRACK_W`: la última ronda de QA pidió el switch más grande "sin hacer más
 // grande la caja en la que está", y atado al carril la fila crecía con él.
 export const OPT_ROW_H = 46;
+// Alto mínimo de una fila de un grupo de fichas (`NavRow grouped`); el Volumen
+// del editor lo comparte para que las dos secciones se vean iguales.
+export const GROUPED_ROW_H = 58;
 
 export function Switch({ value }) {
   const th = useTheme();
@@ -179,7 +182,7 @@ const makeStyles = (th) => StyleSheet.create({
   navRowStrong: { ...textStyles.labelStrong,    color: th.colors.mutedLight },
   navRowGrouped: {
     borderRadius:      th.radius.xxs ?? 2,
-    minHeight:         58,
+    minHeight:         GROUPED_ROW_H,
     paddingHorizontal: spacing.lg,
     paddingVertical:   spacing.sm,
   },

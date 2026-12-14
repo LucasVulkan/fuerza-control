@@ -46,7 +46,7 @@ import AnimatedHeight from '../ui/AnimatedHeight';
 import { variantLabel, cleanVariant, variantDims } from '../../utils/variants';
 import { decompose, compose, canBeUnilateral } from '../../utils/exerciseIdentity';
 import StepField from '../ui/StepField';
-import { OptionRow, ToggleRow, NavRow, NoteRow, CHEVRON_GREY } from '../ui/EditorRows';
+import { OptionRow, ToggleRow, NavRow, NoteRow, CHEVRON_GREY, GROUPED_ROW_H } from '../ui/EditorRows';
 import { GRID } from '../workout/grid';
 import DragSheet from '../DragSheet';
 import ProgressionSheet from './ProgressionSheet';
@@ -383,8 +383,11 @@ export default function ExerciseEditorInline({
     <Text style={styles.warnHint}>{t('exerciseEditor.effortUnreliable', { max: MAX_RELIABLE_REPS })}</Text>
   ) : null;
 
+  // Rango y Reps fijas; desde Tiempo pasan también a reps, todo en un solo
+  // cambio para que `settle` vea el estado coherente (P23-01).
   function selectRepsMode(m) {
-    changeVolume({ range: m === 'range' }, () => {
+    changeVolume({ metric: 'reps', range: m === 'range' }, () => {
+      setMetric('reps');
       setMaxReps(m === 'fixed' ? minReps : Math.min(50, minReps + 4));
       setRepsMode(m);
     });
@@ -520,50 +523,56 @@ export default function ExerciseEditorInline({
       {/* ══ VOLUMEN ══════════════════════════════════════════════════════════ */}
       <View style={styles.block}>
         <Text style={styles.secLabel}>{t('exerciseEditor.sectionVolume').toUpperCase()}</Text>
+        {/* Rango · Reps fijas · Tiempo (P23-01). Con Reps como progresión no hay
+            rango: el campo de abajo es solo el inicio. */}
         <SegmentedControl
           options={[
-            { id: 'reps', label: t('exerciseEditor.metricReps').toUpperCase() },
-            { id: 'time', label: t('exerciseEditor.metricTime').toUpperCase() },
+            { id: 'range', label: t('exerciseEditor.repsMode.range'), disabled: startReps },
+            { id: 'fixed', label: t('exerciseEditor.repsMode.fixed') },
+            { id: 'time',  label: t('exerciseEditor.metricTime') },
           ]}
-          value={metric}
-          onChange={(m) => changeVolume({ metric: m }, () => setMetric(m))}
+          value={isTime ? 'time' : repsMode}
+          onChange={(m) => (m === 'time' ? changeVolume({ metric: 'time' }, () => setMetric('time')) : selectRepsMode(m))}
         />
-        {/* Rango o reps fijas (§5.1). Con Reps como progresión no hay rango:
-            el campo de abajo es solo el inicio. */}
-        {!isTime && !startReps && (
-          <SegmentedControl
-            options={['range', 'fixed'].map((id) => ({ id, label: t(`exerciseEditor.repsMode.${id}`) }))}
-            value={repsMode}
-            onChange={selectRepsMode}
-          />
-        )}
 
-        <View style={styles.grid}>
-          <View style={styles.gridRow}>
-            <StepField label={t('exerciseEditor.fieldSets')} value={sets}    onChange={(v) => changeVolume({ sets: v }, () => setSets(v))} min={1}  max={8}   />
-            <StepField label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
+        <View style={styles.optGroup}>
+          <View style={styles.stepRow}>
+            <StepField horizontal flat label={t('exerciseEditor.fieldSets')} value={sets} onChange={(v) => changeVolume({ sets: v }, () => setSets(v))} min={1} max={8} />
           </View>
 
           {startTime ? (
-            // Un solo campo: la variante de una línea (QA P47).
-            <StepField horizontal label={t('exerciseEditor.fieldStartTime')} value={minTime} onChange={(v) => { setMinTime(v); setMaxTime(v); }} min={5} max={300} unit="s" />
+            <View style={styles.stepRow}>
+              <StepField horizontal flat label={t('exerciseEditor.fieldStartTime')} value={minTime} onChange={(v) => { setMinTime(v); setMaxTime(v); }} min={5} max={300} unit="s" />
+            </View>
           ) : isTime ? (
-            <View style={styles.gridRow}>
-              <StepField label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={setMinTime} min={5} max={300} unit="s" />
-              <StepField label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={setMaxTime} min={5} max={300} unit="s" />
-            </View>
-          ) : startReps || repsMode === 'fixed' ? (
             <>
-              <StepField horizontal label={t(startReps ? 'exerciseEditor.fieldStartReps' : 'exerciseEditor.fieldFixedReps')} value={minReps} onChange={(v) => { setMinReps(v); setMaxReps(v); }} min={1} max={50} />
-              {effortWarn}
+              <View style={styles.stepRow}>
+                <StepField horizontal flat label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={setMinTime} min={5} max={300} unit="s" />
+              </View>
+              <View style={styles.stepRow}>
+                <StepField horizontal flat label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={setMaxTime} min={5} max={300} unit="s" />
+              </View>
             </>
-          ) : (
-            <View style={styles.gridRow}>
-              <StepField label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={setMinReps} min={1} max={50} />
-              <StepField label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={setMaxReps} min={1} max={50} />
+          ) : startReps || repsMode === 'fixed' ? (
+            <View style={styles.stepRow}>
+              <StepField horizontal flat label={t(startReps ? 'exerciseEditor.fieldStartReps' : 'exerciseEditor.fieldFixedReps')} value={minReps} onChange={(v) => { setMinReps(v); setMaxReps(v); }} min={1} max={50} />
             </View>
+          ) : (
+            <>
+              <View style={styles.stepRow}>
+                <StepField horizontal flat label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={setMinReps} min={1} max={50} />
+              </View>
+              <View style={styles.stepRow}>
+                <StepField horizontal flat label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={setMaxReps} min={1} max={50} />
+              </View>
+            </>
           )}
+
+          <View style={styles.stepRow}>
+            <StepField horizontal flat label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
+          </View>
         </View>
+        {effortWarn}
       </View>
 
       {/* ══ PROGRAMACIÓN (P64 — maqueta link-exercises §1A) ═════════════════
@@ -939,9 +948,6 @@ const makeStyles = (th) => StyleSheet.create({
     paddingTop: spacing.md,
   },
 
-  // ── Grid 2×2 de cajas ─────────────────────────────────────────────────────
-  grid:    { gap: spacing.md },
-  gridRow: { flexDirection: 'row', gap: spacing.md },
 
   hint: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
   // Aviso de fiabilidad de Por esfuerzo: el naranja de `optRowWarn` (EditorRows).
@@ -960,6 +966,15 @@ const makeStyles = (th) => StyleSheet.create({
     borderRadius: th.radius.md,
     overflow:     'hidden',
     gap:          spacing.xs,
+  },
+  // Fila de Volumen dentro de `optGroup`: el `surface` que la celda del
+  // contador necesita debajo (StepField `flat`).
+  stepRow: {
+    backgroundColor:   th.colors.surface,
+    borderRadius:      th.radius.xxs,
+    minHeight:         GROUPED_ROW_H,
+    paddingHorizontal: spacing.lg,
+    justifyContent:    'center',
   },
 
   tempoValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
