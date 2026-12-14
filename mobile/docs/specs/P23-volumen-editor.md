@@ -4,6 +4,7 @@
 > En corto: La sección Volumen del editor de ejercicio deja los dos controles segmentados seguidos y las cajas cuadradas: un solo segmentado «Rango · Reps fijas · Tiempo» y debajo un grupo de filas (Series, reps o tiempo, Descanso), cada una con su contador.
 > Fase P23-01 · hecho · Un segmentado y filas · §2
 > Fase P23-02 · hecho · Por esfuerzo pasa a reps fijas; mínimo y máximo se empujan · §2.1
+> Fase P23-03 · hecho · Las mismas filas en el alta de ejercicio propio · §2.2
 > Inicio: 2026-12-14
 > Fin: 2026-12-14
 >
@@ -84,9 +85,22 @@ No cambia nada más: la tarjeta de arriba, la progresión ni lo que se guarda.
 - [ ] Subir Reps mín por encima de Reps máx → las dos suben juntas. Igual con Tiempo mín y máx.
 - [ ] Lo mismo en el alta de un ejercicio propio.
 
+### 2.2 P23-03 — Las mismas filas en el alta de ejercicio propio
+
+El Volumen de `CustomExerciseScreen` pasa a ser el mismo que el del editor
+(P23-01): un segmentado «Rango · Reps fijas · Tiempo» y el grupo de filas con
+contador. Pedido del usuario el 14-dic.
+
+**Probar P23-03**
+
+- [ ] Nuevo ejercicio propio → Volumen: un solo segmentado y las filas Series, Reps mín, Reps máx y Descanso, iguales que en el editor.
+- [ ] Reps fijas y Tiempo cambian las filas como en el editor; de Tiempo a Rango de un toque.
+- [ ] Crear el ejercicio y abrirlo en el editor: series, reps y descanso son los elegidos.
+
 ## 3. Fases
 
 | Fase | Qué | Toca | Coste |
 |---|---|---|---|
 | P23-01 | Un segmentado y filas | `ExerciseEditorInline.jsx`, `EditorRows.jsx` | 🟢 ✅ b9c388e2 |
 | P23-02 | Esfuerzo pasa a reps fijas; mín y máx se empujan | `ExerciseEditorInline.jsx`, `CustomExerciseScreen.jsx`, `ProgressionSheet.jsx`, locales | 🟢 ✅ |
+| P23-03 | Filas en el alta de ejercicio propio | `CustomExerciseScreen.jsx` | 🟢 ✅ |

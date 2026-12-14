@@ -36,7 +36,7 @@ import { spacing, textStyles, lh, LINE } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import StepField from '../components/ui/StepField';
-import { NavRow, OptionRow, ToggleRow, NoteRow, CHEVRON_GREY } from '../components/ui/EditorRows';
+import { NavRow, OptionRow, ToggleRow, NoteRow, CHEVRON_GREY, GROUPED_ROW_H } from '../components/ui/EditorRows';
 import { ArrowIcon, ProgressionIcon, VariantIcon } from '../components/ui/EditorIcons';
 import VariantPicker from '../components/ui/VariantPicker';
 import AnimatedHeight from '../components/ui/AnimatedHeight';
@@ -136,7 +136,8 @@ export default function CustomExerciseScreen({ navigation, route }) {
     settle(patchProgForm(prog, {}, c), c);
   }
   function selectRepsMode(m) {
-    changeVolume({ range: m === 'range' }, () => {
+    changeVolume({ metric: 'reps', range: m === 'range' }, () => {
+      setMetric('reps');
       setMaxReps(m === 'fixed' ? minReps : Math.min(50, minReps + 4));
       setRepsMode(m);
     });
@@ -312,47 +313,56 @@ export default function CustomExerciseScreen({ navigation, route }) {
           {/* ══ VOLUMEN ═══════════════════════════════════════════════════════ */}
           <View style={styles.block}>
             <Text style={styles.secLabel}>{t('exerciseEditor.sectionVolume').toUpperCase()}</Text>
+            {/* Rango · Reps fijas · Tiempo (P23-01). Con Reps como progresión no hay
+                rango: el campo de abajo es solo el inicio. */}
             <SegmentedControl
               options={[
-                { id: 'reps', label: t('exerciseEditor.metricReps').toUpperCase() },
-                { id: 'time', label: t('exerciseEditor.metricTime').toUpperCase() },
+                { id: 'range', label: t('exerciseEditor.repsMode.range'), disabled: startReps },
+                { id: 'fixed', label: t('exerciseEditor.repsMode.fixed') },
+                { id: 'time',  label: t('exerciseEditor.metricTime') },
               ]}
-              value={metric}
-              onChange={(m) => changeVolume({ metric: m }, () => setMetric(m))}
+              value={isTime ? 'time' : repsMode}
+              onChange={(m) => (m === 'time' ? changeVolume({ metric: 'time' }, () => setMetric('time')) : selectRepsMode(m))}
             />
-            {/* Rango o reps fijas (§5.1). Con Reps como progresión no hay rango:
-                el campo de abajo es solo el inicio. */}
-            {!isTime && !startReps && (
-              <SegmentedControl
-                options={['range', 'fixed'].map((id) => ({ id, label: t(`exerciseEditor.repsMode.${id}`) }))}
-                value={repsMode}
-                onChange={selectRepsMode}
-              />
-            )}
-            <View style={styles.grid}>
-              <View style={styles.gridRow}>
-                <StepField label={t('exerciseEditor.fieldSets')} value={sets}    onChange={(v) => changeVolume({ sets: v }, () => setSets(v))} min={1}  max={8}   />
-                <StepField label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
+
+            <View style={styles.optGroup}>
+              <View style={styles.stepRow}>
+                <StepField horizontal flat label={t('exerciseEditor.fieldSets')} value={sets} onChange={(v) => changeVolume({ sets: v }, () => setSets(v))} min={1} max={8} />
               </View>
+
               {startTime ? (
-                <StepField horizontal label={t('exerciseEditor.fieldStartTime')} value={minTime} onChange={(v) => { setMinTime(v); setMaxTime(v); }} min={5} max={300} unit="s" />
+                <View style={styles.stepRow}>
+                  <StepField horizontal flat label={t('exerciseEditor.fieldStartTime')} value={minTime} onChange={(v) => { setMinTime(v); setMaxTime(v); }} min={5} max={300} unit="s" />
+                </View>
               ) : isTime ? (
-                <View style={styles.gridRow}>
-                  <StepField label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={(v) => { setMinTime(v); if (v > maxTime) setMaxTime(v); }} min={5} max={300} unit="s" />
-                  <StepField label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={(v) => { setMaxTime(v); if (v < minTime) setMinTime(v); }} min={5} max={300} unit="s" />
-                </View>
-              ) : startReps || repsMode === 'fixed' ? (
                 <>
-                  <StepField horizontal label={t(startReps ? 'exerciseEditor.fieldStartReps' : 'exerciseEditor.fieldFixedReps')} value={minReps} onChange={(v) => { setMinReps(v); setMaxReps(v); }} min={1} max={50} />
-                  {effortWarn}
+                  <View style={styles.stepRow}>
+                    <StepField horizontal flat label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={(v) => { setMinTime(v); if (v > maxTime) setMaxTime(v); }} min={5} max={300} unit="s" />
+                  </View>
+                  <View style={styles.stepRow}>
+                    <StepField horizontal flat label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={(v) => { setMaxTime(v); if (v < minTime) setMinTime(v); }} min={5} max={300} unit="s" />
+                  </View>
                 </>
-              ) : (
-                <View style={styles.gridRow}>
-                  <StepField label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={(v) => { setMinReps(v); if (v > maxReps) setMaxReps(v); }} min={1} max={50} />
-                  <StepField label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={(v) => { setMaxReps(v); if (v < minReps) setMinReps(v); }} min={1} max={50} />
+              ) : startReps || repsMode === 'fixed' ? (
+                <View style={styles.stepRow}>
+                  <StepField horizontal flat label={t(startReps ? 'exerciseEditor.fieldStartReps' : 'exerciseEditor.fieldFixedReps')} value={minReps} onChange={(v) => { setMinReps(v); setMaxReps(v); }} min={1} max={50} />
                 </View>
+              ) : (
+                <>
+                  <View style={styles.stepRow}>
+                    <StepField horizontal flat label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={(v) => { setMinReps(v); if (v > maxReps) setMaxReps(v); }} min={1} max={50} />
+                  </View>
+                  <View style={styles.stepRow}>
+                    <StepField horizontal flat label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={(v) => { setMaxReps(v); if (v < minReps) setMinReps(v); }} min={1} max={50} />
+                  </View>
+                </>
               )}
+
+              <View style={styles.stepRow}>
+                <StepField horizontal flat label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
+              </View>
             </View>
+            {effortWarn}
           </View>
 
           {/* ══ PROGRAMACIÓN — el mismo grupo de fichas que el editor (P64) ═══ */}
@@ -626,13 +636,13 @@ const makeStyles = (th) => StyleSheet.create({
   summaryMain: { ...textStyles.bodyStrong, color: th.colors.text },
   summarySub:  { ...textStyles.label,       color: th.tint.accent50 },
 
-  grid:    { gap: spacing.md },
-  gridRow: { flexDirection: 'row', gap: spacing.md },
   hint:    { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
   // Aviso de fiabilidad de Por esfuerzo: el naranja de `optRowWarn` (EditorRows).
   warnHint: { ...textStyles.body, color: th.colors.orange, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
 
   optGroup: { borderRadius: th.radius.md, overflow: 'hidden', gap: spacing.xs },
+  // Fila de Volumen dentro de `optGroup`, como en el editor (P23-03).
+  stepRow: { backgroundColor: th.colors.surface, borderRadius: th.radius.xxs, minHeight: GROUPED_ROW_H, paddingHorizontal: spacing.lg, justifyContent: 'center' },
 
   tempoValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tempoValue:    { ...textStyles.bodyStrong, color: th.colors.mutedLight },
