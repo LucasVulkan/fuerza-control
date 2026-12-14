@@ -4,10 +4,10 @@
 > En corto: Una opción más en «Cuándo sube»: cuántas sesiones seguidas hay que cumplir la regla de subir (1, 2 o 3) antes de que la app recomiende subir. Fallar, o usar menos peso del recomendado, pone la cuenta a cero.
 > Fase P22-01 · hecho · El motor cuenta las veces · §3
 > Fase P22-02 · hecho · La hoja y los textos · §4
+> Fase P22-03 · pendiente · «En la próxima sesión» por secciones (maqueta primero) · §4.3
 > Inicio: 2026-12-14
-> Fin: 2026-12-14
 >
-> Estado: **implementada el 14-dic-2026, por probar en el móvil**, en la rama
+> Estado: **01-02 implementadas el 14-dic-2026, por probar en el móvil; 03 en maqueta**, en la rama
 > `feat/p22-veces-seguidas`. Reglas dadas por el usuario el mismo día. Se apoya en
 > el motor de [P18](P18-motor-progresion.md) y en la hoja de
 > [P19](P19-hoja-progresion-v2.md); no cambia nada de lo que ya hacen con 1 vez.
@@ -118,6 +118,18 @@ Claves nuevas bajo `progression.next` (es / en, línea a línea):
 - [ ] El texto de WhatsApp de un cliente sin app dice lo mismo que el chip.
 - [ ] En inglés, todo traducido.
 
+### 4.3 P22-03 — «En la próxima sesión» por secciones (maqueta primero)
+
+Pedido del usuario (14-dic): la tarjeta se lee como un párrafo. Pasa a ser una
+tarjeta partida en secciones, como la ficha del ejercicio en el editor
+(`EditorIdentityCard`: `surface`, radio `md`, secciones con padding `lg` y el corte
+de 4 dp del fondo): **qué se recomienda** (acción · cifra en lima) · **Al completar**
+(lo que hay que hacer y sus condiciones con check) · **Si fallas** (qué es fallar
+y qué pasa, en filas clave · valor). Maqueta:
+[`progresion-proxima-1.html`](../mockups/progresion-proxima-1.html)
+(https://claude.ai/artifact/CPxfjFLx5MCaEGdBycTUcW), por revisar. Las casillas
+**Probar P22-03** se escriben al aprobarla.
+
 ## 5. Fuera de esta spec
 
 - Veces seguidas en Reps, Tiempo por total y Esfuerzo.
@@ -130,5 +142,6 @@ Claves nuevas bajo `progression.next` (es / en, línea a línea):
 |---|---|---|---|
 | P22-01 | Motor y tests | `progression.js`, test nuevo, locales (chip) | 🟢 ✅ fdb136bb |
 | P22-02 | Hoja y textos | `ProgressionSheet.jsx`, `progressionForm.js`, locales | 🟢 ✅ ceedf80a |
+| P22-03 | Tarjeta por secciones (maqueta por revisar) | `ProgressionSheet.jsx`, locales | 🟢 |
 
 Van en orden: la 02 enseña lo que calcula la 01.
