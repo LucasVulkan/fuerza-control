@@ -2,9 +2,11 @@
 
 > Tema: programas
 > En corto: La sección Volumen del editor de ejercicio deja los dos controles segmentados seguidos y las cajas cuadradas: un solo segmentado «Rango · Reps fijas · Tiempo» y debajo un grupo de filas (Series, reps o tiempo, Descanso), cada una con su contador.
-> Fase P23-01 · pendiente · Un segmentado y filas · §2
+> Fase P23-01 · hecho · Un segmentado y filas · §2
+> Inicio: 2026-12-14
+> Fin: 2026-12-14
 >
-> Estado: **escrita, sin implementar** (14-dic-2026), rama `feat/p23-volumen`.
+> Estado: **implementada el 14-dic-2026, por probar en el móvil**, rama `feat/p23-volumen`.
 > Maqueta aprobada: versión **A · Filas** de
 > [`editor-volumen-1.html`](../mockups/editor-volumen-1.html)
 > (https://claude.ai/artifact/2mGy6wC5mJbmWGASMoozWh). La B (frase con cifras) se
@@ -66,4 +68,4 @@ No cambia nada más: la tarjeta de arriba, la progresión ni lo que se guarda.
 
 | Fase | Qué | Toca | Coste |
 |---|---|---|---|
-| P23-01 | Un segmentado y filas | `ExerciseEditorInline.jsx`, locales | 🟢 |
+| P23-01 | Un segmentado y filas | `ExerciseEditorInline.jsx`, `EditorRows.jsx` | 🟢 ✅ b9c388e2 |
