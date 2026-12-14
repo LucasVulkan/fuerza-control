@@ -43,6 +43,7 @@ describe('buildClientCard', () => {
       name: 'Ana', fullName: '', phone: '600', email: '', notes: 'rodilla', billing: [{ id: 'b1', amount: 40 }],
       bodyWeight: [{ date: '2026-10-01', kg: 60 }], status: 'active', color: '#abc', createdAt: '2026-09-01',
       activeProgramId: 'p2', nextOverrides: { t2: { templateId: 't2' } }, tags: [{ id: 'tag_1', name: 'Rehab' }],
+      metricIds: [], measures: [], metrics: [],
       programDirty: true, overridesDirty: false,   // «Cambios sin enviar» sí viaja (N-06)
     });
     expect(Object.keys(card)).not.toContain('slotId');
@@ -143,6 +144,17 @@ describe('recuperar: applyClientCard + applyClientPrograms', () => {
     const card = applyClientCard(s, 'ana', { name: 'Ana', tags: [{ id: 'tag_1', name: 'Del servidor' }, { id: 'tag_2', name: 'Nueva' }] });
     expect(card.tagRegistry).toEqual([{ id: 'tag_1', name: 'Del móvil' }, { id: 'tag_2', name: 'Nueva' }]);
     expect(card.client.tags).toEqual(['tag_1', 'tag_2']);
+  });
+  it('las métricas propias viajan con su definición y al recuperar se suman; la del móvil gana (C11-02)', () => {
+    const s = edit({ ...state(), metrics: { metric_salto: { id: 'metric_salto', name: 'Salto', unit: 'cm', kind: 'test', better: 'up' } } },
+      'ana', { metricIds: ['waist', 'metric_salto'], measures: [{ date: '2026-12-01', values: { waist: 80, metric_salto: 40 } }] });
+    const card = buildClientCard(s, 'ana');
+    expect(card.metrics).toEqual([s.metrics.metric_salto]);
+    const fresh = { ...state(), metrics: { metric_otra: { id: 'metric_otra' } } };
+    const out = applyClientCard(fresh, 'ana', card);
+    expect(Object.keys(out.metrics).sort()).toEqual(['metric_otra', 'metric_salto']);
+    expect(out.client.measures).toEqual(card.measures);
+    expect(out.client.metrics).toBeUndefined();
   });
   it('programs_json null (hueco sin programas) no rompe', () => {
     const s = { programs: { a: 1 }, sessionTemplates: {}, customExercises: {} };

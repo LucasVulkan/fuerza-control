@@ -48,6 +48,7 @@ import { normName } from '../src/utils/sessionText';
 import { presetFromEntry, freeTemplateFromPreset, isFreeEntry, programTemplateOf } from '../src/utils/freeSessions';
 import { programSignature } from '../src/utils/programSignature';
 import { buildClientCard, buildClientPrograms, saveSig, applyClientCard, applyClientPrograms } from '../src/utils/clientSave';
+import { withMeasures, withoutMeasure } from '../src/utils/metrics';
 import { sessionStats } from '../src/utils/sessionStats';
 import { clientLink, linkOf, isReadOnly, withApp as isWithApp, canSend, canSave, slotFacts, codeGiven, moveOwner, migrateClientLinks, cardWithoutState, NO_SLOT, SLOT_LOST, CODE_CLEARED } from '../src/utils/clientLink';
 import { isNetworkError } from '../src/utils/networkError';
@@ -224,7 +225,7 @@ function _pendingSig(s, c) {
 // y el temporizador lo llaman con cada cambio del store y calcular firmas de todos es lo caro.
 let _pendingMemo = null;
 function pendingSaveIds(s) {
-  const key = [s.clients, s.programs, s.sessionTemplates, s.customExercises, s.clientLogs, s.tagRegistry, s.trainerSync.userId, s.profile.isPro, s.profile.freeClientIds, s.ui.linking];
+  const key = [s.clients, s.programs, s.sessionTemplates, s.customExercises, s.clientLogs, s.tagRegistry, s.metrics, s.trainerSync.userId, s.profile.isPro, s.profile.freeClientIds, s.ui.linking];
   if (_pendingMemo && key.every((v, i) => v === _pendingMemo.key[i])) return _pendingMemo.ids;
   const ids = Object.keys(s.clients).filter((id) => _pendingSig(s, s.clients[id]));
   _pendingMemo = { key, ids };
@@ -689,6 +690,7 @@ export const useStore = create(
 
       clients: {},
       tagRegistry: [],   // [{ id, name }] — global tag list
+      metrics: {},       // C11-02: métricas propias del entrenador { [id]: { id, name, unit, kind, better } }; las de serie, en metrics.js
       // { 'banca': 'bench_press_barbell' } — cómo llama cada entrenador a sus
       // ejercicios en un texto pegado (C05-trainer-logging.md §6.3). Clave normalizada.
       exerciseAliases: {},
@@ -1308,6 +1310,29 @@ export const useStore = create(
         const sorted = [...existing, { date, weight: parseFloat(weight) }]
           .sort((a, b) => a.date.localeCompare(b.date));
         set((s) => patchClient(s, clientId, { bodyWeight: sorted }));
+      },
+
+      // ── Medidas y tests (C11-02) ─────────────────────────────────────────
+      createMetric: ({ name, unit, better = null }) => {
+        const id = generateId('metric');
+        set((s) => ({ metrics: { ...s.metrics, [id]: { id, name: name.trim(), unit, kind: 'test', better } } }));
+        return id;
+      },
+
+      setClientMetricIds: (clientId, ids) => {
+        if (get()._isReadOnlyClient(clientId)) return;
+        set((s) => patchClient(s, clientId, { metricIds: ids }));
+      },
+
+      /** `values`: `{ [metricId]: número métrico }` del día `date`; pisa los de ese día. */
+      addClientMeasures: (clientId, date, values) => {
+        if (get()._isReadOnlyClient(clientId) || !Object.keys(values).length) return;
+        set((s) => patchClient(s, clientId, (c) => ({ measures: withMeasures(c.measures, date, values) })));
+      },
+
+      removeClientMeasure: (clientId, date, metricId) => {
+        if (get()._isReadOnlyClient(clientId)) return;
+        set((s) => patchClient(s, clientId, (c) => ({ measures: withoutMeasure(c.measures, date, metricId) })));
       },
 
       removeClientBodyWeight: (clientId, date) => {
@@ -3799,6 +3824,9 @@ export const useStore = create(
               updates.exerciseAliases = { ...data.exerciseAliases, ...(s.exerciseAliases ?? {}) };
             }
 
+            // Métricas propias (C11-02): como las etiquetas, la del móvil gana.
+            if (data.metrics) updates.metrics = { ...data.metrics, ...(s.metrics ?? {}) };
+
             const incomingTags = data.tagRegistry ?? [];
             if (incomingTags.length) {
               const knownTags = new Set((s.tagRegistry ?? []).map((tg) => tg.id));
@@ -5005,13 +5033,14 @@ export const useStore = create(
           const next = {
             ...s, ...progs,
             tagRegistry: card.tagRegistry,
+            metrics: card.metrics,
             customExercises: { ...progs.customExercises, ...(incoming.customExercises ?? {}) },
             clientLogs: { ...s.clientLogs, [clientId]: mergeClientLog(s.clientLogs[clientId], incoming.workoutLog, { update: true, deleted: s.deletedClientLogIds }) },
             // El programa que se le asignó aquí mientras tanto manda sobre el de la ficha guardada.
             clients: { ...s.clients, [clientId]: { ...card.client, ...(assigned ? { activeProgramId: cur.activeProgramId } : {}), programMissing: undefined } },
           };
           next.clients[clientId].savedSig = saveSig(next, clientId);
-          return { tagRegistry: next.tagRegistry, programs: next.programs, sessionTemplates: next.sessionTemplates, customExercises: next.customExercises, clientLogs: next.clientLogs, clients: next.clients };
+          return { tagRegistry: next.tagRegistry, metrics: next.metrics, programs: next.programs, sessionTemplates: next.sessionTemplates, customExercises: next.customExercises, clientLogs: next.clientLogs, clients: next.clients };
         });
         if (assigned) return;
         // «Cambios sin enviar» como estaba en el móvil perdido (N-06; la marca viene en la ficha). Con
@@ -5923,6 +5952,7 @@ export const useStore = create(
         sessionTemplates: state.sessionTemplates,
         clients:     state.clients,
         tagRegistry: state.tagRegistry,
+        metrics:     state.metrics,
         exerciseAliases: state.exerciseAliases,
         driveBackup: state.driveBackup,
         trainerSync: state.trainerSync,

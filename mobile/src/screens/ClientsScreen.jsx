@@ -71,6 +71,8 @@ import { pickImportFile } from '../utils/pickImportFile';
 import { programsOf, templatesOf, copySources } from '../utils/programOwnership';
 import { filterBySearch } from '../utils/searchText';
 import { FREE, activeClientIds, canChooseMore } from '../utils/freePlan';
+import { metricCatalog, metricName, displayUnit, toDisplayValue, parseMetricValue, METRIC_UNITS } from '../utils/metrics';
+import { parseBodyWeight } from '../utils/bodyWeight';
 import FreeClientsSheet from '../components/FreeClientsSheet';
 import ProBadge from '../components/ui/ProBadge';
 import { useFreeGates, usePlanClients } from '../useFreeGates';
@@ -1211,6 +1213,179 @@ function GlobalAddBillingSheet({ clients, lang, lockedClientId, onClose }) {
   );
 }
 
+// ── Medidas (C11-02) ───────────────────────────────────────────────────────────
+
+/**
+ * Hoja «Apuntar»: una fecha (hoy por omisión), el peso y un campo por cada
+ * métrica que se le sigue. Lo escrito va en la unidad de la preferencia y se
+ * guarda en métrico. Un día que ya tenía valores los conserva salvo los que se
+ * reescriben.
+ */
+function LogMeasuresSheet({ client, catalog, lang, onClose }) {
+  const th     = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const { t }  = useTranslation();
+  const { isLb, toKg, unit: wUnit } = useWeightUnit();
+  const addClientBodyWeight = useStore((s) => s.addClientBodyWeight);
+  const addClientMeasures   = useStore((s) => s.addClientMeasures);
+  const showToast           = useStore((s) => s.showToast);
+
+  const ids = (client.metricIds ?? []).filter((id) => catalog[id]);
+  const [date,    setDate]    = useState(() => toIsoDate(new Date()));
+  const [weight,  setWeight]  = useState('');
+  const [texts,   setTexts]   = useState({});
+  const [showCal, setShowCal] = useState(false);
+
+  const kg = parseBodyWeight(weight, toKg);
+  const values = Object.fromEntries(ids
+    .map((id) => [id, parseMetricValue(texts[id], catalog[id].unit, isLb)])
+    .filter(([, v]) => v != null));
+  const canSave = kg != null || Object.keys(values).length > 0;
+
+  function handleSave() {
+    if (!canSave) return;
+    if (kg != null) addClientBodyWeight(client.id, date, kg);
+    addClientMeasures(client.id, date, values);
+    showToast(t('clients.measures.saved'), 2200, 'success');
+    onClose();
+  }
+
+  const field = (key, label, value, onChange) => (
+    <View key={key} style={{ width: '47%' }}>
+      <Text style={styles.billSecLabel} numberOfLines={1}>{label}</Text>
+      <TextInput
+        style={styles.billInput}
+        placeholder="—"
+        placeholderTextColor={th.colors.mutedLight}
+        keyboardType="decimal-pad"
+        value={value}
+        onChangeText={onChange}
+      />
+    </View>
+  );
+
+  return (
+    <>
+    <DragSheet visible onClose={onClose} title={t('clients.measures.logTitle')}
+      action={{ label: t('common.cancel'), onPress: onClose }}>
+      <View style={styles.formSheetBody}>
+        <View>
+          <Text style={styles.billSecLabel}>{t('clients.billSheet.date')}</Text>
+          <TouchableOpacity style={styles.billSelect} onPress={() => setShowCal(true)} activeOpacity={0.8}>
+            <Text style={styles.billSelectText} numberOfLines={1}>{formatBillDate(date, lang, true)}</Text>
+            <Svg viewBox="0 0 24 24" width={15} height={15} fill="none"
+              stroke={th.colors.mutedLight} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+            </Svg>
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.billFieldRow, { flexWrap: 'wrap', rowGap: spacing.lg }]}>
+          {field('bodyWeight', `${t('clients.measures.weight')} (${wUnit})`, weight, setWeight)}
+          {ids.map((id) => field(id,
+            `${metricName(catalog[id], t)} (${displayUnit(catalog[id].unit, isLb)})`,
+            texts[id] ?? '', (v) => setTexts((m) => ({ ...m, [id]: v }))))}
+        </View>
+        {ids.length === 0 && <Text style={styles.infoHint}>{t('clients.measures.onlyWeightHint')}</Text>}
+
+        <TouchableOpacity style={[styles.billCta, !canSave && { opacity: 0.4 }]} disabled={!canSave}
+          onPress={handleSave} activeOpacity={0.85}>
+          <Text style={styles.billCtaText}>{t('clients.measures.save')}</Text>
+        </TouchableOpacity>
+      </View>
+    </DragSheet>
+    {showCal && (
+      <BillDateSheet
+        value={date}
+        lang={lang}
+        onPick={(iso) => { if (iso <= toIsoDate(new Date())) { setDate(iso); setShowCal(false); } }}
+        onClose={() => setShowCal(false)}
+      />
+    )}
+    </>
+  );
+}
+
+/**
+ * Hoja «Elegir qué sigo»: qué métricas se le siguen (orden de pantalla = orden
+ * en que se marcan) y crear una propia (nombre, unidad y qué es mejor).
+ */
+function TrackMetricsSheet({ client, catalog, onClose }) {
+  const th     = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const { t }  = useTranslation();
+  const setClientMetricIds = useStore((s) => s.setClientMetricIds);
+  const createMetric       = useStore((s) => s.createMetric);
+
+  const tracked = client.metricIds ?? [];
+  const [name,   setName]   = useState('');
+  const [unit,   setUnit]   = useState('cm');
+  const [better, setBetter] = useState('up');
+
+  const all = Object.values(catalog);
+  const canCreate = !!name.trim() && !all.some((m) => metricName(m, t).toLowerCase() === name.trim().toLowerCase());
+
+  function toggle(id) {
+    setClientMetricIds(client.id, tracked.includes(id) ? tracked.filter((x) => x !== id) : [...tracked, id]);
+  }
+
+  function handleCreate() {
+    if (!canCreate) return;
+    const id = createMetric({ name, unit, better: better === 'none' ? null : better });
+    setClientMetricIds(client.id, [...tracked, id]);
+    setName('');
+  }
+
+  return (
+    <DragSheet visible onClose={onClose} title={t('clients.measures.chooseTitle')}>
+      <View style={styles.formSheetBody}>
+        <View style={styles.infoBlock}>
+          <View style={styles.tagRow}>
+            {all.map((m) => {
+              const on = tracked.includes(m.id);
+              return (
+                <TouchableOpacity key={m.id} style={[styles.tagPill, on && styles.tagPillOn]} onPress={() => toggle(m.id)} activeOpacity={0.75}>
+                  <Text style={[styles.tagPillText, on && styles.tagPillTextOn]}>{metricName(m, t)}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.infoHint}>{t('clients.measures.chooseHint')}</Text>
+        </View>
+
+        <View style={styles.infoBlock}>
+          <Text style={styles.infoLabel}>{t('clients.measures.newMetric')}</Text>
+          <TextInput
+            style={styles.billInput}
+            placeholder={t('clients.measures.newName')}
+            placeholderTextColor={th.colors.mutedLight}
+            value={name}
+            onChangeText={setName}
+            returnKeyType="done"
+            onSubmitEditing={handleCreate}
+          />
+          <Text style={styles.billSecLabel}>{t('clients.measures.unit')}</Text>
+          <SegmentedControl options={METRIC_UNITS.map((u) => ({ id: u, label: u }))} value={unit} onChange={setUnit} />
+          <Text style={styles.billSecLabel}>{t('clients.measures.better')}</Text>
+          <SegmentedControl
+            options={[
+              { id: 'up',   label: t('clients.measures.betterUp') },
+              { id: 'down', label: t('clients.measures.betterDown') },
+              { id: 'none', label: t('clients.measures.betterNone') },
+            ]}
+            value={better}
+            onChange={setBetter}
+          />
+          <TouchableOpacity style={[styles.billCta, !canCreate && { opacity: 0.4 }]} disabled={!canCreate}
+            onPress={handleCreate} activeOpacity={0.85}>
+            <Text style={styles.billCtaText}>{t('clients.measures.create')}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </DragSheet>
+  );
+}
+
 // ── Client info sheet (⋯ modal) ────────────────────────────────────────────────
 
 function ClientInfoSheet({ client, onClose, onConnectCloud }) {
@@ -1636,7 +1811,10 @@ export default function ClientsScreen() {
   const setClientActiveProgram = useStore((s) => s.setClientActiveProgram);
   const updateClientBillingStatus = useStore((s) => s.updateClientBillingStatus);
   const removeClientBilling    = useStore((s) => s.removeClientBilling);
-  const addClientBodyWeight    = useStore((s) => s.addClientBodyWeight);
+  const removeClientMeasure    = useStore((s) => s.removeClientMeasure);
+  const customMetrics          = useStore((s) => s.metrics);
+  const metricDefs             = useMemo(() => metricCatalog(customMetrics), [customMetrics]);
+  const { isLb: wIsLb }        = useWeightUnit();
   const removeClientBodyWeight = useStore((s) => s.removeClientBodyWeight);
   const importForClient          = useStore((s) => s.importForClient);
   const deleteClientLogEntry     = useStore((s) => s.deleteClientLogEntry);
@@ -1759,9 +1937,9 @@ export default function ClientsScreen() {
   const [addingTag,     setAddingTag]     = useState(false);
 
   // Detail - body weight
-  const [weightDate,   setWeightDate]   = useState(() => toIsoDate(new Date()));
-  const [weightValue,  setWeightValue]  = useState('');
-  const [showWeightCal, setShowWeightCal] = useState(false);
+  const [measureSel,       setMeasureSel]       = useState('bodyWeight');   // C11-02: pastilla elegida en Medidas
+  const [showLogMeasures,  setShowLogMeasures]  = useState(false);
+  const [showTrackMetrics, setShowTrackMetrics] = useState(false);
 
   // Detail - alta de cobro (la hoja de la facturación global, con el cliente puesto)
   const [addingBill,  setAddingBill]  = useState(false);
@@ -2060,14 +2238,23 @@ export default function ClientsScreen() {
     const bills   = selectedClient.billing ?? [];
     const pending = bills.reduce((a, b) => a + (b.status === 'paid' ? 0 : (b.amount ?? 0)), 0);
 
+    // Medidas (C11-02): el último peso y la última de la primera medida que se sigue, y cuándo.
     let weight = null;
-    if (lastW) {
-      const days = daysSinceIso(lastW.date);
+    const firstId  = (selectedClient.metricIds ?? []).find((id) => metricDefs[id]);
+    const lastM    = firstId ? [...(selectedClient.measures ?? [])].reverse().find((r) => r.values?.[firstId] != null) : null;
+    const lastDate = [lastW?.date, lastM?.date].filter(Boolean).sort().at(-1);
+    if (lastDate) {
+      const days = daysSinceIso(lastDate);
       const when = days == null ? null
         : days === 0 ? t('dayCard.today')
         : days === 1 ? t('dayCard.yesterday')
         : t('dayCard.daysAgo', { count: days });
-      weight = [`${lastW.weight} kg`, when].filter(Boolean).join(' · ');
+      const unitOf = (u) => displayUnit(u, wIsLb);
+      weight = [
+        lastW && `${toDisplayValue(lastW.weight, 'kg', wIsLb)} ${unitOf('kg')}`,
+        lastM && `${metricName(metricDefs[firstId], t).toLowerCase()} ${toDisplayValue(lastM.values[firstId], metricDefs[firstId].unit, wIsLb)} ${unitOf(metricDefs[firstId].unit)}`,
+        when,
+      ].filter(Boolean).join(' · ');
     }
 
     const full = linkOf(selectedClient, trainerSync.userId);
@@ -2087,7 +2274,7 @@ export default function ClientsScreen() {
       connection:     t(`clients.info.link_${full === 'otherAccount' ? 'orphan' : full === 'left' ? 'left' : linkFor(selectedClient)}`),
       connectionTone: full === 'otherAccount' || full === 'left' ? 'orange' : { none: null, invited: 'orange', linked: 'green' }[linkFor(selectedClient)],
     };
-  }, [selectedClient, t, linkFor, trainerSync.userId]);
+  }, [selectedClient, t, linkFor, trainerSync.userId, metricDefs, wIsLb]);
 
   const filteredLog = useMemo(() => {
     // «Programa actual»: sus sesiones y las libres que sustituyen a una
@@ -2379,12 +2566,6 @@ export default function ClientsScreen() {
       .map((log) => ({ timestamp: log.timestamp, exercise: log.exercises.find((e) => e.exerciseId === exerciseId) }));
   }
 
-  function handleAddWeight() {
-    if (!weightValue || !weightDate) return;
-    addClientBodyWeight(selectedClientId, weightDate, weightValue);
-    setWeightValue('');
-  }
-
   // Crear etiqueta y asignarla de una vez: se crea desde la ficha del cliente
   // al que se le va a poner, así que quedarse sin asignar nunca es lo que se
   // quería. Estaba duplicada en el `onSubmitEditing` y en el botón.
@@ -2420,7 +2601,7 @@ export default function ClientsScreen() {
   const openListTour = useScreenTour('tour.clients', listSteps);
   const detailProgram = selectedClient ? programs[selectedClient.activeProgramId] : null;
   const detailLink    = selectedClient ? linkFor(selectedClient) : null;
-  const detailCovered = showAssign || showPrevious || addingBill || showWeightCal || showSyncModal || moveToApp || showFreeChoice;
+  const detailCovered = showAssign || showPrevious || addingBill || showLogMeasures || showTrackMetrics || showSyncModal || moveToApp || showFreeChoice;
   const detailSteps = view !== 'detail' || !selectedClient || detailCovered ? [] : [
     { ref: tabsRef, ...tourText('client.tabs') },
     ...(activeTab === 'programs' && detailProgram && !readOnlyOf(selectedClient) ? [
@@ -2837,62 +3018,62 @@ export default function ClientsScreen() {
                 </View>
               </InfoSection>
 
-              {/* ── Peso corporal ── */}
+              {/* ── Medidas (C11-02): peso, medidas y tests en una sección ── */}
               <InfoSection
-                title={t('clients.bodyWeight')}
+                title={t('clients.measures.title')}
                 summary={infoSummaries.weight}
                 open={openSections.weight}
                 onToggle={() => setOpenSections((s) => ({ ...s, weight: !s.weight }))}
               >
                 <View {...lockIf}>
-                <View style={styles.addRow}>
-                  {/* La fecha abre el calendario que ya usa el alta de cobro, no
-                      un teclado para escribir AAAA-MM-DD a mano. */}
-                  <TouchableOpacity
-                    style={[styles.fldBtn, { flex: 1 }]}
-                    onPress={() => setShowWeightCal(true)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.fldBtnText} numberOfLines={1}>{formatBillDate(weightDate, billLang, true)}</Text>
-                    <Svg viewBox="0 0 24 24" width={15} height={15} fill="none"
-                      stroke={th.colors.mutedLight} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <Path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
-                    </Svg>
-                  </TouchableOpacity>
-                  <TextInput
-                    style={[styles.fld, { width: 86, textAlign: 'center' }]}
-                    placeholder="kg"
-                    placeholderTextColor={th.colors.muted}
-                    keyboardType="decimal-pad"
-                    value={weightValue}
-                    onChangeText={setWeightValue}
-                    returnKeyType="done"
-                    onSubmitEditing={handleAddWeight}
-                  />
-                  <TouchableOpacity
-                    style={[styles.plusBtn, !weightValue && { opacity: 0.4 }]}
-                    onPress={weightValue ? handleAddWeight : undefined}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.plusBtnText}>＋</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {(selectedClient.bodyWeight ?? []).length === 0 ? (
-                  <Text style={styles.infoEmpty}>{t('clients.noWeightData')}</Text>
-                ) : (
-                  <View style={styles.group}>
-                    {[...(selectedClient.bodyWeight ?? [])].reverse().map((entry, i, arr) => (
-                      <InfoRow key={entry.date} isFirst={i === 0} isLast={i === arr.length - 1}>
-                        <Text style={styles.rowDate}>{formatBillDate(entry.date, billLang, true)}</Text>
-                        <Text style={styles.rowValue}>{entry.weight} kg</Text>
-                        <TouchableOpacity onPress={() => removeClientBodyWeight(selectedClientId, entry.date)} hitSlop={8}>
-                          <CloseIcon size={14} color={th.colors.muted} />
+                {(() => {
+                  const ids  = (selectedClient.metricIds ?? []).filter((id) => metricDefs[id]);
+                  const sel  = measureSel === 'bodyWeight' || ids.includes(measureSel) ? measureSel : 'bodyWeight';
+                  const unit = sel === 'bodyWeight' ? 'kg' : metricDefs[sel].unit;
+                  const rows = sel === 'bodyWeight'
+                    ? (selectedClient.bodyWeight ?? []).map((e) => ({ date: e.date, value: e.weight }))
+                    : (selectedClient.measures ?? []).filter((r) => r.values?.[sel] != null).map((r) => ({ date: r.date, value: r.values[sel] }));
+                  const remove = (date) => (sel === 'bodyWeight'
+                    ? removeClientBodyWeight(selectedClientId, date)
+                    : removeClientMeasure(selectedClientId, date, sel));
+                  return (
+                    <View style={styles.infoBlock}>
+                      {ids.length > 0 && (
+                        <View style={styles.tagRow}>
+                          {[['bodyWeight', t('clients.measures.weight')], ...ids.map((id) => [id, metricName(metricDefs[id], t)])].map(([id, label]) => (
+                            <TouchableOpacity key={id} style={[styles.tagPill, sel === id && styles.tagPillOn]} onPress={() => setMeasureSel(id)} activeOpacity={0.75}>
+                              <Text style={[styles.tagPillText, sel === id && styles.tagPillTextOn]}>{label}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+                      {rows.length === 0 ? (
+                        <Text style={styles.infoEmpty}>{t('clients.measures.empty')}</Text>
+                      ) : (
+                        <View style={styles.group}>
+                          {[...rows].reverse().map((r, i, arr) => (
+                            <InfoRow key={r.date} isFirst={i === 0} isLast={i === arr.length - 1}>
+                              <Text style={styles.rowDate}>{formatBillDate(r.date, billLang, true)}</Text>
+                              <Text style={styles.rowValue}>{toDisplayValue(r.value, unit, wIsLb)} {displayUnit(unit, wIsLb)}</Text>
+                              <TouchableOpacity onPress={() => remove(r.date)} hitSlop={8}>
+                                <CloseIcon size={14} color={th.colors.muted} />
+                              </TouchableOpacity>
+                            </InfoRow>
+                          ))}
+                        </View>
+                      )}
+                      <View style={styles.billFieldRow}>
+                        <TouchableOpacity style={[styles.apBtn, { flex: 1 }]} onPress={() => setShowLogMeasures(true)} activeOpacity={0.85}>
+                          <Text style={styles.apBtnGlyph}>+</Text>
+                          <Text style={styles.apBtnText}>{t('clients.measures.log')}</Text>
                         </TouchableOpacity>
-                      </InfoRow>
-                    ))}
-                  </View>
-                )}
+                        <TouchableOpacity style={[styles.apBtn, { flex: 1 }]} onPress={() => setShowTrackMetrics(true)} activeOpacity={0.85}>
+                          <Text style={styles.apBtnText}>{t('clients.measures.choose')}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })()}
                 </View>
               </InfoSection>
 
@@ -3066,15 +3247,13 @@ export default function ClientsScreen() {
           />
         )}
 
-        {/* Calendario del peso y alta de cobro — las dos hojas que la pestaña
-            Info comparte con la facturación global. */}
-        {showWeightCal && (
-          <BillDateSheet
-            value={weightDate}
-            lang={billLang}
-            onPick={(iso) => { setWeightDate(iso); setShowWeightCal(false); }}
-            onClose={() => setShowWeightCal(false)}
-          />
+        {/* Hojas de Medidas (C11-02) y alta de cobro, que la pestaña Info
+            comparte con la facturación global. */}
+        {showLogMeasures && selectedClient && (
+          <LogMeasuresSheet client={selectedClient} catalog={metricDefs} lang={billLang} onClose={() => setShowLogMeasures(false)} />
+        )}
+        {showTrackMetrics && selectedClient && (
+          <TrackMetricsSheet client={selectedClient} catalog={metricDefs} onClose={() => setShowTrackMetrics(false)} />
         )}
         {addingBill && (
           <GlobalAddBillingSheet

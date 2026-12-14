@@ -2527,7 +2527,6 @@
     },
     "statusInactive": "Inactivo",
     "personalData": "Datos personales",
-    "bodyWeight": "Peso corporal",
     "billing": "Facturación",
     "fieldFirstName": "Nombre de pila",
     "fieldFullName": "Nombre",
@@ -2537,7 +2536,27 @@
     "fieldNotes": "Notas",
     "notesPlaceholder": "Objetivos, lesiones, preferencias, observaciones...",
     "notesSavedHint": "Se guarda al salir del campo.",
-    "noWeightData": "Sin datos todavía.",
+    "measures": {
+      "title": "Medidas",
+      "weight": "Peso",
+      "log": "Apuntar",
+      "choose": "Elegir qué sigo",
+      "empty": "Sin datos todavía. El primero que apuntes es el punto de partida.",
+      "logTitle": "Apuntar medidas",
+      "save": "Guardar",
+      "saved": "Medidas apuntadas",
+      "onlyWeightHint": "Para apuntar cintura u otras medidas, elígelas en «Elegir qué sigo».",
+      "chooseTitle": "Qué le sigo",
+      "chooseHint": "Lo que marques sale al apuntar y en su ficha.",
+      "newMetric": "Nueva medida o test",
+      "newName": "Nombre (ej.: Salto vertical)",
+      "unit": "Unidad",
+      "better": "¿Qué es mejor?",
+      "betterUp": "Más",
+      "betterDown": "Menos",
+      "betterNone": "Ninguno",
+      "create": "Crear y seguirla"
+    },
     "noBillingData": "Sin entradas todavía.",
     "billedLabel": "Facturado",
     "receivedLabel": "Cobrado",
@@ -3534,5 +3553,14 @@
     "toastDone": "Cuenta eliminada",
     "errTitle": "No se pudo eliminar la cuenta",
     "errBody": "Inténtalo otra vez en un momento."
+  },
+  "metrics": {
+    "waist": "Cintura",
+    "hip": "Cadera",
+    "chest": "Pecho",
+    "arm": "Brazo",
+    "thigh": "Muslo",
+    "calf": "Gemelo",
+    "bodyFat": "% de grasa"
   }
 }

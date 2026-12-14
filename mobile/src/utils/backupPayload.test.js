@@ -29,7 +29,7 @@ describe('buildBackupPayload', () => {
 
     expect(Object.keys(payload).sort()).toEqual([
       'appName', 'blockPresets', 'clientLogs', 'clients', 'customExercises',
-      'exerciseAliases', 'exportDate', 'exportType', 'profile', 'programs',
+      'exerciseAliases', 'exportDate', 'exportType', 'metrics', 'profile', 'programs',
       'sessionTemplates', 'tagRegistry', 'version', 'workoutLog',
     ]);
     expect(payload.version).toBe('4');

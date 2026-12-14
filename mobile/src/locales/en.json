@@ -2527,7 +2527,6 @@
     },
     "statusInactive": "Inactive",
     "personalData": "Personal data",
-    "bodyWeight": "Body weight",
     "billing": "Billing",
     "fieldFirstName": "First name",
     "fieldFullName": "Name",
@@ -2537,7 +2536,27 @@
     "fieldNotes": "Notes",
     "notesPlaceholder": "Goals, injuries, preferences, observations...",
     "notesSavedHint": "Saved when leaving the field.",
-    "noWeightData": "No data yet.",
+    "measures": {
+      "title": "Measurements",
+      "weight": "Weight",
+      "log": "Log",
+      "choose": "Choose what I track",
+      "empty": "No data yet. The first one you log is the starting point.",
+      "logTitle": "Log measurements",
+      "save": "Save",
+      "saved": "Measurements logged",
+      "onlyWeightHint": "To log waist or other measurements, pick them in «Choose what I track».",
+      "chooseTitle": "What I track",
+      "chooseHint": "What you tick shows up when logging and in their profile.",
+      "newMetric": "New measurement or test",
+      "newName": "Name (e.g. Vertical jump)",
+      "unit": "Unit",
+      "better": "What is better?",
+      "betterUp": "More",
+      "betterDown": "Less",
+      "betterNone": "Neither",
+      "create": "Create and track it"
+    },
     "noBillingData": "No entries yet.",
     "billedLabel": "Billed",
     "receivedLabel": "Received",
@@ -3534,5 +3553,14 @@
     "toastDone": "Account deleted",
     "errTitle": "Couldn't delete the account",
     "errBody": "Try again in a moment."
+  },
+  "metrics": {
+    "waist": "Waist",
+    "hip": "Hip",
+    "chest": "Chest",
+    "arm": "Arm",
+    "thigh": "Thigh",
+    "calf": "Calf",
+    "bodyFat": "Body fat %"
   }
 }

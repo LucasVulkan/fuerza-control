@@ -37,6 +37,11 @@ export function buildClientCard(state, id) {
     notes:           c.notes ?? '',
     billing:         c.billing ?? [],
     bodyWeight:      c.bodyWeight ?? [],
+    // C11-02: lo que se le sigue y sus valores; las métricas propias que usa van con su definición,
+    // como las etiquetas con su nombre (el registro es del móvil).
+    metricIds:       c.metricIds ?? [],
+    measures:        c.measures ?? [],
+    metrics:         customMetricsOf(state, c),
     status:          c.status ?? 'active',
     color:           c.color,
     createdAt:       c.createdAt,
@@ -48,6 +53,12 @@ export function buildClientCard(state, id) {
     programDirty:    !!c.programDirty,
     overridesDirty:  !!c.overridesDirty,
   };
+}
+
+/** Definiciones de las métricas propias que usa la ficha `c` (las que sigue y las que tienen valores). */
+function customMetricsOf(state, c) {
+  const ids = new Set([...(c.metricIds ?? []), ...(c.measures ?? []).flatMap((r) => Object.keys(r.values ?? {}))]);
+  return [...ids].sort().map((id) => state.metrics?.[id]).filter(Boolean);
 }
 
 /** Ids de los ejercicios que usan estas sesiones (sueltos y dentro de bloques). */
@@ -90,16 +101,19 @@ export function saveSig(state, id) {
 /**
  * Recuperar: la ficha `id` (que ya existe en `state.clients`) con lo de `card`. Las etiquetas se
  * suman al registro por id; si el id ya existe con otro nombre se queda el del móvil.
- * @returns {{ client: object, tagRegistry: object[] }}
+ * Las métricas propias, igual: se suman las que falten y la del móvil gana.
+ * @returns {{ client: object, tagRegistry: object[], metrics: object }}
  */
 export function applyClientCard(state, id, card) {
-  const { tags = [], ...fields } = card ?? {};
+  const { tags = [], metrics: defs = [], ...fields } = card ?? {};
+  const metrics = { ...Object.fromEntries(defs.filter((m) => m?.id).map((m) => [m.id, m])), ...(state.metrics ?? {}) };
   const registry = state.tagRegistry ?? [];
   const known = new Set(registry.map((t) => t.id));
   const added = tags.filter((t) => t?.id && t.name && !known.has(t.id)).map(({ id: tid, name }) => ({ id: tid, name }));
   return {
     client:      { ...state.clients[id], ...fields, tags: tags.map((t) => t.id) },
     tagRegistry: added.length ? [...registry, ...added] : registry,
+    metrics,
   };
 }
 
