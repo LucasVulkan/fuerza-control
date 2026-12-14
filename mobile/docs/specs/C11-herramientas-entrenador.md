@@ -2,8 +2,9 @@
 
 > Tema: conexión
 > En corto: Lo que los entrenadores hacen hoy en hojas de cálculo con macros, dentro de la app: dar de alta a un cliente en un solo formulario, apuntar medidas y tests, pedir una revisión periódica que el cliente rellena desde su móvil, calcular pesos por % del 1RM (y progresar así) y sacar el programa o un informe de progreso en PDF.
+> Inicio: 2026-12-14
 > Fase C11-01 · pendiente · Alta en un solo formulario · §3
-> Fase C11-02 · pendiente · Medidas y tests · §4
+> Fase C11-02 · hecho · Medidas y tests · §4
 > Fase C11-03 · pendiente · Revisión: el entrenador la pide · §5
 > Fase C11-04 · pendiente · Revisión: el cliente la rellena y la envía · §6
 > Fase C11-05 · pendiente · Revisión: le llega al entrenador · §7
@@ -105,7 +106,8 @@ y dar gusto rellenarlo, sin volverse un juego: cada recompensa dice algo útil.
 ### 3.1 La pantalla
 
 El `DragSheet` de alta pasa a ser una **pantalla apilada** «Nuevo cliente · nº
-17» (el número es el que tendrá: clientes activos + 1), con cabecera estándar
+17» (el número es el que tendrá: todos los clientes + 1, la misma cuenta que el
+plan gratis y que el contador de §3.6), con cabecera estándar
 (atrás · título) y botón **Crear cliente** fijo abajo. Solo el nombre es
 obligatorio y una ficha creada solo con nombre funciona como hoy.
 
@@ -162,7 +164,10 @@ Detalle por sección:
   ficha, en Progreso.» Debajo, lo que pregunta, con un icono por cosa: sueño ·
   energía · estrés · agujetas · ánimo · peso (§5.1). Con «Nunca» la vista
   previa se apaga y el día se oculta. Guarda `client.checkIn` con `every`,
-  `weekday` y `ask` por omisión (§5.2). Es la «revisión» de §5–§7: en pantalla
+  `weekday` y `ask` por omisión (§5.2). La fecha del primero sale de
+`checkInDue.js` (se crea aquí y la reutiliza C11-04). Hasta C11-03 se guarda y
+no se envía: C11-03 envía también a los clientes que ya lo tengan activado.
+Es la «revisión» de §5–§7: en pantalla
   siempre se llama **cuestionario de seguimiento**, nunca «revisión».
 - **Notas y etiquetas.** Notas con el placeholder de hoy («Objetivos, lesiones,
   preferencias, observaciones…»). Etiquetas como en Info; «+ Nueva» se
@@ -222,8 +227,8 @@ su ficha»; completa, «**Ficha completa.** Lista para programar.» El botón di
 
 Botón bajo la carta. Abre la lista de clientes (la del selector de hoy, con
 búsqueda) y copia del elegido **Objetivo** y **etiquetas**, solo en lo que
-esté vacío; nunca nombre, contacto, medidas ni cuestionario. Después abre «Para
-programar» para revisarlo.
+esté vacío; nunca nombre, contacto, medidas ni cuestionario. Después abre
+«Objetivo» para revisarlo.
 
 «Desde contactos» (rellenar con la agenda del móvil) **no entra**: necesita
 `expo-contacts`, que es nativo (binario nuevo) y, según cómo se use, el permiso
@@ -253,12 +258,13 @@ no copiándolas:
 Al tocar «Crear cliente»:
 
 1. El botón se rellena desde el dedo (el de U13, 450 ms).
-2. `createClient(name, { withApp })` y, con el id devuelto, el resto de campos
-   en **un solo `set`** (`patchClient`, incluido `createdAt` si se cambió).
+2. `createClient(name, { withApp, fields })`: el resto de campos (incluido
+   `createdAt` si se cambió) entra en el **mismo `set`** que crea la ficha, para
+   que la subida a la cuenta (`uploadLocalClients` / la invitación) ya los lleve.
    `createClient` devuelve el resultado del paywall o el id: si el plan gratis
    lo para, **no se pierde nada** (todo el formulario vive en el estado de la
    pantalla) y al volver del paywall sigue relleno.
-3. Pantalla de **«Nuevo en tu equipo»** sobre la misma ruta (no apila otra):
+3. Pantalla de **«Nuevo en tu equipo»** (commit aparte, después del formulario) sobre la misma ruta (no apila otra):
    - La carta cae **como un sello** (de escala 0,3 y −8° a 1,08 y +1,5° a 1,
      550 ms, rebote) con la inicial grande, el icono del móvil si es con app,
      nombre, «Con app · desde hoy» y chips: objetivo · nivel · días y «Ficha
@@ -332,21 +338,24 @@ línea.
 
 ### 4.1 Modelo
 
-Catálogo de métricas en el estado del entrenador:
+Catálogo de métricas: las de serie viven **solo en el código**
+(`METRIC_DEFAULTS`, nombre por clave de traducción) y en el estado del
+entrenador van **solo las propias** (revisado 14-dic: así no hay migración y la
+copia solo lleva lo propio, como `tagRegistry`):
 
 ```js
-metrics: {                         // por defecto, las de METRIC_DEFAULTS
-  [id]: { id, name, unit, kind: 'body' | 'test', better: 'up' | 'down' | null,
-          exerciseId?: string,      // solo tests de 1RM: ligado a un ejercicio, unit 'kg'
-          builtIn?: true }
+metrics: {                         // solo las propias del entrenador
+  [id]: { id, name, unit, kind: 'test', better: 'up' | 'down' | null,
+          exerciseId?: string }     // 1RM ligado a un ejercicio: llega con C11-07
 }
 ```
 
 `METRIC_DEFAULTS` (en `src/utils/metrics.js`, nombre traducible por clave):
 cintura, cadera, pecho, brazo, muslo, gemelo (cm, `better: null`), % de grasa
 (`down`). Tests: ninguno por defecto; el entrenador crea los suyos con nombre y
-unidad libre (kg, cm, s, reps, m) y si «más es mejor». Un **test de 1RM** se crea
-eligiendo un ejercicio: nombre «1RM · {ejercicio}», unidad la de peso.
+unidad libre (kg, cm, s, reps, m) y si «más es mejor». El **test de 1RM** ligado
+a un ejercicio (nombre «1RM · {ejercicio}», unidad la de peso) **se mueve a
+C11-07**, que es quien lo usa.
 
 Valores, en la ficha:
 
@@ -357,14 +366,24 @@ client.measures  = [{ date: 'YYYY-MM-DD', values: { [metricId]: number } }]  // 
 
 Unidades: en el sistema de la preferencia de peso (kg → cm, lb → in), como hace
 ya el peso (O04-05). Se guarda siempre en métrico y se convierte al pintar.
+Solo convierten `cm` (→ in) y `kg` (→ lb); el resto (s, reps, m, %) se pinta
+tal cual. El peso de la ficha deja de pintarse en «kg» fijo.
+
+Copia en la nube (`buildClientCard`): `metricIds`, `measures` y `metrics` con
+las definiciones propias que usa el cliente (`{ id, name, unit, kind, better }`);
+`applyClientCard` suma al registro las que falten, como las etiquetas. Copia
+local: `metrics` junto a `tagRegistry` en `backupPayload`.
 
 ### 4.2 Dónde se apunta
 
 - En el alta (§3, «Medidas»).
-- En Info de la ficha, sección **Medidas y tests**: «Apuntar» abre una hoja con
-  fecha (hoy por defecto) y un campo por cada métrica de `client.metricIds`;
-  «Elegir qué sigo» edita `client.metricIds` y deja crear métricas nuevas.
-  Mismo patrón visual que el peso de hoy (fila de fecha + valor + quitar).
+- En Info de la ficha, sección **Medidas**, que **sustituye a «Peso corporal»**
+  y ya es la de C11-06 (§7.2b) salvo la gráfica, que llega con C11-06:
+  selector en pastillas Peso · cada métrica de `client.metricIds`; debajo, la
+  lista de la elegida (fecha + valor + quitar, que quita solo ese valor).
+  «+ Apuntar» abre una hoja con fecha (hoy por defecto), peso y un campo por
+  cada métrica de `client.metricIds`. «Elegir qué sigo» edita
+  `client.metricIds` y deja crear métricas nuevas.
 - En la revisión del cliente (§6), las que el entrenador marque.
 
 ### 4.3 Juntar por fecha
@@ -386,9 +405,10 @@ test).
 
 - [ ] Info → Medidas y tests → «Elegir qué sigo»: marcar cintura y cadera; «Apuntar» pide solo esas dos.
 - [ ] Crear un test «Salto vertical · cm · más es mejor» y apuntarlo dos días distintos: salen las dos filas.
-- [ ] Crear «1RM · Sentadilla» y apuntar 100: la calculadora (§9) de sentadilla de ese cliente lo usa.
+- [ ] El peso se apunta en la misma hoja que las medidas y sale en la pastilla Peso, en la unidad de la preferencia.
 - [ ] Con preferencia en lb, las medidas salen en pulgadas y al volver a kg vuelven a los mismos cm.
 - [ ] Restaurar una copia de la cuenta en otro móvil: las métricas propias y los valores siguen ahí.
+- [ ] Quitar un valor de una medida en un día con varias: solo se va ese valor.
 
 ---
 
@@ -436,6 +456,8 @@ firma del programa:
   marca `checkInDirty` en el cliente y se limpia al subir sin cambios en vuelo
   (mismo patrón E55). `sendCheckIn(clientId)` se llama al guardar la sección
   Seguimiento; la cola de reintentos (`_setQueued`) ya lo cubre.
+- **Los ya activados en el alta** (C11-01 guarda `checkIn` sin enviarlo): al
+  llegar esta fase, todo cliente con hueco y `checkIn` sin subir se envía una vez.
 
 **Después de desplegar: volver a ejecutar `schema.sql`** en Supabase. Un móvil
 antiguo del cliente no lee la columna: simplemente no ve la revisión.
@@ -730,7 +752,7 @@ Tras aprobar la maqueta se completa esta sección con el detalle y sus casillas
 Una hoja «% del 1RM» por ejercicio:
 
 - **1RM de referencia**, con su origen: el último test (`metrics` con ese
-  `exerciseId`, §4) si lo hay; si no, `recentE1RM` del log (estimado). Los dos
+  `exerciseId`, §4; crearlo eligiendo el ejercicio entra en esta fase) si lo hay; si no, `recentE1RM` del log (estimado). Los dos
   se ven si existen, y se elige cuál usar. El número se puede editar para
   probar («¿y si fuera 110?») sin guardarse.
 - **Tabla por %**: 50 → 100 % de 5 en 5, peso redondeado al escalón del
@@ -896,7 +918,7 @@ locales). 03-05 tocan `useStore.js` y `supabaseSync.js`: de una en una.
 | Fase | Estado | Commit | Depende de |
 |---|---|---|---|
 | C11-01 Alta | pendiente | — | C11-02 (punto de partida) |
-| C11-02 Medidas y tests | pendiente | — | — |
+| C11-02 Medidas y tests | hecho, por probar | ee322031 | — |
 | C11-03 Pedir el cuestionario | pendiente | — | schema.sql |
 | C11-04 Rellenarlo | pendiente | — | C11-03 |
 | C11-05 Recibirlo | pendiente | — | C11-04 |
