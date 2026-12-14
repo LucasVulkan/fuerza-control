@@ -45,7 +45,8 @@ export function upOptions({ metric }) {
 export const showHow = (f, { def, metric }) =>
   metric === 'reps' && f.up === 'weight' && !isBodyweight(def) && !isAssist(def);
 
-/** Por esfuerzo necesita reps fijas: con Rango sale apagado y se explica. */
+/** Por esfuerzo necesita reps fijas: con Rango, quien elige Por esfuerzo pasa
+ * antes a reps fijas (P23-02); cambiar después a Rango lo devuelve a reglas. */
 export const effortBlocked = (ctx) => ctx.range;
 
 export const isEffort = (f, ctx) => showHow(f, ctx) && f.how === 'effort';

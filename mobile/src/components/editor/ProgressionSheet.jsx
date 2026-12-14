@@ -23,7 +23,7 @@ import { Text } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { MAX_RELIABLE_REPS } from '../../utils/oneRm';
 import {
-  upOptions, showHow, effortBlocked, isEffort as isEffortForm, libraryStep,
+  upOptions, showHow, isEffort as isEffortForm, libraryStep,
 } from '../../utils/progressionForm';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
@@ -243,7 +243,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   const { t }                  = useTranslation();
   const { label: weightLabel } = useWeightUnit();
   const [openRow, setOpenRow]     = useState(null);   // «Cómo progresa»: una fila abierta como mucho
-  const [effortWhy, setEffortWhy]   = useState(false);
   // Id del degradado del icono de Esfuerzo (sin los «:» de useId, que url(#…) no admite en web).
   const gradUid = `eff${useId().replace(/:/g, '')}`;
   const { def, sets } = ctx;
@@ -265,8 +264,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   const [seen, setSeen]     = useState(tile);
   if (seen !== tile) { setSeen(tile); setPicked(tile); setOpenRow(null); }
   const pickTile = (id) => {
-    if (id === 'effort' && effortBlocked(ctx)) { setEffortWhy(true); return; }
-    setEffortWhy(false);
+    // Con Rango, Por esfuerzo pasa solo a reps fijas: lo hace quien recibe `onPatch` (P23-02).
     setOpenRow(null);
     setPicked(id);
     startTransition(() => onPatch(id === 'effort' ? { up: 'weight', how: 'effort' } : { up: id, how: 'rules' }));
@@ -486,7 +484,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
                 <FillButton
                   key={id}
                   on={id === picked}
-                  disabled={id === 'effort' && effortBlocked(ctx)}
                   onPress={() => pickTile(id)}
                   style={styles.tile}
                   bg={th.colors.surface}
@@ -510,7 +507,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
             })}
           </View>
           <Bold text={t(`exerciseEditor.sheet.say.${sayKey}`)} style={styles.say} boldStyle={styles.sayBold} />
-          {effortWhy && <Text style={[styles.hint, styles.warn]}>{t('exerciseEditor.effortNeedsFixed')}</Text>}
         </View>
 
         {/* ── En la próxima sesión: lo que se recomendará con lo elegido (P19-02) ── */}

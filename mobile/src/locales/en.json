@@ -2046,7 +2046,6 @@
       "time": "Time",
       "effort": "By effort"
     },
-    "effortNeedsFixed": "By effort needs fixed reps: change it in Volume",
     "stepSizeOpt": { "step": "Step", "exact": "Exact" },
     "stepSizeLabel": "Step",
     "stepSizeHint": "The smallest jump your equipment allows. It rounds the calculated weight. It comes from the exercise.",

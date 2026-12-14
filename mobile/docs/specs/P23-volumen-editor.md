@@ -3,6 +3,7 @@
 > Tema: programas
 > En corto: La sección Volumen del editor de ejercicio deja los dos controles segmentados seguidos y las cajas cuadradas: un solo segmentado «Rango · Reps fijas · Tiempo» y debajo un grupo de filas (Series, reps o tiempo, Descanso), cada una con su contador.
 > Fase P23-01 · hecho · Un segmentado y filas · §2
+> Fase P23-02 · hecho · Por esfuerzo pasa a reps fijas; mínimo y máximo se empujan · §2.1
 > Inicio: 2026-12-14
 > Fin: 2026-12-14
 >
@@ -64,8 +65,28 @@ No cambia nada más: la tarjeta de arriba, la progresión ni lo que se guarda.
 - [ ] El aviso de Por esfuerzo (reps altas) sigue saliendo debajo.
 - [ ] Las filas se ven como las de Programación: mismo ancho, radio y separación.
 
+### 2.1 P23-02 — Menos fricción (pedido del usuario tras probar, 14-dic)
+
+1. **Por esfuerzo con Rango**: antes salía apagado y decía «Por esfuerzo necesita
+   reps fijas: cámbialo en Volumen». Ahora se elige sin más y el ejercicio pasa
+   solo a **Reps fijas** (con las reps mínimas del rango), en el mismo cambio. Lo
+   hace `patchProg` del editor y del alta de ejercicio propio
+   (`CustomExerciseScreen`). Se borra la clave `effortNeedsFixed`.
+2. **Mínimo y máximo se empujan**: bajar el máximo por debajo del mínimo baja
+   también el mínimo, y subir el mínimo por encima del máximo sube también el
+   máximo. Igual en reps y en tiempo, en el editor y en el alta de ejercicio propio.
+
+**Probar P23-02**
+
+- [ ] Ejercicio en Rango 8–12 → Progresión → Esfuerzo: se elige al momento y Volumen pasa a Reps fijas con 8 reps.
+- [ ] Volver a Rango desde Volumen: la progresión vuelve a Peso por reglas.
+- [ ] Rango 8–12: bajar Reps máx hasta 8 y seguir bajando → las dos bajan juntas (7–7, 6–6…).
+- [ ] Subir Reps mín por encima de Reps máx → las dos suben juntas. Igual con Tiempo mín y máx.
+- [ ] Lo mismo en el alta de un ejercicio propio.
+
 ## 3. Fases
 
 | Fase | Qué | Toca | Coste |
 |---|---|---|---|
 | P23-01 | Un segmentado y filas | `ExerciseEditorInline.jsx`, `EditorRows.jsx` | 🟢 ✅ b9c388e2 |
+| P23-02 | Esfuerzo pasa a reps fijas; mín y máx se empujan | `ExerciseEditorInline.jsx`, `CustomExerciseScreen.jsx`, `ProgressionSheet.jsx`, locales | 🟢 ✅ |

@@ -2046,7 +2046,6 @@
       "time": "Tiempo",
       "effort": "Por esfuerzo"
     },
-    "effortNeedsFixed": "Por esfuerzo necesita reps fijas: cámbialo en Volumen",
     "stepSizeOpt": { "step": "Escalón", "exact": "Exacto" },
     "stepSizeLabel": "Escalón",
     "stepSizeHint": "El salto más pequeño que permite el material. Redondea el peso calculado. Viene del ejercicio.",

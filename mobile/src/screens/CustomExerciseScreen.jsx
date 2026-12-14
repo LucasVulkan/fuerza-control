@@ -123,7 +123,12 @@ export default function CustomExerciseScreen({ navigation, route }) {
     if (next.up === 'reps' && c.metric === 'reps') { setMaxReps(minReps); setRepsMode('fixed'); }
     if (next.up === 'time' && c.metric === 'time') setMaxTime(minTime);
   }
-  const patchProg = (patch) => settle(patchProgForm(prog, patch, ctx), ctx);
+  const patchProg = (patch) => {
+    // Por esfuerzo pide reps fijas: con Rango se pasa sola, en el mismo cambio (P23-02).
+    const c = patch.how === 'effort' && ctx.range ? { ...ctx, range: false } : ctx;
+    if (c !== ctx) { setMaxReps(minReps); setRepsMode('fixed'); }
+    settle(patchProgForm(prog, patch, c), c);
+  };
   // Volumen puede dejar sin valer lo elegido: menos series, otra medida, un Rango.
   function changeVolume(over, apply) {
     const c = { ...ctx, ...over };
@@ -333,8 +338,8 @@ export default function CustomExerciseScreen({ navigation, route }) {
                 <StepField horizontal label={t('exerciseEditor.fieldStartTime')} value={minTime} onChange={(v) => { setMinTime(v); setMaxTime(v); }} min={5} max={300} unit="s" />
               ) : isTime ? (
                 <View style={styles.gridRow}>
-                  <StepField label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={setMinTime} min={5} max={300} unit="s" />
-                  <StepField label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={setMaxTime} min={5} max={300} unit="s" />
+                  <StepField label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={(v) => { setMinTime(v); if (v > maxTime) setMaxTime(v); }} min={5} max={300} unit="s" />
+                  <StepField label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={(v) => { setMaxTime(v); if (v < minTime) setMinTime(v); }} min={5} max={300} unit="s" />
                 </View>
               ) : startReps || repsMode === 'fixed' ? (
                 <>
@@ -343,8 +348,8 @@ export default function CustomExerciseScreen({ navigation, route }) {
                 </>
               ) : (
                 <View style={styles.gridRow}>
-                  <StepField label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={setMinReps} min={1} max={50} />
-                  <StepField label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={setMaxReps} min={1} max={50} />
+                  <StepField label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={(v) => { setMinReps(v); if (v > maxReps) setMaxReps(v); }} min={1} max={50} />
+                  <StepField label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={(v) => { setMaxReps(v); if (v < minReps) setMinReps(v); }} min={1} max={50} />
                 </View>
               )}
             </View>
