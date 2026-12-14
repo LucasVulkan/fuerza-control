@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrenador · revisión y ficha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* Tokens y piezas (grupo, fila, avatar, kpi, hoja) copiados de clients-dashboard-8.html. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --border:#3a3a3a;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --redText:#ff5e58; --blue:#4c85ff;
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:1240px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:80ch; margin:0}
+.lead b{color:var(--text); font-weight:800}
+.part{font:italic 800 34px/1 var(--barlow); margin:56px 0 6px}
+.part span{color:var(--accent)}
+
+.rail{display:flex; gap:34px; overflow-x:auto; padding:22px 0 12px; align-items:flex-start}
+.col{flex:0 0 375px; width:375px; max-width:100%}
+.tag{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--accent)}
+.col h2{font:900 18px/1.2 var(--inter); margin:6px 0 6px}
+.col .why{font:500 13px/1.55 var(--inter); color:var(--ink-dim); margin:0 0 14px; min-height:82px}
+
+.phone{background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; height:780px; position:relative}
+.scroll{height:100%; overflow-y:auto; scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 4px; font:800 11px var(--inter); color:var(--mutedLight)}
+.body{padding:var(--sm) var(--lg) 120px}
+.title{display:flex; align-items:center; gap:var(--sm2); margin:var(--md) 0 var(--lg)}
+.title h3{flex:1; margin:0; font:italic 800 30px/1 var(--barlow); letter-spacing:.3px}
+
+/* cabecera de pantalla apilada: atrás · título · dato */
+.hd{display:flex; align-items:center; padding:var(--md) var(--lg) var(--sm); gap:var(--md)}
+.hd .back{width:36px; height:36px; display:grid; place-items:center}
+.hd svg{width:20px; height:20px; stroke:var(--mutedLight); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.hd b{flex:1; text-align:center; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase}
+.hd span{width:36px; text-align:right; font:700 12px var(--inter); color:var(--mutedLight); white-space:nowrap}
+.steps{display:flex; gap:3px; padding:0 var(--lg)}
+.steps i{flex:1; height:4px; border-radius:2px; background:var(--surface3)}
+.steps i.on{background:var(--accent)}
+
+.sh{display:flex; align-items:center; gap:var(--sm); padding:0 var(--xs2); margin:var(--xl) 0 var(--sm2); min-height:20px}
+.sh b{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase}
+.sh span{margin-left:auto; font:700 11px var(--inter); color:var(--mutedLight)}
+.hint{font:500 12px/1.5 var(--inter); color:var(--mutedLight); margin:var(--sm2) var(--xs2) 0}
+
+.group{display:grid; grid-template-columns:minmax(0,1fr); gap:2px}
+.group > *{background:var(--surface); border-radius:2px}
+.group > :first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.group > :last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+
+.cl{display:flex; align-items:center; gap:var(--md); padding:11px 12px; min-height:62px; position:relative}
+.av{width:36px; height:36px; border-radius:18px; display:grid; place-items:center; font:800 13px var(--inter); flex-shrink:0}
+.cl .tx{flex:1; min-width:0}
+.cl .n{font:700 15px/1.25 var(--inter)}
+.cl .p{font:500 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.notch{position:absolute; right:0; bottom:0; background:var(--accent); color:var(--onAccent); font:900 12px/1 var(--inter); min-width:30px; padding:6px 10px 6px 11px; text-align:center; border-top-left-radius:var(--r-md); border-bottom-right-radius:inherit}
+.chev{width:16px; height:16px; stroke:var(--mutedLight); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+
+.kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sm)}
+.kpi{background:var(--surface); border-radius:var(--r-md); padding:12px 12px 11px}
+.kpi .v{font:italic 800 30px/1 var(--barlow)}
+.kpi .v small{font-size:18px; color:var(--mutedLight)}
+.kpi .l{font:700 11px/1.3 var(--inter); color:var(--mutedLight); margin-top:5px}
+.kpi.on{background:var(--accent)} .kpi.on *{color:var(--onAccent)!important}
+.kpi.warn .v{color:var(--orange)} .kpi.good .v{color:var(--accent)}
+
+/* botón principal a lo ancho y secundario */
+.cta{all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; width:100%; background:var(--accent); color:var(--onAccent); font:800 13px var(--inter); letter-spacing:1.2px; text-transform:uppercase; padding:15px; border-radius:var(--r-md); text-align:center}
+.cta.sec{background:var(--surface2); color:var(--text)}
+.cta svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.cta:active{transform:scale(.98)}
+.foot{position:absolute; left:0; right:0; bottom:0; padding:28px var(--lg) 18px; background:linear-gradient(transparent,var(--bg) 34%); display:grid; grid-template-columns:1fr 1.25fr; gap:var(--sm2); z-index:3}
+
+/* revisión: ejercicio fuera del plan */
+.ex{padding:12px}
+.ex .n{font:700 15px/1.25 var(--inter); display:flex; align-items:center; gap:8px}
+.why2{font:800 10px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--orange); margin-left:auto; white-space:nowrap}
+.why2.good{color:var(--accent)}
+.pl{display:grid; grid-template-columns:54px 1fr; gap:3px 10px; margin-top:9px; font:500 13px/1.35 var(--inter)}
+.pl dt{color:var(--mutedLight); font-weight:700; font-size:11px; letter-spacing:.6px; text-transform:uppercase; padding-top:2px}
+.pl dd{margin:0; color:var(--mutedLight)}
+.pl dd.done{color:var(--text); font-weight:700}
+.pl dd.done u{text-decoration:none; color:var(--orange)}
+.pl dd.done i{font-style:normal; color:var(--accent)}
+.say{margin-top:10px; padding:9px 11px; border-radius:var(--r-sm); background:var(--surface2); font:500 13px/1.45 var(--inter)}
+.say small{display:block; font:800 10px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--mutedLight); margin-bottom:3px}
+.say.coach{background:color-mix(in srgb,var(--blue) 16%,var(--surface))}
+.say.coach small{color:var(--blue)}
+.fold{display:flex; align-items:center; gap:var(--md); padding:14px 12px; font:600 13px var(--inter); color:var(--mutedLight); cursor:pointer}
+.fold span{flex:1}
+.fold.open .chev{transform:rotate(90deg)}
+.plain{padding:11px 12px; font:500 13px var(--inter); color:var(--mutedLight); display:flex}
+.plain b{flex:1; color:var(--text); font-weight:700}
+
+/* campo: hueco más oscuro con borde */
+.field{width:100%; min-height:74px; background:var(--bg); border:1px solid var(--border); border-radius:var(--r-md); padding:11px 12px; font:500 14px/1.45 var(--inter); color:var(--text); resize:none; display:block}
+.field::placeholder{color:var(--muted)}
+.field:focus{outline:none; border-color:var(--accent)}
+
+.done-panel{margin:70px 0 0; background:var(--accent); color:var(--onAccent); border-radius:40px; padding:40px 26px; text-align:center}
+.done-panel h4{margin:0 0 8px; font:italic 800 40px/1 var(--barlow)}
+.done-panel p{margin:0; font:600 14px/1.5 var(--inter)}
+
+/* ficha: pestañas, filas de dato, fichas elegibles */
+.tabs{display:flex; gap:2px; background:var(--surface); border-radius:var(--r-md); padding:3px; margin-bottom:var(--sm)}
+.tabs span{flex:1; text-align:center; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; padding:9px 0; border-radius:8px; color:var(--mutedLight)}
+.tabs span.on{background:var(--surface3); color:var(--text)}
+.dat{padding:12px}
+.dat label{display:block; font:700 13px var(--inter); margin-bottom:9px}
+.dat label small{font:500 12px var(--inter); color:var(--mutedLight); margin-left:6px}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.chips button{all:unset; cursor:pointer; font:700 13px var(--inter); padding:8px 12px; border-radius:var(--r-sm); background:var(--surface2); color:var(--mutedLight)}
+.chips button[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.chips.warn button[aria-pressed="true"]{background:var(--orange)}
+.chips button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.days{display:flex; gap:5px}
+.days button{all:unset; cursor:pointer; flex:1; text-align:center; font:italic 800 20px/1 var(--barlow); padding:9px 0; border-radius:var(--r-sm); background:var(--surface2); color:var(--mutedLight)}
+.days button[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.row{display:flex; align-items:center; gap:var(--md); padding:14px 12px; font:700 14px var(--inter)}
+.row span{flex:1}
+.row em{font:500 13px var(--inter); font-style:normal; color:var(--mutedLight)}
+
+/* hoja */
+.veil{position:absolute; inset:0; background:rgba(0,0,0,.55); z-index:5}
+.sheet{position:absolute; left:0; right:0; bottom:0; max-height:92%; overflow-y:auto; scrollbar-width:none; background:var(--surface); border-radius:20px 20px 0 0; padding:10px var(--lg) 22px; z-index:6}
+.sheet .grab{width:36px; height:4px; border-radius:2px; background:var(--border); margin:0 auto 14px}
+.sheet h4{margin:0 0 4px; font:italic 800 24px/1 var(--barlow)}
+.sheet .sub{font:500 13px/1.5 var(--inter); color:var(--mutedLight); margin:0 0 14px}
+.sheet .group > *{background:var(--surface2)}
+.tgl{width:40px; height:24px; border-radius:12px; background:var(--surface3); position:relative; flex-shrink:0; transition:background .15s; cursor:pointer}
+.tgl::after{content:''; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:9px; background:var(--text); transition:transform .15s}
+.tgl.on{background:var(--accent)}
+.tgl.on::after{transform:translateX(16px); background:var(--onAccent)}
+.sumline{font:500 12px/1.5 var(--inter); color:var(--mutedLight); margin-top:3px}
+.chg{padding:11px 12px; display:flex; align-items:center; gap:10px; font:500 13px/1.35 var(--inter)}
+.chg div{flex:1; min-width:0}
+.chg s{color:var(--mutedLight)}
+.chg b{font-weight:700}
+.rz{font:800 10px var(--inter); letter-spacing:1px; color:var(--mutedLight); background:var(--surface3); padding:4px 7px; border-radius:4px; white-space:nowrap}
+.warnline{display:flex; gap:9px; align-items:flex-start; margin-top:var(--md); padding:11px 12px; border-radius:var(--r-md); background:color-mix(in srgb,var(--orange) 14%,var(--surface)); font:500 13px/1.45 var(--inter)}
+.warnline svg{width:16px; height:16px; stroke:var(--orange); fill:none; stroke-width:2.2; stroke-linecap:round; flex-shrink:0; margin-top:1px}
+
+.notes{margin-top:44px; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:24px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 8px}
+.note b{color:var(--text)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Entrenador · revisar y conocer al cliente</h1>
+  <p class="lead">Dos propuestas del análisis del 12-nov. <b>Revisar</b>: las sesiones sin revisar de todos los clientes en una sola cola, enseñando solo lo que se sale del plan, con una respuesta que le llega al cliente. <b>Ficha</b>: cinco datos del cliente que sirven para programar, y que la plantilla se adapte a ellos al asignarla. Primera aproximación para discutir: nada está cerrado.</p>
+
+  <div class="part">1 · <span>Revisar</span></div>
+  <div class="rail">
+
+    <!-- 1A entrada -->
+    <div class="col">
+      <div class="tag">1A · Entrada</div>
+      <h2>Un botón en Clientes</h2>
+      <p class="why">Hoy «sin revisar» es la muesca lima de cada fila y hay que entrar ficha por ficha. La muesca se queda; encima de la lista aparece un solo botón que abre la cola entera. Sin sesiones por revisar, el botón no existe.</p>
+      <div class="phone"><div class="scroll">
+        <div class="sb"><span>9:41</span><span>5G</span></div>
+        <div class="body">
+          <div class="title"><h3>Clientes</h3></div>
+          <div class="kpis">
+            <div class="kpi"><div class="v">3</div><div class="l">Pendientes</div></div>
+            <div class="kpi"><div class="v">82<small>%</small></div><div class="l">Adherencia<br>media 4 sem</div></div>
+            <div class="kpi"><div class="v">+4<small>%</small></div><div class="l">Mejora<br>media 8 sem</div></div>
+          </div>
+          <div style="height:var(--md)"></div>
+          <button class="cta">
+            <svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>
+            Revisar 5 sesiones
+          </button>
+          <div class="sh"><b>Clientes</b><span>Actividad</span></div>
+          <div class="group">
+            <div class="cl"><div class="av" style="background:#b39dfa2e;color:#b39dfa">AR</div><div class="tx"><div class="n">Ana Ruiz</div><div class="p">Torso-pierna · Etapa 2 · semana 3</div></div><div class="notch">2</div></div>
+            <div class="cl"><div class="av" style="background:#4fd1c52e;color:#4fd1c5">MG</div><div class="tx"><div class="n">Marcos Gil</div><div class="p">Fuerza 5×5 · Etapa 1 · semana 6</div></div><div class="notch">1</div></div>
+            <div class="cl"><div class="av" style="background:#f28dc42e;color:#f28dc4">LP</div><div class="tx"><div class="n">Lucía Pardo</div><div class="p">Full body · Etapa 1 · semana 2</div></div><div class="notch">2</div></div>
+            <div class="cl"><div class="av" style="background:#d9b88a2e;color:#d9b88a">JS</div><div class="tx"><div class="n">Javi Soto</div><div class="p">Hipertrofia · Etapa 3 · semana 1</div></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+            <div class="cl"><div class="av" style="background:#8fb8de2e;color:#8fb8de">EM</div><div class="tx"><div class="n">Elena Mora</div><div class="p">Full body · Etapa 2 · semana 4</div></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- 1B la cola -->
+    <div class="col">
+      <div class="tag">1B · La cola · se puede pulsar</div>
+      <h2>Una sesión cada vez, solo lo distinto</h2>
+      <p class="why">Arriba, tres cifras. Debajo, únicamente los ejercicios que no salieron como pedías, con lo que escribió el cliente. Lo que fue según el plan queda plegado. «Revisada» pasa a la siguiente; si todo fue bien, es un toque.</p>
+      <div class="phone" id="rv">
+        <div class="scroll">
+          <div class="sb"><span>9:41</span><span>5G</span></div>
+          <div class="hd">
+            <div class="back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div>
+            <b>Revisar</b><span id="rvCount"></span>
+          </div>
+          <div class="steps" id="rvSteps"></div>
+          <div class="body" id="rvBody"></div>
+        </div>
+        <div class="foot" id="rvFoot">
+          <button class="cta sec">Ajustar la próxima</button>
+          <button class="cta" id="rvNext"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>Revisada</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1C lado cliente -->
+    <div class="col">
+      <div class="tag">1C · En el móvil del cliente</div>
+      <h2>La respuesta va con la sesión</h2>
+      <p class="why">No es un chat: una respuesta por sesión, que el cliente ve en su Historial debajo de su propia nota. En azul, el color que ya usa lo que viene del entrenador («Preparar sesión»). En Entreno, un aviso que se va al abrirlo.</p>
+      <div class="phone"><div class="scroll">
+        <div class="sb"><span>9:41</span><span>5G</span></div>
+        <div class="body">
+          <div class="title"><h3>Entreno</h3></div>
+          <div class="group">
+            <div class="cl" style="background:color-mix(in srgb,var(--blue) 16%,var(--surface))">
+              <div class="av" style="background:var(--blue);color:#fff">C</div>
+              <div class="tx"><div class="n">Carlos ha respondido</div><div class="p">Sesión B · ayer</div></div>
+              <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+            </div>
+          </div>
+          <div class="sh"><b>Historial · ayer</b></div>
+          <div class="group">
+            <div class="ex">
+              <div class="n">Sesión B · Tren inferior <span class="why2 good">1 récord</span></div>
+              <dl class="pl"><dt>Hecho</dt><dd class="done">14 de 16 series · 58 min · RPE 8</dd></dl>
+              <div class="say"><small>Tu nota</small>La rodilla me molestó en la tercera serie de sentadilla.</div>
+              <div class="say coach"><small>Respuesta de Carlos</small>Bien parado. El jueves cambiamos la sentadilla por prensa y vemos cómo responde. El hip thrust, muy bien.</div>
+            </div>
+            <div class="plain"><b>Sentadilla</b>8 · 8 · 6</div>
+            <div class="plain"><b>Hip thrust</b>8 · 8 · 8 · 8</div>
+            <div class="plain"><b>Curl femoral</b>12 · 12 · 11</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="part">2 · <span>Ficha</span></div>
+  <div class="rail">
+
+    <!-- 2A info -->
+    <div class="col">
+      <div class="tag">2A · Pestaña Info · se puede pulsar</div>
+      <h2>Cinco datos para programar</h2>
+      <p class="why">Las mismas preguntas y las mismas opciones que ya hace la app a quien entrena solo (objetivo, nivel, tiempo, material, limitaciones). Aquí las responde el entrenador sobre su cliente. Todo opcional: una ficha vacía funciona como hoy.</p>
+      <div class="phone"><div class="scroll">
+        <div class="sb"><span>9:41</span><span>5G</span></div>
+        <div class="hd">
+          <div class="back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div>
+          <b>Ana Ruiz</b><span></span>
+        </div>
+        <div class="body">
+          <div class="tabs"><span>Programa</span><span>Historial</span><span>Progreso</span><span class="on">Info</span></div>
+
+          <div class="sh"><b>Para programar</b></div>
+          <div class="group">
+            <div class="dat"><label>Objetivo</label>
+              <div class="chips one"><button aria-pressed="true">Hipertrofia</button><button aria-pressed="false">Fuerza</button><button aria-pressed="false">Fuerza máxima</button><button aria-pressed="false">Resistencia</button></div></div>
+            <div class="dat"><label>Nivel</label>
+              <div class="chips one"><button aria-pressed="false">Principiante</button><button aria-pressed="true">Intermedio</button><button aria-pressed="false">Avanzado</button></div></div>
+            <div class="dat"><label>Días que puede entrenar <small>por semana</small></label>
+              <div class="days one"><button aria-pressed="false">1</button><button aria-pressed="false">2</button><button aria-pressed="true">3</button><button aria-pressed="false">4</button><button aria-pressed="false">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button></div></div>
+            <div class="dat"><label>Tiempo por sesión <small>minutos</small></label>
+              <div class="days one"><button aria-pressed="false">30</button><button aria-pressed="false">45</button><button aria-pressed="true">60</button><button aria-pressed="false">90</button></div></div>
+            <div class="dat"><label>Material</label>
+              <div class="chips one"><button aria-pressed="false">Gimnasio</button><button aria-pressed="true">En casa</button><button aria-pressed="false">Peso corporal</button><button aria-pressed="false">Personalizar</button></div></div>
+            <div class="dat"><label>Limitaciones <small>puede haber varias</small></label>
+              <div class="chips warn"><button aria-pressed="false">Hombro / Trapecio</button><button aria-pressed="false">Zona lumbar</button><button aria-pressed="true">Rodilla</button></div></div>
+          </div>
+          <p class="hint">Al asignar una plantilla, la app propone adaptarla a estos datos.</p>
+
+          <div class="sh"><b>Notas</b></div>
+          <textarea class="field" placeholder="Lo que quieras recordar de Ana">Operada del menisco derecho en 2024. Entrena por la mañana.</textarea>
+
+          <div class="sh"><b>Datos personales</b></div>
+          <div class="group">
+            <div class="row"><span>Teléfono</span><em>612 345 678</em></div>
+            <div class="row"><span>Correo</span><em>ana@correo.es</em></div>
+            <div class="row"><span>Peso corporal</span><em>61,4 kg</em><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- 2B asignar adaptado -->
+    <div class="col">
+      <div class="tag">2B · Asignar programa · se puede pulsar</div>
+      <h2>La plantilla se adapta a la ficha</h2>
+      <p class="why">Tras elegir la plantilla, la hoja enseña qué cambiaría y por qué, con las mismas etiquetas de motivo que el onboarding. El interruptor decide: adaptada o copia tal cual. Lo que la app no puede resolver sola lo dice y lo deja en manos del entrenador.</p>
+      <div class="phone">
+        <div class="scroll"><div class="sb"><span>9:41</span><span>5G</span></div>
+          <div class="hd"><div class="back"></div><b>Ana Ruiz</b><span></span></div>
+          <div class="body"><div class="tabs"><span class="on">Programa</span><span>Historial</span><span>Progreso</span><span>Info</span></div></div>
+        </div>
+        <div class="veil"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>Asignar programa</h4>
+          <p class="sub">Torso-pierna · 4 sesiones · unos 75 min</p>
+
+          <div class="group">
+            <div class="row"><span>Adaptar a Ana<div class="sumline">Hipertrofia · 3 días · 60 min · En casa · Rodilla</div></span><div class="tgl on" id="adTgl"></div></div>
+          </div>
+
+          <div id="adOn">
+            <div class="sh"><b>Sustituidos</b><span>3</span></div>
+            <div class="group">
+              <div class="chg"><div><s>Jalón al pecho</s><br><b>Dominadas con banda</b></div><span class="rz">MATERIAL</span></div>
+              <div class="chg"><div><s>Prensa</s><br><b>Sentadilla goblet</b></div><span class="rz">MATERIAL</span></div>
+              <div class="chg"><div><s>Sentadilla búlgara</s><br><b>Puente de glúteo a una pierna</b></div><span class="rz">RODILLA</span></div>
+            </div>
+            <div class="sh"><b>Quitados</b><span>2</span></div>
+            <div class="group">
+              <div class="chg"><div>Elevaciones laterales · Sesión A</div><span class="rz">60 MIN</span></div>
+              <div class="chg"><div>Curl martillo · Sesión C</div><span class="rz">60 MIN</span></div>
+            </div>
+            <div class="warnline"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg><div>La plantilla tiene <b>4 sesiones</b> y Ana puede entrenar <b>3 días</b>. Eso no se cambia solo: puedes quitar una sesión en el editor.</div></div>
+          </div>
+          <p class="sub" id="adOff" hidden style="margin:var(--lg) var(--xs2) 0">Se copia tal cual: 4 sesiones, unos 75 min, con el material de la plantilla.</p>
+
+          <div style="height:var(--lg)"></div>
+          <button class="cta">Asignar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><h3>Qué reutiliza</h3>
+      <p><b>Revisar</b>: cada sesión guardada ya lleva lo que se pedía (el gris de la tarjeta), las notas del cliente y los récords. Comparar no pide datos nuevos. Lo único nuevo que viaja es la respuesta del entrenador.</p>
+      <p><b>Ficha</b>: opciones, textos y el panel de «Sustituidos / Quitados» ya existen en el onboarding.</p></div>
+    <div class="note"><h3>Por decidir · Revisar</h3>
+      <p><b>Qué cuenta como «fuera del plan»</b>: aquí, series sin hacer, reps por debajo, RPE por encima y cualquier nota. ¿También pesos distintos del pedido?</p>
+      <p><b>«Ajustar la próxima»</b> abriría Preparar sesión con esa sesión. ¿Marca la sesión como revisada o no?</p>
+      <p><b>Clientes sin app</b>: los apunta el entrenador, así que no entran en la cola.</p></div>
+    <div class="note"><h3>Por decidir · Ficha</h3>
+      <p><b>«Días que puede entrenar»</b> solo alimenta la adaptación y el aviso; no es un campo del programa (las sesiones de la etapa siguen siendo los entrenos por semana).</p>
+      <p><b>Plantillas propias</b>: está por comprobar cuánto del motor sirve con una plantilla creada por el entrenador. Sustituir por material o limitación y recortar por tiempo, probablemente sí; cambiar el número de sesiones, no. Por eso la maqueta lo deja como aviso.</p></div>
+  </div>
+</div>
+
+<script>
+// Cola de revisión: tres casos (desviación con nota, todo según el plan, sesión a medias).
+const Q = [
+  { ini:'AR', col:'#b39dfa', name:'Ana Ruiz', meta:'Sesión B · Tren inferior · ayer · 58 min', left:5,
+    kpi:[['14<small>/16</small>','Series','warn'],['8','RPE · pedías 7','warn'],['1','Récord','good']],
+    off:[
+      {n:'Sentadilla', why:'2 series cortas', plan:'4 × 8 con 60 kg', done:'8 · 8 · <u>6</u> · <u>sin hacer</u>', say:'La rodilla me molestó en la tercera serie.'},
+      {n:'Curl femoral', why:'1 rep menos', plan:'3 × 12 con 35 kg', done:'12 · 12 · <u>11</u>'},
+    ],
+    pr:[{n:'Hip thrust', done:'<i>100 kg × 8</i> · antes 95 kg × 8'}],
+    ok:['Hip thrust','Zancadas','Gemelo de pie','Plancha'] },
+  { ini:'MG', col:'#4fd1c5', name:'Marcos Gil', meta:'Sesión A · hoy · 47 min', left:4,
+    kpi:[['15<small>/15</small>','Series',''],['7','RPE · pedías 7',''],['2','Récords','good']],
+    off:[], pr:[{n:'Sentadilla', done:'<i>110 kg × 5</i> · antes 107,5 kg × 5'},{n:'Press banca', done:'<i>82,5 kg × 5</i> · antes 80 kg × 5'}],
+    ok:['Sentadilla','Press banca','Remo con barra'] },
+  { ini:'LP', col:'#f28dc4', name:'Lucía Pardo', meta:'Sesión C · hoy · 31 min · terminada a medias', left:3,
+    kpi:[['9<small>/18</small>','Series','warn'],['9,5','RPE · pedías 8','warn'],['0','Récords','']],
+    off:[
+      {n:'Peso muerto rumano', why:'RPE alto', plan:'3 × 10 con 50 kg · RPE 8', done:'10 · 9 · <u>7</u> · RPE <u>9,5</u>'},
+      {n:'Remo en polea, Face pull, Plancha', why:'Sin hacer', plan:'3 ejercicios · 9 series', done:'<u>sin hacer</u>'},
+    ],
+    pr:[], sayS:'Iba sin tiempo y muy cansada del trabajo.',
+    ok:['Press militar','Dominadas con banda'] },
+];
+let i = 0;
+const $ = (id) => document.getElementById(id);
+const chev = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+
+function render(){
+  const total = 5, s = Q[i];
+  $('rvSteps').innerHTML = Array.from({length:total}, (_,k) => `<i class="${k < (s ? total - s.left + 1 : total) ? 'on' : ''}"></i>`).join('');
+  if (!s){
+    $('rvCount').textContent = '';
+    $('rvFoot').hidden = true;
+    $('rvBody').innerHTML = `<div class="done-panel"><h4>Todo revisado</h4><p>Tres respuestas enviadas.<br>Quedan dos sesiones en la maqueta que no se enseñan.</p></div>
+      <div style="height:14px"></div><button class="cta sec" id="rvAgain">Ver otra vez</button>`;
+    $('rvAgain').onclick = () => { i = 0; render(); };
+    return;
+  }
+  $('rvFoot').hidden = false;
+  $('rvCount').textContent = `${total - s.left + 1} de ${total}`;
+  const exHtml = (e, good) => `<div class="ex"><div class="n">${e.n}${e.why ? `<span class="why2${good?' good':''}">${e.why}</span>` : ''}</div>
+    <dl class="pl">${e.plan ? `<dt>Pedías</dt><dd>${e.plan}</dd>` : ''}<dt>Hizo</dt><dd class="done">${e.done}</dd></dl>
+    ${e.say ? `<div class="say"><small>Nota de ${s.name.split(' ')[0]}</small>${e.say}</div>` : ''}</div>`;
+  $('rvBody').innerHTML = `
+    <div class="cl" style="padding:14px 0 12px"><div class="av" style="background:${s.col}2e;color:${s.col}">${s.ini}</div>
+      <div class="tx"><div class="n">${s.name}</div><div class="p">${s.meta}</div></div></div>
+    <div class="kpis">${s.kpi.map(([v,l,c]) => `<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>
+    ${s.sayS ? `<div class="say" style="margin-top:var(--md)"><small>Nota de la sesión</small>${s.sayS}</div>` : ''}
+    ${s.off.length ? `<div class="sh"><b>Fuera del plan</b><span>${s.off.length}</span></div><div class="group">${s.off.map((e) => exHtml(e)).join('')}</div>`
+                   : `<div class="sh"><b>Fuera del plan</b></div><div class="group"><div class="plain"><b>Nada. Todo salió como pedías.</b></div></div>`}
+    ${s.pr.length ? `<div class="sh"><b>Récords</b><span>${s.pr.length}</span></div><div class="group">${s.pr.map((e) => exHtml(e, true)).join('')}</div>` : ''}
+    <div class="sh"><b>El resto</b></div>
+    <div class="group" id="okGroup"><div class="fold" id="okFold"><span>Según el plan · ${s.ok.length} ejercicios</span>${chev}</div></div>
+    <div class="sh"><b>Tu respuesta</b><span>opcional</span></div>
+    <textarea class="field" placeholder="Escribe una respuesta para ${s.name.split(' ')[0]}"></textarea>
+    <p class="hint">Le llega con esta sesión, en su Historial.</p>`;
+  $('okFold').onclick = (ev) => {
+    const g = $('okGroup'), open = ev.currentTarget.classList.toggle('open');
+    g.querySelectorAll('.plain').forEach((n) => n.remove());
+    if (open) g.insertAdjacentHTML('beforeend', s.ok.map((n) => `<div class="plain"><b>${n}</b>como pedías</div>`).join(''));
+  };
+  $('rv').querySelector('.scroll').scrollTop = 0;
+}
+$('rvNext').onclick = () => { i += 1; render(); };
+render();
+
+// Ficha: fichas de una sola opción (.one) o varias.
+document.querySelectorAll('.chips, .days').forEach((g) => g.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (g.classList.contains('one')) g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  else b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+}));
+
+// Asignar: adaptada o tal cual.
+$('adTgl').onclick = (e) => {
+  const on = e.currentTarget.classList.toggle('on');
+  $('adOn').hidden = !on; $('adOff').hidden = on;
+};
+</script>
+</body>
+</html>

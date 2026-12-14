@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alta de cliente v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* v2: icono del móvil en la carta, fecha de alta, objetivos propios, cuestionario claro, «Listo · siguiente»,
+   y dos pantallas nuevas: asignar plantilla (las tuyas primero, con ajuste) y guardar como plantilla. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --border:#3a3a3a;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --redText:#ff5e58; --blue:#4c85ff;
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:900px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:80ch; margin:0}
+.lead b{color:var(--text); font-weight:800}
+.cases{display:flex; flex-wrap:wrap; gap:var(--sm); align-items:center; margin:22px 0 0}
+.cases span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); margin-right:6px}
+.ctl{all:unset; cursor:pointer; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--text); background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.ctl:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:22px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:22px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 8px}
+.note b{color:var(--text)}
+.note[hidden]{display:none}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; max-width:100%; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; height:780px; position:relative}
+.view{position:absolute; inset:0; display:none}
+.view.on{display:block}
+.scroll{height:100%; overflow-y:auto; scrollbar-width:none; padding-bottom:120px}
+.scroll::-webkit-scrollbar{display:none}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 4px; font:800 11px var(--inter); color:var(--mutedLight)}
+.hd{display:flex; align-items:center; gap:var(--md); padding:var(--md) var(--lg) var(--sm)}
+.ico{all:unset; cursor:pointer; width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; flex-shrink:0}
+.ico svg{width:18px; height:18px; stroke:var(--text); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.hd h2{flex:1; margin:0; font:italic 800 26px/1 var(--barlow); letter-spacing:.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hd h2 span{color:var(--mutedLight)}
+.body{padding:var(--sm) var(--lg) 0}
+
+/* carta del cliente */
+.card{position:sticky; top:0; z-index:3; background:var(--surface); border-radius:var(--r-md); padding:14px; margin-bottom:var(--lg); box-shadow:0 8px 18px -8px #000; transition:box-shadow .4s}
+.card.full{box-shadow:0 0 0 1.5px var(--accent), 0 8px 22px -6px rgba(170,226,22,.25)}
+.who{display:flex; align-items:center; gap:12px}
+@property --p{syntax:'<number>'; inherits:false; initial-value:0}
+.ring{--p:0; position:relative; width:56px; height:56px; border-radius:50%; flex-shrink:0; display:grid; place-items:center;
+  background:conic-gradient(var(--accent) calc(var(--p)*1%), var(--surface3) 0); transition:--p .5s}
+.ring::before{content:''; position:absolute; inset:3px; border-radius:50%; background:var(--surface)}
+.av{position:relative; width:46px; height:46px; border-radius:50%; background:var(--surface2); display:grid; place-items:center; font:800 16px var(--inter); color:var(--mutedLight); transition:background .3s, color .3s}
+/* el móvil del cliente, igual que en la lista de Clientes */
+.app{position:absolute; right:-3px; bottom:-3px; width:22px; height:22px; border-radius:11px; background:var(--surface); display:grid; place-items:center; transform:scale(0); transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.app svg{width:13px; height:13px; stroke:var(--text); fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
+.ring.withapp .app{transform:scale(1)}
+.who .tx{flex:1; min-width:0}
+.who .n{font:italic 800 24px/1.05 var(--barlow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.who .n.empty{color:var(--muted)}
+.who .p{font:600 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.who .p b{color:var(--text); font-weight:700}
+.lvl{text-align:right; flex-shrink:0}
+.lvl b{display:block; font:italic 800 26px/1 var(--barlow)}
+.lvl b small{font-size:16px; color:var(--mutedLight)}
+.lvl span{font:800 10px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--mutedLight)}
+.card.full .lvl span{color:var(--accent)}
+.bar{display:flex; gap:2px; margin:12px 0 0; position:relative}
+.bar i{flex:1; height:6px; border-radius:1.5px; background:var(--surface3); transition:background .25s}
+.bar i.on{background:var(--accent); animation:seg .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes seg{0%{transform:scaleY(1)}40%{transform:scaleY(2.4)}100%{transform:scaleY(1)}}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:2px; margin:12px -14px -14px; border-top:2px solid var(--bg)}
+.stats div{padding:9px 12px 10px; min-width:0}
+.stats div + div{border-left:2px solid var(--bg)}
+.stats b{display:block; font:italic 800 19px/1.05 var(--barlow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.stats b.empty{color:var(--muted)}
+.stats span{font:700 10.5px var(--inter); color:var(--mutedLight)}
+.pop{animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.18); color:var(--accent)}100%{transform:scale(1)}}
+.gain{position:absolute; top:-6px; font:800 11px var(--inter); letter-spacing:.6px; color:var(--accent); pointer-events:none; white-space:nowrap; transform:translateX(-50%); animation:gain 1.1s ease-out forwards}
+@keyframes gain{0%{opacity:0; transform:translate(-50%,6px)}20%{opacity:1}100%{opacity:0; transform:translate(-50%,-26px)}}
+
+.quick{display:flex; gap:var(--sm); margin:0 0 var(--lg)}
+.qb{all:unset; cursor:pointer; flex:1; display:flex; align-items:center; justify-content:center; gap:7px; padding:10px; border-radius:var(--r-md); background:var(--surface); font:700 12.5px var(--inter); color:var(--text)}
+.qb svg{width:16px; height:16px; stroke:var(--accent); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+
+/* secciones */
+.group{display:grid; gap:2px}
+.sec{background:var(--surface); border-radius:2px}
+.sec:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.sec:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.sec[hidden]{display:none}
+.sh{all:unset; cursor:pointer; display:flex; align-items:center; gap:var(--md); padding:13px 12px; width:100%; box-sizing:border-box}
+/* número y check apilados en la misma celda: así el número queda centrado */
+.chk{width:26px; height:26px; border-radius:50%; border:1.7px solid var(--surface3); display:grid; place-items:center; flex-shrink:0; transition:background .25s, border-color .25s}
+.chk > *{grid-area:1/1}
+.chk svg{width:14px; height:14px; stroke:var(--onAccent); fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; opacity:0; transform:scale(.4); transition:.3s cubic-bezier(.34,1.56,.64,1)}
+.chk i{font:800 11px/1 var(--inter); font-style:normal; color:var(--mutedLight); transition:opacity .2s}
+.sec.done .chk{background:var(--accent); border-color:var(--accent)}
+.sec.done .chk svg{opacity:1; transform:scale(1)}
+.sec.done .chk i{opacity:0}
+.chk.stamp{animation:stamp1 .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes stamp1{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+.sh .tx{flex:1; min-width:0}
+.sh b{display:block; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase}
+.sh small{display:block; font:500 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.sec.done .sh small{color:var(--text)}
+.chev{width:16px; height:16px; stroke:var(--mutedLight); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; transition:transform .25s}
+.sec.open .chev{transform:rotate(90deg)}
+.in{display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease}
+.sec.open .in{grid-template-rows:1fr}
+.in > div{overflow:hidden}
+.pad{padding:2px 12px 14px; display:grid; gap:12px}
+
+.lab{font:700 11px var(--inter); color:var(--mutedLight); margin-bottom:6px; display:flex; gap:6px; align-items:center}
+.lab em{font-style:normal; margin-left:auto; color:var(--muted); font-weight:600}
+.f{all:unset; box-sizing:border-box; width:100%; height:42px; padding:0 12px; border-radius:var(--r-sm); background:var(--bg); font:600 14px var(--inter); color:var(--text)}
+.f::placeholder{color:var(--muted)}
+.f:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.f::-webkit-calendar-picker-indicator{filter:invert(.7)}
+textarea.f{height:76px; padding:10px 12px; line-height:1.45}
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:var(--sm)}
+.chips{display:flex; flex-wrap:wrap; gap:var(--sm)}
+.chip{all:unset; cursor:pointer; padding:9px 12px; border-radius:var(--r-sm); background:var(--surface3); font:700 12.5px var(--inter); color:var(--text); transition:background .15s, color .15s, transform .12s}
+.chip:active{transform:scale(.94)}
+.chip[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.chip.add{background:transparent; box-shadow:inset 0 0 0 1.5px var(--surface3); color:var(--mutedLight)}
+.chip:focus-visible,.sh:focus-visible,.qb:focus-visible,.ico:focus-visible,.nx:focus-visible,.act:focus-visible,.tp:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.chipin{all:unset; width:120px; padding:9px 12px; border-radius:var(--r-sm); background:var(--bg); box-shadow:inset 0 0 0 1.5px var(--accent); font:700 12.5px var(--inter); color:var(--text)}
+.seg{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; background:var(--bg); border-radius:var(--r-sm); padding:2px}
+.seg .chip{text-align:center; border-radius:4px; background:transparent}
+.seg .chip[aria-pressed="true"]{background:var(--accent)}
+.pro{font:800 9px var(--inter); letter-spacing:.8px; padding:2px 5px; border-radius:3px; background:var(--surface2); color:var(--accent); margin-left:5px; vertical-align:1px}
+.seg .chip[aria-pressed="true"] .pro{background:rgba(0,0,0,.18); color:var(--onAccent)}
+.help{font:500 12px/1.5 var(--inter); color:var(--mutedLight); margin:-4px 0 0}
+.help b{color:var(--text)}
+/* vista previa del cuestionario */
+.qs{display:grid; grid-template-columns:repeat(5,1fr); gap:2px; background:var(--bg); border-radius:var(--r-sm); padding:8px 4px}
+.qs div{text-align:center; font:700 10.5px var(--inter); color:var(--mutedLight)}
+.qs svg{display:block; margin:0 auto 4px; width:18px; height:18px; stroke:var(--text); fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.qs.off{opacity:.35}
+
+/* «Listo · siguiente»: gris mientras falta algo, lima cuando la sección está hecha */
+.nx{all:unset; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; height:44px; border-radius:var(--r-sm); background:var(--surface3); color:var(--mutedLight); font:800 11.5px var(--inter); letter-spacing:1px; text-transform:uppercase; transition:background .25s, color .25s, transform .12s}
+.nx:active{transform:scale(.97)}
+.nx svg{width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
+.nx .ok{display:none}
+.sec.done .nx{background:var(--accent); color:var(--onAccent)}
+.sec.done .nx .ok{display:block}
+
+.reward{display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--r-sm); background:var(--bg); font:600 12px/1.4 var(--inter); color:var(--mutedLight); opacity:.45; transition:opacity .3s}
+.reward.on{opacity:1; color:var(--text)}
+.reward svg{width:18px; height:18px; stroke:var(--mutedLight); fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.reward.on svg{stroke:var(--accent)}
+.reward b{color:var(--accent); font-weight:800}
+
+.foot{position:absolute; left:0; right:0; bottom:0; padding:28px var(--lg) 18px; background:linear-gradient(transparent, var(--bg) 30%); z-index:4}
+.cta{all:unset; cursor:pointer; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:8px; width:100%; box-sizing:border-box; height:52px; border-radius:var(--r-md); background:var(--accent); color:var(--onAccent); font:800 13px var(--inter); letter-spacing:1.2px; text-transform:uppercase; transition:transform .12s, background .2s, color .2s}
+.cta:active{transform:scale(.97)}
+.cta[disabled]{background:var(--surface2); color:var(--muted); cursor:default}
+.cta .fill{position:absolute; inset:0; background:#fff; opacity:.35; clip-path:circle(0 at var(--x,50%) var(--y,50%))}
+.cta.go .fill{clip-path:circle(150% at var(--x,50%) var(--y,50%)); transition:clip-path 450ms cubic-bezier(.33,1,.68,1)}
+.cta span{position:relative}
+.cta.nudge{animation:nudge .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes nudge{40%{transform:scale(1.04)}}
+.hint{text-align:center; font:600 11px var(--inter); color:var(--mutedLight); margin-top:8px}
+.hint b{color:var(--text)}
+
+/* ── reclutado ── */
+.win{position:absolute; inset:0; z-index:10; background:var(--bg); display:flex; flex-direction:column; padding:56px var(--lg) 20px; opacity:0; pointer-events:none; transition:opacity .25s}
+.win.on{opacity:1; pointer-events:auto}
+.burst{position:absolute; left:50%; top:178px; width:0; height:0; pointer-events:none}
+.burst i{position:absolute; left:0; top:0; width:7px; height:7px; border-radius:2px; background:var(--accent); opacity:0}
+.on .burst i{animation:fly .9s cubic-bezier(.2,.8,.3,1) forwards; animation-delay:.42s}
+@keyframes fly{0%{opacity:1; transform:translate(0,0) rotate(0)}100%{opacity:0; transform:translate(var(--dx),var(--dy)) rotate(var(--r))}}
+.wave{position:absolute; left:50%; top:178px; width:120px; height:120px; margin:-60px; border-radius:50%; border:2px solid var(--accent); opacity:0; pointer-events:none}
+.on .wave{animation:wave .9s ease-out .38s forwards}
+.on .wave.b{animation-delay:.55s}
+@keyframes wave{0%{opacity:.9; transform:scale(.6)}100%{opacity:0; transform:scale(2.6)}}
+.kick{text-align:center; font:800 11px var(--inter); letter-spacing:1.4px; text-transform:uppercase; color:var(--accent); opacity:0}
+.on .kick{animation:up .4s ease-out .75s forwards}
+.big{margin:18px auto 0; width:260px; background:var(--surface); border-radius:var(--r-md); padding:20px 16px 16px; text-align:center; box-shadow:0 0 0 1.5px var(--accent), 0 18px 40px -12px rgba(170,226,22,.3); transform:scale(.3) rotate(-8deg); opacity:0}
+.on .big{animation:stamp .55s cubic-bezier(.34,1.56,.64,1) .1s forwards}
+@keyframes stamp{60%{opacity:1; transform:scale(1.08) rotate(1.5deg)}100%{opacity:1; transform:scale(1) rotate(0)}}
+.big .ring{width:84px; height:84px; margin:0 auto; --p:100}
+.big .ring::before{inset:4px}
+.big .av{width:72px; height:72px; font-size:25px}
+.big .app{width:28px; height:28px; border-radius:14px}
+.big .app svg{width:16px; height:16px}
+.big .n{font:italic 800 30px/1.05 var(--barlow); margin-top:12px}
+.big .p{font:600 12px var(--inter); color:var(--mutedLight); margin-top:4px}
+.badges{display:flex; justify-content:center; flex-wrap:wrap; gap:4px; margin-top:12px}
+.badges span{font:800 10px var(--inter); letter-spacing:.8px; text-transform:uppercase; padding:4px 7px; border-radius:4px; background:var(--surface3)}
+.badges span.l{background:var(--accent); color:var(--onAccent)}
+.roster{margin:22px 0 0; text-align:center; opacity:0}
+.on .roster{animation:up .4s ease-out .95s forwards}
+.roster .v{font:italic 800 34px/1 var(--barlow)}
+.roster .v s{text-decoration:none; color:var(--muted); font-size:24px; margin-right:6px}
+.roster .l{font:700 12px var(--inter); color:var(--mutedLight); margin-top:4px}
+.roster .bar{max-width:240px; margin:10px auto 0}
+.roster .bar i{flex:0 0 10px; width:10px}
+.acts{margin-top:auto; display:grid; gap:2px; opacity:0}
+.on .acts{animation:up .4s ease-out 1.15s forwards}
+@keyframes up{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
+.act{all:unset; cursor:pointer; display:flex; align-items:center; gap:var(--md); padding:12px; background:var(--surface); border-radius:2px; box-sizing:border-box}
+.act:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.act:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.act[hidden]{display:none}
+.act.main{background:var(--accent); color:var(--onAccent)}
+.act .tx{flex:1; min-width:0}
+.act b{display:block; font:700 14.5px var(--inter)}
+.act small{display:block; font:500 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:2px}
+.act.main small{color:rgba(0,0,0,.6)}
+.act svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.code{font:italic 800 20px var(--barlow); letter-spacing:1.5px; color:var(--accent); flex-shrink:0}
+.again{all:unset; cursor:pointer; text-align:center; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--blue); padding:14px 0 2px; opacity:0}
+.on .again{animation:up .4s ease-out 1.3s forwards}
+
+/* ── asignar plantilla ── */
+.prof{display:flex; flex-wrap:wrap; gap:4px; align-items:center; background:var(--surface); border-radius:var(--r-md); padding:10px 12px; margin-bottom:var(--lg)}
+.prof .pn{font:700 12px var(--inter); color:var(--mutedLight); margin-right:4px}
+.prof span{font:800 10.5px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:4px 7px; border-radius:4px; background:var(--surface3)}
+.prof span.w{background:rgba(251,146,60,.16); color:var(--orange)}
+.gh{display:flex; align-items:baseline; gap:var(--sm); padding:0 4px; margin:var(--xl) 0 var(--sm2)}
+.gh b{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase}
+.gh span{margin-left:auto; font:700 11px var(--inter); color:var(--mutedLight)}
+.tp{all:unset; cursor:pointer; display:flex; align-items:center; gap:var(--md); padding:12px; background:var(--surface); border-radius:2px; box-sizing:border-box; width:100%}
+.list > .tp:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.list > .tp:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.list{display:grid; gap:2px}
+.tp .tx{flex:1; min-width:0}
+.tp b{display:block; font:700 14.5px/1.25 var(--inter); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tp small{display:block; font:500 12px/1.4 var(--inter); color:var(--mutedLight); margin-top:3px}
+.tp small i{font-style:normal; color:var(--orange); font-weight:700}
+.tp small u{text-decoration:none; color:var(--text); font-weight:700}
+/* encaje: los mismos cuadraditos que la lista de Clientes, uno por dato */
+.fit{display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0}
+.fit .segs{display:flex; gap:3px}
+.fit .segs i{width:9px; height:9px; border-radius:2px; background:var(--surface3)}
+.fit .segs i.on{background:var(--accent)}
+.fit .segs i.w{background:var(--orange)}
+.fit em{font:800 10px var(--inter); letter-spacing:.8px; text-transform:uppercase; font-style:normal; color:var(--accent)}
+.fit em.w{color:var(--orange)}
+.mine{font:800 9px var(--inter); letter-spacing:.8px; padding:2px 5px; border-radius:3px; background:var(--surface3); color:var(--mutedLight); margin-left:6px; vertical-align:2px}
+.other{display:grid; gap:2px; margin-top:var(--xl)}
+
+/* hoja de ajuste */
+.veil{position:absolute; inset:0; background:rgba(0,0,0,.6); z-index:20; opacity:0; pointer-events:none; transition:opacity .25s}
+.sheet{position:absolute; left:0; right:0; bottom:0; z-index:21; background:var(--surface); border-radius:16px 16px 0 0; max-height:88%; display:flex; flex-direction:column; transform:translateY(102%); transition:transform .35s cubic-bezier(.33,1,.68,1)}
+.phone.sheet-open .veil{opacity:1; pointer-events:auto}
+.phone.sheet-open .sheet{transform:none}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:8px auto 4px}
+.sheet .sc{overflow-y:auto; padding:6px var(--lg) 8px; scrollbar-width:none}
+.sheet h3{margin:4px 0 2px; font:italic 800 24px/1.05 var(--barlow)}
+.sheet .sub{font:600 12px/1.45 var(--inter); color:var(--mutedLight); margin:0 0 12px}
+.dif{background:var(--surface2); border-radius:var(--r-md); padding:12px; display:grid; gap:9px; margin-bottom:var(--sm)}
+.dif .top{display:flex; align-items:center; gap:8px}
+.dif .k{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; flex:1}
+.dif .ch{font:italic 800 18px/1 var(--barlow); white-space:nowrap}
+.dif .ch s{color:var(--muted); text-decoration-thickness:2px}
+.dif .ch b{color:var(--accent)}
+.dif.keep .ch b{color:var(--mutedLight)}
+.dif.keep .ch s{color:var(--text); text-decoration:none}
+.dif p{margin:0; font:500 12.5px/1.45 var(--inter); color:var(--text)}
+.dif p u{text-decoration:none; color:var(--mutedLight)}
+.dif.keep p{color:var(--mutedLight)}
+.dif .seg{background:var(--bg)}
+.dif .seg .chip{padding:8px 6px; font-size:12px}
+.dif .manual{display:none}
+.dif.hand .manual{display:block}
+.info{font:600 12px/1.45 var(--inter); color:var(--mutedLight); padding:10px 12px; border-radius:var(--r-md); background:var(--bg); margin-bottom:var(--sm)}
+.info b{color:var(--orange)}
+.sfoot{padding:10px var(--lg) 18px; border-top:2px solid var(--bg)}
+
+/* toast de asignado / guardado */
+.toast{position:absolute; left:var(--lg); right:var(--lg); bottom:96px; z-index:30; background:var(--accent); color:var(--onAccent); border-radius:var(--r-md); padding:12px 14px; display:flex; align-items:center; gap:10px; font:700 13.5px/1.35 var(--inter); transform:translateY(20px) scale(.9); opacity:0; pointer-events:none; transition:.35s cubic-bezier(.34,1.56,.64,1)}
+.toast.on{transform:none; opacity:1}
+.toast svg{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.toast small{display:block; font-weight:600; opacity:.65}
+
+/* guardar como plantilla */
+.auto{font:800 9px var(--inter); letter-spacing:.8px; text-transform:uppercase; padding:2px 5px; border-radius:3px; background:rgba(170,226,22,.14); color:var(--accent)}
+.derived{display:grid; gap:2px}
+.drv{display:flex; align-items:center; gap:10px; padding:11px 12px; background:var(--surface); border-radius:2px}
+.derived > .drv:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.derived > .drv:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.drv .k{font:700 12px var(--inter); color:var(--mutedLight); width:88px; flex-shrink:0}
+.drv .v{flex:1; min-width:0; font:700 13.5px/1.35 var(--inter)}
+.drv .v small{display:block; font:500 11.5px var(--inter); color:var(--mutedLight); margin-top:2px}
+.blk{background:var(--surface); border-radius:var(--r-md); padding:12px; display:grid; gap:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important; animation-delay:0s!important; transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Alta de cliente · v2</h1>
+  <p class="lead">Sobre la v1: <b>icono del móvil</b> en la carta con «Con app», <b>fecha de alta</b>, <b>objetivos propios</b> del entrenador (como las etiquetas), el seguimiento explicado como <b>cuestionario</b>, botón <b>«Listo · siguiente»</b> y textos donde la app hace las cosas. Y dos pantallas nuevas: <b>asignar plantilla</b> (las tuyas primero, con ajuste de lo que no encaja) y <b>guardar como plantilla</b>.</p>
+
+  <div class="cases"><span>Pantalla</span>
+    <button class="ctl" data-go="form" aria-pressed="true">1 · Alta</button>
+    <button class="ctl" data-go="assign" aria-pressed="false">2 · Asignar plantilla</button>
+    <button class="ctl" data-go="save" aria-pressed="false">3 · Guardar como plantilla</button>
+    <button class="ctl" id="reset">Empezar de nuevo</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+
+      <!-- ═════════ 1 · ALTA ═════════ -->
+      <div class="view on" id="vForm">
+      <div class="scroll" id="scroll">
+        <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+        <div class="hd">
+          <button class="ico" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <h2>Nuevo cliente <span>· nº 17</span></h2>
+        </div>
+        <div class="body">
+          <div class="card" id="card">
+            <div class="who">
+              <div class="ring" id="ring"><div class="av" id="av">?</div><span class="app"><svg viewBox="0 0 24 24"><path d="M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2"/></svg></span></div>
+              <div class="tx">
+                <div class="n empty" id="cName">Sin nombre</div>
+                <div class="p" id="cSub">Escribe el nombre para empezar</div>
+              </div>
+              <div class="lvl"><b id="cLvl">0<small>/6</small></b><span id="cLvlL">Ficha</span></div>
+            </div>
+            <div class="bar" id="bar"></div>
+            <div class="stats">
+              <div><b class="empty" id="sGoal">—</b><span>Objetivo</span></div>
+              <div><b class="empty" id="sLevel">—</b><span>Nivel</span></div>
+              <div><b class="empty" id="sDays">—</b><span>Semana</span></div>
+            </div>
+          </div>
+
+          <div class="quick">
+            <button class="qb" id="fromContacts"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Desde contactos</button>
+            <button class="qb" id="likeOther"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Como otro cliente</button>
+          </div>
+
+          <div class="group" id="group">
+            <section class="sec open" data-k="client">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>1</i></span><span class="tx"><b>Cliente</b><small data-sum></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Nombre o alias *</div><input class="f" id="name" placeholder="Ej. Lucía" autocomplete="off"></div>
+                <div><div class="lab">¿Usará la app?</div>
+                  <div class="seg" data-single="withApp"><button class="chip" aria-pressed="true" data-v="app">Con app<span class="pro">PRO</span></button><button class="chip" aria-pressed="false" data-v="noapp">Sin app</button></div></div>
+                <div><div class="lab">Cliente desde <em>se guarda en su ficha</em></div><input class="f" type="date" id="since"></div>
+                <p class="help">Si ya entrenaba contigo antes, pon cuándo empezó: cuenta para su antigüedad y su historial.</p>
+                <div class="reward" data-r="client"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M10 18h4"/></svg><span></span></div>
+                <button class="nx"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+              </div></div></div>
+            </section>
+            <section class="sec" data-k="contact">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>2</i></span><span class="tx"><b>Contacto</b><small data-sum></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Nombre completo</div><input class="f" id="full" placeholder="Nombre y apellidos"></div>
+                <div class="row2">
+                  <div><div class="lab">Teléfono</div><input class="f" id="phoneN" inputmode="tel" placeholder="600 000 000"></div>
+                  <div><div class="lab">Correo</div><input class="f" id="mail" inputmode="email" placeholder="nombre@…"></div>
+                </div>
+                <div class="reward" data-r="contact"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>Llamada y WhatsApp a <b>un toque</b> desde su ficha.</span></div>
+                <button class="nx"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+              </div></div></div>
+            </section>
+            <section class="sec" data-k="profile">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>3</i></span><span class="tx"><b>Para programar</b><small data-sum></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Objetivo <em>los tuyos · añade los que uses</em></div><div class="chips" data-single="goal" data-addable>
+                  <button class="chip" aria-pressed="false" data-v="Glúteo">Glúteo</button><button class="chip" aria-pressed="false" data-v="Fuerza">Fuerza</button><button class="chip" aria-pressed="false" data-v="Músculo">Músculo</button><button class="chip" aria-pressed="false" data-v="Perder grasa">Perder grasa</button><button class="chip" aria-pressed="false" data-v="Readaptación">Readaptación</button><button class="chip add">+ Nuevo</button></div></div>
+                <div><div class="lab">Nivel</div><div class="seg" data-single="level">
+                  <button class="chip" aria-pressed="false" data-v="Inicio">Empieza</button><button class="chip" aria-pressed="false" data-v="Medio">Un tiempo</button><button class="chip" aria-pressed="false" data-v="Avanzado">Experto</button></div></div>
+                <div class="row2">
+                  <div><div class="lab">Días por semana</div><div class="seg" data-single="days"><button class="chip" aria-pressed="false" data-v="2">2</button><button class="chip" aria-pressed="false" data-v="3">3</button><button class="chip" aria-pressed="false" data-v="4">4</button><button class="chip" aria-pressed="false" data-v="5">5</button></div></div>
+                  <div><div class="lab">Minutos</div><div class="seg" data-single="min"><button class="chip" aria-pressed="false" data-v="45">45</button><button class="chip" aria-pressed="false" data-v="60">60</button><button class="chip" aria-pressed="false" data-v="90">90</button></div></div>
+                </div>
+                <div><div class="lab">Material</div><div class="chips" data-single="equip">
+                  <button class="chip" aria-pressed="false" data-v="Gimnasio">Gimnasio completo</button><button class="chip" aria-pressed="false" data-v="Mancuernas">Mancuernas</button><button class="chip" aria-pressed="false" data-v="Casa">Casa, sin material</button></div></div>
+                <div><div class="lab">Limitaciones</div><div class="chips" data-multi="lim">
+                  <button class="chip" aria-pressed="false" data-v="Rodilla">Rodilla</button><button class="chip" aria-pressed="false" data-v="Hombro">Hombro</button><button class="chip" aria-pressed="false" data-v="Lumbar">Lumbar</button><button class="chip" aria-pressed="false" data-v="Muñeca">Muñeca</button></div></div>
+                <div class="reward" data-r="profile"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/></svg><span id="rProfile"></span></div>
+                <button class="nx"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+              </div></div></div>
+            </section>
+            <section class="sec" data-k="start">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>4</i></span><span class="tx"><b>Punto de partida</b><small data-sum></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div class="row2">
+                  <div><div class="lab">Peso (kg)</div><input class="f" id="kg" inputmode="decimal" placeholder="—"></div>
+                  <div><div class="lab">Cintura (cm)</div><input class="f" id="waist" inputmode="decimal" placeholder="—"></div>
+                </div>
+                <div><div class="lab">Añadir medida</div><div class="chips" data-multi="meas">
+                  <button class="chip" aria-pressed="false" data-v="Cadera">+ Cadera</button><button class="chip" aria-pressed="false" data-v="Pecho">+ Pecho</button><button class="chip" aria-pressed="false" data-v="Brazo">+ Brazo</button><button class="chip" aria-pressed="false" data-v="Muslo">+ Muslo</button></div></div>
+                <div class="reward" data-r="start"><svg viewBox="0 0 24 24" style="width:30px"><path d="M2 17h14" stroke-dasharray="2 3"/><circle cx="18" cy="17" r="3" fill="currentColor"/></svg><span>Primer punto de su gráfica, con fecha de <b>hoy</b>. Desde aquí se mide todo.</span></div>
+                <button class="nx"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+              </div></div></div>
+            </section>
+            <section class="sec" data-k="follow">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>5</i></span><span class="tx"><b>Cuestionario de seguimiento</b><small data-sum></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <p class="help" style="margin:0">Un cuestionario corto que le llega al móvil y rellena en un minuto. Sus respuestas aparecen en su ficha, en <b>Progreso</b>.</p>
+                <div class="qs" id="qs">
+                  <div><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Sueño</div>
+                  <div><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>Estrés</div>
+                  <div><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Energía</div>
+                  <div><svg viewBox="0 0 24 24"><path d="M7 4c3 4 3 12 0 16M17 4c-3 4-3 12 0 16"/></svg>Agujetas</div>
+                  <div><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0"/></svg>Peso</div>
+                </div>
+                <div><div class="lab">Enviárselo</div><div class="seg" data-single="every">
+                  <button class="chip" aria-pressed="false" data-v="0">Nunca</button><button class="chip" aria-pressed="false" data-v="1">Semanal</button><button class="chip" aria-pressed="false" data-v="2">Cada 2 sem</button><button class="chip" aria-pressed="false" data-v="4">Mensual</button></div></div>
+                <div id="dayWrap"><div class="lab">Qué día le llega</div><div class="seg" data-single="day">
+                  <button class="chip" aria-pressed="false" data-v="lunes">L</button><button class="chip" aria-pressed="false" data-v="martes">M</button><button class="chip" aria-pressed="false" data-v="miércoles">X</button><button class="chip" aria-pressed="false" data-v="jueves">J</button><button class="chip" aria-pressed="false" data-v="viernes">V</button><button class="chip" aria-pressed="false" data-v="sábado">S</button><button class="chip" aria-pressed="false" data-v="domingo">D</button></div></div>
+                <div class="reward" data-r="follow"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span id="rFollow"></span></div>
+                <button class="nx"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+              </div></div></div>
+            </section>
+            <section class="sec" data-k="notes">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>6</i></span><span class="tx"><b>Notas y etiquetas</b><small data-sum></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Notas</div><textarea class="f" id="notes" placeholder="Objetivos, lesiones, preferencias, observaciones…"></textarea></div>
+                <div><div class="lab">Etiquetas</div><div class="chips" data-multi="tags" data-addable>
+                  <button class="chip" aria-pressed="false" data-v="Presencial">Presencial</button><button class="chip" aria-pressed="false" data-v="Online">Online</button><button class="chip" aria-pressed="false" data-v="Mañanas">Mañanas</button><button class="chip add">+ Nueva</button></div></div>
+                <button class="nx"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+              </div></div></div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <button class="cta" id="cta" disabled><i class="fill"></i><span id="ctaT">Crear cliente</span></button>
+        <div class="hint" id="hint"></div>
+      </div>
+
+      <div class="win" id="win" aria-live="polite">
+        <div class="wave"></div><div class="wave b"></div>
+        <div class="burst"></div>
+        <div class="kick">Nuevo en tu equipo</div>
+        <div class="big">
+          <div class="ring" id="wRing"><div class="av" id="wAv">L</div><span class="app"><svg viewBox="0 0 24 24"><path d="M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2"/></svg></span></div>
+          <div class="n" id="wName">Lucía</div>
+          <div class="p" id="wSub"></div>
+          <div class="badges" id="wBadges"></div>
+        </div>
+        <div class="roster">
+          <div class="v"><s>16</s><span id="wCount">16</span></div>
+          <div class="l">clientes · <span id="wFree"></span></div>
+          <div class="bar" id="wBar"></div>
+        </div>
+        <div class="acts">
+          <button class="act main" id="toAssign"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/></svg><span class="tx"><b>Asignar programa</b><small id="wFit"></small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="act" id="wCode"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M10 18h4"/></svg><span class="tx"><b>Enviarle su código</b><small>Por WhatsApp, con el enlace a la app</small></span><span class="code">K7Q-42M</span></button>
+          <button class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="tx"><b>Abrir su ficha</b><small id="wLeft"></small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <button class="again" id="again">Dar de alta a otro</button>
+      </div>
+      </div>
+
+      <!-- ═════════ 2 · ASIGNAR PLANTILLA ═════════ -->
+      <div class="view" id="vAssign">
+      <div class="scroll">
+        <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+        <div class="hd">
+          <button class="ico" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <h2>Asignar <span id="aWho">· Lucía</span></h2>
+        </div>
+        <div class="body">
+          <div class="prof" id="aProf"></div>
+          <div class="gh"><b>Tus plantillas</b><span>ordenadas por encaje</span></div>
+          <div class="list" id="aMine"></div>
+          <div class="gh"><b>Plantillas de Budi</b></div>
+          <div class="list" id="aApp"></div>
+          <div class="other list">
+            <button class="tp"><span class="tx"><b>Empezar de cero</b><small>Programa vacío en el editor</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button class="tp"><span class="tx"><b>Copiar el de otro cliente</b><small>Con sus pesos y progresión</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <!-- ═════════ 3 · GUARDAR COMO PLANTILLA ═════════ -->
+      <div class="view" id="vSave">
+      <div class="scroll">
+        <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+        <div class="hd">
+          <button class="ico" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <h2>Guardar plantilla</h2>
+        </div>
+        <div class="body">
+          <p class="help" style="margin:0 4px var(--lg)">Del programa de <b>Marta R.</b> · 3 sesiones, etapa de 6 semanas. Los pesos de Marta no se copian: cada cliente parte de los suyos.</p>
+          <div class="blk">
+            <div><div class="lab">Nombre</div><input class="f" id="tName" value="Glúteo 3 días"></div>
+          </div>
+          <div class="gh"><b>Sacado del programa</b><span class="auto">Automático</span></div>
+          <div class="derived">
+            <div class="drv"><span class="k">Días</span><span class="v">3 por semana<small>Una por cada sesión de la etapa</small></span></div>
+            <div class="drv"><span class="k">Duración</span><span class="v">~ 60 min<small>Estimada con series, repeticiones y descansos</small></span></div>
+            <div class="drv"><span class="k">Material</span><span class="v">Barra, mancuernas, polea, prensa<small>De los ejercicios · encaja con «Gimnasio completo»</small></span></div>
+            <div class="drv"><span class="k">Carga</span><span class="v">Rodilla<small>Sentadilla búlgara y zancada. Para clientes con rodilla se ofrece el cambio</small></span></div>
+          </div>
+          <div class="gh"><b>Lo eliges tú</b></div>
+          <div class="blk">
+            <div><div class="lab">Objetivo</div><div class="chips" data-single="tGoal" data-addable>
+              <button class="chip" aria-pressed="true" data-v="Glúteo">Glúteo</button><button class="chip" aria-pressed="false" data-v="Fuerza">Fuerza</button><button class="chip" aria-pressed="false" data-v="Músculo">Músculo</button><button class="chip" aria-pressed="false" data-v="Perder grasa">Perder grasa</button><button class="chip" aria-pressed="false" data-v="Readaptación">Readaptación</button><button class="chip add">+ Nuevo</button></div></div>
+            <div><div class="lab">Nivel</div><div class="seg" data-single="tLevel">
+              <button class="chip" aria-pressed="false" data-v="Inicio">Empieza</button><button class="chip" aria-pressed="true" data-v="Medio">Un tiempo</button><button class="chip" aria-pressed="false" data-v="Avanzado">Experto</button></div></div>
+            <div class="reward on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/></svg><span id="rSave"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <button class="cta" id="saveBtn"><i class="fill"></i><span>Guardar plantilla</span></button>
+      </div>
+      </div>
+
+      <!-- hoja de ajuste (sobre «Asignar») -->
+      <div class="veil" id="veil"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-label="Ajustar plantilla">
+        <div class="grab"></div>
+        <div class="sc">
+          <h3 id="jTitle">Ajustar a Lucía</h3>
+          <p class="sub" id="jSub"></p>
+          <div id="jRows"></div>
+        </div>
+        <div class="sfoot"><button class="cta" id="jGo"><i class="fill"></i><span id="jGoT">Asignar</span></button></div>
+      </div>
+      <div class="toast" id="toast"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="toastT"></span></div>
+    </div>
+
+    <div class="notes">
+      <div class="note" data-for="form"><h3>Qué cambia en el alta</h3>
+        <p><b>Icono del móvil</b>: con «Con app» sale en la inicial de la carta (el mismo que en la lista de Clientes) y desaparece con «Sin app».</p>
+        <p><b>Cliente desde</b>: fecha con hoy por defecto, editable para quien ya entrenaba contigo. Se guarda y sale en la carta y en el sello.</p>
+        <p><b>Objetivos propios</b>: funcionan como las etiquetas. Los de Budi vienen de serie y cada entrenador añade los suyos con «+ Nuevo».</p>
+        <p><b>Cuestionario de seguimiento</b>: dice qué es (sueño, estrés, energía, agujetas y peso), que le llega al móvil y dónde ves las respuestas. «Enviárselo: Semanal» se entiende mejor que «Pedir revisión».</p>
+        <p><b>«Listo · Contacto»</b>: el botón está gris («Saltar») mientras falta algo y se vuelve lima con check cuando la sección está hecha. Al tocarlo, el círculo de la sección da un golpe de sello, se cierra y se abre la siguiente. El último lleva al botón de crear.</p></div>
+      <div class="note" data-for="form"><h3>Desde contactos: coste</h3>
+        <p>Hace falta <b>expo-contacts</b> (módulo nativo: <b>binario nuevo</b>, no va por OTA). Para elegir un contacto concreto basta el <b>selector del sistema</b>, que no pide leer toda la agenda; habría que comprobar que en Android funciona así con la versión de Expo que usamos. Si no, el permiso de contactos tiene su aviso y su texto en las tiendas. Propuesta: fuera de C11-01 y como tarea aparte.</p></div>
+      <div class="note" data-for="assign" hidden><h3>Asignar: las tuyas primero</h3>
+        <p>Arriba, lo que sabes del cliente. Debajo, <b>tus plantillas</b> ordenadas por encaje y luego las de Budi. Cada una lleva <b>cinco cuadraditos</b> (objetivo, nivel, días, duración, material): lima si coincide, naranja si no. «Encaja» o «Ajustar 3».</p>
+        <p>Al tocar una que no encaja sale la hoja <b>Ajustar</b>: una tarjeta por diferencia con el cambio (<s>4</s> → 3 días) y qué hace la app. Para cada una eliges <b>Aplicar</b>, <b>Mantener</b> o <b>A mano</b>. Es el mismo motor que adapta las plantillas en el onboarding (AdjustSheet, adaptArchetype): se reutiliza, no se inventa.</p>
+        <p>El objetivo no se adapta: si no coincide, se avisa y nada más.</p></div>
+      <div class="note" data-for="save" hidden><h3>Guardar como plantilla</h3>
+        <p>Casi todo <b>sale del programa</b>: días (las sesiones de la etapa), duración estimada, material de los ejercicios y qué zonas carga. El entrenador solo pone <b>nombre, objetivo y nivel</b>.</p>
+        <p>La línea de abajo dice para quién saldrá primera al asignar. Así la plantilla «aprende» a recomendarse sola.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const COLORS = ['#aae216', '#4c85ff', '#fb923c', '#c084fc', '#2dd4bf', '#f472b6'];
+const LABEL = { client: 'Cliente', contact: 'Contacto', profile: 'Programar', start: 'Partida', follow: 'Cuestionario', notes: 'Notas' };
+const ROSTER = 16, PLAN = 20, TODAY = new Date(2026, 10, 23);
+const LEVELS = ['Inicio', 'Medio', 'Avanzado'];
+let S, doneBefore;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fmt = s => new Date(s + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+
+/* ───────── alta ───────── */
+function init() {
+  S = { withApp: 'app', goal: '', level: '', days: '', min: '', equip: '', every: '', day: '', lim: [], meas: [], tags: [] };
+  doneBefore = new Set();
+  $$('#vForm input.f, #vForm textarea.f').forEach(i => (i.value = ''));
+  $('#since').value = iso(TODAY);
+  $$('#vForm .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+  $('[data-single="withApp"] [data-v="app"]').setAttribute('aria-pressed', 'true');
+  $$('.sec').forEach((s, i) => s.classList.toggle('open', i === 0));
+  $('#win').classList.remove('on');
+  $('#cta').classList.remove('go');
+  $('#scroll').scrollTop = 0;
+  render(true);
+}
+const v = id => $('#' + id).value.trim();
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const colorOf = n => COLORS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+function paintAv(el, name) { // como en Clientes: fondo del color al 18 % y letra del color
+  el.textContent = initials(name);
+  el.style.background = name ? colorOf(name) + '2e' : '';
+  el.style.color = name ? colorOf(name) : '';
+}
+
+function sections() {
+  return [
+    ['client', !!v('name')],
+    ['contact', !!(v('phoneN') || v('mail') || v('full'))],
+    ['profile', !!(S.goal && S.level && S.days)],
+    ['start', !!(v('kg') || v('waist'))],
+    ...(S.withApp === 'app' ? [['follow', S.every === '0' || !!(S.every && S.day)]] : []),
+    ['notes', !!(v('notes') || S.tags.length)],
+  ];
+}
+function summary(k) {
+  switch (k) {
+    case 'client': return v('name') ? `${v('name')} · ${S.withApp === 'app' ? 'con app' : 'sin app'} · desde ${fmt($('#since').value)}` : 'Nombre, app y fecha de alta';
+    case 'contact': return [v('phoneN'), v('mail')].filter(Boolean).join(' · ') || v('full') || 'Teléfono y correo';
+    case 'profile': return [S.goal, S.level, S.days && S.days + ' días', S.min && S.min + ' min', S.equip, ...S.lim].filter(Boolean).join(' · ') || 'Objetivo, nivel, días y material';
+    case 'start': return [v('kg') && v('kg') + ' kg', v('waist') && 'cintura ' + v('waist'), ...S.meas].filter(Boolean).join(' · ') || 'Peso y medidas de hoy';
+    case 'follow': return S.every === '0' ? 'No se le envía' : S.every ? `${({ 1: 'Cada semana', 2: 'Cada 2 semanas', 4: 'Cada mes' })[S.every]}${S.day ? ', los ' + S.day : ''}` : 'Sueño, energía, agujetas y peso, desde su móvil';
+    case 'notes': return [S.tags.join(', '), v('notes') && '1 nota'].filter(Boolean).join(' · ') || 'Lesiones, preferencias, grupo';
+  }
+}
+function nextDate(day) {
+  const names = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const d = new Date(TODAY), want = names.indexOf(day);
+  do d.setDate(d.getDate() + 1); while (d.getDay() !== want);
+  return `${day} ${d.getDate()} ${d.toLocaleString('es', { month: 'short' }).replace('.', '')}`;
+}
+function setStat(el, val) {
+  const txt = val || '—';
+  if (el.textContent === txt) return;
+  el.textContent = txt; el.classList.toggle('empty', !val);
+  if (val) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+}
+const bump = el => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); };
+
+function render(silent) {
+  const name = v('name'), list = sections(), total = list.length;
+  const done = list.filter(([, d]) => d).length, withApp = S.withApp === 'app';
+
+  $('#cName').textContent = name || 'Sin nombre';
+  $('#cName').classList.toggle('empty', !name);
+  paintAv($('#av'), name);
+  $('#ring').classList.toggle('withapp', withApp && !!name);
+  const since = $('#since').value, isToday = since === iso(TODAY);
+  $('#cSub').innerHTML = name ? [isToday ? 'Alta hoy' : 'Cliente desde <b>' + fmt(since) + '</b>', v('phoneN'), S.lim.length && 'Ojo: ' + S.lim.join(', ').toLowerCase()].filter(Boolean).join(' · ') : 'Escribe el nombre para empezar';
+  $('#ring').style.setProperty('--p', (done / total) * 100);
+  $('#cLvl').innerHTML = `${done}<small>/${total}</small>`;
+  $('#cLvlL').textContent = done === total ? 'Completa' : 'Ficha';
+  $('#card').classList.toggle('full', done === total);
+  setStat($('#sGoal'), S.goal);
+  setStat($('#sLevel'), S.level);
+  setStat($('#sDays'), S.days && (S.days + 'd' + (S.min ? ' × ' + S.min + '′' : '')));
+
+  const bar = $('#bar');
+  if (bar.querySelectorAll('i').length !== total) bar.innerHTML = '<i></i>'.repeat(total);
+  const segs = bar.querySelectorAll('i');
+  list.forEach(([k, d], i) => {
+    if (d && !segs[i].classList.contains('on')) { segs[i].classList.add('on'); if (!silent && !doneBefore.has(k)) gain(segs[i], '+ ' + LABEL[k]); }
+    if (!d) segs[i].classList.remove('on');
+    d ? doneBefore.add(k) : doneBefore.delete(k);
+  });
+
+  $('[data-k="follow"]').hidden = !withApp;
+  const visible = list.map(([k]) => k);
+  list.forEach(([k, d], i) => {
+    const sec = $(`[data-k="${k}"]`);
+    sec.classList.toggle('done', !!d);
+    $('[data-sum]', sec).textContent = summary(k);
+    $('.chk i', sec).textContent = i + 1;
+    const nxt = visible[i + 1];
+    $('.nx span', sec).textContent = nxt ? `${d ? 'Listo' : 'Saltar'} · ${LABEL[nxt] === 'Programar' ? 'Para programar' : LABEL[nxt] === 'Partida' ? 'Punto de partida' : LABEL[nxt]}` : 'Listo · Crear cliente';
+  });
+
+  $('[data-r="client"]').classList.toggle('on', !!name);
+  $('[data-r="client"] span').innerHTML = withApp ? 'Al crearla, su <b>código</b> para conectar el móvil queda listo.' : 'Sus entrenos se apuntan <b>desde tu móvil</b>.';
+  $('[data-r="contact"]').classList.toggle('on', !!(v('phoneN') || v('mail')));
+  const prof = S.goal && S.level && S.days;
+  $('[data-r="profile"]').classList.toggle('on', !!prof);
+  const fits = prof ? ranked().filter(t => t.miss.length <= 1).length : 0;
+  $('#rProfile').innerHTML = prof ? `Encajan <b>${fits} plantillas</b> para ${S.goal.toLowerCase()}, ${S.days} días. Salen las primeras al asignar programa.` : 'Con objetivo, nivel y días, las plantillas que encajan salen primero.';
+  $('[data-r="start"]').classList.toggle('on', !!(v('kg') || v('waist')));
+  $('[data-r="follow"]').classList.toggle('on', !!(S.every && S.every !== '0' && S.day));
+  $('#qs').classList.toggle('off', S.every === '0');
+  $('#dayWrap').hidden = S.every === '0';
+  $('#rFollow').innerHTML = S.every === '0' ? 'No se le envía. Se puede activar cuando quieras desde su ficha.'
+    : S.every && S.day ? `El primero le llega el <b>${nextDate(S.day)}</b>.` : 'Elige cada cuánto y qué día: aquí sale la fecha del primero.';
+
+  $('#cta').disabled = !name;
+  $('#ctaT').textContent = name ? `Crear cliente · ficha ${done}/${total}` : 'Crear cliente';
+  $('#hint').innerHTML = !name ? 'Solo el nombre es obligatorio · lo demás, cuando quieras'
+    : done === total ? '<b>Ficha completa.</b> Lista para programar.' : 'Se puede crear ya y completar el resto desde su ficha';
+}
+function gain(seg, text) {
+  const g = document.createElement('span');
+  g.className = 'gain'; g.textContent = text;
+  g.style.left = seg.offsetLeft + seg.offsetWidth / 2 + 'px';
+  $('#bar').appendChild(g);
+  g.addEventListener('animationend', () => g.remove());
+}
+function openSec(sec) {
+  const was = sec.classList.contains('open');
+  $$('.sec').forEach(s => s.classList.remove('open'));
+  if (!was) {
+    sec.classList.add('open');
+    setTimeout(() => $('#scroll').scrollTo({ top: Math.max(0, sec.offsetTop - $('#card').offsetHeight - 70), behavior: 'smooth' }), 60);
+  }
+}
+
+$$('.sh').forEach(h => h.addEventListener('click', () => openSec(h.closest('.sec'))));
+$$('.nx').forEach(b => b.addEventListener('click', () => {
+  const sec = b.closest('.sec');
+  if (sec.classList.contains('done')) { const c = $('.chk', sec); c.classList.remove('stamp'); void c.offsetWidth; c.classList.add('stamp'); }
+  let n = sec.nextElementSibling;
+  while (n && n.hidden) n = n.nextElementSibling;
+  setTimeout(() => {
+    if (n) return openSec(n);
+    sec.classList.remove('open');
+    const c = $('#cta'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge');
+  }, 220);
+}));
+$$('#vForm input.f, #vForm textarea.f').forEach(i => i.addEventListener('input', () => render()));
+
+// selección única / múltiple, con «+ Nuevo» que añade una chip propia
+function wireChips(root, onChange) {
+  $$('[data-single]', root).forEach(g => g.addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c || c.classList.contains('add')) return;
+    const key = g.dataset.single, on = c.getAttribute('aria-pressed') !== 'true' || key === 'withApp';
+    $$('.chip', g).forEach(x => x.setAttribute('aria-pressed', 'false'));
+    if (on) c.setAttribute('aria-pressed', 'true');
+    onChange(key, on ? c.dataset.v : '', false);
+  }));
+  $$('[data-multi]', root).forEach(g => g.addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c || c.classList.contains('add')) return;
+    const on = c.getAttribute('aria-pressed') !== 'true';
+    c.setAttribute('aria-pressed', on);
+    onChange(g.dataset.multi, c.dataset.v, true, on);
+  }));
+  $$('[data-addable] .add', root).forEach(add => add.addEventListener('click', () => {
+    const inp = document.createElement('input');
+    inp.className = 'chipin'; inp.placeholder = 'Escribe y Enter';
+    add.replaceWith(inp); inp.focus();
+    const finish = () => {
+      const val = inp.value.trim();
+      inp.replaceWith(add);
+      if (!val) return;
+      const c = document.createElement('button');
+      c.className = 'chip'; c.dataset.v = val; c.textContent = val; c.setAttribute('aria-pressed', 'false');
+      add.before(c); c.click(); bump(c);
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = ''; inp.blur(); } });
+    inp.addEventListener('blur', finish, { once: true });
+  }));
+}
+wireChips($('#vForm'), (key, val, multi, on) => {
+  if (multi) S[key] = on ? [...S[key], val] : S[key].filter(x => x !== val);
+  else S[key] = val;
+  render();
+});
+function press(attr, group, val) { $(`#vForm [data-${attr}="${group}"] [data-v="${val}"]`).click(); }
+
+$('#fromContacts').addEventListener('click', () => {
+  $('#name').value = 'Lucía'; $('#full').value = 'Lucía Martín Pardo';
+  $('#phoneN').value = '612 448 903'; $('#mail').value = 'lucia.mp@correo.es';
+  render();
+});
+$('#likeOther').addEventListener('click', () => { // copia «Para programar» y etiquetas de Marta R.
+  if (!S.goal) press('single', 'goal', 'Glúteo'); if (!S.level) press('single', 'level', 'Medio');
+  if (!S.days) press('single', 'days', '3'); if (!S.min) press('single', 'min', '60'); if (!S.equip) press('single', 'equip', 'Gimnasio');
+  if (!S.tags.includes('Presencial')) press('multi', 'tags', 'Presencial');
+  openSec($('[data-k="profile"]'));
+});
+
+$('#cta').addEventListener('click', e => {
+  const b = e.currentTarget, r = b.getBoundingClientRect();
+  b.style.setProperty('--x', e.clientX - r.left + 'px'); b.style.setProperty('--y', e.clientY - r.top + 'px');
+  b.classList.add('go');
+  const name = v('name'), list = sections(), done = list.filter(([, d]) => d).length, withApp = S.withApp === 'app';
+  paintAv($('#wAv'), name);
+  $('#wRing').classList.toggle('withapp', withApp);
+  $('#wName').textContent = name;
+  $('#wSub').textContent = (withApp ? 'Con app' : 'Sin app') + ' · ' + ($('#since').value === iso(TODAY) ? 'desde hoy' : 'desde ' + fmt($('#since').value));
+  $('#wBadges').innerHTML = [S.goal, S.level, S.days && S.days + ' días'].filter(Boolean).map(x => `<span>${x}</span>`).join('')
+    + (done === list.length ? '<span class="l">Ficha completa</span>' : `<span>Ficha ${done}/${list.length}</span>`);
+  $('#wCode').hidden = !withApp;
+  const best = S.goal && S.days ? ranked()[0] : null;
+  $('#wFit').textContent = best ? `Mejor encaje: ${best.n}${best.mine ? ' (tuya)' : ''}` : 'Elige plantilla o empieza de cero';
+  $('#wLeft').textContent = done === list.length ? 'Todo listo: medidas, cuestionario y notas' : `Faltan ${list.length - done} secciones, sin prisa`;
+  $('#wFree').textContent = `quedan ${PLAN - ROSTER - 1} en tu plan`;
+  $('#wBar').innerHTML = Array.from({ length: PLAN }, (_, i) => `<i class="${i < ROSTER ? 'on' : ''}"></i>`).join('');
+  $('#win .burst').innerHTML = Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 18) * Math.PI * 2, d = 90 + Math.random() * 70;
+    return `<i style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--r:${Math.random() * 360}deg"></i>`;
+  }).join('');
+  setTimeout(() => {
+    $('#win').classList.add('on');
+    $('#wCount').textContent = ROSTER;
+    setTimeout(() => { $('#wCount').textContent = ROSTER + 1; bump($('#wCount')); $('#wBar').children[ROSTER].classList.add('on'); }, 1150);
+  }, 380);
+});
+$('#again').addEventListener('click', init);
+$('#toAssign').addEventListener('click', () => show('assign'));
+
+/* ───────── asignar plantilla ───────── */
+const TEMPLATES = [
+  { n: 'Glúteo 3 días', mine: true, used: 5, goal: 'Glúteo', level: 'Medio', days: 3, min: 60, equip: 'Gimnasio', loads: ['Rodilla'] },
+  { n: 'Fuerza base', mine: true, used: 3, goal: 'Fuerza', level: 'Avanzado', days: 4, min: 75, equip: 'Gimnasio', loads: ['Lumbar'] },
+  { n: 'Glúteo exprés', mine: true, used: 2, goal: 'Glúteo', level: 'Inicio', days: 4, min: 45, equip: 'Mancuernas', loads: [] },
+  { n: 'Tonificar en casa', mine: true, used: 4, goal: 'Perder grasa', level: 'Inicio', days: 3, min: 45, equip: 'Casa', loads: [] },
+  { n: 'Glúteo y pierna · 3 días', mine: false, goal: 'Glúteo', level: 'Medio', days: 3, min: 60, equip: 'Gimnasio', loads: ['Rodilla'] },
+  { n: 'Torso / pierna', mine: false, goal: 'Músculo', level: 'Medio', days: 4, min: 60, equip: 'Gimnasio', loads: [] },
+  { n: 'Fuerza 5×5', mine: false, goal: 'Fuerza', level: 'Inicio', days: 3, min: 60, equip: 'Gimnasio', loads: ['Lumbar'] },
+];
+const DEMO = { goal: 'Glúteo', level: 'Medio', days: '3', min: '60', equip: 'Gimnasio', lim: ['Rodilla'] };
+const prof = () => (S.goal && S.days ? S : DEMO); // si vienes directo a esta pantalla, un cliente de ejemplo
+const clientName = () => v('name') || 'Lucía';
+
+function diffs(t, p = prof()) {
+  const out = [];
+  if (p.goal && t.goal !== p.goal) out.push('goal');
+  if (p.level && t.level !== p.level) out.push('level');
+  if (p.days && t.days !== +p.days) out.push('days');
+  if (p.min && t.min !== +p.min) out.push('min');
+  if (p.equip && t.equip !== p.equip) out.push('equip');
+  return out;
+}
+function ranked() {
+  return TEMPLATES.map(t => ({ ...t, miss: diffs(t), hurts: t.loads.filter(z => prof().lim.includes(z)) }))
+    .sort((a, b) => (b.mine - a.mine) || (score(a) - score(b)) || ((b.used || 0) - (a.used || 0)));
+}
+const score = t => t.miss.length + t.hurts.length + (t.miss.includes('goal') ? 10 : 0); // el objetivo pesa más que el resto
+const META = t => `${t.goal} · ${t.level} · ${t.days} días · ${t.min}′ · ${t.equip}`;
+function tplRow(t, i) {
+  const keys = ['goal', 'level', 'days', 'min', 'equip'];
+  const segs = keys.map(k => `<i class="${t.miss.includes(k) ? 'w' : 'on'}"></i>`).join('');
+  const n = t.miss.filter(k => k !== 'goal').length + t.hurts.length;
+  const goalOff = t.miss.includes('goal');
+  const tag = goalOff ? '<em class="w">Otro objetivo</em>' : n ? `<em class="w">Ajustar ${n}</em>` : '<em>Encaja</em>';
+  const meta = META(t).split(' · ').map((x, j) => t.miss.includes(keys[j]) ? `<i>${x}</i>` : x).join(' · ');
+  const hurt = t.hurts.length ? ` · <i>carga ${t.hurts.join(', ').toLowerCase()}</i>` : '';
+  const used = t.mine ? `<br><u>${t.used} clientes</u> la usan` : '';
+  return `<button class="tp" data-i="${i}"><span class="tx"><b>${t.n}</b><small>${meta}${hurt}${used}</small></span><span class="fit"><span class="segs">${segs}</span>${tag}</span></button>`;
+}
+let RANK = [];
+function renderAssign() {
+  const p = prof();
+  RANK = ranked();
+  $('#aWho').textContent = '· ' + clientName();
+  $('#aProf').innerHTML = `<span class="pn">${clientName()}</span>` + [p.goal, p.level, p.days + ' días', p.min && p.min + '′', p.equip].filter(Boolean).map(x => `<span>${x}</span>`).join('') + p.lim.map(x => `<span class="w">${x}</span>`).join('');
+  $('#aMine').innerHTML = RANK.map((t, i) => t.mine ? tplRow(t, i) : '').join('');
+  $('#aApp').innerHTML = RANK.map((t, i) => !t.mine ? tplRow(t, i) : '').join('');
+  $$('#vAssign .tp[data-i]').forEach(b => b.addEventListener('click', () => openAdjust(RANK[+b.dataset.i])));
+}
+
+// cada diferencia: el cambio, qué hace la app, y Aplicar · Mantener · A mano
+function adjustRows(t) {
+  const p = prof(), rows = [];
+  const lv = (a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b);
+  if (t.miss.includes('days')) rows.push({ k: 'Días', from: t.days, to: +p.days, txt: t.days > p.days ? `Se juntan <u>Pierna B</u> y <u>Glúteo</u> en una sesión; no se pierde ningún básico.` : 'Se repite la sesión A con otros accesorios.', hand: [2, 3, 4, 5] });
+  if (t.miss.includes('min')) rows.push({ k: 'Duración', from: t.min + '′', to: p.min + '′', txt: t.min > p.min ? `Una serie menos en los accesorios y fuera el último ejercicio de cada sesión (−${t.min - p.min} min).` : 'Una serie más en los básicos.', hand: [45, 60, 75, 90] });
+  if (t.miss.includes('level')) rows.push({ k: 'Nivel', from: t.level, to: p.level, txt: lv(t.level, p.level) > 0 ? 'Dos repeticiones en reserva en vez de una y una serie menos en los básicos.' : 'Una serie más y una repetición en reserva menos.', hand: LEVELS });
+  if (t.miss.includes('equip')) rows.push({ k: 'Material', from: t.equip, to: p.equip, txt: '4 cambios de ejercicio: <u>Sentadilla con barra</u> → Goblet, <u>Polea</u> → Banda…', hand: null });
+  t.hurts.forEach(z => rows.push({ k: 'Limitación', from: z, to: 'sin carga', txt: `<u>Sentadilla búlgara</u> → Hip thrust · <u>Zancada</u> → Puente a una pierna.`, hand: null }));
+  return rows;
+}
+function openAdjust(t) {
+  const rows = adjustRows(t), name = clientName();
+  const goalOff = t.miss.includes('goal');
+  $('#jTitle').textContent = rows.length ? `Ajustar a ${name}` : t.n;
+  $('#jSub').innerHTML = `${t.n} · ${META(t)}`;
+  $('#jRows').innerHTML = (goalOff ? `<div class="info">Esta plantilla busca <b>${t.goal.toLowerCase()}</b> y ${name} tiene <b>${prof().goal.toLowerCase()}</b>. El objetivo no se adapta.</div>` : '')
+    + (rows.length ? rows.map((r, i) => `<div class="dif" data-j="${i}">
+        <div class="top"><span class="k">${r.k}</span><span class="ch"><s>${r.from}</s> → <b>${r.to}</b></span></div>
+        <p>${r.txt}</p>
+        <div class="seg" data-pick><button class="chip" aria-pressed="true" data-v="apply">Aplicar</button><button class="chip" aria-pressed="false" data-v="keep">Mantener</button><button class="chip" aria-pressed="false" data-v="hand">A mano</button></div>
+        <div class="manual">${r.hand ? `<div class="seg" data-hand>${r.hand.map(h => `<button class="chip" aria-pressed="${String(h) === String(r.to).replace('′', '') || h === r.to}" data-v="${h}">${h}</button>`).join('')}</div>` : '<p style="color:var(--mutedLight)">Se abre el editor al asignar, con estos ejercicios marcados.</p>'}</div>
+      </div>`).join('')
+      : `<div class="info" style="color:var(--text)">Encaja tal cual con ${name}. Se asigna sin cambios.</div>`);
+  $$('#jRows .dif').forEach(d => {
+    $('[data-pick]', d).addEventListener('click', e => {
+      const c = e.target.closest('.chip'); if (!c) return;
+      $$('[data-pick] .chip', d).forEach(x => x.setAttribute('aria-pressed', x === c));
+      d.classList.toggle('keep', c.dataset.v === 'keep');
+      d.classList.toggle('hand', c.dataset.v === 'hand');
+      countAdjust();
+    });
+    const hand = $('[data-hand]', d);
+    if (hand) hand.addEventListener('click', e => {
+      const c = e.target.closest('.chip'); if (!c) return;
+      $$('.chip', hand).forEach(x => x.setAttribute('aria-pressed', x === c));
+      $('.ch b', d).textContent = c.dataset.v + (/^\d+$/.test(c.dataset.v) && +c.dataset.v > 10 ? '′' : '');
+    });
+  });
+  countAdjust();
+  $('#jGo').dataset.n = t.n;
+  $('#jGo').classList.remove('go');
+  $('#phone').classList.add('sheet-open');
+}
+function countAdjust() {
+  const n = $$('#jRows .dif').filter(d => !d.classList.contains('keep')).length;
+  $('#jGoT').textContent = n ? `Asignar con ${n} cambio${n > 1 ? 's' : ''}` : 'Asignar tal cual';
+}
+function toast(html) {
+  $('#toastT').innerHTML = html;
+  $('#toast').classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => $('#toast').classList.remove('on'), 2200);
+}
+$('#veil').addEventListener('click', () => $('#phone').classList.remove('sheet-open'));
+$('#jGo').addEventListener('click', e => {
+  const b = e.currentTarget, r = b.getBoundingClientRect();
+  b.style.setProperty('--x', e.clientX - r.left + 'px'); b.style.setProperty('--y', e.clientY - r.top + 'px');
+  b.classList.add('go');
+  setTimeout(() => {
+    $('#phone').classList.remove('sheet-open');
+    toast(`${b.dataset.n}, asignada a ${clientName()}<small>Empieza el lunes · se abre su programa</small>`);
+  }, 420);
+});
+
+/* ───────── guardar como plantilla ───────── */
+const T = { tGoal: 'Glúteo', tLevel: 'Medio' };
+wireChips($('#vSave'), (key, val) => { T[key] = val; renderSave(); });
+function renderSave() {
+  const lv = { Inicio: 'que empiezan', Medio: 'que llevan un tiempo', Avanzado: 'con experiencia' }[T.tLevel];
+  $('#rSave').innerHTML = T.tGoal && T.tLevel
+    ? `Saldrá <b>la primera</b> al asignar a clientes de ${T.tGoal.toLowerCase()} ${lv}, 3 días y gimnasio.`
+    : 'Con objetivo y nivel, se recomienda sola a los clientes que encajan.';
+  $('#saveBtn').disabled = !(v('tName') && T.tGoal && T.tLevel);
+}
+$('#tName').addEventListener('input', renderSave);
+$('#saveBtn').addEventListener('click', e => {
+  const b = e.currentTarget, r = b.getBoundingClientRect();
+  b.style.setProperty('--x', e.clientX - r.left + 'px'); b.style.setProperty('--y', e.clientY - r.top + 'px');
+  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  toast(`«${v('tName')}» guardada<small>Ya tienes 5 plantillas propias</small>`);
+});
+
+/* ───────── pantallas ───────── */
+function show(which) {
+  $('#phone').classList.remove('sheet-open');
+  $$('.view').forEach(x => x.classList.remove('on'));
+  $({ form: '#vForm', assign: '#vAssign', save: '#vSave' }[which]).classList.add('on');
+  $$('[data-go]').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === which));
+  $$('.note').forEach(n => (n.hidden = n.dataset.for !== which));
+  if (which === 'assign') renderAssign();
+  if (which === 'save') renderSave();
+}
+$$('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+$('#reset').addEventListener('click', () => { init(); show('form'); });
+init();
+</script>
+</body>
+</html>

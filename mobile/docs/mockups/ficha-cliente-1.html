@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha del cliente · Info</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* Ficha v1 (C11-06): Info = la hoja del alta (alta-cliente-3.html) en modo ver. Mismas secciones, orden y campos;
+   gráficas de cuestionario-1.html (anatomía T11). */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --border:#3a3a3a;
+  --accent:#aae216; --onAccent:#000; --accent10:rgba(184,255,0,.1); --orange:#fb923c; --orange18:rgba(251,146,60,.18); --redText:#ff5e58; --blue:#4c85ff; --green:#4ade80;
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-xs:4px; --r-sm:6px; --r-md:10px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+button{font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; padding:0}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+svg{display:block; overflow:visible}
+.tnum{font-variant-numeric:tabular-nums}
+.wrap{max-width:960px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:80ch; margin:0}
+.lead b{color:var(--text); font-weight:800}
+.cases{display:flex; flex-wrap:wrap; gap:var(--sm); align-items:center; margin:22px 0 0}
+.cases span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); margin-right:6px}
+.ctl{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--text); background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:22px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:20px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p,.note li{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul{margin:0; padding-left:18px}
+.note b{color:var(--text)}
+.note table{border-collapse:collapse; width:100%; font:500 12.5px/1.4 var(--inter); color:var(--ink-dim)}
+.note td{padding:5px 6px 5px 0; border-top:1px solid #222; vertical-align:top}
+.note td:first-child{color:var(--text); font-weight:700; white-space:nowrap}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; max-width:100%; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; height:780px; position:relative}
+.scroll{height:100%; overflow-y:auto; scrollbar-width:none; padding-bottom:60px}
+.scroll::-webkit-scrollbar{display:none}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 4px; font:800 11px var(--inter); color:var(--mutedLight)}
+.body{padding:0 var(--lg)}
+
+/* cabecera: ‹ · avatar con su insignia · nombre · última actividad */
+.dh{display:flex; align-items:center; gap:var(--md); padding:var(--sm) var(--lg) var(--md)}
+.back{font:700 26px/1 var(--inter); width:16px}
+.av{position:relative; width:36px; height:36px; border-radius:18px; display:grid; place-items:center; font:800 13px var(--inter); flex-shrink:0}
+.av .app{position:absolute; right:-5px; bottom:-5px; width:19px; height:19px; border-radius:10px; background:var(--bg); display:grid; place-items:center}
+.av .app svg{width:12px; height:12px; stroke:var(--text); fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
+.dh .nm{flex:1; min-width:0; font:italic 800 28px/1 var(--barlow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dh .last{font:500 12px var(--inter); color:var(--mutedLight)}
+.tabs{display:grid; grid-template-columns:repeat(4,1fr); gap:2px; margin:0 var(--lg) var(--md); background:var(--surface); border-radius:var(--r-md); padding:3px}
+.tabs button{text-align:center; padding:9px 0; border-radius:8px; font:800 12.5px var(--inter); color:var(--mutedLight)}
+.tabs button[aria-pressed="true"]{background:var(--surface3); color:var(--text)}
+
+/* resumen: la carta del alta, ya creada */
+.card{background:var(--surface); border-radius:var(--r-md); padding:14px 14px 0; margin-bottom:var(--md); overflow:hidden}
+.card .top{display:flex; align-items:center; gap:var(--sm2); flex-wrap:wrap}
+.since{font:600 12px var(--inter); color:var(--mutedLight)}
+.since b{color:var(--text); font-weight:700}
+.since u{text-decoration:none; color:var(--muted); margin-left:4px}
+.warn{margin-left:auto; display:inline-flex; align-items:center; gap:5px; border-radius:var(--r-xs); padding:4px 8px; font:800 12px var(--inter); background:var(--orange18); color:var(--orange)}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); margin:12px -14px 0; border-top:2px solid var(--bg)}
+.stats > div{padding:10px 12px}
+.stats > div + div{border-left:2px solid var(--bg)}
+.stats b{display:block; font:italic 800 19px/1.05 var(--barlow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.stats b.empty{color:var(--muted)}
+.stats span{font:700 10.5px var(--inter); color:var(--mutedLight)}
+.acts{display:grid; grid-template-columns:1fr 1fr; gap:2px; margin:0 -14px; border-top:2px solid var(--bg)}
+.acts button{display:flex; align-items:center; justify-content:center; gap:7px; padding:12px; font:800 13px var(--inter); background:var(--surface)}
+.acts button + button{border-left:2px solid var(--bg)}
+.acts svg{width:16px; height:16px; stroke:var(--accent); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.acts.none button{color:var(--muted)} .acts.none svg{stroke:var(--muted)}
+
+/* secciones: las del alta (.sec/.sh/.chk), sin número */
+.group{display:grid; grid-template-columns:minmax(0,1fr); gap:2px; margin-bottom:var(--md)}
+.sec{background:var(--surface); border-radius:2px}
+.sec:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.sec:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.sh{display:flex; align-items:center; gap:var(--md); padding:13px 12px; width:100%}
+.chk{width:26px; height:26px; border-radius:50%; border:1.7px dashed var(--surface3); display:grid; place-items:center; flex-shrink:0}
+.chk svg{width:14px; height:14px; stroke:var(--onAccent); fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; opacity:0}
+.sec.done .chk{background:var(--accent); border:1.7px solid var(--accent)}
+.sec.done .chk svg{opacity:1}
+.sec.plain .chk{display:none}
+.sh .tx{flex:1; min-width:0}
+.sh b{display:block; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase}
+.sh small{display:block; font:500 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.sec.done .sh small{color:var(--text)}
+.sh small .acc{color:var(--accent); font-weight:800}
+.sh small .og{color:var(--orange); font-weight:700}
+.sh small .gr{color:var(--green); font-weight:700}
+.fill{flex-shrink:0; font:800 12px var(--inter); color:var(--accent); padding:6px 9px; border-radius:var(--r-sm); background:var(--accent10)}
+.chev{width:16px; height:16px; stroke:var(--mutedLight); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; transition:transform .25s}
+.sec.open .chev{transform:rotate(90deg)}
+.in{display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease}
+.sec.open .in{grid-template-rows:1fr}
+.in > div{overflow:hidden}
+.pad{padding:2px 12px 14px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
+.lab{font:700 11px var(--inter); color:var(--mutedLight); margin-bottom:6px; display:flex; gap:6px; align-items:center}
+.lab em{font-style:normal; margin-left:auto; color:var(--muted); font-weight:600}
+.f{all:unset; box-sizing:border-box; width:100%; height:42px; padding:0 12px; border-radius:var(--r-sm); background:var(--bg); font:600 14px var(--inter); color:var(--text)}
+.f::placeholder{color:var(--muted)}
+.f:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.f::-webkit-calendar-picker-indicator{filter:invert(.7)}
+textarea.f{height:76px; padding:10px 12px; line-height:1.45}
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:var(--sm)}
+.chips{display:flex; flex-wrap:wrap; gap:var(--sm)}
+.chip{padding:9px 12px; border-radius:var(--r-sm); background:var(--surface3); font:700 12.5px var(--inter); color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.chip.add{background:transparent; box-shadow:inset 0 0 0 1.5px var(--surface3); color:var(--mutedLight)}
+.chip small{display:block; font:600 10px var(--inter); opacity:.7; margin-top:2px}
+.seg{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; background:var(--bg); border-radius:var(--r-sm); padding:2px}
+.seg .chip{text-align:center; border-radius:4px; background:transparent}
+.seg .chip[aria-pressed="true"]{background:var(--accent)}
+.help{font:500 12px/1.5 var(--inter); color:var(--mutedLight); margin:-4px 0 0}
+.help b{color:var(--text)}
+.conn{display:flex; align-items:center; gap:var(--md); background:var(--bg); border-radius:var(--r-sm); padding:10px 12px}
+.conn .tx{flex:1; font:700 13.5px var(--inter)}
+.conn .tx small{display:block; font:500 12px var(--inter); color:var(--mutedLight); margin-top:2px}
+.conn a{font:800 12px var(--inter); color:var(--blue); cursor:pointer}
+.void{display:flex; align-items:center; gap:var(--md); background:var(--bg); border-radius:var(--r-sm); padding:12px; font:500 12.5px/1.45 var(--inter); color:var(--mutedLight)}
+.void svg{width:20px; height:20px; stroke:var(--muted); fill:none; stroke-width:1.7; flex-shrink:0}
+
+/* gráfica (anatomía T11, la de cuestionario-1) */
+.chart{background:var(--bg); border-radius:var(--r-md); padding:var(--lg); display:grid; gap:var(--md)}
+.chead{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.ttl{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.sel{display:flex; gap:var(--sm); overflow-x:auto; scrollbar-width:none}
+.sel::-webkit-scrollbar{display:none}
+.sel button{flex-shrink:0; padding:7px 10px; border-radius:var(--r-sm); background:var(--surface2); font:700 12px var(--inter)}
+.sel button[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.valrow{display:flex; align-items:center; gap:var(--sm2); flex-wrap:wrap}
+.val{font:800 18px/1.2 var(--inter); letter-spacing:-.2px}
+.val small{font:500 12px var(--inter); color:var(--mutedLight); letter-spacing:0}
+.pill{border-radius:var(--r-xs); padding:4px 8px; font:800 12px var(--inter); background:var(--surface2)}
+.pill.up{background:var(--accent10); color:var(--accent)}
+.link{font:800 12px var(--inter); color:var(--blue)}
+.del{display:block; width:100%; text-align:center; padding:14px; border-radius:var(--r-md); background:var(--surface); font:800 13px var(--inter); color:var(--redText); margin-top:var(--md)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ficha del cliente · Info · v1</h1>
+  <p class="lead">Info es <b>la hoja del alta en modo ver</b>: las mismas secciones, en el mismo orden y con los mismos campos. Lo que se rellenó al crear se ve aquí; lo que se saltó, cada sección lo dice ella misma. Toca las secciones para abrirlas.</p>
+
+  <div class="cases">
+    <span>Caso</span>
+    <button class="ctl" data-case="full" aria-pressed="true">Lucía · completa, con app</button>
+    <button class="ctl" data-case="new" aria-pressed="false">Pablo · recién dado de alta, sin app</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone"><div class="scroll" id="scroll">
+      <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+      <div class="dh"><button class="back">‹</button><span class="av" id="av"></span><span class="nm" id="nm"></span><span class="last" id="last"></span></div>
+      <div class="tabs"><button aria-pressed="false">Programa</button><button aria-pressed="false">Historial</button><button aria-pressed="false">Progreso</button><button aria-pressed="true">Info</button></div>
+      <div class="body">
+        <div class="card" id="card"></div>
+        <div class="group" id="alta"></div>
+        <div class="group" id="extra"></div>
+        <button class="del">Eliminar cliente</button>
+      </div>
+    </div></div>
+
+    <div class="notes">
+      <div class="note"><h3>Cabecera</h3>
+        <p>Igual en las cuatro pestañas: atrás, <b>avatar con su color e insignia del móvil</b> (como en la fila de Clientes y en la carta del alta), nombre y última actividad. Nada más: el programa ya tiene su tarjeta en Programa.</p></div>
+      <div class="note"><h3>Resumen</h3>
+        <p>Es la carta del alta, ya creada: <b>Objetivo · Nivel · Semana</b>, «Ojo: rodilla» si tiene limitaciones, y «Cliente desde» (se cambia en la sección Cliente). Debajo, <b>Llamar</b> y <b>WhatsApp</b>; sin teléfono salen apagados y llevan a Contacto.</p>
+        <p><b>Sin «Ficha 4/6»</b>: lo que falta se ve en su sección.</p></div>
+      <div class="note"><h3>Secciones</h3>
+        <p>Las seis del alta, en su orden, con el mismo círculo: <b>check lima</b> si está rellena, <b>discontinuo</b> si falta, con «Completar» a la derecha. Cerrada enseña su resumen; abierta, los mismos campos del alta. Se guarda cada campo al soltarlo, como hoy.</p>
+        <table>
+          <tr><td>Cliente</td><td>nombre o alias, cliente desde, y la <b>conexión con la app</b> (el «¿Usará la app?» del alta, ya resuelto)</td></tr>
+          <tr><td>Contacto</td><td>nombre completo, teléfono, correo</td></tr>
+          <tr><td>Para programar</td><td>objetivo, nivel, días × minutos, material, limitaciones</td></tr>
+          <tr><td>Cuerpo</td><td>peso, medidas y tests, con su gráfica</td></tr>
+          <tr><td>Cuestionario</td><td>cada cuánto y su evolución (solo con app)</td></tr>
+          <tr><td>Notas y etiquetas</td><td>juntas, como en el alta</td></tr>
+        </table>
+        <p style="margin-top:8px">Después, lo que el alta no tiene, en un grupo aparte y sin círculo: <b>Estado</b> y <b>Facturación</b>. Al final, Eliminar.</p></div>
+      <div class="note"><h3>Conexión dentro de Cliente</h3>
+        <p>En el alta, «¿Usará la app?» va en Cliente. Aquí, en su sitio, se ve cómo está: «Conectado con código», «Código enviado · sin canjear» o «Sin app · Darle acceso». Así no hay una sección más al final que diga lo mismo.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const CHK = '<span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+const PHONE = '<svg viewBox="0 0 24 24"><path d="M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2"/></svg>';
+const CASES = {
+  full: { name: 'Lucía', color: '#fb923c', app: 'linked', last: 'hoy', since: '2025-03-04', sinceTxt: 'mar 2025', week: 'Sem 3',
+    full: 'Lucía Martín Gil', phone: '612 448 903', mail: 'lucia.m@…',
+    goal: 'Glúteo', level: 'Intermedio', days: '3', min: '60', equip: 'Gimnasio', lim: ['Rodilla'],
+    kg: [73.4, 73.1, 72.9, 72.8, 72.6, 72.5, 72.4, 72.2, 72.1], waist: 74, every: '1', day: 'L', qavg: 3.6,
+    notes: 'Rodilla derecha operada en 2022: nada de saltos.', tags: ['Presencial', 'Mañanas'], status: 'Activo', bill: 'Mensual · 60 € · pagado' },
+  new: { name: 'Pablo', color: '#2dd4bf', app: 'none', last: 'alta hoy', since: '2026-12-09', sinceTxt: 'hoy', week: null,
+    full: '', phone: '', mail: '', goal: 'Fuerza', level: null, days: '4', min: null, equip: null, lim: [],
+    kg: [], waist: null, every: null, day: null, qavg: null, notes: '', tags: [], status: 'Activo', bill: null },
+};
+let C, OPEN = 'profile';
+const v = x => x != null && x !== '' && !(Array.isArray(x) && !x.length);
+const fmt = x => x.toFixed(1).replace('.', ',');
+const pressed = (cur, val) => `aria-pressed="${cur === val}"`;
+const chips = (opts, cur, multi) => opts.map(o => { const [val, lab, sm] = Array.isArray(o) ? o : [o, o]; const on = multi ? (cur || []).includes(val) : cur === val; return `<button class="chip" aria-pressed="${on}">${lab}${sm ? `<small>${sm}</small>` : ''}</button>`; }).join('');
+
+function line(vals) {
+  if (vals.length < 2) return '';
+  const W = 315, H = 96, R = 28, iw = W - R, lo = Math.floor(Math.min(...vals) - .4), hi = Math.ceil(Math.max(...vals) + .4);
+  const x = i => (i / (vals.length - 1)) * (iw - 8) + 4, y = t => H - 14 - ((t - lo) / (hi - lo)) * (H - 22);
+  const ticks = [lo, (lo + hi) / 2, hi];
+  return `<svg width="100%" viewBox="0 0 ${W} ${H}">${ticks.map(t => `<line x1="0" x2="${iw}" y1="${y(t)}" y2="${y(t)}" stroke="#2a2a2a" stroke-dasharray="2 4"/><text x="${W}" y="${y(t) + 4}" text-anchor="end" fill="#949494" font-size="10" font-family="Inter">${fmt(t)}</text>`).join('')}
+    <path d="${vals.map((t, i) => `${i ? 'L' : 'M'}${x(i)},${y(t)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    ${vals.map((t, i) => `<circle cx="${x(i)}" cy="${y(t)}" r="${i === vals.length - 1 ? 4.5 : 2.5}" fill="var(--accent)"/>`).join('')}
+    <text x="0" y="${H}" fill="#949494" font-size="10" font-family="Inter">13 oct</text><text x="${iw}" y="${H}" text-anchor="end" fill="#949494" font-size="10" font-family="Inter">hoy</text></svg>`;
+}
+
+function render() {
+  // cabecera
+  $('#av').style.cssText = `background:${C.color}2e; color:${C.color}`;
+  $('#av').innerHTML = C.name[0] + (C.app === 'linked' ? `<span class="app">${PHONE}</span>` : '');
+  $('#nm').textContent = C.name; $('#last').textContent = C.last;
+
+  // resumen
+  const call = v(C.phone);
+  $('#card').innerHTML = `<div class="top"><span class="since">Cliente desde <b>${C.sinceTxt}</b></span>${C.lim.length ? `<span class="warn">Ojo: ${C.lim.join(', ').toLowerCase()}</span>` : ''}</div>
+    <div class="stats">
+      <div><b class="${C.goal ? '' : 'empty'}">${C.goal ?? '—'}</b><span>Objetivo</span></div>
+      <div><b class="${C.level ? '' : 'empty'}">${C.level ?? '—'}</b><span>Nivel</span></div>
+      <div><b class="${C.week ? '' : 'empty'}">${C.week ?? '—'}</b><span>${C.week ? 'Glúteo 3 días' : 'Sin programa'}</span></div>
+    </div>
+    <div class="acts ${call ? '' : 'none'}">
+      <button><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Llamar</button>
+      <button><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/></svg>WhatsApp</button>
+    </div>`;
+
+  const conn = { linked: ['Conectado con código', 'Desde el 4 mar · K7QM-4XPA', 'Gestionar'], invited: ['Código enviado', 'Sin canjear todavía', 'Reenviar'], none: ['Sin app', 'Lo apuntas tú desde Historial', 'Darle acceso'] }[C.app];
+  const S = [
+    { k: 'client', t: 'Cliente', ok: true, sum: `${C.name} · desde ${C.sinceTxt} · ${C.app === 'linked' ? '<span class="gr">con app</span>' : 'sin app'}`,
+      body: `<div><div class="lab">Nombre o alias *</div><input class="f" value="${C.name}"></div>
+        <div><div class="lab">Cliente desde <em>se guarda en su ficha</em></div><input class="f" type="date" value="${C.since}"></div>
+        <div><div class="lab">App</div><div class="conn"><span class="tx">${conn[0]}<small>${conn[1]}</small></span><a>${conn[2]}</a></div></div>` },
+    { k: 'contact', t: 'Contacto', ok: v(C.phone) || v(C.mail) || v(C.full), sum: [C.phone, C.mail].filter(v).join(' · '),
+      body: `<div><div class="lab">Nombre completo</div><input class="f" value="${C.full}" placeholder="Nombre y apellidos"></div>
+        <div class="row2"><div><div class="lab">Teléfono</div><input class="f" value="${C.phone}" placeholder="600 000 000"></div><div><div class="lab">Correo</div><input class="f" value="${C.mail}" placeholder="nombre@…"></div></div>` },
+    { k: 'profile', t: 'Para programar', ok: v(C.goal) && v(C.level) && v(C.days) && v(C.min) && v(C.equip),
+      sum: [C.goal, C.level, C.days && (C.days + ' días' + (C.min ? ' × ' + C.min + '′' : '')), C.equip].filter(v).join(' · ') + (C.lim.length ? ` · <span class="og">${C.lim.join(', ').toLowerCase()}</span>` : ''),
+      part: true,
+      body: `<div><div class="lab">Objetivo <em>los tuyos · añade los que uses</em></div><div class="chips">${chips(['Glúteo', 'Fuerza', 'Músculo', 'Perder grasa', 'Readaptación'], C.goal)}<button class="chip add">+ Nuevo</button></div></div>
+        <div><div class="lab">Nivel</div><div class="seg">${chips([['Principiante', 'Principiante', 'hasta 6 meses'], ['Intermedio', 'Intermedio', '6 meses a 2 años'], ['Avanzado', 'Avanzado', 'más de 2 años']], C.level)}</div></div>
+        <div class="row2"><div><div class="lab">Días por semana</div><div class="seg">${chips(['2', '3', '4', '5'], C.days)}</div></div><div><div class="lab">Minutos</div><div class="seg">${chips(['45', '60', '90'], C.min)}</div></div></div>
+        <div><div class="lab">Material</div><div class="chips">${chips([['Gimnasio', 'Gimnasio completo'], ['Mancuernas', 'Mancuernas'], ['Casa', 'Casa, sin material']], C.equip)}</div></div>
+        <div><div class="lab">Limitaciones</div><div class="chips">${chips(['Rodilla', 'Hombro', 'Lumbar', 'Muñeca'], C.lim, true)}</div></div>` },
+    { k: 'body', t: 'Cuerpo', ok: C.kg.length > 0, sum: C.kg.length ? `${fmt(C.kg.at(-1))} kg · cintura ${C.waist} cm · hoy` : '',
+      body: C.kg.length ? `<div class="chart"><div class="chead"><span class="ttl">Evolución</span><button class="link">+ Apuntar</button></div>
+          <div class="sel"><button aria-pressed="true">Peso</button><button>Cintura</button><button>Cadera</button><button>Salto vertical</button></div>
+          <div class="valrow"><span class="val tnum">${fmt(C.kg.at(-1))} <small>kg · último</small></span><span class="pill up tnum">${fmt(C.kg.at(-1) - C.kg[0])} desde el inicio</span></div>
+          ${line(C.kg)}</div>
+          <button class="link" style="justify-self:start">Elegir qué sigo</button>`
+        : `<div class="void"><svg viewBox="0 0 24 24"><path d="M2 17h14" stroke-dasharray="2 3"/><circle cx="18" cy="17" r="3"/></svg>Sin peso ni medidas. El primero que apuntes es el punto de partida de su gráfica.</div>
+          <div class="row2"><div><div class="lab">Peso (kg)</div><input class="f" placeholder="—"></div><div><div class="lab">Cintura (cm)</div><input class="f" placeholder="—"></div></div>` },
+    { k: 'follow', t: 'Cuestionario de seguimiento', ok: C.every != null, sum: C.every ? `Semanal, los lunes · media ${fmt(C.qavg)}` : '', na: C.app === 'none',
+      body: C.app === 'none'
+        ? `<div class="void"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M10 18h4"/></svg>Le llega al móvil: necesita la app. Mientras, puedes apuntarlo tú desde Historial.</div>`
+        : `<div><div class="lab">Enviárselo</div><div class="seg">${chips([['0', 'Nunca'], ['1', 'Semanal'], ['2', 'Cada 2 sem'], ['4', 'Mensual']], C.every)}</div></div>
+          <div><div class="lab">Qué día le llega</div><div class="seg">${chips(['L', 'M', 'X', 'J', 'V', 'S', 'D'], C.day)}</div></div>
+          <div class="chart"><div class="chead"><span class="ttl">Evolución</span><span class="since">9 cuestionarios</span></div>
+          <div class="sel"><button aria-pressed="true">Media</button><button>Sueño</button><button>Energía</button><button>Estrés</button><button>Agujetas</button><button>Ánimo</button></div>
+          <div class="valrow"><span class="val tnum">3,5 <small>de media · últimas 4</small></span><span class="pill up tnum">+0,6 frente a las 4 anteriores</span></div>
+          ${line([2.6, 2.6, 3, 2.2, 3.2, 3.4, 3.6, 3.4, 3.6])}</div>
+          <button class="link" style="justify-self:start">Ver los 9 enviados</button>` },
+    { k: 'notes', t: 'Notas y etiquetas', ok: v(C.notes) || C.tags.length, sum: [C.tags.join(', '), C.notes].filter(v).join(' · '),
+      body: `<div><div class="lab">Notas</div><textarea class="f" placeholder="Objetivos, lesiones, preferencias, observaciones…">${C.notes}</textarea></div>
+        <div><div class="lab">Etiquetas</div><div class="chips">${chips(['Presencial', 'Online', 'Mañanas'], C.tags, true)}<button class="chip add">+ Nueva</button></div></div>` },
+  ];
+  const sec = s => {
+    const done = s.ok, empty = !s.sum && !done;
+    const sum = s.na ? 'Solo con app' : done && s.part === undefined ? s.sum : s.sum ? s.sum : 'Sin rellenar';
+    return `<section class="sec ${done ? 'done' : ''} ${s.na ? 'plain' : ''} ${OPEN === s.k ? 'open' : ''}" data-k="${s.k}">
+      <button class="sh">${CHK}<span class="tx"><b>${s.t}</b><small>${sum}</small></span>${!done && !s.na ? '<span class="fill">Completar</span>' : ''}${CHEV}</button>
+      <div class="in"><div><div class="pad">${s.body}</div></div></div></section>`;
+  };
+  $('#alta').innerHTML = S.map(sec).join('');
+  $('#extra').innerHTML = [
+    { k: 'status', t: 'Estado', sum: `<span class="gr">${C.status}</span>`, body: `<div class="seg">${chips(['Activo', 'En pausa', 'De baja'], C.status)}</div>` },
+    { k: 'bill', t: 'Facturación', sum: C.bill ?? 'Sin cuota', body: `<div class="help" style="margin:0">La sección de Facturación de hoy, sin cambios.</div>` },
+  ].map(s => `<section class="sec plain ${OPEN === s.k ? 'open' : ''}" data-k="${s.k}"><button class="sh">${CHK}<span class="tx"><b>${s.t}</b><small>${s.sum}</small></span>${CHEV}</button><div class="in"><div><div class="pad">${s.body}</div></div></div></section>`).join('');
+}
+
+document.addEventListener('click', e => {
+  const sh = e.target.closest('.sh');
+  if (sh) { const k = sh.closest('.sec').dataset.k; OPEN = OPEN === k ? null : k; document.querySelectorAll('.sec').forEach(s => s.classList.toggle('open', s.dataset.k === OPEN)); return; }
+  const cs = e.target.closest('[data-case]');
+  if (cs) { C = CASES[cs.dataset.case]; OPEN = cs.dataset.case === 'new' ? 'profile' : 'profile'; document.querySelectorAll('[data-case]').forEach(b => b.setAttribute('aria-pressed', b === cs)); render(); $('#scroll').scrollTop = 0; return; }
+  const ch = e.target.closest('.pad .chip:not(.add)');
+  if (ch) { const box = ch.parentElement; if (box.classList.contains('seg') || !['Limitaciones', 'Etiquetas'].includes(box.previousElementSibling?.textContent)) box.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === ch)); else ch.setAttribute('aria-pressed', ch.getAttribute('aria-pressed') !== 'true'); }
+});
+C = CASES.full; render();
+</script>
+</body>
+</html>

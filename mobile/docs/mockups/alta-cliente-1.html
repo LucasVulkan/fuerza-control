@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alta de cliente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* Alta de cliente v1 (C11-01 con piezas de clients-dashboard-8). Idea: la ficha se «construye» mientras escribes y el alta es un reclutamiento. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --border:#3a3a3a;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --redText:#ff5e58; --blue:#4c85ff;
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:900px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:80ch; margin:0}
+.lead b{color:var(--text); font-weight:800}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:28px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:22px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 8px}
+.note b{color:var(--text)}
+.ctl{all:unset; cursor:pointer; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--text); background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; max-width:100%; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; height:780px; position:relative}
+.scroll{height:100%; overflow-y:auto; scrollbar-width:none; padding-bottom:110px}
+.scroll::-webkit-scrollbar{display:none}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 4px; font:800 11px var(--inter); color:var(--mutedLight)}
+.hd{display:flex; align-items:center; gap:var(--md); padding:var(--md) var(--lg) var(--sm)}
+.ico{all:unset; cursor:pointer; width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; flex-shrink:0}
+.ico svg{width:18px; height:18px; stroke:var(--text); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.hd h2{flex:1; margin:0; font:italic 800 26px/1 var(--barlow); letter-spacing:.3px}
+.hd h2 span{color:var(--mutedLight)}
+.body{padding:var(--sm) var(--lg) 0}
+
+/* la carta del cliente: se rellena sola, pegada arriba */
+.card{position:sticky; top:0; z-index:3; background:var(--surface); border-radius:var(--r-md); padding:14px; margin-bottom:var(--lg); box-shadow:0 8px 18px -8px #000; transition:box-shadow .4s}
+.card.full{box-shadow:0 0 0 1.5px var(--accent), 0 8px 22px -6px rgba(170,226,22,.25)}
+.who{display:flex; align-items:center; gap:12px}
+.ring{--p:0; width:56px; height:56px; border-radius:50%; flex-shrink:0; display:grid; place-items:center;
+  background:conic-gradient(var(--accent) calc(var(--p)*1%), var(--surface3) 0); transition:--p .5s}
+@property --p{syntax:'<number>'; inherits:false; initial-value:0}
+.av{width:48px; height:48px; border-radius:50%; background:var(--surface2); display:grid; place-items:center; font:800 17px var(--inter); color:var(--mutedLight); transition:background .3s, color .3s}
+.who .tx{flex:1; min-width:0}
+.who .n{font:italic 800 24px/1.05 var(--barlow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.who .n.empty{color:var(--muted)}
+.who .p{font:600 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.lvl{text-align:right; flex-shrink:0}
+.lvl b{display:block; font:italic 800 26px/1 var(--barlow)}
+.lvl b small{font-size:16px; color:var(--mutedLight)}
+.lvl span{font:800 10px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--mutedLight)}
+.card.full .lvl span{color:var(--accent)}
+.bar{display:flex; gap:2px; margin:12px 0 0; position:relative}
+.bar i{flex:1; height:6px; border-radius:1.5px; background:var(--surface3); transition:background .25s}
+.bar i.on{background:var(--accent); animation:seg .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes seg{0%{transform:scaleY(1)}40%{transform:scaleY(2.4)}100%{transform:scaleY(1)}}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:2px; margin:12px -14px -14px; border-top:2px solid var(--bg)}
+.stats div{padding:9px 12px 10px; min-width:0}
+.stats div + div{border-left:2px solid var(--bg)}
+.stats b{display:block; font:italic 800 19px/1.05 var(--barlow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.stats b.empty{color:var(--muted)}
+.stats span{font:700 10.5px var(--inter); color:var(--mutedLight)}
+.pop{animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.18); color:var(--accent)}100%{transform:scale(1)}}
+/* «+ Contacto» que sube desde la barra, como el oro que ganas */
+.gain{position:absolute; top:-6px; font:800 11px var(--inter); letter-spacing:.6px; color:var(--accent); pointer-events:none; white-space:nowrap; transform:translateX(-50%); animation:gain 1.1s ease-out forwards}
+@keyframes gain{0%{opacity:0; transform:translate(-50%,6px)}20%{opacity:1}100%{opacity:0; transform:translate(-50%,-26px)}}
+
+/* atajo */
+.quick{display:flex; gap:var(--sm); margin:0 0 var(--lg)}
+.qb{all:unset; cursor:pointer; flex:1; display:flex; align-items:center; justify-content:center; gap:7px; padding:10px; border-radius:var(--r-md); background:var(--surface); font:700 12.5px var(--inter); color:var(--text)}
+.qb svg{width:16px; height:16px; stroke:var(--accent); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+
+/* secciones */
+.group{display:grid; gap:2px}
+.sec{background:var(--surface); border-radius:2px}
+.sec:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.sec:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.sec[hidden]{display:none}
+.sh{all:unset; cursor:pointer; display:flex; align-items:center; gap:var(--md); padding:13px 12px; width:100%; box-sizing:border-box}
+.chk{width:26px; height:26px; border-radius:50%; border:1.7px solid var(--surface3); display:grid; place-items:center; flex-shrink:0; transition:background .25s, border-color .25s}
+.chk svg{width:14px; height:14px; stroke:var(--onAccent); fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; opacity:0; transform:scale(.4); transition:.3s cubic-bezier(.34,1.56,.64,1)}
+.chk i{font:800 11px var(--inter); font-style:normal; color:var(--mutedLight)}
+.sec.done .chk{background:var(--accent); border-color:var(--accent)}
+.sec.done .chk svg{opacity:1; transform:scale(1)}
+.sec.done .chk i{display:none}
+.sh .tx{flex:1; min-width:0}
+.sh b{display:block; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase}
+.sh small{display:block; font:500 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.sec.done .sh small{color:var(--text)}
+.sh .opt{font:700 10px var(--inter); letter-spacing:.8px; text-transform:uppercase; color:var(--muted)}
+.chev{width:16px; height:16px; stroke:var(--mutedLight); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; transition:transform .25s}
+.sec.open .chev{transform:rotate(90deg)}
+.in{display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease}
+.sec.open .in{grid-template-rows:1fr}
+.in > div{overflow:hidden}
+.pad{padding:2px 12px 14px; display:grid; gap:12px}
+
+.lab{font:700 11px var(--inter); color:var(--mutedLight); margin-bottom:6px}
+.f{all:unset; box-sizing:border-box; width:100%; height:42px; padding:0 12px; border-radius:var(--r-sm); background:var(--bg); font:600 14px var(--inter); color:var(--text)}
+.f::placeholder{color:var(--muted)}
+.f:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+textarea.f{height:76px; padding:10px 12px; line-height:1.45}
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:var(--sm)}
+.chips{display:flex; flex-wrap:wrap; gap:var(--sm)}
+.chip{all:unset; cursor:pointer; padding:9px 12px; border-radius:var(--r-sm); background:var(--surface3); font:700 12.5px var(--inter); color:var(--text); transition:background .15s, color .15s, transform .12s}
+.chip:active{transform:scale(.94)}
+.chip[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.chip:focus-visible,.sh:focus-visible,.qb:focus-visible,.ico:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.chip small{font-weight:600; opacity:.7; margin-left:4px}
+.seg{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; background:var(--bg); border-radius:var(--r-sm); padding:2px}
+.seg .chip{text-align:center; border-radius:4px; background:transparent}
+.seg .chip[aria-pressed="true"]{background:var(--accent)}
+.pro{font:800 9px var(--inter); letter-spacing:.8px; padding:2px 5px; border-radius:3px; background:var(--surface2); color:var(--accent); margin-left:5px; vertical-align:1px}
+.seg .chip[aria-pressed="true"] .pro{background:rgba(0,0,0,.18); color:var(--onAccent)}
+.next{all:unset; cursor:pointer; justify-self:end; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--blue); padding:4px 2px}
+
+/* la recompensa de cada sección: lo que ese dato desbloquea */
+.reward{display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--r-sm); background:var(--bg); font:600 12px/1.4 var(--inter); color:var(--mutedLight); opacity:.45; transition:opacity .3s}
+.reward.on{opacity:1; color:var(--text)}
+.reward svg{width:18px; height:18px; stroke:var(--mutedLight); fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.reward.on svg{stroke:var(--accent)}
+.reward b{color:var(--accent); font-weight:800}
+.spark{display:block; width:100%; height:34px}
+
+/* botón fijo */
+.foot{position:absolute; left:0; right:0; bottom:0; padding:28px var(--lg) 18px; background:linear-gradient(transparent, var(--bg) 30%); z-index:4}
+.cta{all:unset; cursor:pointer; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:8px; width:100%; box-sizing:border-box; height:52px; border-radius:var(--r-md); background:var(--accent); color:var(--onAccent); font:800 13px var(--inter); letter-spacing:1.2px; text-transform:uppercase; transition:transform .12s, background .2s, color .2s}
+.cta:active{transform:scale(.97)}
+.cta[disabled]{background:var(--surface2); color:var(--muted); cursor:default}
+.cta .fill{position:absolute; inset:0; background:#fff; opacity:.35; clip-path:circle(0 at var(--x,50%) var(--y,50%))}
+.cta.go .fill{clip-path:circle(150% at var(--x,50%) var(--y,50%)); transition:clip-path 450ms cubic-bezier(.33,1,.68,1)}
+.cta span{position:relative}
+.hint{text-align:center; font:600 11px var(--inter); color:var(--mutedLight); margin-top:8px}
+.hint b{color:var(--text)}
+
+/* ── reclutado ── */
+.win{position:absolute; inset:0; z-index:10; background:var(--bg); display:flex; flex-direction:column; padding:56px var(--lg) 20px; opacity:0; pointer-events:none; transition:opacity .25s}
+.win.on{opacity:1; pointer-events:auto}
+.burst{position:absolute; left:50%; top:178px; width:0; height:0; pointer-events:none}
+.burst i{position:absolute; left:0; top:0; width:7px; height:7px; border-radius:2px; background:var(--accent); opacity:0}
+.win.on .burst i{animation:fly .9s cubic-bezier(.2,.8,.3,1) forwards; animation-delay:.42s}
+@keyframes fly{0%{opacity:1; transform:translate(0,0) rotate(0)}100%{opacity:0; transform:translate(var(--dx),var(--dy)) rotate(var(--r))}}
+.wave{position:absolute; left:50%; top:178px; width:120px; height:120px; margin:-60px; border-radius:50%; border:2px solid var(--accent); opacity:0; pointer-events:none}
+.win.on .wave{animation:wave .9s ease-out .38s forwards}
+.win.on .wave.b{animation-delay:.55s}
+@keyframes wave{0%{opacity:.9; transform:scale(.6)}100%{opacity:0; transform:scale(2.6)}}
+.kick{text-align:center; font:800 11px var(--inter); letter-spacing:1.4px; text-transform:uppercase; color:var(--accent); opacity:0}
+.win.on .kick{animation:up .4s ease-out .75s forwards}
+.big{margin:18px auto 0; width:260px; background:var(--surface); border-radius:var(--r-md); padding:20px 16px 16px; text-align:center; box-shadow:0 0 0 1.5px var(--accent), 0 18px 40px -12px rgba(170,226,22,.3); transform:scale(.3) rotate(-8deg); opacity:0}
+.win.on .big{animation:stamp .55s cubic-bezier(.34,1.56,.64,1) .1s forwards}
+@keyframes stamp{60%{opacity:1; transform:scale(1.08) rotate(1.5deg)}100%{opacity:1; transform:scale(1) rotate(0)}}
+.big .ring{width:84px; height:84px; margin:0 auto; --p:100}
+.big .av{width:74px; height:74px; font-size:26px}
+.big .n{font:italic 800 30px/1.05 var(--barlow); margin-top:12px}
+.big .p{font:600 12px var(--inter); color:var(--mutedLight); margin-top:4px}
+.big .badges{display:flex; justify-content:center; flex-wrap:wrap; gap:4px; margin-top:12px}
+.big .badges span{font:800 10px var(--inter); letter-spacing:.8px; text-transform:uppercase; padding:4px 7px; border-radius:4px; background:var(--surface3)}
+.big .badges span.l{background:var(--accent); color:var(--onAccent)}
+.roster{margin:22px 0 0; text-align:center; opacity:0}
+.win.on .roster{animation:up .4s ease-out .95s forwards}
+.roster .v{font:italic 800 34px/1 var(--barlow)}
+.roster .v s{text-decoration:none; color:var(--muted); font-size:24px; margin-right:6px}
+.roster .l{font:700 12px var(--inter); color:var(--mutedLight); margin-top:4px}
+.roster .bar{max-width:240px; margin:10px auto 0}
+.roster .bar i{flex:0 0 10px; width:10px}
+.acts{margin-top:auto; display:grid; gap:2px; opacity:0}
+.win.on .acts{animation:up .4s ease-out 1.15s forwards}
+@keyframes up{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
+.act{all:unset; cursor:pointer; display:flex; align-items:center; gap:var(--md); padding:12px; background:var(--surface); border-radius:2px; box-sizing:border-box}
+.act:first-child{border-top-left-radius:var(--r-md); border-top-right-radius:var(--r-md)}
+.act:last-child{border-bottom-left-radius:var(--r-md); border-bottom-right-radius:var(--r-md)}
+.act.main{background:var(--accent); color:var(--onAccent)}
+.act .tx{flex:1; min-width:0}
+.act b{display:block; font:700 14.5px var(--inter)}
+.act small{display:block; font:500 12px/1.35 var(--inter); color:var(--mutedLight); margin-top:2px}
+.act.main small{color:rgba(0,0,0,.6)}
+.act svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.code{font:italic 800 20px var(--barlow); letter-spacing:1.5px; color:var(--accent)}
+.again{all:unset; cursor:pointer; text-align:center; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--blue); padding:14px 0 2px; opacity:0}
+.win.on .again{animation:up .4s ease-out 1.3s forwards}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important; animation-delay:0s!important; transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Alta de cliente · v1</h1>
+  <p class="lead">Pantalla <b>Nuevo cliente</b> de C11-01 con las piezas de Clientes v8. La idea, tomada de reclutar una tropa: <b>la ficha se construye mientras escribes</b> (carta de arriba, anillo y barra por secciones) y <b>crear el cliente es reclutarlo</b>: sello, el contador del equipo sube y te deja en lo siguiente que harías. Prueba a tocar «Desde contactos» o a rellenarlo a mano.</p>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="scroll" id="scroll">
+        <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+        <div class="hd">
+          <button class="ico" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <h2>Nuevo cliente <span id="nth">· nº 17</span></h2>
+        </div>
+        <div class="body">
+
+          <div class="card" id="card">
+            <div class="who">
+              <div class="ring" id="ring"><div class="av" id="av">?</div></div>
+              <div class="tx">
+                <div class="n empty" id="cName">Sin nombre</div>
+                <div class="p" id="cSub">Escribe el nombre para empezar</div>
+              </div>
+              <div class="lvl"><b id="cLvl">0<small>/6</small></b><span id="cLvlL">Ficha</span></div>
+            </div>
+            <div class="bar" id="bar"></div>
+            <div class="stats">
+              <div><b class="empty" id="sGoal">—</b><span>Objetivo</span></div>
+              <div><b class="empty" id="sLevel">—</b><span>Nivel</span></div>
+              <div><b class="empty" id="sDays">—</b><span>Semana</span></div>
+            </div>
+          </div>
+
+          <div class="quick">
+            <button class="qb" id="fromContacts"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Desde contactos</button>
+            <button class="qb" id="likeOther"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Como otro cliente</button>
+          </div>
+
+          <div class="group" id="group">
+            <!-- 1 Cliente -->
+            <section class="sec open" data-k="client">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>1</i></span><span class="tx"><b>Cliente</b><small data-sum>Nombre y cómo entrena</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Nombre o alias *</div><input class="f" id="name" placeholder="Ej. Lucía" autocomplete="off"></div>
+                <div><div class="lab">¿Usará la app?</div>
+                  <div class="seg" data-single="withApp"><button class="chip" aria-pressed="true" data-v="app">Con app<span class="pro">PRO</span></button><button class="chip" aria-pressed="false" data-v="noapp">Sin app</button></div></div>
+                <div class="reward" data-r="client"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M10 18h4"/></svg><span>Al crearla te doy su <b>código</b> para conectar su móvil.</span></div>
+                <button class="next">Siguiente</button>
+              </div></div></div>
+            </section>
+            <!-- 2 Contacto -->
+            <section class="sec" data-k="contact">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>2</i></span><span class="tx"><b>Contacto</b><small data-sum>Teléfono y correo</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Nombre completo</div><input class="f" id="full" placeholder="Nombre y apellidos"></div>
+                <div class="row2">
+                  <div><div class="lab">Teléfono</div><input class="f" id="phoneN" inputmode="tel" placeholder="600 000 000"></div>
+                  <div><div class="lab">Correo</div><input class="f" id="mail" inputmode="email" placeholder="nombre@…"></div>
+                </div>
+                <div class="reward" data-r="contact"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>Llamar y WhatsApp a <b>un toque</b> desde su ficha.</span></div>
+                <button class="next">Siguiente</button>
+              </div></div></div>
+            </section>
+            <!-- 3 Para programar -->
+            <section class="sec" data-k="profile">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>3</i></span><span class="tx"><b>Para programar</b><small data-sum>Objetivo, nivel, días y material</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Objetivo</div><div class="chips" data-single="goal">
+                  <button class="chip" aria-pressed="false" data-v="Músculo">Ganar músculo</button><button class="chip" aria-pressed="false" data-v="Fuerza">Ponerse fuerte</button><button class="chip" aria-pressed="false" data-v="Glúteo">Glúteo y pierna</button><button class="chip" aria-pressed="false" data-v="Calistenia">Calistenia</button></div></div>
+                <div><div class="lab">Nivel</div><div class="seg" data-single="level">
+                  <button class="chip" aria-pressed="false" data-v="Inicio">Empieza</button><button class="chip" aria-pressed="false" data-v="Medio">Un tiempo</button><button class="chip" aria-pressed="false" data-v="Avanzado">Experto</button></div></div>
+                <div class="row2">
+                  <div><div class="lab">Días por semana</div><div class="seg" data-single="days"><button class="chip" aria-pressed="false" data-v="2">2</button><button class="chip" aria-pressed="false" data-v="3">3</button><button class="chip" aria-pressed="false" data-v="4">4</button><button class="chip" aria-pressed="false" data-v="5">5</button></div></div>
+                  <div><div class="lab">Minutos</div><div class="seg" data-single="min"><button class="chip" aria-pressed="false" data-v="45">45</button><button class="chip" aria-pressed="false" data-v="60">60</button><button class="chip" aria-pressed="false" data-v="90">90</button></div></div>
+                </div>
+                <div><div class="lab">Material</div><div class="chips" data-single="equip">
+                  <button class="chip" aria-pressed="false" data-v="Gimnasio">Gimnasio completo</button><button class="chip" aria-pressed="false" data-v="Mancuernas">Mancuernas</button><button class="chip" aria-pressed="false" data-v="Casa">Casa, sin material</button></div></div>
+                <div><div class="lab">Limitaciones</div><div class="chips" data-multi="lim">
+                  <button class="chip" aria-pressed="false" data-v="Rodilla">Rodilla</button><button class="chip" aria-pressed="false" data-v="Hombro">Hombro</button><button class="chip" aria-pressed="false" data-v="Lumbar">Lumbar</button><button class="chip" aria-pressed="false" data-v="Muñeca">Muñeca</button></div></div>
+                <div class="reward" data-r="profile"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/></svg><span id="rProfile">Con objetivo, nivel y días te propongo plantillas.</span></div>
+                <button class="next">Siguiente</button>
+              </div></div></div>
+            </section>
+            <!-- 4 Punto de partida -->
+            <section class="sec" data-k="start">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>4</i></span><span class="tx"><b>Punto de partida</b><small data-sum>Peso y medidas de hoy</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div class="row2">
+                  <div><div class="lab">Peso (kg)</div><input class="f" id="kg" inputmode="decimal" placeholder="—"></div>
+                  <div><div class="lab">Cintura (cm)</div><input class="f" id="waist" inputmode="decimal" placeholder="—"></div>
+                </div>
+                <div><div class="lab">Añadir medida</div><div class="chips" data-multi="meas">
+                  <button class="chip" aria-pressed="false" data-v="Cadera">+ Cadera</button><button class="chip" aria-pressed="false" data-v="Pecho">+ Pecho</button><button class="chip" aria-pressed="false" data-v="Brazo">+ Brazo</button><button class="chip" aria-pressed="false" data-v="Muslo">+ Muslo</button></div></div>
+                <div class="reward" data-r="start"><svg class="spark" viewBox="0 0 300 34" style="height:34px;width:56px"><path d="M4 26 L60 26" stroke-dasharray="3 4"/><circle cx="60" cy="26" r="4" fill="currentColor"/></svg><span>Primer punto de su gráfica, <b>hoy</b>. Desde aquí se mide todo.</span></div>
+                <button class="next">Siguiente</button>
+              </div></div></div>
+            </section>
+            <!-- 5 Seguimiento (solo con app) -->
+            <section class="sec" data-k="follow">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>5</i></span><span class="tx"><b>Seguimiento</b><small data-sum>Revisión que rellena desde su móvil</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Pedir revisión</div><div class="seg" data-single="every">
+                  <button class="chip" aria-pressed="false" data-v="0">No</button><button class="chip" aria-pressed="false" data-v="1">1 sem</button><button class="chip" aria-pressed="false" data-v="2">2 sem</button><button class="chip" aria-pressed="false" data-v="4">4 sem</button></div></div>
+                <div><div class="lab">Qué día</div><div class="seg" data-single="day">
+                  <button class="chip" aria-pressed="false" data-v="lunes">L</button><button class="chip" aria-pressed="false" data-v="martes">M</button><button class="chip" aria-pressed="false" data-v="miércoles">X</button><button class="chip" aria-pressed="false" data-v="jueves">J</button><button class="chip" aria-pressed="false" data-v="viernes">V</button><button class="chip" aria-pressed="false" data-v="sábado">S</button><button class="chip" aria-pressed="false" data-v="domingo">D</button></div></div>
+                <div class="reward" data-r="follow"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span id="rFollow">Elige cada cuánto y te digo cuándo le llega la primera.</span></div>
+                <button class="next">Siguiente</button>
+              </div></div></div>
+            </section>
+            <!-- 6 Notas y etiquetas -->
+            <section class="sec" data-k="notes">
+              <button class="sh"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i>6</i></span><span class="tx"><b>Notas y etiquetas</b><small data-sum>Lesiones, preferencias, grupo</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <div class="in"><div><div class="pad">
+                <div><div class="lab">Notas</div><textarea class="f" id="notes" placeholder="Objetivos, lesiones, preferencias, observaciones…"></textarea></div>
+                <div><div class="lab">Etiquetas</div><div class="chips" data-multi="tags">
+                  <button class="chip" aria-pressed="false" data-v="Presencial">Presencial</button><button class="chip" aria-pressed="false" data-v="Online">Online</button><button class="chip" aria-pressed="false" data-v="Mañanas">Mañanas</button><button class="chip" aria-pressed="false" data-v="+">+ Nueva</button></div></div>
+              </div></div></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot">
+        <button class="cta" id="cta" disabled><i class="fill"></i><span id="ctaT">Crear cliente</span></button>
+        <div class="hint" id="hint">Solo el nombre es obligatorio · lo demás, cuando quieras</div>
+      </div>
+
+      <!-- reclutado -->
+      <div class="win" id="win" aria-live="polite">
+        <div class="wave"></div><div class="wave b"></div>
+        <div class="burst" id="burst"></div>
+        <div class="kick">Nuevo en tu equipo</div>
+        <div class="big">
+          <div class="ring"><div class="av" id="wAv">L</div></div>
+          <div class="n" id="wName">Lucía</div>
+          <div class="p" id="wSub">Con app · desde hoy</div>
+          <div class="badges" id="wBadges"></div>
+        </div>
+        <div class="roster">
+          <div class="v"><s>16</s><span id="wCount">16</span></div>
+          <div class="l">clientes · <span id="wFree">quedan 3 en tu plan</span></div>
+          <div class="bar" id="wBar"></div>
+        </div>
+        <div class="acts">
+          <button class="act main"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/></svg><span class="tx"><b>Asignar programa</b><small id="wFit">Elige plantilla o empieza de cero</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="act" id="wCode"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M10 18h4"/></svg><span class="tx"><b>Enviarle su código</b><small>Por WhatsApp, con el enlace a la app</small></span><span class="code">K7Q-42M</span></button>
+          <button class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="tx"><b>Abrir su ficha</b><small id="wLeft">Completa lo que falte cuando quieras</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <button class="again" id="again">Dar de alta a otro</button>
+      </div>
+    </div>
+
+    <div class="notes">
+      <button class="ctl" id="reset" style="justify-self:start">Empezar de nuevo</button>
+      <div class="note"><h3>1 · La carta se construye sola</h3>
+        <p>Arriba, pegada al hacer scroll, la <b>carta del cliente</b>: inicial con su color, nombre, y tres estadísticas (objetivo, nivel, días × min). Cada dato que pones aparece ahí con un pequeño salto. El <b>anillo</b> alrededor de la inicial y la <b>barra de 6</b> se llenan por secciones, y al rellenar una sube un «+ Contacto» desde la barra. Con las 6, la carta se enmarca en lima: <b>ficha completa</b>.</p></div>
+      <div class="note"><h3>2 · Cada sección dice qué te da</h3>
+        <p>Debajo de cada sección, una línea que se enciende al rellenarla: <b>código para conectar</b>, <b>llamar en un toque</b>, <b>«encajan 3 plantillas»</b>, <b>primer punto de la gráfica</b>, <b>«la primera revisión le llega el lunes 30»</b>. Es el «qué gano» de rellenarlo, no un formulario por rellenar.</p></div>
+      <div class="note"><h3>3 · Fácil de recorrer</h3>
+        <p>Una sola pantalla (como pide C11-01), secciones numeradas que cerradas <b>resumen lo puesto</b> y un «Siguiente» que cierra esta y abre la próxima. Dos atajos arriba: <b>Desde contactos</b> (nombre, teléfono y correo de golpe) y <b>Como otro cliente</b> (copia «Para programar» y etiquetas de alguien parecido). «Seguimiento» desaparece con «Sin app».</p></div>
+      <div class="note"><h3>4 · Crear es reclutar</h3>
+        <p>El botón dice cuánto llevas («Crear cliente · ficha 4/6»). Al tocarlo: relleno desde el dedo (el de U13), la carta cae <b>como un sello</b>, onda lima y chispas, «Nuevo en tu equipo» y el <b>contador 16 → 17</b> con un cuadradito más en la barra del plan. Debajo, lo siguiente que harías: <b>Asignar programa</b> (con las plantillas que encajan), <b>Enviarle su código</b> y <b>Abrir su ficha</b>.</p></div>
+      <div class="note"><h3>Por decidir</h3>
+        <p><b>Háptica</b>: ligera al completar sección, fuerte en el sello. <b>«Como otro cliente»</b> no está en la spec: ¿entra en C11-01 o aparte? <b>Plan gratis lleno</b>: el botón seguiría diciendo «Crear cliente» y el paywall sale al tocar, sin perder nada. En la app iría con Reanimated (anillo, sello y chispas).</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const COLORS = ['#aae216', '#4c85ff', '#fb923c', '#c084fc', '#2dd4bf', '#f472b6'];
+const LABEL = { client: 'Cliente', contact: 'Contacto', profile: 'Programar', start: 'Partida', follow: 'Seguimiento', notes: 'Notas' };
+const ROSTER = 16, PLAN = 20;
+let S, doneBefore;
+
+function init() {
+  S = { withApp: 'app', goal: '', level: '', days: '', min: '', equip: '', every: '', day: '', lim: [], meas: [], tags: [] };
+  doneBefore = new Set();
+  $$('input.f, textarea.f').forEach(i => (i.value = ''));
+  $$('.chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+  $('[data-single="withApp"] [data-v="app"]').setAttribute('aria-pressed', 'true');
+  $$('.sec').forEach((s, i) => s.classList.toggle('open', i === 0));
+  $('#win').classList.remove('on');
+  $('#cta').classList.remove('go');
+  $('#scroll').scrollTop = 0;
+  render(true);
+}
+
+const v = id => $('#' + id).value.trim();
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const colorOf = n => COLORS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+
+function sections() {
+  const withApp = S.withApp === 'app';
+  return [
+    ['client', !!v('name')],
+    ['contact', !!(v('phoneN') || v('mail') || v('full'))],
+    ['profile', !!(S.goal && S.level && S.days)],
+    ['start', !!(v('kg') || v('waist'))],
+    ...(withApp ? [['follow', S.every !== '' && (S.every === '0' || S.day)]] : []),
+    ['notes', !!(v('notes') || S.tags.length)],
+  ];
+}
+
+function fitCount() { // ponytail: número de mentira para la maqueta; en la app sale de ranked() del onboarding
+  return 2 + (S.goal.length % 3);
+}
+
+function summary(k) {
+  switch (k) {
+    case 'client': return v('name') ? `${v('name')} · ${S.withApp === 'app' ? 'con app' : 'sin app'}` : 'Nombre y cómo entrena';
+    case 'contact': return [v('phoneN'), v('mail')].filter(Boolean).join(' · ') || v('full') || 'Teléfono y correo';
+    case 'profile': return [S.goal, S.level, S.days && S.days + ' días', S.min && S.min + ' min', S.equip, ...S.lim].filter(Boolean).join(' · ') || 'Objetivo, nivel, días y material';
+    case 'start': return [v('kg') && v('kg') + ' kg', v('waist') && 'cintura ' + v('waist'), ...S.meas].filter(Boolean).join(' · ') || 'Peso y medidas de hoy';
+    case 'follow': return S.every === '0' ? 'Sin revisión' : S.every ? `Cada ${S.every === '1' ? 'semana' : S.every + ' semanas'}${S.day ? ', los ' + S.day : ''}` : 'Revisión que rellena desde su móvil';
+    case 'notes': return [S.tags.filter(t => t !== '+').join(', '), v('notes') && '1 nota'].filter(Boolean).join(' · ') || 'Lesiones, preferencias, grupo';
+  }
+}
+
+function nextDate(day) {
+  const names = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const d = new Date(2026, 10, 23), want = names.indexOf(day);
+  do d.setDate(d.getDate() + 1); while (d.getDay() !== want);
+  return `${day} ${d.getDate()} ${d.toLocaleString('es', { month: 'short' }).replace('.', '')}`;
+}
+
+function setStat(el, val) {
+  const txt = val || '—';
+  if (el.textContent === txt) return;
+  el.textContent = txt;
+  el.classList.toggle('empty', !val);
+  if (val) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+}
+
+function render(silent) {
+  const name = v('name'), list = sections(), total = list.length;
+  const done = list.filter(([, d]) => d).length;
+
+  // carta
+  $('#cName').textContent = name || 'Sin nombre';
+  $('#cName').classList.toggle('empty', !name);
+  $('#av').textContent = initials(name);
+  $('#av').style.background = name ? colorOf(name) : '';
+  $('#av').style.color = name ? '#000' : '';
+  $('#cSub').textContent = name ? [S.withApp === 'app' ? 'Con app' : 'Sin app', v('phoneN'), S.lim.length && 'Ojo: ' + S.lim.join(', ').toLowerCase()].filter(Boolean).join(' · ') : 'Escribe el nombre para empezar';
+  $('#ring').style.setProperty('--p', (done / total) * 100);
+  $('#cLvl').innerHTML = `${done}<small>/${total}</small>`;
+  $('#cLvlL').textContent = done === total ? 'Completa' : 'Ficha';
+  $('#card').classList.toggle('full', done === total);
+  setStat($('#sGoal'), S.goal);
+  setStat($('#sLevel'), S.level);
+  setStat($('#sDays'), S.days && (S.days + 'd' + (S.min ? ' × ' + S.min + '′' : '')));
+
+  // barra: un tramo por sección, en orden de secciones
+  const bar = $('#bar');
+  if (bar.children.length !== total) bar.innerHTML = '<i></i>'.repeat(total);
+  list.forEach(([k, d], i) => {
+    const seg = bar.children[i];
+    if (d && !seg.classList.contains('on')) {
+      seg.classList.add('on');
+      if (!silent && !doneBefore.has(k)) gain(seg, '+ ' + LABEL[k]);
+    }
+    if (!d) seg.classList.remove('on');
+    d ? doneBefore.add(k) : doneBefore.delete(k);
+  });
+
+  // secciones
+  $('[data-k="follow"]').hidden = S.withApp !== 'app';
+  list.forEach(([k, d]) => {
+    const sec = $(`[data-k="${k}"]`);
+    sec.classList.toggle('done', !!d);
+    $('[data-sum]', sec).textContent = summary(k);
+  });
+  $$('.sec:not([hidden])').forEach((s, i) => ($('.chk i', s).textContent = i + 1));
+
+  // recompensas
+  $('[data-r="client"]').classList.toggle('on', !!name);
+  $('[data-r="client"] span').innerHTML = S.withApp === 'app' ? 'Al crearla te doy su <b>código</b> para conectar su móvil.' : 'Lo llevas tú: apuntas sus entrenos <b>desde tu móvil</b>.';
+  $('[data-r="contact"]').classList.toggle('on', !!(v('phoneN') || v('mail')));
+  const prof = S.goal && S.level && S.days;
+  $('[data-r="profile"]').classList.toggle('on', !!prof);
+  $('#rProfile').innerHTML = prof ? `Encajan <b>${fitCount()} plantillas</b> para ${S.goal.toLowerCase()}, ${S.days} días. Te las dejo listas al crear.` : 'Con objetivo, nivel y días te propongo plantillas.';
+  $('[data-r="start"]').classList.toggle('on', !!(v('kg') || v('waist')));
+  $('[data-r="follow"]').classList.toggle('on', !!(S.every && S.every !== '0' && S.day));
+  $('#rFollow').innerHTML = S.every === '0' ? 'Sin revisión. Puedes pedírsela cuando quieras desde su ficha.'
+    : S.every && S.day ? `La primera le llega el <b>${nextDate(S.day)}</b>: sueño, energía, agujetas y peso.` : 'Elige cada cuánto y te digo cuándo le llega la primera.';
+
+  // botón
+  $('#cta').disabled = !name;
+  $('#ctaT').textContent = name ? `Crear cliente · ficha ${done}/${total}` : 'Crear cliente';
+  $('#hint').innerHTML = !name ? 'Solo el nombre es obligatorio · lo demás, cuando quieras'
+    : done === total ? '<b>Ficha completa.</b> Lista para programar.' : `Puedes crearla ya y completar el resto desde su ficha`;
+}
+
+function gain(seg, text) {
+  const bar = $('#bar'), g = document.createElement('span');
+  g.className = 'gain'; g.textContent = text;
+  g.style.left = seg.offsetLeft + seg.offsetWidth / 2 + 'px';
+  bar.appendChild(g);
+  g.addEventListener('animationend', () => g.remove());
+}
+
+function openSec(sec) {
+  const was = sec.classList.contains('open');
+  $$('.sec').forEach(s => s.classList.remove('open'));
+  if (!was) {
+    sec.classList.add('open');
+    setTimeout(() => {
+      const sc = $('#scroll'), top = sec.offsetTop - $('#card').offsetHeight - 70;
+      sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }, 60);
+  }
+}
+
+// eventos
+$$('.sh').forEach(h => h.addEventListener('click', () => openSec(h.closest('.sec'))));
+$$('.next').forEach(b => b.addEventListener('click', () => {
+  let n = b.closest('.sec').nextElementSibling;
+  while (n && n.hidden) n = n.nextElementSibling;
+  n ? openSec(n) : $$('.sec').forEach(s => s.classList.remove('open'));
+}));
+$$('input.f, textarea.f').forEach(i => i.addEventListener('input', () => render()));
+$$('[data-single]').forEach(g => g.addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const key = g.dataset.single, on = c.getAttribute('aria-pressed') !== 'true' || key === 'withApp';
+  $$('.chip', g).forEach(x => x.setAttribute('aria-pressed', 'false'));
+  if (on) c.setAttribute('aria-pressed', 'true');
+  S[key] = on ? c.dataset.v : '';
+  render();
+}));
+$$('[data-multi]').forEach(g => g.addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const key = g.dataset.multi, on = c.getAttribute('aria-pressed') !== 'true';
+  c.setAttribute('aria-pressed', on);
+  S[key] = on ? [...S[key], c.dataset.v] : S[key].filter(x => x !== c.dataset.v);
+  render();
+}));
+
+function press(group, val) { $(`[data-${group.includes('lim') || group.includes('tags') ? 'multi' : 'single'}="${group}"] [data-v="${val}"]`).click(); }
+
+$('#fromContacts').addEventListener('click', () => {
+  $('#name').value = 'Lucía'; $('#full').value = 'Lucía Martín Pardo';
+  $('#phoneN').value = '612 448 903'; $('#mail').value = 'lucia.mp@correo.es';
+  render();
+});
+$('#likeOther').addEventListener('click', () => { // copia de «Marta R.»
+  if (!S.goal) press('goal', 'Glúteo'); if (!S.level) press('level', 'Medio');
+  if (!S.days) press('days', '3'); if (!S.min) press('min', '60'); if (!S.equip) press('equip', 'Gimnasio');
+  if (!S.tags.includes('Presencial')) press('tags', 'Presencial');
+  openSec($('[data-k="profile"]'));
+});
+
+$('#cta').addEventListener('click', e => {
+  const b = e.currentTarget, r = b.getBoundingClientRect();
+  b.style.setProperty('--x', e.clientX - r.left + 'px'); b.style.setProperty('--y', e.clientY - r.top + 'px');
+  b.classList.add('go');
+  const name = v('name'), list = sections(), done = list.filter(([, d]) => d).length;
+  $('#wAv').textContent = initials(name); $('#wAv').style.background = colorOf(name); $('#wAv').style.color = '#000';
+  $('#wName').textContent = name;
+  $('#wSub').textContent = (S.withApp === 'app' ? 'Con app' : 'Sin app') + ' · desde hoy';
+  $('#wBadges').innerHTML = [S.goal, S.level, S.days && S.days + ' días'].filter(Boolean).map(x => `<span>${x}</span>`).join('')
+    + (done === list.length ? '<span class="l">Ficha completa</span>' : `<span>Ficha ${done}/${list.length}</span>`);
+  $('#wCode').hidden = S.withApp !== 'app';
+  $('#wFit').textContent = S.goal && S.days ? `Encajan ${fitCount()} plantillas · ${S.goal.toLowerCase()}, ${S.days} días` : 'Elige plantilla o empieza de cero';
+  $('#wLeft').textContent = done === list.length ? 'Todo listo: medidas, revisión y notas' : `Te faltan ${list.length - done} secciones, sin prisa`;
+  $('#wFree').textContent = `quedan ${PLAN - ROSTER - 1} en tu plan`;
+  $('#wBar').innerHTML = Array.from({ length: PLAN }, (_, i) => `<i class="${i < ROSTER ? 'on' : ''}"></i>`).join('');
+  // chispas
+  $('#burst').innerHTML = Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 18) * Math.PI * 2, d = 90 + Math.random() * 70;
+    return `<i style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--r:${Math.random() * 360}deg"></i>`;
+  }).join('');
+  setTimeout(() => {
+    $('#win').classList.add('on');
+    $('#wCount').textContent = ROSTER;
+    setTimeout(() => {
+      $('#wCount').textContent = ROSTER + 1;
+      $('#wCount').classList.remove('pop'); void $('#wCount').offsetWidth; $('#wCount').classList.add('pop');
+      $('#wBar').children[ROSTER].classList.add('on');
+    }, 1150);
+  }, 380);
+});
+$('#again').addEventListener('click', init);
+$('#reset').addEventListener('click', init);
+init();
+</script>
+</body>
+</html>
