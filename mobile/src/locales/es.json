@@ -2660,6 +2660,23 @@
         "mode": "Falta elegir si usará la app",
         "named": "Se puede crear ya y completar el resto desde su ficha",
         "complete": "**Ficha completa.** Lista para programar."
+      },
+      "win": {
+        "kick": "Nuevo en tu equipo",
+        "sinceToday": "desde hoy",
+        "complete": "Ficha completa",
+        "file": "Ficha {{done}}/{{total}}",
+        "clients_one": "cliente",
+        "clients_other": "clientes",
+        "clientsFree_one": "cliente · quedan {{left}} en tu plan",
+        "clientsFree_other": "clientes · quedan {{left}} en tu plan",
+        "assign": "Asignar programa",
+        "assignSub": "Elige plantilla o empieza de cero",
+        "open": "Abrir su ficha",
+        "allSet": "Todo listo",
+        "missing_one": "Falta {{count}} sección, sin prisa",
+        "missing_other": "Faltan {{count}} secciones, sin prisa",
+        "again": "Dar de alta a otro"
       }
     },
     "measures": {

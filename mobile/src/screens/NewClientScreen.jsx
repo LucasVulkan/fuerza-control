@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path, Circle } from 'react-native-svg';
 import Reanimated, {
-  useSharedValue, useAnimatedStyle, useAnimatedProps, withTiming, withSequence, withSpring, FadeIn, Easing,
+  useSharedValue, useAnimatedStyle, useAnimatedProps, withTiming, withSequence, withSpring, withDelay, FadeIn, FadeInDown, Easing,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
@@ -37,6 +37,7 @@ import { parseBodyWeight } from '../utils/bodyWeight';
 import { nextCheckInDate } from '../utils/checkInDue';
 import { nextIdentityColor, initialsOf } from '../utils/identityColor';
 import { filterBySearch } from '../utils/searchText';
+import { FREE } from '../utils/freePlan';
 import { spacing, textStyles, borders, withOpacity, IDENTITY_COLORS } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 
@@ -363,6 +364,123 @@ function PickClientSheet({ clients, onPick, onClose }) {
   );
 }
 
+// ── «Nuevo en tu equipo» (§3.6) ───────────────────────────────────────────────
+
+const SPARKS = Array.from({ length: 18 }, (_, i) => {
+  const a = (i / 18) * 2 * Math.PI + (i % 2) * 0.2;
+  const d = 80 + (i % 3) * 22;
+  return { dx: Math.cos(a) * d, dy: Math.sin(a) * d, r: (i % 2 ? 1 : -1) * (90 + i * 12) };
+});
+
+function Spark({ dx, dy, r }) {
+  const th = useTheme();
+  const p = useSharedValue(0);
+  useEffect(() => { p.set(withDelay(420, withTiming(1, { duration: 900, easing: Easing.bezier(0.2, 0.8, 0.3, 1) }))); }, [p]);
+  const st = useAnimatedStyle(() => ({
+    opacity: p.get() === 0 ? 0 : 1 - p.get(),
+    transform: [{ translateX: dx * p.get() }, { translateY: dy * p.get() }, { rotate: `${r * p.get()}deg` }],
+  }));
+  return <Reanimated.View style={[{ position: 'absolute', width: 7, height: 7, borderRadius: 2, backgroundColor: th.colors.accent }, st]} />;
+}
+
+function Wave({ delay }) {
+  const th = useTheme();
+  const p = useSharedValue(0);
+  useEffect(() => { p.set(withDelay(delay, withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }))); }, [p, delay]);
+  const st = useAnimatedStyle(() => ({ opacity: p.get() === 0 ? 0 : 0.9 * (1 - p.get()), transform: [{ scale: 0.6 + 2 * p.get() }] }));
+  return <Reanimated.View style={[{ position: 'absolute', width: 120, height: 120, left: -60, top: -60, borderRadius: 60, borderWidth: 2, borderColor: th.colors.accent }, st]} />;
+}
+
+function Welcome({ snap, onAssign, onOpen, onAgain }) {
+  const th     = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const { t }  = useTranslation();
+  const s = useSharedValue(0.3);
+  const r = useSharedValue(-8);
+  const o = useSharedValue(0);
+  const [counted, setCounted] = useState(false);
+  useEffect(() => {
+    s.set(withDelay(100, withSequence(withTiming(1.08, { duration: 330, easing: Easing.out(Easing.cubic) }), withSpring(1, { damping: 9, stiffness: 180 }))));
+    r.set(withDelay(100, withSequence(withTiming(1.5, { duration: 330 }), withTiming(0, { duration: 220 }))));
+    o.set(withDelay(100, withTiming(1, { duration: 200 })));
+    const t1 = setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}), 430);
+    const t2 = setTimeout(() => setCounted(true), 1050);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [s, r, o]);
+  const stamp = useAnimatedStyle(() => ({ opacity: o.get(), transform: [{ scale: s.get() }, { rotate: `${r.get()}deg` }] }));
+  const full = snap.done === snap.total;
+  const left = Math.max(0, FREE.clients - snap.count);
+  return (
+    <View style={styles.win}>
+      <View style={styles.burst} pointerEvents="none">
+        <Wave delay={380} />
+        <Wave delay={550} />
+        {SPARKS.map((sp, i) => <Spark key={i} {...sp} />)}
+      </View>
+      <Reanimated.View entering={FadeInDown.delay(750).duration(400)}>
+        <Text style={styles.kick}>{t('clients.new.win.kick')}</Text>
+      </Reanimated.View>
+      <Reanimated.View style={[styles.big, stamp]}>
+        <View style={[styles.av, styles.bigAv, { backgroundColor: withOpacity(snap.color, 0.18) }]}>
+          <Text style={[styles.bigIni, { color: snap.color }]}>{initialsOf(snap.name)}</Text>
+          {snap.withApp && (
+            <View style={[styles.appBadge, styles.bigBadge]}>
+              <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={th.colors.text} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2" />
+              </Svg>
+            </View>
+          )}
+        </View>
+        <Text style={styles.bigName} numberOfLines={1}>{snap.name}</Text>
+        <Text style={styles.sub}>{snap.sub}</Text>
+        <View style={styles.badges}>
+          {snap.badges.map((b) => <Text key={b} style={styles.badge}>{b}</Text>)}
+          <Text style={[styles.badge, full && styles.badgeOn]}>
+            {full ? t('clients.new.win.complete') : t('clients.new.win.file', { done: snap.done, total: snap.total })}
+          </Text>
+        </View>
+      </Reanimated.View>
+
+      <Reanimated.View entering={FadeInDown.delay(950).duration(400)} style={styles.roster}>
+        <View style={styles.rosterRow}>
+          <Text style={[styles.rosterV, { color: th.colors.muted }]}>{snap.count - 1}</Text>
+          {counted && <Reanimated.View entering={FadeInDown.duration(300)}><Text style={styles.rosterV}>{snap.count}</Text></Reanimated.View>}
+        </View>
+        <Text style={styles.rosterL}>
+          {snap.isPro ? t('clients.new.win.clients', { count: snap.count }) : t('clients.new.win.clientsFree', { count: snap.count, left })}
+        </Text>
+        {!snap.isPro && (
+          <View style={[styles.bar, { width: FREE.clients * 14, alignSelf: 'center' }]}>
+            {Array.from({ length: FREE.clients }, (_, i) => (
+              <Seg key={i} on={i < snap.count - 1 || (counted && i === snap.count - 1)} pulse={counted && i === snap.count - 1 ? 1 : 0} />
+            ))}
+          </View>
+        )}
+      </Reanimated.View>
+
+      <Reanimated.View entering={FadeInDown.delay(1150).duration(400)} style={styles.acts}>
+        <TouchableOpacity style={[styles.act, styles.actFirst, styles.actMain]} onPress={onAssign} activeOpacity={0.85}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.actTitle, { color: th.colors.onAccent }]}>{t('clients.new.win.assign')}</Text>
+            <Text style={[styles.actSub, { color: withOpacity(th.colors.onAccent, 0.6) }]} numberOfLines={1}>{snap.best ?? t('clients.new.win.assignSub')}</Text>
+          </View>
+          <View style={styles.actArrow}><ChevronDown size={14} color={th.colors.onAccent} /></View>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.act, styles.actLast]} onPress={onOpen} activeOpacity={0.85}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.actTitle}>{t('clients.new.win.open')}</Text>
+            <Text style={styles.actSub}>{full ? t('clients.new.win.allSet') : t('clients.new.win.missing', { count: snap.total - snap.done })}</Text>
+          </View>
+          <View style={styles.actArrow}><ChevronDown size={14} color={th.colors.mutedLight} /></View>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onAgain} style={styles.again} activeOpacity={0.75}>
+          <Text style={styles.againText}>{t('clients.new.win.again')}</Text>
+        </TouchableOpacity>
+      </Reanimated.View>
+    </View>
+  );
+}
+
 // ── Pantalla ──────────────────────────────────────────────────────────────────
 
 export default function NewClientScreen({ navigation }) {
@@ -391,6 +509,8 @@ export default function NewClientScreen({ navigation }) {
   const [showCal, setShowCal] = useState(false);
   const [picking, setPicking] = useState(false);
   const [customEquip, setCustomEquip] = useState(false);
+  const [created, setCreated] = useState(null);   // la foto de «Nuevo en tu equipo»
+  const isPro = useStore((s) => !!s.profile?.isPro);
 
   const withApp  = askClientMode && form.mode === 'app';
   const showCheckIn = askClientMode && form.mode !== 'self';
@@ -546,10 +666,29 @@ export default function NewClientScreen({ navigation }) {
         updatedAt: new Date().toISOString(),
       } }),
     };
+    const count = number;   // antes de crear: el que tendrá
     const id = await createClient(name, { withApp, fields });
     if (!id) return;   // el plan gratis lo paró: el formulario sigue aquí
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    navigation.popTo('Main', { screen: 'Clients', params: { openClient: id, tab: 'info' } });
+    const best = fits != null
+      ? rankArchetypes({ level: form.level, discipline: identity.discipline, goal: identity.goal, daysPerWeek: form.days })[0]?.archetype.name
+      : null;
+    setCreated({
+      id, name, color, withApp, count, isPro, best, done: doneCount, total: sections.length,
+      sub: [withApp ? t('clients.new.mode.app') : askClientMode ? t('clients.new.mode.self') : null,
+        form.since === today ? t('clients.new.win.sinceToday') : t('clients.new.sinceShort', { date: fmtDate(form.since) })].filter(Boolean).join(' · '),
+      badges: [stats.goal, stats.level, form.days && t('clients.new.daysN', { count: form.days })].filter(Boolean),
+    });
+  }
+  const toClient = (params) => navigation.popTo('Main', { screen: 'Clients', params: { openClient: created.id, ...params } });
+  function again() {
+    setForm(emptyForm());
+    setCreated(null);
+    setOpen('client');
+    setStamps({});
+    setCustomEquip(false);
+    seen.current = new Set();
+    setPulses({});
+    setGains([]);
   }
 
   const canCreate = !!form.name.trim() && (!askClientMode || !!form.mode);
@@ -563,7 +702,12 @@ export default function NewClientScreen({ navigation }) {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <ScreenHeader onBack={() => navigation.goBack()} eyebrow={t('clients.new.eyebrow')} title={t('clients.new.title', { n: number })} />
+      <ScreenHeader onBack={() => navigation.goBack()} eyebrow={t('clients.new.eyebrow')}
+        title={created ? created.name : t('clients.new.title', { n: number })} />
+      {created ? (
+        <Welcome snap={created} onAssign={() => toClient({ tab: 'programs', assign: true })}
+          onOpen={() => toClient({ tab: 'info' })} onAgain={again} />
+      ) : (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
           <View style={styles.cardWrap} onLayout={(e) => { cardH.current = e.nativeEvent.layout.height; }}>
@@ -799,6 +943,7 @@ export default function NewClientScreen({ navigation }) {
           <Rich text={hint} style={styles.hint} strong={{ color: th.colors.text }} />
         </View>
       </KeyboardAvoidingView>
+      )}
 
       {showCal && (
         <BillDateSheet value={form.since} lang={locale.slice(0, 2)} max={today}
@@ -919,6 +1064,43 @@ const makeStyles = (th) => StyleSheet.create({
   },
   ctaText: { ...textStyles.button, textTransform: 'uppercase', color: th.colors.onAccent },
   hint:    { ...textStyles.micro, textAlign: 'center', color: th.colors.mutedLight, marginTop: spacing.sm2 },
+
+  // «Nuevo en tu equipo»
+  win:     { flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.lg },
+  burst:   { position: 'absolute', left: '50%', top: 150, width: 0, height: 0, alignItems: 'center', justifyContent: 'center' },
+  kick:    { ...textStyles.caps, textTransform: 'uppercase', color: th.colors.accent, textAlign: 'center' },
+  big: {
+    alignSelf: 'center', width: 260, marginTop: spacing.lg, alignItems: 'center', backgroundColor: th.colors.surface,
+    borderRadius: th.radius.md, paddingTop: spacing.xl, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg,
+    borderWidth: 1.5, borderColor: th.colors.accent,
+  },
+  bigAv:    { width: 72, height: 72, borderRadius: 36 },
+  bigIni:   { ...textStyles.title },
+  bigBadge: { width: 28, height: 28, borderRadius: 14 },
+  bigName:  { ...textStyles.heroName, color: th.colors.text, marginTop: spacing.md },
+  badges:   { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.xs2, marginTop: spacing.md },
+  badge: {
+    ...textStyles.micro, textTransform: 'uppercase', color: th.colors.text, backgroundColor: th.colors.surface3,
+    paddingVertical: spacing.xs2, paddingHorizontal: spacing.sm, borderRadius: th.radius.xs, overflow: 'hidden',
+  },
+  badgeOn:  { backgroundColor: th.colors.accent, color: th.colors.onAccent },
+  roster:    { marginTop: spacing.xl, alignItems: 'center' },
+  rosterRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  rosterV:   { ...textStyles.heroGlyph, color: th.colors.text },
+  rosterL:   { ...textStyles.labelStrong, color: th.colors.mutedLight, marginTop: spacing.xs2 },
+  acts:      { marginTop: 'auto', gap: spacing.xs },
+  act: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md,
+    backgroundColor: th.colors.surface, borderRadius: spacing.xs,
+  },
+  actFirst: { borderTopLeftRadius: th.radius.md, borderTopRightRadius: th.radius.md },
+  actLast:  { borderBottomLeftRadius: th.radius.md, borderBottomRightRadius: th.radius.md },
+  actMain:  { backgroundColor: th.colors.accent },
+  actArrow: { transform: [{ rotate: '-90deg' }] },
+  actTitle: { ...textStyles.bodyStrong, color: th.colors.text },
+  actSub:   { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs },
+  again:     { alignSelf: 'center', paddingVertical: spacing.md, marginTop: spacing.sm },
+  againText: { ...textStyles.button, color: th.colors.blue },
 
   pickRow:  { paddingVertical: spacing.md, paddingHorizontal: spacing.md, borderRadius: th.radius.sm, backgroundColor: th.colors.surface2 },
   pickName: { ...textStyles.bodyStrong, color: th.colors.text },

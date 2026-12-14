@@ -2391,7 +2391,9 @@ export default function ClientsScreen() {
   useEffect(() => {
     if (!openClientParam || !clients[openClientParam]) return;
     openClientHistoryTab(openClientParam, route.params.tab ?? 'info');
-    navigation.setParams({ openClient: undefined, tab: undefined });
+    // «Asignar programa» desde «Nuevo en tu equipo»: la hoja, ya en su ficha.
+    if (route.params.assign) setTimeout(() => setShowAssign(true), 250);
+    navigation.setParams({ openClient: undefined, tab: undefined, assign: undefined });
   }, [openClientParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Abre el detalle de un cliente en la pestaña que lee su historial. */

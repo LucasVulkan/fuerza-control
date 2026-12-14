@@ -2660,6 +2660,23 @@
         "mode": "Choose whether they'll use the app",
         "named": "You can create it now and finish the rest from their profile",
         "complete": "**Profile complete.** Ready to program."
+      },
+      "win": {
+        "kick": "New on your team",
+        "sinceToday": "since today",
+        "complete": "Profile complete",
+        "file": "Profile {{done}}/{{total}}",
+        "clients_one": "client",
+        "clients_other": "clients",
+        "clientsFree_one": "client · {{left}} left in your plan",
+        "clientsFree_other": "clients · {{left}} left in your plan",
+        "assign": "Assign program",
+        "assignSub": "Pick a template or start from scratch",
+        "open": "Open their profile",
+        "allSet": "All set",
+        "missing_one": "{{count}} section left, no rush",
+        "missing_other": "{{count}} sections left, no rush",
+        "again": "Add another"
       }
     },
     "measures": {
