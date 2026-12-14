@@ -10,6 +10,7 @@
  *   how       'rules' | 'effort'                     Cómo (solo Peso)
  *   when      'all_complete' | 'part' | 'rpe'        Todas · La mayoría · Todas con freno de RPE
  *   maxRpe    RPE máximo                             ('rpe')
+ *   times     1 | 2 | 3                              Veces seguidas para subir (P22; solo Peso por reglas)
  *   incType   'fixed' | 'pct', incValue, incPct      Cuánto sube
  *   down      'never' | 'fail'                       Cuándo baja
  *   targetRpe, effWhen 'beat' | 'reach'              Por esfuerzo
@@ -92,6 +93,7 @@ export function initProgForm(exConfig, def, ctx) {
     how:      p.type === 'effort' ? 'effort' : 'rules',
     when:     p.evaluation.mode,
     maxRpe:   p.evaluation.maxRpe,
+    times:    p.evaluation.times,
     incType:  p.increment.type,
     incValue: p.increment.value,
     incPct:   p.increment.pct,
@@ -114,7 +116,7 @@ export function buildProgression(f, ctx) {
   const progression = {
     type,
     // Sin `need`: «La mayoría» la calcula el motor con las series de cada momento.
-    evaluation: { mode: f.when, maxRpe: f.maxRpe },
+    evaluation: { mode: f.when, maxRpe: f.maxRpe, ...(type === 'double' && f.times > 1 ? { times: f.times } : {}) },
     increment:  { type: f.incType, value: f.incValue, pct: f.incPct },
   };
   if (type === 'double' && f.down === 'never') progression.down = 'never';

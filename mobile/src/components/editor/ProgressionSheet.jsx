@@ -288,6 +288,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   const goalTxt  = isTime ? `${maxTime} s` : repsTxt(repsFixed ? minReps : maxReps);
   const floorTxt = isTime ? `${minTime} s` : repsTxt(minReps);
   const majority = Math.floor(sets / 2) + 1;
+  const times = prog.times ?? 1;   // P22: veces seguidas
 
   const caps = (txt) => <Text style={[styles.caps, styles.capsGap]}>{txt.toUpperCase()}</Text>;
   const hint = (txt) => <Text style={styles.hint}>{txt}</Text>;
@@ -330,10 +331,11 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
       ? nx(assist ? 'assistPct' : 'jumpPct', { value: prog.incPct })
       : nx(assist ? 'assistKg' : 'jumpKg', { value: prog.incValue, unit: weightLabel });
     const goalKey = prog.when === 'part' ? (repsFixed || isTime ? 'goalPart' : 'goalPartRange') : 'goalAll';
-    nextCard.goal = nx(goalKey, { goal: goalTxt, need: majority, n: sets, min: minReps })
+    nextCard.goal = nx(goalKey, { goal: goalTxt, need: majority, n: sets, min: minReps, times: times > 1 ? nx('goalTimes', { count: times }) : '' })
       + (prog.when === 'rpe' ? nx('goalBrake', { rpe: prog.maxRpe }) : '');
     nextCard.foot = nx(assist ? 'keepAssist' : 'keepWeight')
-      + (prog.down === 'fail' ? ` ${nx(assist ? 'raiseAssist' : 'dropWeight')}` : '');
+      + (prog.down === 'fail' ? ` ${nx(assist ? 'raiseAssist' : 'dropWeight')}` : '')
+      + (times > 1 ? ` ${nx(assist ? 'timesFootAssist' : 'timesFoot')}` : '');
   }
   if (nextCard.goal && !nextCard.goal.endsWith('.')) nextCard.goal += '.';   // el punto de «al completar…»
 
@@ -374,13 +376,21 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
     });
     rows.push({
       id: 'when', icon: ROW_ICON.when, title: t('exerciseEditor.sheet.when'), sub: rk('whenSub'),
-      value: prog.when === 'part' ? t('exerciseEditor.sheet.partTitle') : rk('whenAll'),
+      value: (() => {
+        const when = prog.when === 'part' ? t('exerciseEditor.sheet.partTitle') : rk('whenAll');
+        return times > 1 ? rk('timesVal', { when, count: times }) : when;
+      })(),
       body: (
-        <View style={styles.cards}>
-          {whenCard('all', sets, t('exerciseEditor.sheet.allTitle'), t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
-          {whenCard('part', majority, t('exerciseEditor.sheet.partTitle'),
-            t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
-              { need: majority, n: sets, goal: goalTxt, min: floorTxt }), sets < 2)}
+        <View style={styles.whenBody}>
+          <View style={styles.cards}>
+            {whenCard('all', sets, t('exerciseEditor.sheet.allTitle'), t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
+            {whenCard('part', majority, t('exerciseEditor.sheet.partTitle'),
+              t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
+                { need: majority, n: sets, goal: goalTxt, min: floorTxt }), sets < 2)}
+          </View>
+          <Text style={styles.timesLabel}>{rk('timesLabel')}</Text>
+          {seg([1, 2, 3], String, times, (id) => onPatch({ times: id }))}
+          {hint(rk('timesHint'))}
         </View>
       ),
     });
@@ -597,6 +607,8 @@ const makeStyles = (th) => StyleSheet.create({
 
   // Cuándo sube: tarjetas grandes con borde (no rellenas), un cuadradito por serie.
   cards: { flexDirection: 'row', gap: spacing.sm2 },
+  whenBody: { gap: spacing.md },
+  timesLabel: { ...textStyles.bodyStrong, color: th.colors.text },
   cardSlot: { flex: 1 },
   card: {
     flex: 1, backgroundColor: th.colors.surface2, borderRadius: th.radius.md,
