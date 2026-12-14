@@ -126,7 +126,7 @@ tarjeta partida en secciones, como la ficha del ejercicio en el editor
 de 4 dp del fondo): **qué se recomienda** (acción · cifra en lima) · **Al completar**
 (lo que hay que hacer y sus condiciones con check) · **Si fallas** (qué es fallar
 y qué pasa, en filas clave · valor). Maqueta:
-[`progresion-proxima-1.html`](../mockups/progresion-proxima-1.html)
+[`progresion-proxima-2.html`](../mockups/progresion-proxima-2.html) (v2: un solo rótulo y líneas con su palabra clave, separadas por raya fina; la v1 por secciones era demasiado grande)
 (https://claude.ai/artifact/CPxfjFLx5MCaEGdBycTUcW), por revisar. Las casillas
 **Probar P22-03** se escriben al aprobarla.
 
