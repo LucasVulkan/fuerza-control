@@ -2571,6 +2571,7 @@
       "likeOtherHint": "Copies their goal and tags into whatever is empty. Nothing else.",
       "nameLabel": "Name or nickname *",
       "namePlaceholder": "E.g. Lucy",
+      "modeNoAccount": "With app you need your trainer account: choosing it lets you create one in a moment.",
       "modeLabel": "Will they use the app?",
       "mode": {
         "app": "With app",
@@ -2676,6 +2677,8 @@
         "allSet": "All set",
         "missing_one": "{{count}} section left, no rush",
         "missing_other": "{{count}} sections left, no rush",
+        "code": "Send them their code",
+        "codeSub": "Works as soon as you assign a program",
         "again": "Add another"
       }
     },

@@ -2571,6 +2571,7 @@
       "likeOtherHint": "Copia su objetivo y sus etiquetas en lo que esté vacío. Nada más.",
       "nameLabel": "Nombre o alias *",
       "namePlaceholder": "Ej. Lucía",
+      "modeNoAccount": "Con app necesitas tu cuenta de entrenador: al elegirlo, la creas en un momento.",
       "modeLabel": "¿Usará la app?",
       "mode": {
         "app": "Con app",
@@ -2676,6 +2677,8 @@
         "allSet": "Todo listo",
         "missing_one": "Falta {{count}} sección, sin prisa",
         "missing_other": "Faltan {{count}} secciones, sin prisa",
+        "code": "Enviarle su código",
+        "codeSub": "Funciona en cuanto le asignes un programa",
         "again": "Dar de alta a otro"
       }
     },

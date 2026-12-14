@@ -9,7 +9,7 @@
  * volver del paywall sigue relleno. Crear manda todo a `createClient` en un paso.
  */
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { View, ScrollView, TouchableOpacity, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -23,6 +23,7 @@ import { Text, TextInput } from '../components/ui/Text';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import DragSheet from '../components/DragSheet';
 import ProBadge from '../components/ui/ProBadge';
+import TrainerSyncModal from '../components/TrainerSyncModal';
 import { ChevronDown } from '../components/ui/EditorIcons';
 import { BillDateSheet } from './ClientsScreen';
 import { CHECKIN_ICON, CHECKIN_ITEMS } from '../components/checkInIcons';
@@ -38,6 +39,7 @@ import { nextCheckInDate } from '../utils/checkInDue';
 import { nextIdentityColor, initialsOf } from '../utils/identityColor';
 import { filterBySearch } from '../utils/searchText';
 import { FREE } from '../utils/freePlan';
+import { inviteUrl } from '../config/web';
 import { spacing, textStyles, borders, withOpacity, IDENTITY_COLORS } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 
@@ -269,10 +271,12 @@ function AddChip({ label, placeholder, onAdd }) {
       </TouchableOpacity>
     );
   }
+  // Solo al perder el foco: el check del teclado lo quita, y escuchar también
+  // `onSubmitEditing` creaba la etiqueta dos veces.
   const finish = () => { const v = text.trim(); setText(''); setEditing(false); if (v) onAdd(v); };
   return (
     <TextInput style={styles.chipIn} value={text} onChangeText={setText} autoFocus placeholder={placeholder}
-      placeholderTextColor={th.colors.muted} returnKeyType="done" onSubmitEditing={finish} onBlur={finish} />
+      placeholderTextColor={th.colors.muted} returnKeyType="done" submitBehavior="blurAndSubmit" onBlur={finish} />
   );
 }
 
@@ -466,6 +470,18 @@ function Welcome({ snap, onAssign, onOpen, onAgain }) {
           </View>
           <View style={styles.actArrow}><ChevronDown size={14} color={th.colors.onAccent} /></View>
         </TouchableOpacity>
+        {/* Con app: su código, el mismo compartir que la ficha. El código funciona en
+            cuanto tenga programa (codeCard.needProgram), y se dice. */}
+        {!!snap.code && (
+          <TouchableOpacity style={styles.act} activeOpacity={0.85}
+            onPress={() => Share.share({ message: t('clients.codeCard.shareText', { code: snap.code, url: inviteUrl(snap.code) }) }).catch(() => {})}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.actTitle}>{t('clients.new.win.code')}</Text>
+              <Text style={styles.actSub}>{t('clients.new.win.codeSub')}</Text>
+            </View>
+            <Text style={styles.actCode}>{snap.code}</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={[styles.act, styles.actLast]} onPress={onOpen} activeOpacity={0.85}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.actTitle}>{t('clients.new.win.open')}</Text>
@@ -500,7 +516,10 @@ export default function NewClientScreen({ navigation }) {
   const { gates, gate } = useFreeGates();
   const { isLb, toKg, unit: wUnit } = useWeightUnit();
 
+  // Con app hace falta la cuenta de entrenador. Sin ella se pregunta igual: elegir
+  // «Con app» abre crear la cuenta y, creada, queda elegido.
   const askClientMode = !!trainerSync.mode && trainerSync.mode !== 'offline';
+  const [showSync, setShowSync] = useState(false);
   const [form, setForm]   = useState(emptyForm);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const [open, setOpen]   = useState('client');
@@ -573,7 +592,7 @@ export default function NewClientScreen({ navigation }) {
   const join = (...xs) => xs.filter(Boolean).join(' · ');
   const summaries = {
     client:  form.name.trim()
-      ? join(form.name.trim(), askClientMode && form.mode && t(`clients.new.mode.${form.mode}`).toLowerCase(), t('clients.new.sinceShort', { date: fmtDate(form.since) }))
+      ? join(form.name.trim(), form.mode && t(`clients.new.mode.${form.mode}`).toLowerCase(), t('clients.new.sinceShort', { date: fmtDate(form.since) }))
       : t('clients.new.empty.client'),
     contact: join(form.phone.trim(), form.email.trim()) || form.fullName.trim() || t('clients.new.empty.contact'),
     profile: join(form.goal && goalLabel(form.goal), form.level && t(`clients.new.levels.${form.level}`),
@@ -673,8 +692,9 @@ export default function NewClientScreen({ navigation }) {
       ? rankArchetypes({ level: form.level, discipline: identity.discipline, goal: identity.goal, daysPerWeek: form.days })[0]?.archetype.name
       : null;
     setCreated({
+      code: useStore.getState().clients[id]?.code ?? null,   // con app: el que acaba de darle la invitación
       id, name, color, withApp, count, isPro, best, done: doneCount, total: sections.length,
-      sub: [withApp ? t('clients.new.mode.app') : askClientMode ? t('clients.new.mode.self') : null,
+      sub: [t(withApp ? 'clients.new.mode.app' : 'clients.new.mode.self'),
         form.since === today ? t('clients.new.win.sinceToday') : t('clients.new.sinceShort', { date: fmtDate(form.since) })].filter(Boolean).join(' · '),
       badges: [stats.goal, stats.level, form.days && t('clients.new.daysN', { count: form.days })].filter(Boolean),
     });
@@ -730,17 +750,16 @@ export default function NewClientScreen({ navigation }) {
               <Field label={t('clients.new.nameLabel')}>
                 <Input placeholder={t('clients.new.namePlaceholder')} value={form.name} onChangeText={(v) => set({ name: v })} autoFocus returnKeyType="done" />
               </Field>
-              {askClientMode && (
-                <Field label={t('clients.new.modeLabel')}>
-                  <View style={styles.seg}>
-                    <Chip seg label={t('clients.new.mode.app')} on={form.mode === 'app'}
-                      onPress={appLock ? gate(appLock) : () => set({ mode: 'app' })}>
-                      {!!appLock && <ProBadge />}
-                    </Chip>
-                    <Chip seg label={t('clients.new.mode.self')} on={form.mode === 'self'} onPress={() => set({ mode: 'self' })} />
-                  </View>
-                </Field>
-              )}
+              <Field label={t('clients.new.modeLabel')}>
+                <View style={styles.seg}>
+                  <Chip seg label={t('clients.new.mode.app')} on={form.mode === 'app'}
+                    onPress={appLock ? gate(appLock) : askClientMode ? () => set({ mode: 'app' }) : () => setShowSync(true)}>
+                    {!!appLock && <ProBadge />}
+                  </Chip>
+                  <Chip seg label={t('clients.new.mode.self')} on={form.mode === 'self'} onPress={() => set({ mode: 'self' })} />
+                </View>
+                {!askClientMode && <Text style={[styles.help, { marginTop: spacing.sm }]}>{t('clients.new.modeNoAccount')}</Text>}
+              </Field>
               <Field label={t('clients.new.sinceLabel')}>
                 <TouchableOpacity style={styles.fBtn} onPress={() => setShowCal(true)} activeOpacity={0.8}>
                   <Text style={styles.fText}>{fmtDate(form.since)}</Text>
@@ -949,6 +968,15 @@ export default function NewClientScreen({ navigation }) {
         <BillDateSheet value={form.since} lang={locale.slice(0, 2)} max={today}
           onPick={(iso) => { set({ since: iso }); setShowCal(false); }} onClose={() => setShowCal(false)} />
       )}
+      {/* «Con app» sin cuenta: crearla aquí. Cerrar sin crearla es elegir «sin cuenta»,
+          como en Clientes (M03-03 §7.2). */}
+      <TrainerSyncModal visible={showSync} isFirstTime={false}
+        onClose={() => {
+          setShowSync(false);
+          const sync = useStore.getState().trainerSync;
+          if (sync.mode === null) useStore.getState().leaveTrainerAccount();
+          if (sync.userId) set({ mode: 'app' });
+        }} />
       {picking && <PickClientSheet clients={clients} onPick={copyFrom} onClose={() => setPicking(false)} />}
     </SafeAreaView>
   );
@@ -1097,6 +1125,7 @@ const makeStyles = (th) => StyleSheet.create({
   actLast:  { borderBottomLeftRadius: th.radius.md, borderBottomRightRadius: th.radius.md },
   actMain:  { backgroundColor: th.colors.accent },
   actArrow: { transform: [{ rotate: '-90deg' }] },
+  actCode:  { ...textStyles.bodyStrong, color: th.colors.accent, letterSpacing: 1 },
   actTitle: { ...textStyles.bodyStrong, color: th.colors.text },
   actSub:   { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs },
   again:     { alignSelf: 'center', paddingVertical: spacing.md, marginTop: spacing.sm },

@@ -148,8 +148,10 @@ Detalle por sección:
 - **Cliente.** Con cuenta de entrenador, la sección está hecha con nombre **y**
   con/sin app elegido (ninguno viene marcado, como en el sheet de hoy, así que
   sin elegir no se puede crear). «Con app / Sin app» tal cual el sheet de hoy, con su candado PRO
-  (`gates.newConnectedClient`) y la misma regla `askClientMode`; sin cuenta de
-  entrenador no se pregunta. **Cliente desde** guarda `client.createdAt`, que
+  (`gates.newConnectedClient`). **Sin cuenta de entrenador también se pregunta**
+  (revisado 14-dic): «Con app» abre crear la cuenta (`TrainerSyncModal`) y,
+  creada, queda elegido; sin cuenta, no elegir es «sin app» y el cuestionario
+  no sale. **Cliente desde** guarda `client.createdAt`, que
   ya existe (`'YYYY-MM-DD'`, hoy lo pone `createClient`); se deja cambiar para
   quien ya entrenaba con él antes. Debajo, gris: «Si ya entrenaba contigo antes,
   pon cuándo empezó.» No se admite fecha futura.
@@ -283,7 +285,8 @@ Al tocar «Crear cliente»:
      **Asignar programa** (lima; debajo, la mejor plantilla de §3.3 o «Elige
      plantilla o empieza de cero») → ficha en la pestaña Programa con «Asignar
      programa» abierto · **Enviarle su código** (solo con app; el código a la
-     derecha en lima) → el mismo compartir de hoy · **Abrir su ficha** («Faltan
+     derecha en lima; debajo, «Funciona en cuanto le asignes un programa», porque
+     el código no conecta sin programa) → el mismo compartir de hoy · **Abrir su ficha** («Faltan
      2 secciones, sin prisa» o «Todo listo») → ficha en Info.
    - «Dar de alta a otro» en azul: vacía el formulario y vuelve arriba.
    - Atrás desde aquí vuelve a Clientes, no al formulario.
@@ -335,7 +338,8 @@ línea.
 - [ ] Crear rellenando todo: «Ficha completa» en el sello; en Info sale todo, el peso en su lista y las medidas con fecha de hoy, y el cuestionario activado.
 - [ ] Desde «Nuevo en tu equipo»: Asignar programa abre la ficha en Programa con el asignar abierto; Enviarle su código abre el compartir; Abrir su ficha va a Info; atrás vuelve a Clientes.
 - [ ] Con el plan gratis lleno, intentar crear: sale el paywall y, al volver, el formulario sigue relleno.
-- [ ] Sin cuenta de entrenador (offline): no se pregunta con/sin app ni sale el cuestionario.
+- [ ] Sin cuenta de entrenador: se pregunta con/sin app; «Con app» abre crear la cuenta y, creada, queda elegido y sale el cuestionario. Cerrándola sin crearla, sigue sin elegir.
+- [ ] «+ Nueva» etiqueta (y «+ Nuevo» objetivo) con el check del teclado: se crea una sola.
 - [ ] Con «reducir movimiento» activado en el sistema: todo funciona sin animaciones.
 
 ---
