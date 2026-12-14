@@ -67,7 +67,7 @@ En `src/utils/progression.js`:
     tomando el recomendado como peso de referencia.
 - Nada más cambia: con `times` 1 el resultado es idéntico al de hoy (los tests de
   P18 siguen pasando sin tocarlos).
-- `progressionRule` (texto corto de la regla) añade « · 2 veces seguidas».
+- `progressionRule` (texto corto de la regla, también en la cabecera de la ficha del ejercicio) añade « · 2 sesiones seguidas».
 
 Tests nuevos en `progression.p22.test.js`: la tabla de §2 fila a fila; La mayoría
 2 de 3 cuenta; freno de RPE rompe la cuenta; asistida (menos ayuda = mejor, más
@@ -88,9 +88,9 @@ lo de hoy.
 ### 4.1 La hoja de Progresión
 
 En la fila **Cuándo sube** de «Cómo progresa» (P19-03), bajo las tarjetas
-Todas / La mayoría, un `SegmentedControl` «Sesiones para subir» con **1 · 2 · 3** y
-un pie en `label` `mutedLight`: «Cuántas sesiones seguidas hay que cumplirlo, con el
-mismo peso, antes de subir.». Con 2 o 3, el valor de la fila pasa a «Todas · 2
+Todas / La mayoría, un `SegmentedControl` «Cuántas sesiones seguidas» con **1 · 2 · 3** y
+un pie en `label` `mutedLight`: «Cuántas sesiones seguidas tienes que cumplir los
+objetivos de la progresión para que se recomiende la siguiente subida de peso.». Con 2 o 3, el valor de la fila pasa a «Todas · 2
 sesiones» / «La mayoría · 3 sesiones» (cambiado el 14-dic: «Veces seguidas» sonaba a
 media frase).
 
@@ -111,7 +111,7 @@ Claves nuevas bajo `progression.next` (es / en, línea a línea):
 
 **Probar P22-02**
 
-- [ ] Cuándo sube muestra «Sesiones para subir 1 · 2 · 3» con su explicación debajo; al elegir 2, la fila dice «Todas · 2 sesiones» y la tarjeta de arriba añade «2 sesiones seguidas».
+- [ ] Cuándo sube muestra «Cuántas sesiones seguidas 1 · 2 · 3» con su explicación debajo; al elegir 2, la fila dice «Todas · 2 sesiones» y la tarjeta de arriba añade «2 sesiones seguidas».
 - [ ] Se guarda y vuelve igual al reabrir; un ejercicio propio también.
 - [ ] Reps, Tiempo y Esfuerzo no enseñan la opción.
 - [ ] En el Workout, tras el primer día cumplido, el chip dice «Llevas 1 de 2…».
