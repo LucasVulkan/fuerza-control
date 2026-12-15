@@ -8,7 +8,7 @@
 > Fase C11-03 · pendiente · Revisión: el entrenador la pide · §5
 > Fase C11-04 · pendiente · Revisión: el cliente la rellena y la envía · §6
 > Fase C11-05 · pendiente · Revisión: le llega al entrenador · §7
-> Fase C11-06 · pendiente · La ficha del cliente, repensada · §8
+> Fase C11-06 · hecho · La ficha del cliente, repensada · §8
 > Fase C11-07 · pendiente · Calculadora de % del 1RM · §9
 > Fase C11-08 · pendiente · Progresión por % del 1RM · §10
 > Fase C11-09 · pendiente · El programa en PDF · §11
@@ -854,10 +854,11 @@ Reutiliza `ProgressChart` (la de Progreso), con `bodySeries` (C11-02):
 Los objetivos creados con «+ Nuevo» (`goalRegistry`) se gestionan donde se
 eligen, en la sección Objetivo, tanto en el alta como en Info:
 
-- **Pulsación larga** sobre uno propio → diálogo **Renombrar · Borrar ·
-  Cancelar**. Los de Budi no responden a la pulsación larga.
-- **Renombrar**: un campo con el nombre; cambia en todos los clientes (guardan
-  el id).
+- **Pulsación larga** sobre uno propio → hoja «Objetivo propio» con el nombre
+  (Guardar arriba si cambia) y «Borrar objetivo». Los de Budi no responden a
+  la pulsación larga. Con algún objetivo propio, debajo de las pastillas:
+  «Mantén pulsado uno tuyo para renombrarlo o borrarlo».
+- **Renombrar**: cambia en todos los clientes (guardan el id).
 - **Borrar**: si no lo usa nadie, se borra. Si lo usan, «Lo tienen N clientes:
   se quedarán sin objetivo» y, al confirmar, se borra y se quita de
   `profile.goal` de esos clientes.
@@ -1070,7 +1071,7 @@ locales). 03-05 tocan `useStore.js` y `supabaseSync.js`: de una en una.
 | C11-03 Pedir el cuestionario | pendiente | — | schema.sql |
 | C11-04 Rellenarlo | pendiente | — | C11-03 |
 | C11-05 Recibirlo | pendiente | — | C11-04 |
-| C11-06 Ficha | pendiente | — | C11-01, C11-02 (evolución del cuestionario: C11-05) |
+| C11-06 Ficha | hecho, por probar | 5b848354 | C11-01, C11-02 (evolución del cuestionario: C11-05) |
 | C11-07 Calculadora | pendiente | — | — (usa tests de C11-02 si existen) |
 | C11-08 Progresión % | pendiente (decisiones §10.4) | — | C11-07 |
 | C11-09 PDF programa | pendiente | — | binario nuevo |
