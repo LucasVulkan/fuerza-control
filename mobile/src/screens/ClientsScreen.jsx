@@ -2346,22 +2346,24 @@ export default function ClientsScreen() {
 
   useEffect(() => {
     const unsub = navigation.addListener('tabPress', () => {
+      slideTab(0);   // la ficha se va sin deslizar (ver useSlidePages)
       setView('list');
       setSelectedClientId(null);
     });
     return unsub;
-  }, [navigation]);
+  }, [navigation, slideTab]);
 
   // La ficha es un estado de esta pantalla, no una pantalla apilada: sin esto,
   // el «atrás» de Android salta al historial de pestañas y acaba en Inicio.
   useFocusEffect(useCallback(() => {
     if (view !== 'detail') return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      slideTab(0);
       setView('list');
       return true;
     });
     return () => sub.remove();
-  }, [view]));
+  }, [view, slideTab]));
 
   // ── Primera visita sin cuenta: un aviso, no la hoja entera ────────────────
   // Quien lleva clientes sin app (o acaba el onboarding con «le apuntas tú») no
@@ -2519,7 +2521,7 @@ export default function ClientsScreen() {
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('common.delete'), style: 'destructive', onPress: () => {
           deleteClient(clientId, { undo: true });
-          if (selectedClientId === clientId) { setSelectedClientId(null); setView('list'); }
+          if (selectedClientId === clientId) { slideTab(0); setSelectedClientId(null); setView('list'); }
         }},
       ]
     );
@@ -2671,7 +2673,7 @@ export default function ClientsScreen() {
             (`PageTabs`), filtrar = la píldora lima de los segmentados de dentro
             (C11-11 §14). Sin banda: todo va sobre `bg`. */}
         <View style={styles.detailHeader}>
-          <TouchableOpacity onPress={() => setView('list')} hitSlop={12} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => { slideTab(0); setView('list'); }} hitSlop={12} style={styles.backBtn}>
             <Text style={styles.backIcon}>‹</Text>
           </TouchableOpacity>
           {/* C11-06 §8.3: su color y, si entrena con la app, la insignia, como en la lista. */}
