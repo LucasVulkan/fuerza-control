@@ -13,7 +13,7 @@
 > Fase C11-08 · pendiente · Progresión por % del 1RM · §10
 > Fase C11-09 · pendiente · El programa en PDF · §11
 > Fase C11-10 · pendiente · Informe de progreso en PDF · §12
-> Fase C11-11 · pendiente · Pestañas de la ficha como páginas · §14
+> Fase C11-11 · hecho · Pestañas de la ficha como páginas · §14
 >
 > Estado: **escrita, sin implementar** (23-nov-2026). Sale del análisis de qué
 > hacen los entrenadores personales en Excel (plantillas de Etsy, macros VBA)
@@ -1204,6 +1204,9 @@ desde la lista, desde el alta o desde un aviso: `openClientHistoryTab`, el
 - [ ] Recorrido de la ficha (?): el paso «Ficha del cliente» señala las
   pestañas nuevas.
 - [ ] Tema claro y los otros temas: la raya y los iconos se ven en todos.
+- [ ] Al cambiar de página no queda un «fantasma» de la anterior: la vieja
+  sale entera por un lado mientras entra la nueva, sin repartirse la altura.
+  Al volver a la lista con ‹ tampoco se ve la página un instante.
 
 ---
 
@@ -1221,4 +1224,4 @@ desde la lista, desde el alta o desde un aviso: `openClientHistoryTab`, el
 | C11-08 Progresión % | pendiente (decisiones §10.4) | — | C11-07 |
 | C11-09 PDF programa | pendiente | — | binario nuevo |
 | C11-10 Informe PDF | pendiente | — | C11-02, C11-05, C11-09 |
-| C11-11 Pestañas como páginas | pendiente | — | C11-06 (cabecera con avatar) |
+| C11-11 Pestañas como páginas | hecho, por probar | 14cae20a | C11-06 (cabecera con avatar) |
