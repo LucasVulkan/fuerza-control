@@ -734,7 +734,7 @@ Orden:
 2. Las del alta: **Cliente · Conexión · Contacto · Objetivo · Medidas ·
    Cuestionario · Notas y etiquetas**. Conexión va justo detrás de Cliente:
    responde al «¿Usará la app?» del alta y es lo primero que se mira.
-3. Separadas con `spacing.xl`: **Estado · Facturación**.
+3. Separadas con `spacing.xl`: **Estado** (Facturación oculta por ahora, 15-dic).
 4. «Eliminar cliente», como hoy.
 
 De dónde sale cada una:
@@ -803,13 +803,15 @@ El `Chip`, `Field`, `Input` y `AddChip` del alta van con ellos.
 con su color y el icono de app si está conectado (el del alta) · nombre ·
 última actividad. La tarjeta del programa no se repite aquí.
 
-**Tarjeta de resumen** (solo en Info, `surface`, `radius.md`):
+**Tarjeta de resumen** (solo en Info, `radius.md`; piezas en `surface`
+separadas por huecos de 2 que dejan ver `bg`, no por rayas; `spacing.xl` de
+aire hasta las secciones):
 
-- Arriba: «Cliente desde **{mes año}**» y, si hay limitaciones, «Ojo:
-  {limitaciones}» en naranja.
+- Arriba, solo si hay limitaciones: «Ojo: {limitaciones}» en naranja. «Cliente
+  desde» está solo en la sección Cliente.
 - Tres datos: **Objetivo · Nivel · Programa** («Sem 3 de 8» o «Sin
   programa»), valor en `itemTitleQuiet` y etiqueta en `label` debajo; «—» en
-  gris si falta.
+  gris si falta. «Sin programa» va en lima y lleva a su pestaña Programa.
 - **Llamar** y **WhatsApp**, dos botones a lo ancho:
   - Llamar = `Linking.openURL('tel:<número>')`.
   - WhatsApp = `Linking.openURL('https://wa.me/<prefijo><número>')`, solo
@@ -824,19 +826,17 @@ con su color y el icono de app si está conectado (el del alta) · nombre ·
     apagado, Llamar sigue.
   - Sin teléfono: los dos apagados; tocarlos abre Contacto.
 
-### 8.4 Medidas: la gráfica
+### 8.4 Medidas: la lista
 
-Reutiliza `ProgressChart` (la de Progreso), con `bodySeries` (C11-02):
+Sin gráfica por ahora (15-dic). Con `bodySeries` (C11-02):
 
-- Arriba a la derecha «+ Apuntar» (la hoja de C11-02).
-- Selector en pastillas: **Peso** y cada medida que se sigue.
-- Cifra: el último valor en la unidad preferida, con pastilla «±X desde el
-  inicio» (gris: en medidas no hay mejor ni peor salvo `better`; con `better`,
-  lima si mejora y naranja si empeora).
-- Gráfica con los puntos. **Tocar un punto** lo lee: su fecha y un enlace
-  «Quitar» que borra ese apunte (con un solo dato no hay gráfica: se ve el
-  valor y su fecha con «Quitar»).
-- Debajo, «Elegir qué sigo».
+- Una fila por **Peso** y cada medida que se sigue: nombre, el último valor en
+  la unidad preferida y «±X desde el inicio» debajo (gris salvo `better`: lima
+  si mejora y naranja si empeora). Sin datos: «—».
+- **Tocar una fila** abre sus entradas (fecha · valor, la más nueva arriba) con
+  «Quitar» en las apuntadas desde la ficha.
+- Debajo, dos botones: **+ Apuntar medidas** (lima, la hoja de C11-02) y
+  **Añadir nueva métrica** (la hoja de elegir qué se sigue).
 - La lista de apuntes de C11-02 desaparece.
 - Puntos huecos para los del cuestionario: llegan con C11-05 (§7.2b).
 
@@ -875,7 +875,7 @@ eligen, en la sección Objetivo, tanto en el alta como en Info:
 
 **Probar C11-06**
 
-- [ ] Info enseña, en este orden: resumen, Cliente, Conexión, Contacto, Objetivo, Medidas, Cuestionario, Notas y etiquetas; después, con más aire, Estado y Facturación; al final, Eliminar.
+- [ ] Info enseña, en este orden: resumen, Cliente, Conexión, Contacto, Objetivo, Medidas, Cuestionario, Notas y etiquetas; después, con más aire, Estado (sin Facturación); al final, Eliminar.
 - [ ] Un cliente recién dado de alta solo con nombre: las secciones vacías dicen «Completar» en lima.
 - [ ] Objetivo con objetivo y nivel pero sin días: «… · faltan 1»; con los días, completa aunque falten minutos y material.
 - [ ] Lo rellenado en el alta sale igual en Info, con las mismas pastillas.
@@ -884,8 +884,9 @@ eligen, en la sección Objetivo, tanto en el alta como en Info:
 - [ ] Las etiquetas están en Notas y etiquetas, no en Estado.
 - [ ] Llamar abre el marcador con el número. WhatsApp abre el chat del cliente con un número sin prefijo (pone el del país) y con uno «+44…».
 - [ ] Sin teléfono, Llamar y WhatsApp salen apagados y llevan a Contacto.
-- [ ] Medidas: el selector cambia la gráfica; tocar un punto enseña su fecha y «Quitar» lo borra.
-- [ ] Medidas con un solo apunte: se ve el valor sin gráfica.
+- [ ] Medidas: cada cosa que se sigue sale en una fila con su valor y el cambio desde el inicio; tocarla enseña sus entradas y «Quitar» borra una.
+- [ ] Objetivo cerrado solo dice el objetivo (y «faltan N» si falta nivel o días).
+- [ ] Resumen: sin «Cliente desde», huecos en vez de rayas; «Sin programa» lleva a la pestaña Programa.
 - [ ] Cuestionario de un cliente con app: cambiar a «Cada 2 semanas» se guarda; en uno sin app dice «Solo con app».
 - [ ] La cabecera de la ficha lleva el avatar con su color y el icono de app si está conectado.
 - [ ] Pulsación larga en un objetivo propio → Renombrar: el nombre cambia en todos sus clientes.

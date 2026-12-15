@@ -1786,6 +1786,7 @@ function ClientListCard({
 // Pestañas de la ficha (C11-11 §14.3): sus iconos, caja 24, en la forma de `TwoTone`.
 // Programa y Progreso reutilizan los de la barra de abajo (`TAB_ICONS`).
 const DETAIL_TAB_IDS = ['programs', 'history', 'progress', 'info'];
+const SHOW_BILLING = false;
 const ICON_HISTORY = {
   g:  <G><Rect x="3.5" y="5" width="17" height="15.5" rx="4" /><Path d="M8 3v3.5M16 3v3.5" /></G>,
   a:  <Path d="M3.5 10.5h17" />,
@@ -2284,8 +2285,8 @@ export default function ClientsScreen() {
     const todo = <Text style={{ color: th.colors.accent }}>{t('clients.info.complete')}</Text>;
     const p    = selectedClient.profile ?? {};
     const miss = profileMissing({ goal: p.goal, level: p.level, days: p.daysPerWeek });
-    const prof = join(p.goal && goalLabel(p.goal), p.level && t(`clients.new.levels.${p.level}`),
-      p.daysPerWeek && t('clients.new.daysN', { count: p.daysPerWeek }), p.sessionMinutes && `${p.sessionMinutes} min`);
+    // Cerrada solo dice el objetivo (y lo que falte); nivel y días se ven al abrir.
+    const prof = p.goal ? goalLabel(p.goal) : null;
     const ci   = selectedClient.checkIn;
     const sinceIso = selectedClient.createdAt ? String(selectedClient.createdAt).slice(0, 10) : null;
     return {
@@ -2918,13 +2919,15 @@ export default function ClientsScreen() {
                   Estado y Facturación. */}
               <ClientSummaryCard
                 client={selectedClient}
-                lang={billLang}
                 programLabel={(() => {
                   const prog = programs[selectedClient.activeProgramId];
                   return prog ? stageWeekLabel(stageStatus(prog, athleteProgress(prog, selectedClient)), t) : null;
                 })()}
+                onNoProgram={() => pickTab('programs')}
                 onNoPhone={() => setOpenSections((s) => ({ ...s, contact: true }))}
               />
+              {/* Más aire entre el resumen y las secciones, como la maqueta. */}
+              <View style={{ height: spacing.xl - spacing.sm }} />
 
               {/* ── Cliente ── */}
               <InfoSection title={t('clients.new.sec.client')} summary={infoSummaries.client}
@@ -3088,8 +3091,8 @@ export default function ClientsScreen() {
                 </View>
               </InfoSection>
 
-              {/* ── Facturación ── */}
-              <InfoSection
+              {/* ── Facturación ── ponytail: oculta por ahora (15-dic); quitar SHOW_BILLING para volver a verla. */}
+              {SHOW_BILLING && <InfoSection
                 title={t('clients.billing')}
                 summary={infoSummaries.billing}
                 tone={infoSummaries.billingTone}
@@ -3184,7 +3187,7 @@ export default function ClientsScreen() {
                   </>
                 )}
                 </View>
-              </InfoSection>
+              </InfoSection>}
 
               {moveToApp && (
                 <MoveToAppSheet
@@ -4300,7 +4303,7 @@ const makeStyles = (th) => StyleSheet.create({
     alignItems:        'center',
     paddingHorizontal: spacing.lg,
     paddingTop:        spacing.sm2,
-    paddingBottom:     spacing.md,
+    paddingBottom:     spacing.sm,
     gap:               spacing.md,
   },
   backBtn: {
@@ -4319,8 +4322,8 @@ const makeStyles = (th) => StyleSheet.create({
   },
   // `minWidth: 0` para que el nombre largo haga elipsis y no empuje la línea de estado.
   detailWho:   { flex: 1, minWidth: 0 },
-  detailName:  { ...textStyles.title, color: th.colors.text },
-  detailStatus:       { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs },
+  detailName:  { ...textStyles.title, color: th.colors.text, lineHeight: 25 },
+  detailStatus:       { ...textStyles.label, color: th.colors.mutedLight },
   detailStatusStrong: { ...textStyles.labelStrong, color: th.colors.text },
   detailTabsScrim: { height: 0, zIndex: 1 },
 
