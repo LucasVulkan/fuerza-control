@@ -2408,6 +2408,7 @@
     "slotGoneError": "This client is in another of your accounts. Sign in with it to send them things.",
     "otherAccountError": "This client is in another of your accounts. Sign in with it to move them to the app.",
     "otherAccountNote": "This client is in another of your accounts. To change anything, sign in to that account.",
+    "trained": { "today": "trained *today*", "yesterday": "trained *yesterday*", "daysAgo": "trained *{{count}} days ago*" },
     "deleteProgramTitle": "Delete program",
     "deleteProgramConfirm": "Delete \"{{name}}\"?",
     "reactivateTitle": "Reactivate program",

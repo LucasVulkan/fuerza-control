@@ -2408,6 +2408,7 @@
     "slotGoneError": "Este cliente está en otra de tus cuentas. Entra con ella para mandarle cosas.",
     "otherAccountError": "Este cliente está en otra de tus cuentas. Entra con ella para pasarlo a la app.",
     "otherAccountNote": "Este cliente está en otra cuenta tuya. Para cambiar algo, entra en esa cuenta.",
+    "trained": { "today": "entrenó *hoy*", "yesterday": "entrenó *ayer*", "daysAgo": "entrenó *hace {{count}} días*" },
     "deleteProgramTitle": "Eliminar programa",
     "deleteProgramConfirm": "¿Eliminar \"{{name}}\"?",
     "reactivateTitle": "Reactivar programa",

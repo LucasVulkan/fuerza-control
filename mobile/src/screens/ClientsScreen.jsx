@@ -14,7 +14,7 @@ import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/nativ
 import { useTranslation } from 'react-i18next';
 
 import * as Clipboard from 'expo-clipboard';
-import Svg, { Path, Circle, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import Svg, { Path, Circle, G, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import Reanimated, {
   LinearTransition, FadeOutUp, useAnimatedRef, useSharedValue, withTiming, withSequence, withDelay, Easing, useAnimatedProps, useAnimatedStyle, interpolateColor,
 } from 'react-native-reanimated';
@@ -50,7 +50,9 @@ import { SORTABLE_PROPS } from '../components/ui/sortable';
 import StepField from '../components/ui/StepField';
 import NameField from '../components/ui/NameField';
 import NumberChips from '../components/ui/NumberChips';
-import TabBar from '../components/ui/TabBar';
+import PageTabs from '../components/ui/PageTabs';
+import Marked from '../components/ui/Marked';
+import { TAB_ICONS } from '../components/ui/tabIcons';
 import NavScrim from '../components/ui/NavScrim';
 import RoundCheck from '../components/ui/RoundCheck';
 import ProgressPanel from '../components/stats/ProgressPanel';
@@ -1781,6 +1783,19 @@ function ClientListCard({
 
 // ── Main Screen ────────────────────────────────────────────────────────────────
 
+// Pestañas de la ficha (C11-11 §14.3): sus iconos, caja 24, en la forma de `TwoTone`.
+// Programa y Progreso reutilizan los de la barra de abajo (`TAB_ICONS`).
+const DETAIL_TAB_IDS = ['programs', 'history', 'progress', 'info'];
+const ICON_HISTORY = {
+  g:  <G><Rect x="3.5" y="5" width="17" height="15.5" rx="4" /><Path d="M8 3v3.5M16 3v3.5" /></G>,
+  a:  <Path d="M3.5 10.5h17" />,
+  af: <Circle cx="8.5" cy="15" r="1.3" />,
+};
+const ICON_PERSON = {
+  g: <Circle cx="12" cy="8" r="3.3" />,
+  a: <Path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />,
+};
+
 export default function ClientsScreen() {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -1892,6 +1907,13 @@ export default function ClientsScreen() {
   const [view,             setView]             = useState('list'); // 'list' | 'detail'
   const [selectedClientId, setSelectedClientId] = useState(null);
   const [activeTab,        setActiveTab]        = useState('programs');
+  // Las pestañas de la ficha son páginas (C11-11): al tocar una se desliza
+  // según su posición; las que elige el código (`slide(0)`) aparecen sin deslizar.
+  const { slide: slideTab, pageEntering: tabEntering, pageExiting: tabExiting } = useSlidePages();
+  function pickTab(next) {
+    slideTab(Math.sign(DETAIL_TAB_IDS.indexOf(next) - DETAIL_TAB_IDS.indexOf(activeTab)));
+    setActiveTab(next);
+  }
 
   // List
   const [search,           setSearch]           = useState('');
@@ -2384,6 +2406,7 @@ export default function ClientsScreen() {
     // ¿Ha canjeado ya el código? Se mira al abrir su ficha (C28 §4.0.4).
     if (linkFor(clients[clientId]) === 'invited') refreshTrainerSlots().catch(() => {});
     setSelectedClientId(clientId);
+    slideTab(0);
     setActiveTab('programs');
     setScopeFilter('active');
     setPeriodFilter('all');
@@ -2393,6 +2416,7 @@ export default function ClientsScreen() {
 
   function handleSelectClientInfo(clientId) {
     setSelectedClientId(clientId);
+    slideTab(0);
     setActiveTab('info');
     setScopeFilter('active');
     setPeriodFilter('all');
@@ -2413,6 +2437,7 @@ export default function ClientsScreen() {
   /** Abre el detalle de un cliente en la pestaña que lee su historial. */
   function openClientHistoryTab(clientId, tab) {
     setSelectedClientId(clientId);
+    slideTab(0);
     setActiveTab(tab);
     setScopeFilter('active');
     setPeriodFilter('all');
@@ -2613,23 +2638,21 @@ export default function ClientsScreen() {
 
   if (view === 'detail' && selectedClient) {
     const TABS = [
-      { id: 'programs', label: t('clients.tabs.programs') },
-      { id: 'history',  label: t('clients.tabs.history')  },
-      { id: 'progress', label: t('clients.tabs.progress') },
-      { id: 'info',     label: t('clients.tabs.info')     },
+      { id: 'programs', label: t('clients.tabs.programs'), icon: TAB_ICONS.Home },
+      { id: 'history',  label: t('clients.tabs.history'),  icon: ICON_HISTORY   },
+      { id: 'progress', label: t('clients.tabs.progress'), icon: TAB_ICONS.Stats },
+      { id: 'info',     label: t('clients.tabs.info'),     icon: ICON_PERSON    },
     ];
-    // Línea de estado bajo el nombre: la semana en curso + cuándo entrenó por
-    // última vez. Sin puntos — los de la etapa viven en la tarjeta de programa y
-    // miden otra cosa (sus semanas, no los entrenos de esta).
-    // `daysSince` ya lo calcula `computeAdherence` dentro de su memo, así que
-    // aquí no hace falta volver a mirar el reloj durante el render.
+    // Línea de estado bajo el nombre: «{vínculo} · entrenó {cuándo}». Sin entrenos,
+    // solo el vínculo. `daysSince` ya lo calcula `computeAdherence` dentro de su
+    // memo, así que aquí no hace falta volver a mirar el reloj durante el render.
     const d = adherenceByClient[selectedClientId]?.daysSince;
-    const detailLastStr = d == null ? null
-      : d === 0 ? t('dayCard.today')
-      : d === 1 ? t('dayCard.yesterday')
-      : t('dayCard.daysAgo', { count: d });
+    const trainedKey = d == null ? null : d === 0 ? 'today' : d === 1 ? 'yesterday' : 'daysAgo';
+    const statusLine = t(`clients.info.link_${linkFor(selectedClient)}`)
+      + (trainedKey ? ` · ${t(`clients.trained.${trainedKey}`, { count: d })}` : '');
     // De otra cuenta (N-19): lo editable se ve pero no responde (y el store tampoco lo guarda).
     const readOnly = readOnlyOf(selectedClient);
+    const page = { entering: tabEntering, exiting: tabExiting, style: { flex: 1 } };
     const lockIf   = { pointerEvents: readOnly ? 'none' : 'auto', style: readOnly ? styles.readOnlyDim : null };
     const PERIOD_OPTIONS = [
       { id: '7d',  label: t('clients.period.7d') },
@@ -2642,25 +2665,25 @@ export default function ClientsScreen() {
         <AppHeader onHelp={detailSteps.length ? openDetailTour : undefined} />
         <OfflineBanner />
 
-        {/* Sin banda: cabecera, pestañas y contenido van los tres sobre `bg`.
-            Lo que distingue estas pestañas de los controles segmentados que
-            filtran dentro de cada tab ya no es el fondo sobre el que flotan sino
-            el color del highlight — la píldora lima es siempre el filtro
-            (docs/specs/U02-home-sessions.md §4.6). */}
-        {/* ‹ · nombre · última actividad, todo en una línea */}
+        {/* El cliente arriba y, colgando de él, sus páginas: navegar = subrayado
+            (`PageTabs`), filtrar = la píldora lima de los segmentados de dentro
+            (C11-11 §14). Sin banda: todo va sobre `bg`. */}
         <View style={styles.detailHeader}>
           <TouchableOpacity onPress={() => setView('list')} hitSlop={12} style={styles.backBtn}>
             <Text style={styles.backIcon}>‹</Text>
           </TouchableOpacity>
           {/* C11-06 §8.3: su color y, si entrena con la app, la insignia, como en la lista. */}
           <ClientAvatar client={selectedClient} link={linkFor(selectedClient)} />
-          <Text style={styles.detailName} numberOfLines={1}>{selectedClient.name}</Text>
-          {detailLastStr && <Text style={styles.detailLast}>{detailLastStr}</Text>}
+          <View style={styles.detailWho}>
+            <Text style={styles.detailName} numberOfLines={1}>{selectedClient.name}</Text>
+            {/* El día va en negrita (`*…*`). */}
+            <Marked text={statusLine} style={styles.detailStatus} accentStyle={styles.detailStatusStrong} />
+          </View>
         </View>
         {readOnly && <Text style={[styles.codeExplain, styles.readOnlyNote]}>{t('clients.otherAccountNote')}</Text>}
 
-        <View ref={tabsRef} collapsable={false} style={styles.detailTabs}>
-          <TabBar options={TABS} value={activeTab} onChange={setActiveTab} />
+        <View ref={tabsRef} collapsable={false}>
+          <PageTabs options={TABS} value={activeTab} onChange={pickTab} />
         </View>
         {/* Velo bajo las pestañas: al desplazar, las tarjetas se funden en vez
             de tocar el control. Es una caja de alto 0 justo DESPUÉS de las
@@ -2673,7 +2696,7 @@ export default function ClientsScreen() {
         </View>
 
         {/* ── Tab: Programas ── */}
-        {activeTab === 'programs' && (() => {
+        {activeTab === 'programs' && <Reanimated.View key="programs" {...page}>{(() => {
           const activeProgram    = clientPrograms.find((p) => p.id === selectedClient.activeProgramId) ?? null;
           const previousPrograms = clientPrograms.filter((p) => p.id !== selectedClient.activeProgramId);
           const syncEnabled      = trainerSync.mode !== 'offline' && trainerSync.mode !== null && selectedClient.slotId;
@@ -2813,10 +2836,11 @@ export default function ClientsScreen() {
               <View style={{ height: fold.pad }} />
             </ScrollView>
           );
-        })()}
+        })()}</Reanimated.View>}
 
         {/* ── Tab: Historial ── */}
         {activeTab === 'history' && (
+          <Reanimated.View key="history" {...page}>
           <ScrollView
             contentContainerStyle={[styles.tabContent, { paddingBottom: insets.bottom + spacing.xxl }]}
             refreshControl={selectedClient?.slotId ? (
@@ -2857,10 +2881,12 @@ export default function ClientsScreen() {
               />
             ))}
           </ScrollView>
+          </Reanimated.View>
         )}
 
         {/* ── Tab: Progresión ── */}
         {activeTab === 'progress' && (
+          <Reanimated.View key="progress" {...page}>
           <ProgressPanel
             baseLog={clientBaseLog}
             programTemplateIds={activeClientTemplateIds}
@@ -2872,6 +2898,7 @@ export default function ClientsScreen() {
             onRefresh={selectedClient?.slotId ? handleRefreshHistory : undefined}
             refreshing={refreshingHistory}
           />
+          </Reanimated.View>
         )}
 
         {/* ── Tab: Info ── */}
@@ -2880,6 +2907,7 @@ export default function ClientsScreen() {
             trámite — el trámite lo lleva el tab de Programa mientras el cliente
             no ha canjeado el código. */}
         {activeTab === 'info' && (
+          <Reanimated.View key="info" {...page}>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <ScrollView
               contentContainerStyle={[styles.infoTabContent, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -3178,6 +3206,7 @@ export default function ClientsScreen() {
               </TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
+          </Reanimated.View>
         )}
 
         {/* Asignar programa */}
@@ -4270,7 +4299,8 @@ const makeStyles = (th) => StyleSheet.create({
     flexDirection:     'row',
     alignItems:        'center',
     paddingHorizontal: spacing.lg,
-    paddingTop:        spacing.md,
+    paddingTop:        spacing.sm2,
+    paddingBottom:     spacing.md,
     gap:               spacing.md,
   },
   backBtn: {
@@ -4287,20 +4317,11 @@ const makeStyles = (th) => StyleSheet.create({
     lineHeight: 22,
     marginTop:  -2,
   },
-  detailName: {
-    flex: 1,
-    ...textStyles.title,
-    color: th.colors.text,
-  },
-  detailLast: {
-    ...textStyles.body,
-    color:      th.colors.muted,
-    flexShrink: 0,
-  },
-  detailTabs: {
-    paddingHorizontal: spacing.lg,
-    paddingTop:        spacing.md,
-  },
+  // `minWidth: 0` para que el nombre largo haga elipsis y no empuje la línea de estado.
+  detailWho:   { flex: 1, minWidth: 0 },
+  detailName:  { ...textStyles.title, color: th.colors.text },
+  detailStatus:       { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs },
+  detailStatusStrong: { ...textStyles.labelStrong, color: th.colors.text },
   detailTabsScrim: { height: 0, zIndex: 1 },
 
   // ── Tab content ──
