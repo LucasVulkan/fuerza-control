@@ -75,6 +75,7 @@ import { filterBySearch } from '../utils/searchText';
 import { FREE, activeClientIds, canChooseMore } from '../utils/freePlan';
 import { metricCatalog, metricName, displayUnit, toDisplayValue, parseMetricValue, METRIC_UNITS } from '../utils/metrics';
 import { parseBodyWeight } from '../utils/bodyWeight';
+import { bodySeries } from '../utils/bodySeries';
 import FreeClientsSheet from '../components/FreeClientsSheet';
 import ProBadge from '../components/ui/ProBadge';
 import { useFreeGates, usePlanClients } from '../useFreeGates';
@@ -1224,29 +1225,39 @@ function GlobalAddBillingSheet({ clients, lang, lockedClientId, onClose }) {
 // ── Medidas (C11-02) ───────────────────────────────────────────────────────────
 
 /**
- * Hoja «Apuntar»: una fecha (hoy por omisión), el peso y un campo por cada
- * métrica que se le sigue. Lo escrito va en la unidad de la preferencia y se
- * guarda en métrico. Un día que ya tenía valores los conserva salvo los que se
- * reescriben.
+ * Hoja «Apuntar medidas»: una fecha (hoy por omisión) y, en filas, el peso y
+ * cada métrica que se le sigue con − valor + (StepField, como Preparar), que
+ * arrancan en su último valor. Solo se guarda lo que se toca. Lo de la pantalla
+ * va en la unidad de la preferencia y se guarda en métrico. Un día que ya tenía
+ * valores los conserva salvo los que se reescriben.
  */
-function LogMeasuresSheet({ client, catalog, lang, onClose }) {
+const MEASURE_STEP = { kg: 0.1, '%': 0.1, cm: 0.5 };
+
+function LogMeasuresSheet({ client, clientLog, catalog, lang, onClose }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { t }  = useTranslation();
-  const { isLb, toKg, unit: wUnit } = useWeightUnit();
+  const { isLb, toKg } = useWeightUnit();
   const addClientBodyWeight = useStore((s) => s.addClientBodyWeight);
   const addClientMeasures   = useStore((s) => s.addClientMeasures);
   const showToast           = useStore((s) => s.showToast);
 
   const ids = (client.metricIds ?? []).filter((id) => catalog[id]);
   const [date,    setDate]    = useState(() => toIsoDate(new Date()));
-  const [weight,  setWeight]  = useState('');
-  const [texts,   setTexts]   = useState({});
+  const [touched, setTouched] = useState({});   // { id: valor en pantalla }
   const [showCal, setShowCal] = useState(false);
+  // Punto de partida de cada fila: su último valor, en la unidad de la pantalla.
+  // Sin datos, vacía: se escribe tocando la cifra.
+  // Foto al abrir: la hoja vive poco.
+  const [start] = useState(() => Object.fromEntries(['bodyWeight', ...ids].map((id) => {
+    const last = bodySeries(client, clientLog, [], id).at(-1);
+    return [id, last ? Number(toDisplayValue(last.value, id === 'bodyWeight' ? 'kg' : catalog[id].unit, isLb)) : ''];
+  })));
 
-  const kg = parseBodyWeight(weight, toKg);
+  const kg = touched.bodyWeight != null ? parseBodyWeight(String(touched.bodyWeight), toKg) : null;
   const values = Object.fromEntries(ids
-    .map((id) => [id, parseMetricValue(texts[id], catalog[id].unit, isLb)])
+    .filter((id) => touched[id] != null)
+    .map((id) => [id, parseMetricValue(String(touched[id]), catalog[id].unit, isLb)])
     .filter(([, v]) => v != null));
   const canSave = kg != null || Object.keys(values).length > 0;
 
@@ -1258,18 +1269,10 @@ function LogMeasuresSheet({ client, catalog, lang, onClose }) {
     onClose();
   }
 
-  const field = (key, label, value, onChange) => (
-    <View key={key} style={{ width: '47%' }}>
-      <Text style={styles.billSecLabel} numberOfLines={1}>{label}</Text>
-      <TextInput
-        style={styles.billInput}
-        placeholder="—"
-        placeholderTextColor={th.colors.mutedLight}
-        keyboardType="decimal-pad"
-        value={value}
-        onChangeText={onChange}
-      />
-    </View>
+  const field = (id, label, unit) => (
+    <StepField key={id} horizontal label={label} unit={displayUnit(unit, isLb)}
+      value={touched[id] ?? start[id]} min={0} max={9999} step={MEASURE_STEP[unit] ?? 1} decimal={unit in MEASURE_STEP}
+      onChange={(v) => setTouched((m) => ({ ...m, [id]: v }))} />
   );
 
   return (
@@ -1288,11 +1291,9 @@ function LogMeasuresSheet({ client, catalog, lang, onClose }) {
           </TouchableOpacity>
         </View>
 
-        <View style={[styles.billFieldRow, { flexWrap: 'wrap', rowGap: spacing.lg }]}>
-          {field('bodyWeight', `${t('clients.measures.weight')} (${wUnit})`, weight, setWeight)}
-          {ids.map((id) => field(id,
-            `${metricName(catalog[id], t)} (${displayUnit(catalog[id].unit, isLb)})`,
-            texts[id] ?? '', (v) => setTexts((m) => ({ ...m, [id]: v }))))}
+        <View style={{ gap: spacing.xs2 }}>
+          {field('bodyWeight', t('clients.measures.weight'), 'kg')}
+          {ids.map((id) => field(id, metricName(catalog[id], t), catalog[id].unit))}
         </View>
         {ids.length === 0 && <Text style={styles.infoHint}>{t('clients.measures.onlyWeightHint')}</Text>}
 
@@ -3229,7 +3230,7 @@ export default function ClientsScreen() {
         {/* Hojas de Medidas (C11-02) y alta de cobro, que la pestaña Info
             comparte con la facturación global. */}
         {showLogMeasures && selectedClient && (
-          <LogMeasuresSheet client={selectedClient} catalog={metricDefs} lang={billLang} onClose={() => setShowLogMeasures(false)} />
+          <LogMeasuresSheet client={selectedClient} clientLog={clientBaseLog} catalog={metricDefs} lang={billLang} onClose={() => setShowLogMeasures(false)} />
         )}
         {showSinceCal && selectedClient && (
           <BillDateSheet value={String(selectedClient.createdAt ?? localDay()).slice(0, 10)} lang={billLang} max={localDay()}
@@ -4306,11 +4307,10 @@ const makeStyles = (th) => StyleSheet.create({
     paddingBottom:     spacing.sm,
     gap:               spacing.md,
   },
+  // Sin caja: un cuadrado al lado del avatar redondo quedaba raro (15-dic).
   backBtn: {
-    width:           34,
+    width:           22,
     height:          34,
-    borderRadius:    th.radius.sm,
-    backgroundColor: th.colors.surface2,
     alignItems:      'center',
     justifyContent:  'center',
   },

@@ -49,16 +49,13 @@ export default function ClientMeasures({ client, clientLog, catalog, isLb, lang,
               <TouchableOpacity style={styles.row} activeOpacity={0.75} disabled={!series.length}
                 onPress={() => setOpen(isOpen ? null : id)}>
                 <Text style={styles.name} numberOfLines={1}>{name}</Text>
-                <View style={styles.right}>
-                  <Text style={[styles.val, !last && { color: th.colors.muted }]}>
-                    {last ? `${num(shown(last.value))} ${unit}` : '—'}
-                  </Text>
-                  {delta != null && (
-                    <Text style={[styles.delta, { color: deltaColor }]}>
-                      {t('clients.measures.sinceStart', { delta: `${delta > 0 ? '+' : ''}${num(delta)}` })}
-                    </Text>
-                  )}
-                </View>
+                <Text style={[styles.val, !last && { color: th.colors.muted }]}>
+                  {last ? `${num(shown(last.value))} ${unit}` : '—'}
+                </Text>
+                {/* Cambio desde el primer apunte; ancho fijo para que las cifras casen. */}
+                <Text style={[styles.delta, { color: deltaColor }]} numberOfLines={1}>
+                  {delta == null ? '' : `${delta > 0 ? '+' : ''}${num(delta)}`}
+                </Text>
               </TouchableOpacity>
               {isOpen && [...series].reverse().map((p) => (
                 <View key={p.date} style={styles.entry}>
@@ -96,9 +93,8 @@ const makeStyles = (th) => StyleSheet.create({
   item:  { backgroundColor: th.colors.bg, borderRadius: th.radius.sm, overflow: 'hidden' },
   row:   { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
   name:  { ...textStyles.bodyStrong, color: th.colors.text, flex: 1, minWidth: 0 },
-  right: { alignItems: 'flex-end' },
   val:   { ...textStyles.bodyStrong, color: th.colors.text },
-  delta: { ...textStyles.label, marginTop: spacing.xs },
+  delta: { ...textStyles.labelStrong, width: 44, textAlign: 'right' },
   entry: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md,
            paddingHorizontal: spacing.md, paddingVertical: spacing.sm2, borderTopWidth: borders.thin, borderTopColor: th.colors.border },
   entryText: { ...textStyles.label, color: th.colors.mutedLight },

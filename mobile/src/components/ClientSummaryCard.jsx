@@ -15,17 +15,17 @@ import { useTheme, useThemedStyles } from '../useTheme';
 
 const deviceLocale = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return ''; } };
 
+// Solo el icono, en verde (15-dic); el nombre queda para el lector de pantalla.
 function Act({ icon, label, url, onMissing }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const color  = url ? th.colors.text : th.colors.muted;
+  const color  = url ? th.colors.green : th.colors.muted;
   return (
-    <TouchableOpacity style={styles.act} activeOpacity={0.75}
+    <TouchableOpacity style={styles.act} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={label}
       onPress={() => (url ? Linking.openURL(url).catch(() => {}) : onMissing())}>
-      <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
         <Path d={icon} />
       </Svg>
-      <Text style={[styles.actText, { color }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -84,7 +84,5 @@ const makeStyles = (th) => StyleSheet.create({
   stat:  { flex: 1, minWidth: 0, backgroundColor: th.colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
   statV: { ...textStyles.itemTitleQuiet, color: th.colors.text },
   statL: { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs2 },
-  act:   { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-           paddingVertical: spacing.md, backgroundColor: th.colors.surface },
-  actText: { ...textStyles.labelStrong },
+  act:   { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md, backgroundColor: th.colors.surface },
 });

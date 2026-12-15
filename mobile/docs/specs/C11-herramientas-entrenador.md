@@ -812,7 +812,7 @@ aire hasta las secciones):
 - Tres datos: **Objetivo · Nivel · Programa** («Sem 3 de 8» o «Sin
   programa»), valor en `itemTitleQuiet` y etiqueta en `label` debajo; «—» en
   gris si falta. «Sin programa» va en lima y lleva a su pestaña Programa.
-- **Llamar** y **WhatsApp**, dos botones a lo ancho:
+- **Llamar** y **WhatsApp**, dos botones a lo ancho, solo el icono en verde:
   - Llamar = `Linking.openURL('tel:<número>')`.
   - WhatsApp = `Linking.openURL('https://wa.me/<prefijo><número>')`, solo
     dígitos.
@@ -830,13 +830,17 @@ aire hasta las secciones):
 
 Sin gráfica por ahora (15-dic). Con `bodySeries` (C11-02):
 
-- Una fila por **Peso** y cada medida que se sigue: nombre, el último valor en
-  la unidad preferida y «±X desde el inicio» debajo (gris salvo `better`: lima
-  si mejora y naranja si empeora). Sin datos: «—».
+- Una fila de una línea por **Peso** y cada medida que se sigue: nombre, el
+  último valor en la unidad preferida y el cambio desde el primer apunte (gris
+  salvo `better`: lima si mejora y naranja si empeora). Sin datos: «—».
 - **Tocar una fila** abre sus entradas (fecha · valor, la más nueva arriba) con
   «Quitar» en las apuntadas desde la ficha.
 - Debajo, dos botones: **+ Apuntar medidas** (lima, la hoja de C11-02) y
   **Añadir nueva métrica** (la hoja de elegir qué se sigue).
+- La hoja **Apuntar medidas**: fecha y una fila − valor + (`StepField`
+  horizontal, como Preparar) por Peso y cada medida, arrancando en su último
+  valor (sin datos, vacía: se toca la cifra y se escribe). Solo se guarda lo
+  que se cambia. Pasos: 0,1 en peso y %, 0,5 en cm, 1 en lo demás.
 - La lista de apuntes de C11-02 desaparece.
 - Puntos huecos para los del cuestionario: llegan con C11-05 (§7.2b).
 
@@ -886,7 +890,9 @@ eligen, en la sección Objetivo, tanto en el alta como en Info:
 - [ ] Sin teléfono, Llamar y WhatsApp salen apagados y llevan a Contacto.
 - [ ] Medidas: cada cosa que se sigue sale en una fila con su valor y el cambio desde el inicio; tocarla enseña sus entradas y «Quitar» borra una.
 - [ ] Objetivo cerrado solo dice el objetivo (y «faltan N» si falta nivel o días).
-- [ ] Resumen: sin «Cliente desde», huecos en vez de rayas; «Sin programa» lleva a la pestaña Programa.
+- [ ] Resumen: sin «Cliente desde», huecos en vez de rayas; «Sin programa» lleva a la pestaña Programa; Llamar y WhatsApp son solo iconos verdes.
+- [ ] Apuntar medidas: cada fila arranca en su último valor; cambiar solo el peso guarda solo el peso.
+- [ ] La flecha de volver de la ficha va sin caja.
 - [ ] Cuestionario de un cliente con app: cambiar a «Cada 2 semanas» se guarda; en uno sin app dice «Solo con app».
 - [ ] La cabecera de la ficha lleva el avatar con su color y el icono de app si está conectado.
 - [ ] Pulsación larga en un objetivo propio → Renombrar: el nombre cambia en todos sus clientes.
