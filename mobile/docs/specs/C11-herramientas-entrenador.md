@@ -8,7 +8,7 @@
 > Fase C11-03 · pendiente · Revisión: el entrenador la pide · §5
 > Fase C11-04 · pendiente · Revisión: el cliente la rellena y la envía · §6
 > Fase C11-05 · pendiente · Revisión: le llega al entrenador · §7
-> Fase C11-06 · pendiente · La ficha del cliente, repensada (maqueta primero) · §8
+> Fase C11-06 · pendiente · La ficha del cliente, repensada · §8
 > Fase C11-07 · pendiente · Calculadora de % del 1RM · §9
 > Fase C11-08 · pendiente · Progresión por % del 1RM · §10
 > Fase C11-09 · pendiente · El programa en PDF · §11
@@ -250,7 +250,7 @@ no copiándolas:
 - **Objetivo**: los de Budi (`IDENTITY_OPTIONS`: músculo, fuerza, glúteo y
   pierna, calistenia) **más los propios del entrenador**, como las etiquetas:
   registro `goalRegistry: [{ id, name }]` en el estado del entrenador, «+ Nuevo»
-  igual que en etiquetas, y se editan donde se editan las etiquetas.
+  igual que en etiquetas; renombrar y borrar con pulsación larga (§8.6).
 - **Nivel**: **Principiante · Intermedio · Avanzado**, cada chip con su línea
   debajo: «hasta 6 meses» · «6 meses a 2 años» · «más de 2 años». Ids de
   siempre (`beginner`, `intermediate`, `advanced`); textos nuevos para el lado
@@ -715,43 +715,181 @@ el mismo `kind`).
 
 ---
 
-## 8. Fase C11-06 — La ficha del cliente, repensada (maqueta primero)
+## 8. Fase C11-06 — La ficha del cliente, repensada
 
-**No se implementa sin maqueta aprobada** (`docs/mockups/ficha-cliente-1.html`, v1 hecha el 9-dic,
-con los tokens y piezas de `clients-dashboard-8.html`). Lo que la maqueta tiene
-que resolver:
+Maqueta aprobada: `docs/mockups/ficha-cliente-2.html` (10-dic). Detalle
+escrito el 15-dic tras revisar el código; se hace **antes** de C11-03…05, así
+que el Cuestionario de Info empieza solo con su configuración (§8.5).
 
-1. **Info** deja de ser un cajón y es **la hoja del alta en modo ver**: las
-   mismas secciones, en el mismo orden y con los mismos componentes
-   (`docs/mockups/alta-ficha-logica.md` §8). Arriba un resumen (estado,
-   objetivo, nivel, limitaciones, y botones de llamar / WhatsApp con el
-   teléfono), **sin** «Ficha 4/6»: cada sección vacía lo dice en la suya.
-   Debajo, las del alta en su orden, con Conexión justo después de Cliente
-   (responde al «¿Usará la app?» del alta y es lo primero que se mira):
-   Cliente (nombre o alias y cliente desde) · Conexión · Contacto · Objetivo ·
-   Medidas (peso, medidas y tests) · Cuestionario · Notas y etiquetas. Después,
-   separadas con más aire (`spacing.xl`): Estado · Facturación; al final,
-   Eliminar.
-   Son **tarjetas sueltas** de `InfoSection` (título a la izquierda, resumen a
-   la derecha, galón), no lista agrupada: radio `radius.md` (hoy `lg`) y
-   separación `spacing.sm` (hoy `md`). Sin círculo de hecho: lo que falta va en
-   el resumen, «Completar» en lima si está vacía y «… · faltan N» si está a
-   medias. Cada una se edita al abrirla con los campos del alta. Medidas y
-   Cuestionario ya están definidas en §7.2b. Cabecera del resumen baja:
-   Objetivo · Nivel · Programa en `itemTitleQuiet`/`label`, no en Barlow.
-   **Llamar** = `Linking.openURL('tel:…')` y **WhatsApp** =
-   `Linking.openURL('https://wa.me/<prefijo+número>')`: sin permisos en iOS ni
-   Android y sin `canOpenURL` (que obligaría a declarar esquemas y visibilidad
-   de paquetes). Sin prefijo, el del país del móvil. Maqueta:
-   `docs/mockups/ficha-cliente-2.html`.
-2. **Progreso** no gana sección de cuerpo: la evolución del cuerpo y del
-   cuestionario vive en Info (§7.2b).
-3. Los **tests** salen en Progreso junto a sus ejercicios cuando están ligados
-   (1RM), y en Info → Medidas los demás.
-4. Qué cabe en la cabecera de la ficha sin repetir la tarjeta del programa.
+### 8.1 Qué cambia
 
-Tras aprobar la maqueta se completa esta sección con el detalle y sus casillas
-**Probar C11-06**.
+Info deja de ser un cajón y es **la hoja del alta en modo ver**: las mismas
+secciones, en el mismo orden y con los mismos campos que `NewClientScreen`.
+Lo rellenado al crear se ve; lo saltado lo dice cada sección.
+
+Orden:
+
+1. Tarjeta de **resumen** (§8.3).
+2. Las del alta: **Cliente · Conexión · Contacto · Objetivo · Medidas ·
+   Cuestionario · Notas y etiquetas**. Conexión va justo detrás de Cliente:
+   responde al «¿Usará la app?» del alta y es lo primero que se mira.
+3. Separadas con `spacing.xl`: **Estado · Facturación**.
+4. «Eliminar cliente», como hoy.
+
+De dónde sale cada una:
+
+| Hoy | Pasa a |
+|---|---|
+| Datos personales: alias | Cliente (con «Cliente desde») |
+| Datos personales: nombre completo, teléfono, correo | Contacto |
+| Datos personales: notas | Notas y etiquetas |
+| Estado: etiquetas | Notas y etiquetas |
+| Estado | Estado, solo el estado |
+| Medidas (C11-02) | Medidas, con gráfica (§8.4) |
+| Conexión | Conexión, segunda; mismo contenido |
+| Facturación | sin cambios |
+| — | Objetivo y Cuestionario, nuevas en Info |
+
+### 8.2 Las secciones
+
+**Tarjetas sueltas** de `InfoSection` (título a la izquierda, resumen a la
+derecha, galón), con radio `radius.md` y separación `spacing.sm`. El radio se
+le pasa desde Info (prop `style`): el editor de programas y el resumen de
+sesión, que también usan `InfoSection`, no cambian.
+
+**Sin círculo de hecho.** Lo que falta va en el resumen:
+
+- vacía → «Completar» en lima;
+- a medias → «{resumen} · faltan N» con «faltan N» en lima;
+- completa → solo el resumen.
+
+Cuándo está completa (las mismas reglas que `doneKeys` del alta):
+
+| Sección | Completa con | «faltan N» cuenta |
+|---|---|---|
+| Cliente | nombre | — |
+| Conexión | siempre (dice el estado) | — |
+| Contacto | nombre completo, teléfono o correo | — |
+| Objetivo | objetivo, nivel y días | esos tres; minutos, material y limitaciones son opcionales |
+| Medidas | un peso o una medida apuntados | — |
+| Cuestionario | frecuencia elegida (también «Nunca»); sin app: «Solo con app», sin aviso | — |
+| Notas y etiquetas | una nota o una etiqueta | — |
+
+**Se edita en el sitio**, como hoy: pastillas al tocarlas, textos al salir del
+campo (`updateClientInfo`). Sin botón Guardar.
+
+**Mismas piezas que el alta, sin copiarlas.** Los cuerpos de Contacto,
+Objetivo, Cuestionario y Notas y etiquetas salen de `NewClientScreen` a
+`src/components/clientForm.jsx` como componentes controlados
+(`value`, `onChange(patch)`). El alta les pasa su `form`; Info, los campos del
+cliente (`profile.*`, `checkIn.*`, `tags`, `notes`…) y guarda cada cambio.
+El `Chip`, `Field`, `Input` y `AddChip` del alta van con ellos.
+
+- **Cliente**: nombre o alias y «Cliente desde» (`createdAt`) con
+  `BillDateSheet` sin días futuros. Resumen «{nombre} · desde {fecha}».
+- **Conexión**: lo de hoy (código, «Darle acceso», sin app…).
+- **Contacto**: nombre completo, teléfono, correo. Resumen «teléfono · correo».
+- **Objetivo**: los campos del alta (§3.5). Resumen «Objetivo · Nivel · N días ×
+  M′ · Material» y las limitaciones en naranja.
+- **Notas y etiquetas**: notas y las etiquetas en pastillas con «+ Nueva».
+  Resumen «etiquetas · nota».
+- **Estado**: las tres pastillas de hoy. Resumen = el estado en su color, sin
+  el contador de etiquetas.
+
+### 8.3 Resumen y cabecera
+
+**Cabecera de la ficha** (encima de las pestañas, se ve en todas): ‹ · avatar
+con su color y el icono de app si está conectado (el del alta) · nombre ·
+última actividad. La tarjeta del programa no se repite aquí.
+
+**Tarjeta de resumen** (solo en Info, `surface`, `radius.md`):
+
+- Arriba: «Cliente desde **{mes año}**» y, si hay limitaciones, «Ojo:
+  {limitaciones}» en naranja.
+- Tres datos: **Objetivo · Nivel · Programa** («Sem 3 de 8» o «Sin
+  programa»), valor en `itemTitleQuiet` y etiqueta en `label` debajo; «—» en
+  gris si falta.
+- **Llamar** y **WhatsApp**, dos botones a lo ancho:
+  - Llamar = `Linking.openURL('tel:<número>')`.
+  - WhatsApp = `Linking.openURL('https://wa.me/<prefijo><número>')`, solo
+    dígitos.
+  - Sin permisos ni `canOpenURL` (obligaría a declarar esquemas en iOS y
+    visibilidad de paquetes en Android 11+).
+  - Prefijo: si el número empieza por `+` o `00`, el suyo. Si no, el del país
+    del móvil (región de `Intl.DateTimeFormat().resolvedOptions().locale`) con
+    una tabla corta en `src/utils/phone.js` (España, México, Argentina,
+    Colombia, Chile, Perú, Uruguay, Venezuela, Ecuador, EE. UU., Reino Unido,
+    Portugal, Francia, Italia, Alemania). País fuera de la tabla: WhatsApp
+    apagado, Llamar sigue.
+  - Sin teléfono: los dos apagados; tocarlos abre Contacto.
+
+### 8.4 Medidas: la gráfica
+
+Reutiliza `ProgressChart` (la de Progreso), con `bodySeries` (C11-02):
+
+- Arriba a la derecha «+ Apuntar» (la hoja de C11-02).
+- Selector en pastillas: **Peso** y cada medida que se sigue.
+- Cifra: el último valor en la unidad preferida, con pastilla «±X desde el
+  inicio» (gris: en medidas no hay mejor ni peor salvo `better`; con `better`,
+  lima si mejora y naranja si empeora).
+- Gráfica con los puntos. **Tocar un punto** lo lee: su fecha y un enlace
+  «Quitar» que borra ese apunte (con un solo dato no hay gráfica: se ve el
+  valor y su fecha con «Quitar»).
+- Debajo, «Elegir qué sigo».
+- La lista de apuntes de C11-02 desaparece.
+- Puntos huecos para los del cuestionario: llegan con C11-05 (§7.2b).
+
+### 8.5 Cuestionario en Info (hasta C11-05)
+
+- Con app: los campos del alta (cada cuánto, qué día, qué se pregunta). Al
+  cambiarlos se guarda `checkIn` con `updatedAt`; se enviará con C11-03.
+  Resumen «Semanal, los lunes».
+- Con app y sin `checkIn` (dado de alta antes de C11-01): «Completar».
+- Sin app: resumen «Solo con app» y dentro «Le llega al móvil: necesita la
+  app».
+- Evolución, «Enviados» y la hoja de lectura: C11-05 (§7.2b).
+
+### 8.6 Objetivos propios: renombrar y borrar
+
+Los objetivos creados con «+ Nuevo» (`goalRegistry`) se gestionan donde se
+eligen, en la sección Objetivo, tanto en el alta como en Info:
+
+- **Pulsación larga** sobre uno propio → diálogo **Renombrar · Borrar ·
+  Cancelar**. Los de Budi no responden a la pulsación larga.
+- **Renombrar**: un campo con el nombre; cambia en todos los clientes (guardan
+  el id).
+- **Borrar**: si no lo usa nadie, se borra. Si lo usan, «Lo tienen N clientes:
+  se quedarán sin objetivo» y, al confirmar, se borra y se quita de
+  `profile.goal` de esos clientes.
+- Store: `renameGoal(id, name)` y `deleteGoal(id)`, como `renameTag` /
+  `deleteTag`.
+
+### 8.7 Fuera de C11-06
+
+- Los tests ligados a un ejercicio (1RM) salen en Progreso con C11-07.
+- La evolución del cuestionario: C11-05.
+
+### 8.8 Probar en dispositivo
+
+**Probar C11-06**
+
+- [ ] Info enseña, en este orden: resumen, Cliente, Conexión, Contacto, Objetivo, Medidas, Cuestionario, Notas y etiquetas; después, con más aire, Estado y Facturación; al final, Eliminar.
+- [ ] Un cliente recién dado de alta solo con nombre: las secciones vacías dicen «Completar» en lima.
+- [ ] Objetivo con objetivo y nivel pero sin días: «… · faltan 1»; con los días, completa aunque falten minutos y material.
+- [ ] Lo rellenado en el alta sale igual en Info, con las mismas pastillas.
+- [ ] Cambiar nivel o días en Info: se guarda al tocar y el resumen cambia al momento; salir y volver lo conserva.
+- [ ] «Cliente desde» se cambia con el calendario y no deja elegir un día futuro.
+- [ ] Las etiquetas están en Notas y etiquetas, no en Estado.
+- [ ] Llamar abre el marcador con el número. WhatsApp abre el chat del cliente con un número sin prefijo (pone el del país) y con uno «+44…».
+- [ ] Sin teléfono, Llamar y WhatsApp salen apagados y llevan a Contacto.
+- [ ] Medidas: el selector cambia la gráfica; tocar un punto enseña su fecha y «Quitar» lo borra.
+- [ ] Medidas con un solo apunte: se ve el valor sin gráfica.
+- [ ] Cuestionario de un cliente con app: cambiar a «Cada 2 semanas» se guarda; en uno sin app dice «Solo con app».
+- [ ] La cabecera de la ficha lleva el avatar con su color y el icono de app si está conectado.
+- [ ] Pulsación larga en un objetivo propio → Renombrar: el nombre cambia en todos sus clientes.
+- [ ] Borrar un objetivo que tienen 2 clientes: avisa, y tras confirmar esos clientes quedan sin objetivo.
+- [ ] Pulsación larga en un objetivo de Budi no hace nada.
+- [ ] El editor de programas y el resumen de sesión siguen con sus tarjetas de antes.
 
 ---
 
@@ -932,7 +1070,7 @@ locales). 03-05 tocan `useStore.js` y `supabaseSync.js`: de una en una.
 | C11-03 Pedir el cuestionario | pendiente | — | schema.sql |
 | C11-04 Rellenarlo | pendiente | — | C11-03 |
 | C11-05 Recibirlo | pendiente | — | C11-04 |
-| C11-06 Ficha | pendiente (maqueta) | — | C11-02, C11-05 |
+| C11-06 Ficha | pendiente | — | C11-01, C11-02 (evolución del cuestionario: C11-05) |
 | C11-07 Calculadora | pendiente | — | — (usa tests de C11-02 si existen) |
 | C11-08 Progresión % | pendiente (decisiones §10.4) | — | C11-07 |
 | C11-09 PDF programa | pendiente | — | binario nuevo |
