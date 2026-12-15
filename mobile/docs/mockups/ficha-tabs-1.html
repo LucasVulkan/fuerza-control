@@ -93,10 +93,13 @@ h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
 .bclient{display:flex; align-items:center; gap:var(--sm); justify-content:center; font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); padding:0 0 var(--sm)}
 .bclient b{color:var(--text)}
 
-/* Icono a dos colores: gris + lima 65 %, trazo 1.9 (un punto más que la barra) */
+/* Iconos como la barra de abajo: todo gris en reposo, lima solo en el activo. Trazo 1.9. Al tocar: 0.9 → 1. */
 .ic{width:24px; height:24px}
-.ic .g{stroke:var(--mutedLight)} .ic .a{stroke:var(--accent65)}
-.ic .gf{fill:var(--mutedLight); stroke:none} .ic .af{fill:var(--accent65); stroke:none}
+.ic{transform-origin:center}
+.ic.pop{animation:pop .23s ease-out}
+@keyframes pop{38%{transform:scale(.9)}100%{transform:scale(1)}}
+.ic .g,.ic .a{stroke:var(--mutedLight)}
+.ic .gf,.ic .af{fill:var(--mutedLight); stroke:none}
 [aria-selected="true"] .ic .g{stroke:var(--text)} [aria-selected="true"] .ic .a{stroke:var(--accent)}
 [aria-selected="true"] .ic .gf{fill:var(--text)} [aria-selected="true"] .ic .af{fill:var(--accent)}
 .utabs .ic{width:20px; height:20px}
@@ -201,7 +204,7 @@ const NOTES = {
       <p>La cabecera es <b>la identidad del cliente</b> (inicial, nombre, estado) y las pestañas cuelgan de ella, separadas del contenido por la raya <code>border</code> de lado a lado. Todo lo que está por encima de la raya es "el cliente"; lo de debajo, la página.</p></div>
     <div class="note"><h3>Por qué subrayadas</h3><ul>
       <li>Dejan la <b>píldora lima solo para filtros</b> (el segmentado de Historial y Progreso). Navegar ≠ filtrar.</li>
-      <li>Icono a dos colores (gris + lima 65 %, trazo 1.9) + <code>caps</code>. Programa y Progreso reutilizan la pesa y las barras de la barra de abajo: el mismo lenguaje que las pestañas de la app, en pequeño.</li>
+      <li>Iconos como la barra de abajo: <b>todo gris en reposo</b>, el lima solo en el seleccionado (trazo 1.9). Al tocar, el icono encoge un poco y vuelve + <code>caps</code>. Programa y Progreso reutilizan la pesa y las barras de la barra de abajo: el mismo lenguaje que las pestañas de la app, en pequeño.</li>
       <li>La raya lima de 3 px es la de la barra de abajo, girada al filo inferior.</li></ul></div>
     <div class="note"><h3>Páginas</h3><p>El contenido <b>desliza en horizontal</b> al cambiar de pestaña (y se puede deslizar con el dedo, <code>useSlidePages</code> ya existe). Se cambia de página, no de vista.</p></div>
     <div class="note"><h3>Coste</h3><p>Bajo: cabecera nueva + una variante del TabBar. La barra de la app se queda como está.</p></div>`,
@@ -260,6 +263,7 @@ phone.addEventListener('click', (e) => {
   const b = e.target.closest('[data-t]'); if (!b) return;
   const seg = e.target.closest('.seg button');
   tab = b.dataset.t;
+  const ic = b.querySelector('.ic'); if (ic && v === 'a') { ic.classList.remove('pop'); void ic.offsetWidth; ic.classList.add('pop'); }
   if (v === 'b') { render(); return; }
   phone.querySelectorAll('[data-t]').forEach((x) => x.setAttribute('aria-selected', x.dataset.t === tab));
   phone.querySelector('.pages').style.transform = `translateX(-${idx() * 100}%)`;

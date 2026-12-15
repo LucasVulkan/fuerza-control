@@ -1128,8 +1128,15 @@ la forma que ya usa `TwoTone`).
   `accessibilityState={{ selected }}`.
 - Icono: `TwoTone` a **20** con trazo **1.9** (un punto más grueso que el
   `strokeFor(20)` = 1.7 de siempre: pedido en la revisión de la maqueta).
-  Tonos con `iconTones`: en reposo `mutedLight` + lima mezclado; la activa
-  `text` + `accent` entero (como `BottomTabBar`).
+  Colores **como `BottomTabBar`** (`TabIcon`): en reposo el icono entero en
+  `mutedLight`, **sin lima**; la activa, la parte gris en `text` y la parte
+  `a`/`af` en `accent`. El lima solo se ve en la seleccionada.
+- **Al pulsar**, un toque de respuesta en el icono, más suave que el de la
+  barra de abajo (allí 0.85 → 1.05 → 1 más la animación de cada pieza): solo
+  escala, `withSequence(withTiming(0.9, { duration: 90 }), withTiming(1, {
+  duration: 140 }))`, sin rebote por encima de 1 ni animación por piezas.
+  Únicamente al tocar (como `burst` en `BottomTabBar`); no cuando la pestaña
+  cambia por código. También al tocar la que ya está activa.
 - Etiqueta: `textStyles.labelStrong`, `mutedLight`; la activa `text`.
 - Indicador: raya `accent` de **3** de alto, esquinas de arriba redondeadas (3),
   pegada a la raya inferior (`bottom: -hairline`) y con el **56 %** del ancho
@@ -1179,8 +1186,10 @@ desde la lista, desde el alta o desde un aviso: `openClientHistoryTab`, el
   entrenó **ayer**»; uno sin app y sin entrenos: solo «Sin app». Con un
   nombre largo, la elipsis no empuja la línea de estado.
 - [ ] Las cuatro pestañas van subrayadas, con icono (pesa, calendario,
-  barras, persona) y una raya fina de lado a lado debajo; la activa tiene el
-  icono en lima y la raya lima debajo.
+  barras, persona) y una raya fina de lado a lado debajo. Las de reposo, todo
+  gris; solo la activa lleva lima en el icono, y la raya lima debajo.
+- [ ] Al tocar una pestaña el icono encoge un poco y vuelve, sin pasarse de
+  tamaño; abrir la ficha en una pestaña desde fuera no lo hace.
 - [ ] Tocar Info desde Programa: la raya se desliza y la página entra por la
   derecha; volver a Programa: entra por la izquierda. Sin parpadeos ni saltos
   del scroll.
