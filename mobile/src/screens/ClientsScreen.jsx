@@ -62,7 +62,7 @@ import { summarizeSets } from '../utils/progression';
 import { volumeDeltas } from '../utils/sessionRecap';
 import { computeAdherence, adherencePct, STATUS } from '../utils/adherence';
 import {
-  athleteProgress, stageStatus, weeklySessions, stageDaysAt, allProgramDays,
+  athleteProgress, stageStatus, weeklySessions, stageDaysAt, allProgramDays, stageWeekLabel, localDay,
 } from '../utils/stageProgress';
 import { sessionPlan } from '../utils/sessionPlan';
 import { loadSummary } from '../utils/trainingLoad';
@@ -84,6 +84,10 @@ import { Rise } from '../components/ui/Rise';
 import { useEnterClock, EnterClock, ENTER_FAST } from '../hooks/useEnterClock';
 import ProgramCardDetail from '../components/ProgramCardDetail';
 import InfoSection from '../components/ui/InfoSection';
+import ClientSummaryCard from '../components/ClientSummaryCard';
+import ClientMeasures from '../components/ClientMeasures';
+import { Field, Input, ContactFields, ProfileFields, CheckInFields, NotesTagsFields } from '../components/clientForm';
+import { makeFormStyles, useGoalLabel, profileMissing } from '../components/clientFormShared';
 import { programTemplateOf } from '../utils/freeSessions';
 import { entriesForProgram } from '../utils/clientLogs';
 
@@ -1814,11 +1818,9 @@ export default function ClientsScreen() {
   const setClientActiveProgram = useStore((s) => s.setClientActiveProgram);
   const updateClientBillingStatus = useStore((s) => s.updateClientBillingStatus);
   const removeClientBilling    = useStore((s) => s.removeClientBilling);
-  const removeClientMeasure    = useStore((s) => s.removeClientMeasure);
   const customMetrics          = useStore((s) => s.metrics);
   const metricDefs             = useMemo(() => metricCatalog(customMetrics), [customMetrics]);
   const { isLb: wIsLb }        = useWeightUnit();
-  const removeClientBodyWeight = useStore((s) => s.removeClientBodyWeight);
   const importForClient          = useStore((s) => s.importForClient);
   const deleteClientLogEntry     = useStore((s) => s.deleteClientLogEntry);
   const showToast                = useStore((s) => s.showToast);
@@ -1909,7 +1911,6 @@ export default function ClientsScreen() {
   const [moveToApp,        setMoveToApp]         = useState(false);
 
   // Detail - tags input
-  const [newTag,           setNewTag]           = useState('');
 
   // Tag management (inline in the filter sheet)
   const [tagRenameId,      setTagRenameId]      = useState(null);
@@ -1930,13 +1931,13 @@ export default function ClientsScreen() {
 
   // Detail - secciones plegables de Info. Todas cerradas al entrar: con el
   // resumen en cada cabecera, la pantalla ya se lee sin abrir ninguna.
-  const [openSections,  setOpenSections]  = useState({ status: false, personal: false, weight: false, billing: false, connection: false });
-  // El campo de etiqueta nueva solo aparece al pedirlo, para que la fila de
-  // pills no lleve siempre un input detrás sin usar.
-  const [addingTag,     setAddingTag]     = useState(false);
+  const [openSections,  setOpenSections]  = useState({});
+  const toggleSection = (k) => setOpenSections((s) => ({ ...s, [k]: !s[k] }));
+  const [showSinceCal,  setShowSinceCal]  = useState(false);   // «Cliente desde» (C11-06)
+  const formStyles = useThemedStyles(makeFormStyles);
+  const goalLabel  = useGoalLabel();
 
-  // Detail - body weight
-  const [measureSel,       setMeasureSel]       = useState('bodyWeight');   // C11-02: pastilla elegida en Medidas
+  // Detail - Medidas
   const [showLogMeasures,  setShowLogMeasures]  = useState(false);
   const [showTrackMetrics, setShowTrackMetrics] = useState(false);
 
@@ -2231,7 +2232,6 @@ export default function ClientsScreen() {
   const infoSummaries = useMemo(() => {
     if (!selectedClient) return {};
     const status  = selectedClient.status ?? 'active';
-    const tagged  = (selectedClient.tags ?? []).length;
     const weights = selectedClient.bodyWeight ?? [];       // ordenado por fecha
     const lastW   = weights[weights.length - 1];
     const bills   = selectedClient.billing ?? [];
@@ -2257,14 +2257,28 @@ export default function ClientsScreen() {
     }
 
     const full = linkOf(selectedClient, trainerSync.userId);
+    // C11-06 §8.2: vacía → «Completar» en lima; a medias → «… · faltan N».
+    const join = (...xs) => xs.filter(Boolean).join(' · ');
+    const todo = <Text style={{ color: th.colors.accent }}>{t('clients.info.complete')}</Text>;
+    const p    = selectedClient.profile ?? {};
+    const miss = profileMissing({ goal: p.goal, level: p.level, days: p.daysPerWeek });
+    const prof = join(p.goal && goalLabel(p.goal), p.level && t(`clients.new.levels.${p.level}`),
+      p.daysPerWeek && t('clients.new.daysN', { count: p.daysPerWeek }), p.sessionMinutes && `${p.sessionMinutes} min`);
+    const ci   = selectedClient.checkIn;
+    const sinceIso = selectedClient.createdAt ? String(selectedClient.createdAt).slice(0, 10) : null;
     return {
-      status: [
-        t(`clients.status${status === 'paused' ? 'Paused' : status === 'inactive' ? 'Inactive' : 'Active'}`),
-        tagged ? t('clients.filterTagsCount', { count: tagged }) : null,
-      ].filter(Boolean).join(' · '),
+      client:  join(selectedClient.name, sinceIso && t('clients.new.sinceShort', { date: formatBillDate(sinceIso, billLang, true) })),
+      contact: join(selectedClient.phone, selectedClient.email) || selectedClient.fullName || todo,
+      profile: !prof ? todo : miss ? <>{prof} · <Text style={{ color: th.colors.accent }}>{t('clients.info.missing', { count: miss })}</Text></> : prof,
+      checkin: linkFor(selectedClient) === 'none' ? t('clients.info.onlyApp')
+        : ci?.every === 0 ? t('clients.new.checkin.never')
+        : ci?.every ? join(t(`clients.new.checkin.every${ci.every}`), ci.weekday != null && new Date(2024, 0, 7 + ci.weekday).toLocaleDateString(billLang === 'en' ? 'en-GB' : 'es-ES', { weekday: 'long' }))
+        : todo,
+      notes:   join((selectedClient.tags ?? []).map((id) => allTags.find((tg) => tg.id === id)?.name).filter(Boolean).join(', '),
+        selectedClient.notes?.trim() && t('clients.new.oneNote')) || todo,
+      status: t(`clients.status${status === 'paused' ? 'Paused' : status === 'inactive' ? 'Inactive' : 'Active'}`),
       statusTone: status === 'active' ? 'green' : status === 'paused' ? 'orange' : null,
-      personal:   selectedClient.fullName || selectedClient.phone || selectedClient.email || null,
-      weight,
+      weight: weight ?? todo,
       billing:     bills.length === 0 ? null
         : pending > 0 ? `${pending.toFixed(2)}€ ${t('clients.pendingLabel').toLowerCase()}`
         : t('clients.info.upToDate'),
@@ -2273,7 +2287,7 @@ export default function ClientsScreen() {
       connection:     t(`clients.info.link_${full === 'otherAccount' ? 'orphan' : full === 'left' ? 'left' : linkFor(selectedClient)}`),
       connectionTone: full === 'otherAccount' || full === 'left' ? 'orange' : { none: null, invited: 'orange', linked: 'green' }[linkFor(selectedClient)],
     };
-  }, [selectedClient, t, linkFor, trainerSync.userId, metricDefs, wIsLb]);
+  }, [selectedClient, t, linkFor, trainerSync.userId, metricDefs, wIsLb, th, goalLabel, billLang, allTags]);
 
   const filteredLog = useMemo(() => {
     // «Programa actual»: sus sesiones y las libres que sustituyen a una
@@ -2560,18 +2574,6 @@ export default function ClientsScreen() {
       .map((log) => ({ timestamp: log.timestamp, exercise: log.exercises.find((e) => e.exerciseId === exerciseId) }));
   }
 
-  // Crear etiqueta y asignarla de una vez: se crea desde la ficha del cliente
-  // al que se le va a poner, así que quedarse sin asignar nunca es lo que se
-  // quería. Estaba duplicada en el `onSubmitEditing` y en el botón.
-  function handleCreateTag() {
-    const name = newTag.trim();
-    setNewTag('');
-    setAddingTag(false);
-    if (!name || allTags.some((tag) => tag.name.toLowerCase() === name.toLowerCase())) return;
-    const newId = createTag(name);
-    updateClientInfo(selectedClientId, { tags: [...(selectedClient?.tags ?? []), newId] });
-  }
-
   // ── Recorridos de la primera vez (U17-04 §6) ──
   // La lista (cabecera, primera tarjeta, ejemplo de estados) y la ficha del cliente
   // (pestañas, programa, próxima sesión) viven en esta pantalla, cada una con su
@@ -2650,6 +2652,8 @@ export default function ClientsScreen() {
           <TouchableOpacity onPress={() => setView('list')} hitSlop={12} style={styles.backBtn}>
             <Text style={styles.backIcon}>‹</Text>
           </TouchableOpacity>
+          {/* C11-06 §8.3: su color y, si entrena con la app, la insignia, como en la lista. */}
+          <ClientAvatar client={selectedClient} link={linkFor(selectedClient)} />
           <Text style={styles.detailName} numberOfLines={1}>{selectedClient.name}</Text>
           {detailLastStr && <Text style={styles.detailLast}>{detailLastStr}</Text>}
         </View>
@@ -2881,13 +2885,152 @@ export default function ClientsScreen() {
               contentContainerStyle={[styles.infoTabContent, { paddingBottom: insets.bottom + spacing.xxl }]}
               keyboardShouldPersistTaps="handled"
             >
+              {/* C11-06: la hoja del alta en modo ver (§8). Resumen; las del alta
+                  en su orden, con Conexión detrás de Cliente; y, con más aire,
+                  Estado y Facturación. */}
+              <ClientSummaryCard
+                client={selectedClient}
+                lang={billLang}
+                programLabel={(() => {
+                  const prog = programs[selectedClient.activeProgramId];
+                  return prog ? stageWeekLabel(stageStatus(prog, athleteProgress(prog, selectedClient)), t) : null;
+                })()}
+                onNoPhone={() => setOpenSections((s) => ({ ...s, contact: true }))}
+              />
+
+              {/* ── Cliente ── */}
+              <InfoSection title={t('clients.new.sec.client')} summary={infoSummaries.client}
+                open={openSections.client} onToggle={() => toggleSection('client')} style={styles.infoCard}>
+                <View {...lockIf} style={[lockIf.style, styles.infoFields]}>
+                  <Field label={t('clients.new.nameLabel')}>
+                    <Input key={`name-${selectedClientId}`} defaultValue={selectedClient.name}
+                      onCommit={(v) => { if (v) updateClientInfo(selectedClientId, { name: v }); }} />
+                  </Field>
+                  <Field label={t('clients.new.sinceLabel')}>
+                    <TouchableOpacity style={formStyles.fBtn} onPress={() => setShowSinceCal(true)} activeOpacity={0.8}>
+                      <Text style={formStyles.fText}>
+                        {selectedClient.createdAt ? formatBillDate(String(selectedClient.createdAt).slice(0, 10), billLang, true) : '—'}
+                      </Text>
+                    </TouchableOpacity>
+                  </Field>
+                </View>
+              </InfoSection>
+
+              {/* ── Conexión ── */}
+              <InfoSection
+                title={t('clients.info.connection')}
+                summary={infoSummaries.connection}
+                tone={infoSummaries.connectionTone}
+                open={openSections.connection}
+                onToggle={() => toggleSection('connection')}
+                style={styles.infoCard}
+              >
+                {readOnly ? (
+                  <Text style={styles.codeExplain}>{t('clients.otherAccountNote')}</Text>
+                ) : linkFor(selectedClient) === 'none' ? (
+                  <>
+                    <Text style={styles.codeExplain}>{t('clients.info.noAppLine')}</Text>
+                    <TouchableOpacity
+                      style={[styles.sheetCta, connectLock && styles.noActiveBtnPro]}
+                      onPress={gate(connectLock, () => {
+                        // Sin nube no hay código que generar: primero la conexión.
+                        if (!trainerSync.mode || trainerSync.mode === 'offline') { setConnectAfterSync(true); setShowSyncModal(true); }
+                        else setMoveToApp(true);
+                      })}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={[styles.sheetCtaText, connectLock && { color: th.colors.text }]}>{t('clients.moveToApp.open')}</Text>
+                      {!!connectLock && <ProBadge />}
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <ClientCodeBlock
+                    client={selectedClient}
+                    link={linkFor(selectedClient)}
+                    hasProgram={!!selectedClient.activeProgramId}
+                    showToast={showToast}
+                    flat
+                  />
+                )}
+              </InfoSection>
+
+              {/* ── Contacto ── */}
+              <InfoSection title={t('clients.new.sec.contact')} summary={infoSummaries.contact}
+                open={openSections.contact} onToggle={() => toggleSection('contact')} style={styles.infoCard}>
+                <View {...lockIf} style={[lockIf.style, styles.infoFields]}>
+                  <ContactFields key={`contact-${selectedClientId}`} lazy value={selectedClient}
+                    onChange={(patch) => updateClientInfo(selectedClientId, patch)} />
+                </View>
+              </InfoSection>
+
+              {/* ── Objetivo ── */}
+              <InfoSection title={t('clients.new.sec.profile')} summary={infoSummaries.profile}
+                open={openSections.profile} onToggle={() => toggleSection('profile')} style={styles.infoCard}>
+                <View {...lockIf} style={[lockIf.style, styles.infoFields]}>
+                  {(() => {
+                    const p = selectedClient.profile ?? {};
+                    return (
+                      <ProfileFields key={`profile-${selectedClientId}`}
+                        value={{ goal: p.goal ?? null, level: p.level ?? null, days: p.daysPerWeek ?? null,
+                          minutes: p.sessionMinutes ?? null, equipment: p.equipment ?? null, limitations: p.limitations ?? [] }}
+                        onChange={(patch) => {
+                          const { days, minutes, ...rest } = patch;
+                          updateClientInfo(selectedClientId, (c) => ({ profile: {
+                            ...(c.profile ?? {}), ...rest,
+                            ...('days' in patch && { daysPerWeek: days }), ...('minutes' in patch && { sessionMinutes: minutes }),
+                          } }));
+                        }} />
+                    );
+                  })()}
+                </View>
+              </InfoSection>
+
+              {/* ── Medidas (C11-02, gráfica C11-06 §8.4) ── */}
+              <InfoSection title={t('clients.measures.title')} summary={infoSummaries.weight}
+                open={openSections.weight} onToggle={() => toggleSection('weight')} style={styles.infoCard}>
+                <View {...lockIf}>
+                  <ClientMeasures client={selectedClient} clientLog={clientBaseLog} catalog={metricDefs} isLb={wIsLb} lang={billLang}
+                    onLog={() => setShowLogMeasures(true)} onChoose={() => setShowTrackMetrics(true)} />
+                </View>
+              </InfoSection>
+
+              {/* ── Cuestionario (configuración; evolución con C11-05) ── */}
+              <InfoSection title={t('clients.new.sec.checkin')} summary={infoSummaries.checkin}
+                open={openSections.checkin} onToggle={() => toggleSection('checkin')} style={styles.infoCard}>
+                {linkFor(selectedClient) === 'none' ? (
+                  <Text style={formStyles.help}>{t('clients.info.checkinNoApp')}</Text>
+                ) : (
+                  <View {...lockIf} style={[lockIf.style, styles.infoFields]}>
+                    <CheckInFields
+                      value={{ every: selectedClient.checkIn?.every ?? null, weekday: selectedClient.checkIn?.weekday ?? null }}
+                      weekdayLabel={(d) => new Date(2024, 0, 7 + d).toLocaleDateString(billLang === 'en' ? 'en-GB' : 'es-ES', { weekday: 'narrow' }).toUpperCase()}
+                      onChange={(patch) => updateClientInfo(selectedClientId, (c) => ({ checkIn: {
+                        since: localDay(), ask: { wellbeing: true, bodyWeight: true, metricIds: c.metricIds ?? [], note: true },
+                        ...(c.checkIn ?? {}), ...patch, updatedAt: new Date().toISOString(),
+                      } }))} />
+                  </View>
+                )}
+              </InfoSection>
+
+              {/* ── Notas y etiquetas ── */}
+              <InfoSection title={t('clients.new.sec.notes')} summary={infoSummaries.notes}
+                open={openSections.notes} onToggle={() => toggleSection('notes')} style={styles.infoCard}>
+                <View {...lockIf} style={[lockIf.style, styles.infoFields]}>
+                  <NotesTagsFields key={`notes-${selectedClientId}`} lazy value={selectedClient}
+                    onChange={(patch) => updateClientInfo(selectedClientId, patch)} />
+                </View>
+              </InfoSection>
+
+              <View style={{ height: spacing.xl - spacing.sm }} />
+
               {/* ── Estado ── */}
               <InfoSection
                 title={t('clients.statusLabel')}
                 summary={infoSummaries.status}
                 tone={infoSummaries.statusTone}
                 open={openSections.status}
-                onToggle={() => setOpenSections((s) => ({ ...s, status: !s.status }))}
+                onToggle={() => toggleSection('status')}
+                style={styles.infoCard}
               >
                 <View {...lockIf}>
                 <View style={styles.stRow}>
@@ -2914,160 +3057,6 @@ export default function ClientsScreen() {
                   })}
                 </View>
 
-                <View style={styles.infoBlock}>
-                  <Text style={styles.infoLabel}>{t('clients.filterTags')}</Text>
-                  <View style={styles.tagRow}>
-                    {allTags.map(({ id, name }) => {
-                      const active = (selectedClient.tags ?? []).includes(id);
-                      return (
-                        <TouchableOpacity
-                          key={id}
-                          style={[styles.tagPill, active && styles.tagPillOn]}
-                          onPress={() => {
-                            const current = selectedClient.tags ?? [];
-                            updateClientInfo(selectedClientId, {
-                              tags: active ? current.filter((tid) => tid !== id) : [...current, id],
-                            });
-                          }}
-                          activeOpacity={0.75}
-                        >
-                          <Text style={[styles.tagPillText, active && styles.tagPillTextOn]}>{name}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                    {!addingTag && (
-                      <TouchableOpacity style={styles.tagPill} onPress={() => setAddingTag(true)} activeOpacity={0.75}>
-                        <Text style={[styles.tagPillText, styles.tagPillTextOn]}>＋ {t('clients.info.newTag')}</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  {addingTag && (
-                    <View style={styles.addRow}>
-                      <TextInput
-                        style={[styles.fld, { flex: 1 }]}
-                        placeholder={t('clients.info.newTagPlaceholder')}
-                        placeholderTextColor={th.colors.muted}
-                        value={newTag}
-                        onChangeText={setNewTag}
-                        autoFocus
-                        returnKeyType="done"
-                        onSubmitEditing={handleCreateTag}
-                      />
-                      <TouchableOpacity
-                        style={[styles.plusBtn, !newTag.trim() && { opacity: 0.4 }]}
-                        onPress={newTag.trim() ? handleCreateTag : undefined}
-                        activeOpacity={0.85}
-                      >
-                        <Text style={styles.plusBtnText}>＋</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                  <Text style={styles.infoHint}>{t('clients.info.tagsHint')}</Text>
-                </View>
-                </View>
-              </InfoSection>
-
-              {/* ── Datos personales ── */}
-              <InfoSection
-                title={t('clients.personalData')}
-                summary={infoSummaries.personal}
-                open={openSections.personal}
-                onToggle={() => setOpenSections((s) => ({ ...s, personal: !s.personal }))}
-              >
-                <View {...lockIf}>
-                <View style={styles.group}>
-                  {[
-                    { key: 'name',     label: t('clients.fieldNameAlias'), placeholder: 'Lucas' },
-                    { key: 'fullName', label: t('clients.fieldFullName'),  placeholder: 'Lucas García Martínez' },
-                    { key: 'phone',    label: t('clients.fieldPhone'),     placeholder: '+34 600 000 000' },
-                    { key: 'email',    label: t('clients.fieldEmail'),     placeholder: 'lucas@email.com' },
-                  ].map(({ key, label, placeholder }, i, arr) => (
-                    <InfoRow key={key} isFirst={i === 0} isLast={i === arr.length - 1}>
-                      <Text style={styles.infoRowKey} numberOfLines={1}>{label}</Text>
-                      <TextInput
-                        style={styles.infoRowInput}
-                        placeholder={placeholder}
-                        placeholderTextColor={th.colors.muted}
-                        defaultValue={selectedClient[key] ?? ''}
-                        onEndEditing={(e) => updateClientInfo(selectedClientId, { [key]: e.nativeEvent.text })}
-                        returnKeyType="done"
-                      />
-                    </InfoRow>
-                  ))}
-                </View>
-
-                <View style={styles.infoBlock}>
-                  <Text style={styles.infoLabel}>{t('clients.fieldNotes')}</Text>
-                  <TextInput
-                    style={styles.notesBox}
-                    placeholder={t('clients.notesPlaceholder')}
-                    placeholderTextColor={th.colors.muted}
-                    multiline
-                    defaultValue={selectedClient.notes ?? ''}
-                    onEndEditing={(e) => updateClientInfo(selectedClientId, { notes: e.nativeEvent.text })}
-                  />
-                  <Text style={styles.infoHint}>{t('clients.notesSavedHint')}</Text>
-                </View>
-                </View>
-              </InfoSection>
-
-              {/* ── Medidas (C11-02): peso, medidas y tests en una sección ── */}
-              <InfoSection
-                title={t('clients.measures.title')}
-                summary={infoSummaries.weight}
-                open={openSections.weight}
-                onToggle={() => setOpenSections((s) => ({ ...s, weight: !s.weight }))}
-              >
-                <View {...lockIf}>
-                {(() => {
-                  const ids  = (selectedClient.metricIds ?? []).filter((id) => metricDefs[id]);
-                  const sel  = measureSel === 'bodyWeight' || ids.includes(measureSel) ? measureSel : 'bodyWeight';
-                  const unit = sel === 'bodyWeight' ? 'kg' : metricDefs[sel].unit;
-                  const rows = sel === 'bodyWeight'
-                    ? (selectedClient.bodyWeight ?? []).map((e) => ({ date: e.date, value: e.weight }))
-                    : (selectedClient.measures ?? []).filter((r) => r.values?.[sel] != null).map((r) => ({ date: r.date, value: r.values[sel] }));
-                  const remove = (date) => (sel === 'bodyWeight'
-                    ? removeClientBodyWeight(selectedClientId, date)
-                    : removeClientMeasure(selectedClientId, date, sel));
-                  return (
-                    <View style={styles.infoBlock}>
-                      {ids.length > 0 && (
-                        <View style={styles.tagRow}>
-                          {[['bodyWeight', t('clients.measures.weight')], ...ids.map((id) => [id, metricName(metricDefs[id], t)])].map(([id, label]) => (
-                            <TouchableOpacity key={id} style={[styles.tagPill, sel === id && styles.tagPillOn]} onPress={() => setMeasureSel(id)} activeOpacity={0.75}>
-                              <Text style={[styles.tagPillText, sel === id && styles.tagPillTextOn]}>{label}</Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      )}
-                      {rows.length === 0 ? (
-                        <Text style={styles.infoEmpty}>{t('clients.measures.empty')}</Text>
-                      ) : (
-                        <View style={styles.group}>
-                          {[...rows].reverse().map((r, i, arr) => (
-                            <InfoRow key={r.date} isFirst={i === 0} isLast={i === arr.length - 1}>
-                              <Text style={styles.rowDate}>{formatBillDate(r.date, billLang, true)}</Text>
-                              <Text style={styles.rowValue}>{toDisplayValue(r.value, unit, wIsLb)} {displayUnit(unit, wIsLb)}</Text>
-                              <TouchableOpacity onPress={() => remove(r.date)} hitSlop={8}>
-                                <CloseIcon size={14} color={th.colors.muted} />
-                              </TouchableOpacity>
-                            </InfoRow>
-                          ))}
-                        </View>
-                      )}
-                      <View style={styles.billFieldRow}>
-                        <TouchableOpacity style={[styles.apBtn, { flex: 1 }]} onPress={() => setShowLogMeasures(true)} activeOpacity={0.85}>
-                          <Text style={styles.apBtnGlyph}>+</Text>
-                          <Text style={styles.apBtnText}>{t('clients.measures.log')}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.apBtn, { flex: 1 }]} onPress={() => setShowTrackMetrics(true)} activeOpacity={0.85}>
-                          <Text style={styles.apBtnText}>{t('clients.measures.choose')}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  );
-                })()}
                 </View>
               </InfoSection>
 
@@ -3077,7 +3066,8 @@ export default function ClientsScreen() {
                 summary={infoSummaries.billing}
                 tone={infoSummaries.billingTone}
                 open={openSections.billing}
-                onToggle={() => setOpenSections((s) => ({ ...s, billing: !s.billing }))}
+                onToggle={() => toggleSection('billing')}
+                style={styles.infoCard}
               >
                 <View {...lockIf}>
                 {(selectedClient.billing ?? []).length > 0 && (() => {
@@ -3168,43 +3158,6 @@ export default function ClientsScreen() {
                 </View>
               </InfoSection>
 
-              {/* ── Conexión ── */}
-              <InfoSection
-                title={t('clients.info.connection')}
-                summary={infoSummaries.connection}
-                tone={infoSummaries.connectionTone}
-                open={openSections.connection}
-                onToggle={() => setOpenSections((s) => ({ ...s, connection: !s.connection }))}
-              >
-                {readOnly ? (
-                  <Text style={styles.codeExplain}>{t('clients.otherAccountNote')}</Text>
-                ) : linkFor(selectedClient) === 'none' ? (
-                  <>
-                    <Text style={styles.codeExplain}>{t('clients.info.noAppLine')}</Text>
-                    <TouchableOpacity
-                      style={[styles.sheetCta, connectLock && styles.noActiveBtnPro]}
-                      onPress={gate(connectLock, () => {
-                        // Sin nube no hay código que generar: primero la conexión.
-                        if (!trainerSync.mode || trainerSync.mode === 'offline') { setConnectAfterSync(true); setShowSyncModal(true); }
-                        else setMoveToApp(true);
-                      })}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={[styles.sheetCtaText, connectLock && { color: th.colors.text }]}>{t('clients.moveToApp.open')}</Text>
-                      {!!connectLock && <ProBadge />}
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  <ClientCodeBlock
-                    client={selectedClient}
-                    link={linkFor(selectedClient)}
-                    hasProgram={!!selectedClient.activeProgramId}
-                    showToast={showToast}
-                    flat
-                  />
-                )}
-              </InfoSection>
-
               {moveToApp && (
                 <MoveToAppSheet
                   client={selectedClient}
@@ -3245,6 +3198,11 @@ export default function ClientsScreen() {
             comparte con la facturación global. */}
         {showLogMeasures && selectedClient && (
           <LogMeasuresSheet client={selectedClient} catalog={metricDefs} lang={billLang} onClose={() => setShowLogMeasures(false)} />
+        )}
+        {showSinceCal && selectedClient && (
+          <BillDateSheet value={String(selectedClient.createdAt ?? localDay()).slice(0, 10)} lang={billLang} max={localDay()}
+            onPick={(iso) => { updateClientInfo(selectedClientId, { createdAt: iso }); setShowSinceCal(false); }}
+            onClose={() => setShowSinceCal(false)} />
         )}
         {showTrackMetrics && selectedClient && (
           <TrackMetricsSheet client={selectedClient} catalog={metricDefs} onClose={() => setShowTrackMetrics(false)} />
@@ -4624,8 +4582,10 @@ const makeStyles = (th) => StyleSheet.create({
   infoTabContent: {
     paddingHorizontal: spacing.lg,
     paddingTop:        spacing.lg,
-    gap:               spacing.md,
+    gap:               spacing.sm,   // C11-06: tarjetas sueltas, sm y radio md
   },
+  infoCard:   { borderRadius: th.radius.md },
+  infoFields: { gap: spacing.md },
   infoBlock: { gap: spacing.sm },
   infoLabel: {
     ...textStyles.caps,

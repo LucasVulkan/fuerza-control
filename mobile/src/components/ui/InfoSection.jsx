@@ -24,7 +24,7 @@ import { collapseOut, FOLD_MS } from './collapseOut';
 import { spacing, textStyles, borders } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 
-export default function InfoSection({ title, summary, tone, open, onToggle, children }) {
+export default function InfoSection({ title, summary, tone, open, onToggle, style, children }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const toneColor = tone === 'accent' ? th.colors.accent
@@ -32,7 +32,7 @@ export default function InfoSection({ title, summary, tone, open, onToggle, chil
     : tone === 'orange' ? th.colors.orange
     : th.colors.mutedLight;
   return (
-    <Reanimated.View layout={LinearTransition.duration(FOLD_MS)} style={styles.infoSec}>
+    <Reanimated.View layout={LinearTransition.duration(FOLD_MS)} style={[styles.infoSec, style]}>
       <TouchableOpacity
         style={styles.infoSecHead}
         onPress={onToggle}

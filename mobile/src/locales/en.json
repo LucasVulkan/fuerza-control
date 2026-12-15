@@ -2557,7 +2557,7 @@
         "profile": "Goal",
         "body": "Measurements",
         "checkin": "Check-in",
-        "notes": "Notes"
+        "notes": "Notes and tags"
       },
       "empty": {
         "client": "Name and app",
@@ -2682,7 +2682,27 @@
         "again": "Add another"
       }
     },
+    "infoCard": {
+      "since": "Client since",
+      "goal": "Goal",
+      "level": "Level",
+      "program": "Program",
+      "noProgram": "No program",
+      "call": "Call"
+    },
+    "goalSheet": {
+      "title": "Your goal",
+      "name": "Name",
+      "delete": "Delete goal",
+      "deleteTitle": "Delete goal",
+      "deleteUsed_one": "{{count}} client has «{{name}}»: they'll be left without a goal.",
+      "deleteUsed_other": "{{count}} clients have «{{name}}»: they'll be left without a goal.",
+      "hint": "Long-press one of yours to rename or delete it."
+    },
     "measures": {
+      "evolution": "Progress",
+      "sinceStart": "{{delta}} since the start",
+      "remove": "Remove",
       "title": "Measurements",
       "weight": "Weight",
       "log": "Log",
@@ -2712,6 +2732,11 @@
     "billPending": "Pending",
     "billDeleteConfirm": "Delete this invoice?",
     "info": {
+      "complete": "Complete",
+      "missing_one": "{{count}} missing",
+      "missing_other": "{{count}} missing",
+      "onlyApp": "App only",
+      "checkinNoApp": "It reaches their phone: they need the app. Once they have it, set it up here.",
       "connection": "Connection",
       "connected": "Code redeemed",
       "notConnected": "Not connected",

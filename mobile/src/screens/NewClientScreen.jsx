@@ -19,19 +19,18 @@ import Reanimated, {
 import * as Haptics from 'expo-haptics';
 
 import { useStore } from '../../store/useStore';
-import { Text, TextInput } from '../components/ui/Text';
+import { Text } from '../components/ui/Text';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import DragSheet from '../components/DragSheet';
 import ProBadge from '../components/ui/ProBadge';
 import TrainerSyncModal from '../components/TrainerSyncModal';
 import { ChevronDown } from '../components/ui/EditorIcons';
 import { BillDateSheet } from './ClientsScreen';
-import { CHECKIN_ICON, CHECKIN_ITEMS } from '../components/checkInIcons';
+import { Field, Input, Chip, ContactFields, ProfileFields, CheckInFields, NotesTagsFields } from '../components/clientForm';
+import { makeFormStyles, useGoalLabel, profileMissing } from '../components/clientFormShared';
 import { useFreeGates, usePlanClients } from '../useFreeGates';
 import { useWeightUnit } from '../hooks/useWeightUnit';
-import { IDENTITY_OPTIONS, LEVEL_IDS, EQUIP_IDS, LIMIT_IDS, toggleExclusive } from '../components/onboarding/proposalData';
-import { EQUIP_PRESETS, EQUIP_PRESET_IDS, presetOf } from '../utils/equipmentPresets';
-import { TIMES } from './onboarding/screens/selfProgram';
+import { IDENTITY_OPTIONS } from '../components/onboarding/proposalData';
 import { rankArchetypes } from '../data/archetypes';
 import { METRIC_DEFAULTS, metricName, displayUnit, parseMetricValue } from '../utils/metrics';
 import { parseBodyWeight } from '../utils/bodyWeight';
@@ -43,11 +42,7 @@ import { inviteUrl } from '../config/web';
 import { spacing, textStyles, borders, withOpacity, IDENTITY_COLORS } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 
-const DAYS     = [2, 3, 4, 5, 6];
-const EVERY    = [0, 1, 2, 4];              // 0 = nunca; si no, semanas
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];     // getDay(), de lunes a domingo
 const EXTRA_METRICS = METRIC_DEFAULTS.filter((m) => m.id !== 'waist');
-const NO_GOALS = [];
 
 const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const todayIso = () => isoOf(new Date());
@@ -227,59 +222,6 @@ function Section({ n, title, summary, done, open, stamp, onToggle, onLayout, chi
   );
 }
 
-function Field({ label, row, children }) {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={row ? { flex: 1, minWidth: 0 } : null}>
-      <Text style={styles.lab} numberOfLines={1}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-function Input(props) {
-  const th     = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  return <TextInput style={styles.f} placeholderTextColor={th.colors.muted} {...props} />;
-}
-
-/** Chip suelta (`chips`) o dentro de un segmentado (`seg`). */
-function Chip({ label, sub, on, onPress, seg, children }) {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.75} accessibilityState={{ selected: !!on }}
-      style={[seg ? styles.segChip : styles.chip, on && styles.chipOn]}>
-      <View style={styles.chipRow}>
-        <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>{label}</Text>
-        {children}
-      </View>
-      {sub ? <Text style={[styles.chipSub, on && styles.chipTextOn]} numberOfLines={1}>{sub}</Text> : null}
-    </TouchableOpacity>
-  );
-}
-
-/** «+ Nuevo» que se convierte en un campo en línea: Intro guarda, vacío cancela. */
-function AddChip({ label, placeholder, onAdd }) {
-  const th     = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState('');
-  if (!editing) {
-    return (
-      <TouchableOpacity style={[styles.chip, styles.chipAdd]} onPress={() => setEditing(true)} activeOpacity={0.75}>
-        <Text style={[styles.chipText, { color: th.colors.mutedLight }]}>{label}</Text>
-      </TouchableOpacity>
-    );
-  }
-  // Solo al perder el foco: el check del teclado lo quita, y escuchar también
-  // `onSubmitEditing` creaba la etiqueta dos veces.
-  const finish = () => { const v = text.trim(); setText(''); setEditing(false); if (v) onAdd(v); };
-  return (
-    <TextInput style={styles.chipIn} value={text} onChangeText={setText} autoFocus placeholder={placeholder}
-      placeholderTextColor={th.colors.muted} returnKeyType="done" submitBehavior="blurAndSubmit" onBlur={finish} />
-  );
-}
-
 function Reward({ on, text }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -349,6 +291,7 @@ function CreateButton({ label, disabled, nudge, onCreate }) {
 function PickClientSheet({ clients, onPick, onClose }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const fs     = useThemedStyles(makeFormStyles);
   const { t }  = useTranslation();
   const [q, setQ] = useState('');
   const list = filterBySearch(Object.values(clients).sort((a, b) => a.name.localeCompare(b.name)), q, (c) => c.name);
@@ -361,8 +304,8 @@ function PickClientSheet({ clients, onPick, onClose }) {
             <Text style={styles.pickName} numberOfLines={1}>{c.name}</Text>
           </TouchableOpacity>
         ))}
-        {list.length === 0 && <Text style={styles.help}>{t('clients.billSheet.noMatches')}</Text>}
-        <Text style={[styles.help, { color: th.colors.muted }]}>{t('clients.new.likeOtherHint')}</Text>
+        {list.length === 0 && <Text style={fs.help}>{t('clients.billSheet.noMatches')}</Text>}
+        <Text style={[fs.help, { color: th.colors.muted }]}>{t('clients.new.likeOtherHint')}</Text>
       </View>
     </DragSheet>
   );
@@ -502,16 +445,14 @@ function Welcome({ snap, onAssign, onOpen, onAgain }) {
 export default function NewClientScreen({ navigation }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const fs     = useThemedStyles(makeFormStyles);
   const { t, i18n } = useTranslation();
   const locale = i18n.language?.startsWith('en') ? 'en-GB' : 'es-ES';
 
   const clients      = useStore((s) => s.clients);
   const trainerSync  = useStore((s) => s.trainerSync);
   const tagRegistry  = useStore((s) => s.tagRegistry);
-  const goalRegistry = useStore((s) => s.goalRegistry) ?? NO_GOALS;
   const createClient = useStore((s) => s.createClient);
-  const createGoal   = useStore((s) => s.createGoal);
-  const createTag    = useStore((s) => s.createTag);
   const planClients  = usePlanClients();
   const { gates, gate } = useFreeGates();
   const { isLb, toKg, unit: wUnit } = useWeightUnit();
@@ -527,7 +468,6 @@ export default function NewClientScreen({ navigation }) {
   const [nudge, setNudge] = useState(0);
   const [showCal, setShowCal] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [customEquip, setCustomEquip] = useState(false);
   const [created, setCreated] = useState(null);   // la foto de «Nuevo en tu equipo»
   const isPro = useStore((s) => !!s.profile?.isPro);
 
@@ -543,7 +483,7 @@ export default function NewClientScreen({ navigation }) {
   };
 
   // ── Lo puesto ──
-  const goalLabel = (id) => (IDENTITY_OPTIONS.some((o) => o.id === id) ? t(`clients.new.goals.${id}`) : goalRegistry.find((g) => g.id === id)?.name ?? null);
+  const goalLabel = useGoalLabel();
   const kg = parseBodyWeight(form.weight, toKg);
   const shownMetrics = Object.keys(form.measures);
   const metricValues = Object.fromEntries(shownMetrics
@@ -554,7 +494,7 @@ export default function NewClientScreen({ navigation }) {
   const doneKeys = new Set([
     form.name.trim() && (!askClientMode || form.mode) && 'client',
     (form.fullName.trim() || form.phone.trim() || form.email.trim()) && 'contact',
-    form.goal && form.level && form.days && 'profile',
+    !profileMissing(form) && 'profile',
     (kg != null || Object.keys(metricValues).length > 0) && 'body',
     (form.every === 0 || (form.every && form.weekday != null)) && 'checkin',
     (form.notes.trim() || form.tags.length) && 'notes',
@@ -705,7 +645,6 @@ export default function NewClientScreen({ navigation }) {
     setCreated(null);
     setOpen('client');
     setStamps({});
-    setCustomEquip(false);
     seen.current = new Set();
     setPulses({});
     setGains([]);
@@ -717,8 +656,7 @@ export default function NewClientScreen({ navigation }) {
     : complete ? t('clients.new.hint.complete') : t('clients.new.hint.named');
   const appLock = gates.newConnectedClient;
 
-  const equipPreset = form.equipment ? presetOf(form.equipment) : null;
-  const equipValue  = customEquip || equipPreset === 'custom' ? 'custom' : equipPreset;
+  const weekdayLabel = (d) => fmtDate(isoOf(new Date(2024, 0, 7 + d)), { weekday: 'narrow' }).toUpperCase();
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -751,24 +689,24 @@ export default function NewClientScreen({ navigation }) {
                 <Input placeholder={t('clients.new.namePlaceholder')} value={form.name} onChangeText={(v) => set({ name: v })} autoFocus returnKeyType="done" />
               </Field>
               <Field label={t('clients.new.modeLabel')}>
-                <View style={styles.seg}>
+                <View style={fs.seg}>
                   <Chip seg label={t('clients.new.mode.app')} on={form.mode === 'app'}
                     onPress={appLock ? gate(appLock) : askClientMode ? () => set({ mode: 'app' }) : () => setShowSync(true)}>
                     {!!appLock && <ProBadge />}
                   </Chip>
                   <Chip seg label={t('clients.new.mode.self')} on={form.mode === 'self'} onPress={() => set({ mode: 'self' })} />
                 </View>
-                {!askClientMode && <Text style={[styles.help, { marginTop: spacing.sm }]}>{t('clients.new.modeNoAccount')}</Text>}
+                {!askClientMode && <Text style={[fs.help, { marginTop: spacing.sm }]}>{t('clients.new.modeNoAccount')}</Text>}
               </Field>
               <Field label={t('clients.new.sinceLabel')}>
-                <TouchableOpacity style={styles.fBtn} onPress={() => setShowCal(true)} activeOpacity={0.8}>
-                  <Text style={styles.fText}>{fmtDate(form.since)}</Text>
+                <TouchableOpacity style={fs.fBtn} onPress={() => setShowCal(true)} activeOpacity={0.8}>
+                  <Text style={fs.fText}>{fmtDate(form.since)}</Text>
                   <Svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke={th.colors.mutedLight} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                     <Path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
                   </Svg>
                 </TouchableOpacity>
               </Field>
-              <Text style={styles.help}>{t('clients.new.sinceHelp')}</Text>
+              <Text style={fs.help}>{t('clients.new.sinceHelp')}</Text>
               {form.name.trim() !== '' && (!askClientMode || form.mode) && (
                 <Reward on text={t(withApp ? 'clients.new.reward.clientApp' : 'clients.new.reward.clientSelf')} />
               )}
@@ -777,82 +715,14 @@ export default function NewClientScreen({ navigation }) {
 
             {/* 2 · Contacto */}
             <Section {...sectionProps('contact')}>
-              <Field label={t('clients.new.fullName')}>
-                <Input placeholder={t('clients.new.fullNamePlaceholder')} value={form.fullName} onChangeText={(v) => set({ fullName: v })} />
-              </Field>
-              <View style={styles.row2}>
-                <Field row label={t('clients.fieldPhone')}>
-                  <Input placeholder="600 000 000" keyboardType="phone-pad" value={form.phone} onChangeText={(v) => set({ phone: v })} />
-                </Field>
-                <Field row label={t('clients.new.email')}>
-                  <Input placeholder={t('clients.new.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" value={form.email} onChangeText={(v) => set({ email: v })} />
-                </Field>
-              </View>
+              <ContactFields value={form} onChange={set} />
               <Reward on={doneKeys.has('contact')} text={t('clients.new.reward.contact')} />
               <NextButton done={doneKeys.has('contact')} label={nextLabel('contact')} onPress={() => next('contact')} />
             </Section>
 
             {/* 3 · Objetivo */}
             <Section {...sectionProps('profile')}>
-              <Field label={t('clients.new.goalLabel')}>
-                <View style={styles.chips}>
-                  {[...IDENTITY_OPTIONS.map((o) => o.id), ...goalRegistry.map((g) => g.id)].map((id) => (
-                    <Chip key={id} label={goalLabel(id)} on={form.goal === id} onPress={() => set({ goal: form.goal === id ? null : id })} />
-                  ))}
-                  <AddChip label={t('clients.new.newGoal')} placeholder={t('clients.new.newGoalPlaceholder')}
-                    onAdd={(name) => {
-                      const found = goalRegistry.find((g) => g.name.toLowerCase() === name.toLowerCase());
-                      set({ goal: found ? found.id : createGoal(name) });
-                    }} />
-                </View>
-              </Field>
-              <Field label={t('clients.new.levelLabel')}>
-                <View style={styles.seg}>
-                  {LEVEL_IDS.map((id) => (
-                    <Chip seg key={id} label={t(`clients.new.levels.${id}`)} sub={t(`clients.new.levelsSub.${id}`)}
-                      on={form.level === id} onPress={() => set({ level: form.level === id ? null : id })} />
-                  ))}
-                </View>
-              </Field>
-              <Field label={t('clients.new.daysLabel')}>
-                <View style={styles.seg}>
-                  {DAYS.map((d) => <Chip seg key={d} label={String(d)} on={form.days === d} onPress={() => set({ days: form.days === d ? null : d })} />)}
-                </View>
-              </Field>
-              <Field label={t('clients.new.minutesLabel')}>
-                <View style={styles.seg}>
-                  {TIMES.map((m) => <Chip seg key={m} label={String(m)} on={form.minutes === m} onPress={() => set({ minutes: form.minutes === m ? null : m })} />)}
-                </View>
-              </Field>
-              <Field label={t('clients.new.equipLabel')}>
-                <View style={styles.seg}>
-                  {[...EQUIP_PRESET_IDS, 'custom'].map((id) => (
-                    <Chip seg key={id} label={t(`onboarding.adjustSheet.material.${id}`)} on={equipValue === id}
-                      onPress={() => {
-                        if (id === 'custom') { setCustomEquip(true); if (!form.equipment) set({ equipment: [] }); return; }
-                        setCustomEquip(false);
-                        set({ equipment: equipValue === id ? null : EQUIP_PRESETS[id] });
-                      }} />
-                  ))}
-                </View>
-                {equipValue === 'custom' && (
-                  <View style={[styles.chips, { marginTop: spacing.sm }]}>
-                    {EQUIP_IDS.map((id) => {
-                      const on = (form.equipment ?? []).includes(id);
-                      return <Chip key={id} label={t(`onboarding.equipment.${id}.label`)} on={on}
-                        onPress={() => set({ equipment: on ? form.equipment.filter((x) => x !== id) : [...(form.equipment ?? []), id] })} />;
-                    })}
-                  </View>
-                )}
-              </Field>
-              <Field label={t('clients.new.limitsLabel')}>
-                <View style={styles.chips}>
-                  {LIMIT_IDS.map((id) => (
-                    <Chip key={id} label={t(`clients.new.limits.${id}`)} on={form.limitations.includes(id)}
-                      onPress={() => set({ limitations: toggleExclusive(form.limitations, id, 'none') })} />
-                  ))}
-                </View>
-              </Field>
+              <ProfileFields value={form} onChange={set} />
               <Reward on={fits != null}
                 text={fits != null
                   ? t('clients.new.reward.profileOn', { count: fits, goal: goalLabel(form.goal).toLowerCase(), days: form.days })
@@ -862,8 +732,8 @@ export default function NewClientScreen({ navigation }) {
 
             {/* 4 · Medidas */}
             <Section {...sectionProps('body')}>
-              <View style={[styles.row2, { flexWrap: 'wrap', rowGap: spacing.md }]}>
-                <View style={styles.half}>
+              <View style={[fs.row2, { flexWrap: 'wrap', rowGap: spacing.md }]}>
+                <View style={fs.half}>
                   <Field label={`${t('clients.measures.weight')} (${wUnit})`}>
                     <Input placeholder="—" keyboardType="decimal-pad" value={form.weight} onChangeText={(v) => set({ weight: v })} />
                   </Field>
@@ -871,7 +741,7 @@ export default function NewClientScreen({ navigation }) {
                 {shownMetrics.map((id) => {
                   const def = METRIC_DEFAULTS.find((m) => m.id === id);
                   return (
-                    <View key={id} style={styles.half}>
+                    <View key={id} style={fs.half}>
                       <Field label={`${metricName(def, t)} (${displayUnit(def.unit, isLb)})`}>
                         <Input placeholder="—" keyboardType="decimal-pad" value={form.measures[id]}
                           onChangeText={(v) => set({ measures: { ...form.measures, [id]: v } })} />
@@ -882,7 +752,7 @@ export default function NewClientScreen({ navigation }) {
               </View>
               {EXTRA_METRICS.some((m) => !(m.id in form.measures)) && (
                 <Field label={t('clients.new.addMeasure')}>
-                  <View style={styles.chips}>
+                  <View style={fs.chips}>
                     {EXTRA_METRICS.filter((m) => !(m.id in form.measures)).map((m) => (
                       <Chip key={m.id} label={`+ ${metricName(m, t)}`} onPress={() => set({ measures: { ...form.measures, [m.id]: '' } })} />
                     ))}
@@ -896,32 +766,7 @@ export default function NewClientScreen({ navigation }) {
             {/* 5 · Cuestionario de seguimiento (solo con app) */}
             {showCheckIn && (
               <Section {...sectionProps('checkin')}>
-                <Text style={styles.help}>{t('clients.new.checkin.help')}</Text>
-                <View style={[styles.qs, form.every === 0 && { opacity: 0.35 }]}>
-                  {CHECKIN_ITEMS.map((k) => (
-                    <View key={k} style={styles.qsItem}>
-                      <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={th.colors.text} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d={CHECKIN_ICON[k]} />
-                      </Svg>
-                      <Text style={styles.qsText} numberOfLines={1}>{t(`clients.new.checkin.items.${k}`)}</Text>
-                    </View>
-                  ))}
-                </View>
-                <Field label={t('clients.new.checkin.sendLabel')}>
-                  <View style={styles.seg}>
-                    {EVERY.map((e) => <Chip seg key={e} label={t(`clients.new.checkin.opt${e}`)} on={form.every === e} onPress={() => set({ every: e })} />)}
-                  </View>
-                </Field>
-                {form.every !== 0 && (
-                  <Field label={t('clients.new.checkin.dayLabel')}>
-                    <View style={styles.seg}>
-                      {WEEKDAYS.map((d) => (
-                        <Chip seg key={d} label={fmtDate(isoOf(new Date(2024, 0, 7 + d)), { weekday: 'narrow' }).toUpperCase()}
-                          on={form.weekday === d} onPress={() => set({ weekday: d })} />
-                      ))}
-                    </View>
-                  </Field>
-                )}
+                <CheckInFields value={form} onChange={set} weekdayLabel={weekdayLabel} />
                 <Reward on={doneKeys.has('checkin')}
                   text={form.every === 0 ? t('clients.new.reward.checkinNever')
                     : firstCheckIn ? t('clients.new.reward.checkinOn', { date: fmtDate(firstCheckIn, { weekday: 'long', day: 'numeric', month: 'short' }) })
@@ -932,24 +777,7 @@ export default function NewClientScreen({ navigation }) {
 
             {/* 6 · Notas y etiquetas */}
             <Section {...sectionProps('notes')}>
-              <Field label={t('clients.fieldNotes')}>
-                <Input placeholder={t('clients.notesPlaceholder')} value={form.notes} onChangeText={(v) => set({ notes: v })}
-                  multiline style={[styles.f, styles.fArea]} />
-              </Field>
-              <Field label={t('clients.filterTags')}>
-                <View style={styles.chips}>
-                  {tagRegistry.map(({ id, name }) => {
-                    const on = form.tags.includes(id);
-                    return <Chip key={id} label={name} on={on} onPress={() => set({ tags: on ? form.tags.filter((x) => x !== id) : [...form.tags, id] })} />;
-                  })}
-                  <AddChip label={t('clients.new.newTag')} placeholder={t('clients.info.newTagPlaceholder')}
-                    onAdd={(name) => {
-                      const found = tagRegistry.find((tg) => tg.name.toLowerCase() === name.toLowerCase());
-                      const id = found ? found.id : createTag(name);
-                      setForm((f) => ({ ...f, tags: f.tags.includes(id) ? f.tags : [...f.tags, id] }));
-                    }} />
-                </View>
-              </Field>
+              <NotesTagsFields value={form} onChange={set} />
               <NextButton done={doneKeys.has('notes')} label={nextLabel('notes')} onPress={() => next('notes')} />
             </Section>
           </View>
@@ -1038,40 +866,6 @@ const makeStyles = (th) => StyleSheet.create({
   },
   chkDone: { backgroundColor: th.colors.accent, borderColor: th.colors.accent },
   chkNum:  { ...textStyles.micro, color: th.colors.mutedLight, includeFontPadding: false, textAlignVertical: 'center' },
-
-  lab:  { ...textStyles.labelStrong, color: th.colors.mutedLight, marginBottom: spacing.sm },
-  f: {
-    ...textStyles.bodyStrong, height: 42, paddingHorizontal: spacing.md, borderRadius: th.radius.sm,
-    backgroundColor: th.colors.bg, color: th.colors.text,
-  },
-  fArea: { height: 76, paddingTop: spacing.md, textAlignVertical: 'top' },
-  fBtn: {
-    height: 42, paddingHorizontal: spacing.md, borderRadius: th.radius.sm, backgroundColor: th.colors.bg,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  fText: { ...textStyles.bodyStrong, color: th.colors.text },
-  row2:  { flexDirection: 'row', gap: spacing.sm },
-  half:  { width: '48.5%' },
-  help:  { ...textStyles.label, color: th.colors.mutedLight, lineHeight: 18 },
-
-  chips:   { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip:    { paddingVertical: spacing.sm2, paddingHorizontal: spacing.md, borderRadius: th.radius.sm, backgroundColor: th.colors.surface3 },
-  chipAdd: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: th.colors.surface3 },
-  chipIn: {
-    ...textStyles.labelStrong, minWidth: 120, paddingVertical: spacing.sm2, paddingHorizontal: spacing.md,
-    borderRadius: th.radius.sm, backgroundColor: th.colors.bg, borderWidth: 1.5, borderColor: th.colors.accent, color: th.colors.text,
-  },
-  seg:     { flexDirection: 'row', gap: spacing.xs, backgroundColor: th.colors.bg, borderRadius: th.radius.sm, padding: spacing.xs },
-  segChip: { flex: 1, paddingVertical: spacing.sm2, paddingHorizontal: spacing.xs2, borderRadius: th.radius.xs, alignItems: 'center' },
-  chipOn:  { backgroundColor: th.colors.accent },
-  chipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs2 },
-  chipText:   { ...textStyles.labelStrong, color: th.colors.text },
-  chipTextOn: { color: th.colors.onAccent },
-  chipSub:    { ...textStyles.micro, color: th.colors.mutedLight, marginTop: spacing.xs },
-
-  qs:     { flexDirection: 'row', backgroundColor: th.colors.bg, borderRadius: th.radius.sm, paddingVertical: spacing.sm2, paddingHorizontal: spacing.xs2 },
-  qsItem: { flex: 1, alignItems: 'center', gap: spacing.xs2 },
-  qsText: { ...textStyles.micro, color: th.colors.mutedLight },
 
   reward: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.md,

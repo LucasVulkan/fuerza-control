@@ -1103,6 +1103,21 @@ export const useStore = create(
         return id;
       },
 
+      // Como renameTag / deleteTag (C11-06 §8.6). Los clientes guardan el id:
+      // renombrar no los toca; borrar se lo quita a los que lo tenían.
+      renameGoal: (id, name) => {
+        set((s) => ({ goalRegistry: (s.goalRegistry ?? []).map((g) => (g.id === id ? { ...g, name: name.trim() } : g)) }));
+      },
+
+      deleteGoal: (id) => {
+        set((s) => ({
+          goalRegistry: (s.goalRegistry ?? []).filter((g) => g.id !== id),
+          clients: Object.fromEntries(Object.entries(s.clients).map(([cid, c]) => [
+            cid, c.profile?.goal === id ? { ...c, profile: { ...c.profile, goal: null } } : c,
+          ])),
+        }));
+      },
+
       // ── Tag registry ──────────────────────────────────────────────────────
       createTag: (name) => {
         const id = generateId('tag');

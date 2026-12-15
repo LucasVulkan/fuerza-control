@@ -2557,7 +2557,7 @@
         "profile": "Objetivo",
         "body": "Medidas",
         "checkin": "Cuestionario",
-        "notes": "Notas"
+        "notes": "Notas y etiquetas"
       },
       "empty": {
         "client": "Nombre y app",
@@ -2682,7 +2682,27 @@
         "again": "Dar de alta a otro"
       }
     },
+    "infoCard": {
+      "since": "Cliente desde",
+      "goal": "Objetivo",
+      "level": "Nivel",
+      "program": "Programa",
+      "noProgram": "Sin programa",
+      "call": "Llamar"
+    },
+    "goalSheet": {
+      "title": "Objetivo propio",
+      "name": "Nombre",
+      "delete": "Borrar objetivo",
+      "deleteTitle": "Borrar objetivo",
+      "deleteUsed_one": "«{{name}}» lo tiene {{count}} cliente: se quedará sin objetivo.",
+      "deleteUsed_other": "«{{name}}» lo tienen {{count}} clientes: se quedarán sin objetivo.",
+      "hint": "Mantén pulsado uno tuyo para renombrarlo o borrarlo."
+    },
     "measures": {
+      "evolution": "Evolución",
+      "sinceStart": "{{delta}} desde el inicio",
+      "remove": "Quitar",
       "title": "Medidas",
       "weight": "Peso",
       "log": "Apuntar",
@@ -2712,6 +2732,11 @@
     "billPending": "Pendiente",
     "billDeleteConfirm": "¿Eliminar esta factura?",
     "info": {
+      "complete": "Completar",
+      "missing_one": "falta {{count}}",
+      "missing_other": "faltan {{count}}",
+      "onlyApp": "Solo con app",
+      "checkinNoApp": "Le llega al móvil: necesita la app. Cuando la tenga, lo configuras aquí.",
       "connection": "Conexión",
       "connected": "Código canjeado",
       "notConnected": "Sin conectar",
