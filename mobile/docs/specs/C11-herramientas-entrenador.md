@@ -13,6 +13,7 @@
 > Fase C11-08 · pendiente · Progresión por % del 1RM · §10
 > Fase C11-09 · pendiente · El programa en PDF · §11
 > Fase C11-10 · pendiente · Informe de progreso en PDF · §12
+> Fase C11-11 · pendiente · Pestañas de la ficha como páginas · §14
 >
 > Estado: **escrita, sin implementar** (23-nov-2026). Sale del análisis de qué
 > hacen los entrenadores personales en Excel (plantillas de Etsy, macros VBA)
@@ -1058,9 +1059,144 @@ comentario + «Generar PDF», que comparte como en §11.
 5. **C11-03 → 04 → 05**: en ese orden (servidor, cliente, entrenador).
 6. **C11-06** implementación, **C11-10** (usa `bodySeries` y las revisiones).
 7. **C11-08**, cuando estén cerradas sus decisiones.
+8. **C11-11** (pestañas como páginas): independiente; solo toca la cabecera de la ficha en `ClientsScreen` y un componente nuevo.
 
 07 y 09 pueden ir en paralelo con 01/02 (no tocan los mismos archivos salvo
 locales). 03-05 tocan `useStore.js` y `supabaseSync.js`: de una en una.
+
+---
+
+## 14. Fase C11-11 — Pestañas de la ficha como páginas
+
+Maqueta aprobada: `docs/mockups/ficha-tabs-1.html`, **variante A** (15-dic).
+
+### 14.1 Problema
+
+Las cuatro pestañas de la ficha (Programa · Historial · Progreso · Info) van en
+el `TabBar` con la píldora lima, justo debajo del nombre, como un bloque más
+de la pantalla. Dentro de Historial el filtro de periodo es **otra** píldora
+lima (`SegmentedControl`). Resultado: las pestañas se leen como un control de
+la pantalla abierta y no como **las partes del cliente**, y al cambiar el
+contenido se sustituye en sitio, sin sensación de ir a otra página.
+
+La solución: la cabecera es el cliente y las pestañas cuelgan de ella,
+subrayadas y con icono; una raya de lado a lado separa «el cliente» (arriba) de
+«la página» (abajo). La píldora lima queda **solo para filtros**.
+
+### 14.2 Cabecera del cliente
+
+Sustituye a la fila de hoy (`detailHeader`: ‹ · avatar · nombre · última
+actividad a la derecha). Misma fila, con el texto en dos líneas:
+
+```
+[‹]  (AL)  Ana López
+           Con app · entrenó ayer
+```
+
+- `paddingHorizontal: spacing.lg`, `paddingTop: spacing.sm2`,
+  `paddingBottom: spacing.md`, `gap: spacing.md`, `alignItems: 'center'`.
+- ‹: el `backBtn` de hoy, sin cambios.
+- Avatar: `ClientAvatar` con `link`, como hoy (C11-06 §8.3). Sin tocar su tamaño.
+- Nombre: `textStyles.title`, `text`, una línea con elipsis (`detailName` de hoy).
+- Línea de estado debajo: `textStyles.label`, `mutedLight`,
+  `marginTop: spacing.xs`. Es `{vínculo} · {última actividad}`:
+  - vínculo = `clients.info.link_<linkFor(cliente)>` (las claves ya existen:
+    «Sin app», «Esperando código», «Con app», «Se desconectó», «En otra cuenta
+    tuya»);
+  - última actividad = claves nuevas `clients.trained.today|yesterday|daysAgo`
+    («entrenó hoy», «entrenó ayer», «entrenó hace {{count}} días»), con el
+    día (`hoy`, `ayer`, `hace N días`) en `labelStrong` y color `text`. Sale
+    de `adherenceByClient[id].daysSince`, como `detailLastStr` hoy;
+  - sin entrenos: solo el vínculo.
+- `detailLast` (la actividad a la derecha) desaparece: ahora va en la línea.
+- La nota de solo lectura (`otherAccountNote`) sigue entre la cabecera y las
+  pestañas.
+
+### 14.3 Las pestañas: `PageTabs`
+
+Componente nuevo `src/components/ui/PageTabs.jsx`, mismas props que `TabBar`
+(`options`, `value`, `onChange`) y cada opción con `icon` (`{ g, gf, a, af }`,
+la forma que ya usa `TwoTone`).
+
+- Fila a lo ancho de la pantalla (sin margen lateral), `paddingHorizontal:
+  spacing.sm2`, raya inferior `borderBottomWidth: StyleSheet.hairlineWidth`
+  en `colors.border`, de lado a lado. **Esa raya es la frontera** entre el
+  cliente y la página.
+- Cada pestaña: `flex: 1`, columna centrada, `gap: spacing.xs2`,
+  `paddingTop: spacing.sm2`, `paddingBottom: spacing.md`; `hitSlop` como el
+  `TabBar` (`{ top: 6, bottom: 6 }`); `accessibilityRole="tab"` y
+  `accessibilityState={{ selected }}`.
+- Icono: `TwoTone` a **20** con trazo **1.9** (un punto más grueso que el
+  `strokeFor(20)` = 1.7 de siempre: pedido en la revisión de la maqueta).
+  Tonos con `iconTones`: en reposo `mutedLight` + lima mezclado; la activa
+  `text` + `accent` entero (como `BottomTabBar`).
+- Etiqueta: `textStyles.labelStrong`, `mutedLight`; la activa `text`.
+- Indicador: raya `accent` de **3** de alto, esquinas de arriba redondeadas (3),
+  pegada a la raya inferior (`bottom: -hairline`) y con el **56 %** del ancho
+  de la pestaña, centrada. Se desliza al cambiar con la misma animación del
+  `TabBar` (`withTiming` 200 ms, `Easing.inOut(Easing.ease)`); la primera medida
+  la coloca sin animar.
+
+Iconos (caja 24, en `ClientsScreen` junto a `TABS`):
+
+| Pestaña | Icono | Geometría |
+|---|---|---|
+| Programa | la pesa del Entreno | `TAB_ICONS.Home` de `BottomTabBar` (se exporta) |
+| Historial | calendario redondeado | g: `<Rect x=3.5 y=5 w=17 h=15.5 rx=4/>`, `<Path d="M8 3v3.5M16 3v3.5"/>`; a: `<Path d="M3.5 10.5h17"/>`; af: `<Circle cx=8.5 cy=15 r=1.3/>` |
+| Progreso | las barras de Progreso | `TAB_ICONS.Stats` |
+| Info | persona | g: `<Circle cx=12 cy=8 r=3.3/>`; a: `<Path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>` |
+
+El velo de debajo (`detailTabsScrim` + `NavScrim`) se queda: cuelga ahora de la
+raya. `tabsRef` (recorrido U17, «Ficha del cliente») pasa al contenedor de
+`PageTabs`; su texto sigue valiendo.
+
+`TabBar.jsx` solo lo usa la ficha: **se borra** con su import. El comentario de
+la cabecera de la ficha que habla de «la píldora lima es siempre el filtro» se
+reescribe: navegar = subrayado, filtrar = píldora.
+
+### 14.4 Cambiar de página
+
+El contenido de cada pestaña entra deslizando, con `useSlidePages` (el de
+Asignar programa y el editor de sesión): cada bloque `activeTab === …` va en un
+`Reanimated.View` con `key={activeTab}`, `entering`/`exiting` del hook y
+`style={{ flex: 1 }}`. Al tocar una pestaña: `slide(sign(nuevo − actual))` y
+luego `setActiveTab`. Cuando la pestaña la elige el código (abrir la ficha
+desde la lista, desde el alta o desde un aviso: `openClientHistoryTab`, el
+`openClient` de la ruta), `slide(0)`: la página aparece sin deslizar.
+
+### 14.5 Fuera
+
+- Deslizar con el dedo entre páginas: no. Si se pide, va aparte.
+- La variante B de la maqueta (barra propia del cliente abajo): descartada.
+- Nada cambia dentro de las páginas: el segmentado de Historial y lo de
+  Progreso siguen con su píldora lima.
+
+### 14.6 Probar en dispositivo
+
+**Probar C11-11**
+
+- [ ] Abrir un cliente con app que entrenó ayer: debajo del nombre «Con app ·
+  entrenó **ayer**»; uno sin app y sin entrenos: solo «Sin app». Con un
+  nombre largo, la elipsis no empuja la línea de estado.
+- [ ] Las cuatro pestañas van subrayadas, con icono (pesa, calendario,
+  barras, persona) y una raya fina de lado a lado debajo; la activa tiene el
+  icono en lima y la raya lima debajo.
+- [ ] Tocar Info desde Programa: la raya se desliza y la página entra por la
+  derecha; volver a Programa: entra por la izquierda. Sin parpadeos ni saltos
+  del scroll.
+- [ ] En Historial el filtro 7 días / 30 días / Todo sigue siendo la píldora
+  lima y ya no se confunde con las pestañas.
+- [ ] Abrir la ficha desde el alta (va a Info) o desde «Ver progreso» de la
+  lista: la página sale directamente, sin deslizar.
+- [ ] Al hacer scroll en cualquier página, las tarjetas se funden bajo la raya
+  (el velo sigue ahí).
+- [ ] Cliente de otra cuenta: la nota de solo lectura sale entre la cabecera y
+  las pestañas, y las pestañas responden.
+- [ ] Recorrido de la ficha (?): el paso «Ficha del cliente» señala las
+  pestañas nuevas.
+- [ ] Tema claro y los otros temas: la raya y los iconos se ven en todos.
+
+---
 
 ## Fases
 
@@ -1076,3 +1212,4 @@ locales). 03-05 tocan `useStore.js` y `supabaseSync.js`: de una en una.
 | C11-08 Progresión % | pendiente (decisiones §10.4) | — | C11-07 |
 | C11-09 PDF programa | pendiente | — | binario nuevo |
 | C11-10 Informe PDF | pendiente | — | C11-02, C11-05, C11-09 |
+| C11-11 Pestañas como páginas | pendiente | — | C11-06 (cabecera con avatar) |

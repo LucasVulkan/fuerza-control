@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha del cliente · pestañas como páginas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;700;800;900&display=swap">
+<style>
+/* Tokens del tema Budi (formaFit) — src/themes.js, src/theme.js.
+   TabBar actual: track surface, radio md, píldora accent radio sm, bodyStrong.
+   SegmentedControl: track surface2, radio full, highlight accent.
+   BottomTabBar: surface al 60 %, radio lg (18), raya lima 26×2 pegada arriba, icono 24, micro. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --border:#3a3a3a;
+  --accent:#aae216; --onAccent:#000; --accent10:rgba(184,255,0,.1); --accent65:rgba(170,226,22,.65);
+  --orange:#fb923c; --green:#66fa39; --blue:#4c85ff;
+  --xs:2px; --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px; --xxl:28px;
+  --r-xs:4px; --r-sm:6px; --r-md:10px; --r-lg:18px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+button{font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; padding:0}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+svg{display:block; overflow:visible}
+.tnum{font-variant-numeric:tabular-nums}
+.wrap{max-width:1000px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:80ch; margin:0}
+.lead b{color:var(--text); font-weight:800}
+.cases{display:flex; flex-wrap:wrap; gap:var(--sm); align-items:center; margin:22px 0 0}
+.cases span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); margin-right:6px}
+.ctl{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--text); background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:22px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:20px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p,.note li{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul{margin:0; padding-left:18px}
+.note b{color:var(--text)}
+
+/* ── Teléfono ── */
+.phone{flex:0 0 375px; width:375px; max-width:100%; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; height:780px; position:relative; display:flex; flex-direction:column}
+.appbar{display:flex; align-items:center; justify-content:space-between; padding:var(--md) var(--xl) var(--sm)}
+.logo{font:italic 800 22px/1 var(--barlow); letter-spacing:.5px; color:var(--text)}
+.logo i{color:var(--accent); font-style:inherit}
+.help{width:24px; height:24px; border-radius:50%; border:1.7px solid var(--mutedLight); color:var(--mutedLight); font:800 12px/20px var(--inter); text-align:center}
+
+/* Cabecera actual: ‹ · nombre · última actividad */
+.dhead{display:flex; align-items:center; gap:var(--md); padding:var(--md) var(--lg) 0}
+.backbtn{width:34px; height:34px; border-radius:var(--r-sm); background:var(--surface2); display:grid; place-items:center; color:var(--mutedLight); font:900 22px/1 var(--inter); flex:0 0 auto}
+.dname{flex:1; font:900 22px/1.15 var(--inter); letter-spacing:-.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dlast{font:500 14px var(--inter); color:var(--muted)}
+
+/* TabBar actual */
+.tabbar{position:relative; display:flex; gap:3px; padding:3px; background:var(--surface); border-radius:var(--r-md); margin:var(--md) var(--lg) 0}
+.tabbar .pill{position:absolute; top:3px; bottom:3px; border-radius:var(--r-sm); background:var(--accent); transition:left .2s ease}
+.tabbar button{position:relative; flex:1; text-align:center; padding:9px 2px; font:700 14px var(--inter); color:var(--mutedLight)}
+.tabbar button[aria-selected="true"]{color:var(--onAccent)}
+
+/* ── A · cabecera del cliente + pestañas subrayadas ── */
+.idhead{display:flex; align-items:center; gap:var(--md); padding:var(--sm2) var(--lg) var(--md)}
+.avatar{width:44px; height:44px; border-radius:50%; background:var(--surface2); display:grid; place-items:center; font:900 16px var(--inter); color:var(--text); flex:0 0 auto; position:relative}
+.avatar .dot{position:absolute; right:0; bottom:0; width:11px; height:11px; border-radius:50%; background:var(--green); border:2px solid var(--bg)}
+.idtext{flex:1; min-width:0}
+.idtext .n{font:900 22px/1.15 var(--inter); letter-spacing:-.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.idtext .s{font:500 12px/1.4 var(--inter); color:var(--mutedLight); margin-top:2px}
+.idtext .s b{color:var(--text); font-weight:800}
+.utabs{display:flex; border-bottom:1px solid var(--border); padding:0 var(--sm2)}
+.utabs button{flex:1; display:flex; flex-direction:column; align-items:center; gap:5px; padding:var(--sm2) 0 var(--md); font:800 12px var(--inter); color:var(--mutedLight); position:relative}
+.utabs button[aria-selected="true"]{color:var(--text)}
+.utabs button[aria-selected="true"]::after{content:''; position:absolute; left:22%; right:22%; bottom:-1px; height:3px; border-radius:3px 3px 0 0; background:var(--accent)}
+
+/* ── B · barra propia del cliente abajo ── */
+.btitle{padding:var(--sm2) var(--lg) var(--md)}
+.crumb{display:flex; align-items:center; gap:var(--sm2)}
+.crumb .avatar{width:34px; height:34px; font-size:13px}
+.crumb .avatar .dot{width:9px; height:9px}
+.crumb .who{font:700 14px var(--inter); color:var(--text)}
+.crumb .who small{display:block; font:500 12px var(--inter); color:var(--mutedLight)}
+.ptitle{font:900 22px/1.15 var(--inter); letter-spacing:-.5px; margin-top:var(--md)}
+.bwrap{padding:0 var(--sm2) var(--sm2); position:relative}
+.bwrap::before{content:''; position:absolute; left:0; right:0; top:-24px; height:24px; background:linear-gradient(transparent,var(--bg)); pointer-events:none}
+.bbar{background:rgba(31,31,31,.6); border-radius:var(--r-lg); padding:0 var(--xs) var(--xs2); display:flex; position:relative}
+.bbar .line{position:absolute; top:0; width:26px; height:2px; border-radius:0 0 2px 2px; background:var(--accent); transition:left .2s ease}
+.bbar button{flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:var(--md) 0 var(--xs); font:500 11px var(--inter); color:var(--mutedLight)}
+.bbar button[aria-selected="true"]{color:var(--accent)}
+.bclient{display:flex; align-items:center; gap:var(--sm); justify-content:center; font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); padding:0 0 var(--sm)}
+.bclient b{color:var(--text)}
+
+/* Icono a dos colores: gris + lima 65 %, trazo 1.9 (un punto más que la barra) */
+.ic{width:24px; height:24px}
+.ic .g{stroke:var(--mutedLight)} .ic .a{stroke:var(--accent65)}
+.ic .gf{fill:var(--mutedLight); stroke:none} .ic .af{fill:var(--accent65); stroke:none}
+[aria-selected="true"] .ic .g{stroke:var(--text)} [aria-selected="true"] .ic .a{stroke:var(--accent)}
+[aria-selected="true"] .ic .gf{fill:var(--text)} [aria-selected="true"] .ic .af{fill:var(--accent)}
+.utabs .ic{width:20px; height:20px}
+
+/* ── Contenido de las páginas ── */
+.body{flex:1; overflow:hidden; position:relative}
+.pages{display:flex; height:100%; transition:transform .28s cubic-bezier(.4,0,.2,1)}
+.page{flex:0 0 100%; height:100%; overflow:auto; padding:var(--lg) var(--lg) var(--xxl); display:flex; flex-direction:column; gap:var(--md); scrollbar-width:none}
+.v-now .page{padding-top:var(--lg)}
+.card{background:var(--surface); border-radius:var(--r-md); padding:var(--lg)}
+.caps{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.it{font:900 16px/1.25 var(--inter); letter-spacing:-.2px}
+.lab{font:500 12px/1.4 var(--inter); color:var(--mutedLight)}
+.bar{height:6px; border-radius:3px; background:var(--surface2); overflow:hidden; display:flex; gap:2px}
+.bar i{display:block; background:var(--accent); border-radius:3px}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sm2); margin-top:var(--lg)}
+.stat .v{font:italic 800 22px/1 var(--barlow); color:var(--text)}
+.stat .v.ok{color:var(--accent)}
+.row{display:flex; align-items:center; justify-content:space-between; gap:var(--md)}
+.btns{display:grid; grid-template-columns:1fr 1fr; gap:var(--sm2)}
+.btn2{background:var(--surface2); border-radius:var(--r-sm); padding:12px; text-align:center; font:900 14px var(--inter)}
+.btn1{background:var(--accent); color:var(--onAccent); border-radius:var(--r-sm); padding:9px 14px; font:900 14px var(--inter)}
+.sect{margin-top:var(--md)}
+.seg{display:flex; background:var(--surface2); border-radius:999px; padding:3px}
+.seg button{flex:1; text-align:center; padding:7px 0; border-radius:999px; font:700 14px var(--inter); color:var(--mutedLight)}
+.seg button[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.sess .meta{font:500 12px var(--inter); color:var(--mutedLight); margin-top:3px}
+.chip{font:800 12px var(--inter); color:var(--accent); background:var(--accent10); border-radius:var(--r-xs); padding:3px 7px}
+.ex .spark{margin-top:var(--sm2)}
+.ex .d{font:800 12px var(--inter); color:var(--accent)}
+.info .sum{font:500 12px var(--inter); color:var(--mutedLight); text-align:right; max-width:55%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.info .chev{color:var(--muted); font:900 16px var(--inter); margin-left:var(--sm)}
+.code{font:900 22px var(--inter); letter-spacing:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ficha del cliente · pestañas como páginas</h1>
+  <p class="lead">Hoy las cuatro pestañas van con la <b>píldora lima</b> justo debajo del nombre, y dentro de Historial el filtro de periodo es <b>otra píldora lima</b>: se leen como controles de la pantalla abierta, no como las partes del cliente. Las dos propuestas sacan las pestañas de ese lenguaje y las pegan <b>al cliente</b>, no al contenido.</p>
+  <div class="cases"><span>Variante</span>
+    <button class="ctl" data-v="now">Ahora</button>
+    <button class="ctl" data-v="a" aria-pressed="true">A · Cabecera del cliente</button>
+    <button class="ctl" data-v="b">B · Barra del cliente</button>
+  </div>
+  <div class="stage">
+    <div class="phone" id="phone"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</div>
+
+<script>
+const TABS = [
+  // Programa = la pesa del Entreno; Progreso = las barras de Progreso (BottomTabBar). Historial = calendario redondeado.
+  { id: 'programs', label: 'Programa',  icon: '<path class="g" d="M6.5 12h11M2.5 10v4M21.5 10v4"/><rect class="a" x="4.5" y="6.5" width="3" height="11" rx="1"/><rect class="a" x="16.5" y="6.5" width="3" height="11" rx="1"/>' },
+  { id: 'history',  label: 'Historial', icon: '<rect class="g" x="3.5" y="5" width="17" height="15.5" rx="4"/><path class="g" d="M8 3v3.5M16 3v3.5"/><path class="a" d="M3.5 10.5h17"/><circle class="af" cx="8.5" cy="15" r="1.3"/>' },
+  { id: 'progress', label: 'Progreso',  icon: '<rect class="gf" x="3.5" y="13" width="3.5" height="8" rx="1.3"/><rect class="gf" x="10.25" y="9" width="3.5" height="12" rx="1.3"/><rect class="af" x="17" y="3.5" width="3.5" height="17.5" rx="1.3"/>' },
+  { id: 'info',     label: 'Info',      icon: '<circle class="g" cx="12" cy="8" r="3.3"/><path class="a" d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>' },
+];
+const ico = (t) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>`;
+const spark = (pts) => {
+  const max = Math.max(...pts), min = Math.min(...pts);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(i / (pts.length - 1)) * 300},${34 - ((p - min) / (max - min || 1)) * 30}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 300 36" preserveAspectRatio="none" style="width:100%;height:36px"><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+};
+
+const PAGES = {
+  programs: () => `
+    <div class="card">
+      <div class="row"><div class="it">Fuerza 4 días</div><span class="lab tnum">Semana 3 de 8</span></div>
+      <div class="bar" style="margin-top:var(--md)"><i style="width:28%"></i></div>
+      <div class="lab" style="margin-top:var(--sm)">Etapa 1 · Acumulación</div>
+      <div class="stats">
+        <div class="stat"><div class="v ok tnum">92 %</div><div class="lab">Adherencia</div></div>
+        <div class="stat"><div class="v tnum">3,5</div><div class="lab">Ritmo / sem</div></div>
+        <div class="stat"><div class="v tnum">+8 %</div><div class="lab">Carga</div></div>
+      </div>
+    </div>
+    <div class="btns"><button class="btn2">Ver programa</button><button class="btn2">Editar</button></div>
+    <div class="caps sect">Próxima sesión</div>
+    <div class="card row"><div><div class="it">Sesión B · Pierna</div><div class="lab">6 ejercicios · ~55 min</div></div><button class="btn1">Preparar</button></div>`,
+  history: () => `
+    <div class="seg"><button aria-pressed="false">7 días</button><button aria-pressed="true">30 días</button><button aria-pressed="false">Todo</button></div>
+    ${[['Sesión A · Empuje', 'Ayer · 52 min', '+2,5 kg'], ['Sesión C · Tirón', 'Vie 11 dic · 48 min', ''], ['Sesión B · Pierna', 'Mié 9 dic · 61 min', 'PR'], ['Sesión A · Empuje', 'Lun 7 dic · 50 min', '']]
+      .map(([n, m, c]) => `<div class="card sess row"><div><div class="it">${n}</div><div class="meta">${m}</div></div>${c ? `<span class="chip">${c}</span>` : ''}</div>`).join('')}`,
+  progress: () => `
+    ${[['Sentadilla', '100 kg × 5', '+7,5 kg', [80, 85, 85, 90, 92.5, 95, 100]], ['Press banca', '72,5 kg × 6', '+5 kg', [65, 65, 67.5, 70, 70, 72.5]], ['Peso muerto', '130 kg × 4', '+10 kg', [110, 115, 120, 120, 125, 130]]]
+      .map(([n, b, d, p]) => `<div class="card ex"><div class="row"><div class="it">${n}</div><span class="d tnum">${d}</span></div><div class="lab tnum">Mejor serie · ${b}</div>${spark(p)}</div>`).join('')}`,
+  info: () => `
+    ${[['Contacto', '600 123 456 · ana@…'], ['Objetivos', 'Fuerza · Perder grasa'], ['Medidas', '64 kg · 168 cm'], ['Salud', 'Rodilla izq. (menisco)'], ['Notas', '—']]
+      .map(([t, s]) => `<div class="card info row"><div class="it">${t}</div><div class="row" style="gap:0;min-width:0"><span class="sum">${s}</span><span class="chev">›</span></div></div>`).join('')}
+    <div class="card"><div class="caps">Código de conexión</div><div class="row" style="margin-top:var(--sm2)"><span class="code">K7P-4QX</span><span class="lab">Conectada con código</span></div></div>`,
+};
+
+const NOTES = {
+  now: `
+    <div class="note"><h3>Lo que pasa hoy</h3><ul>
+      <li>El nombre va arriba y las pestañas <b>debajo como un bloque más</b>: visualmente son igual de "de la pantalla" que la tarjeta del programa.</li>
+      <li>Píldora lima en las pestañas y píldora lima en el filtro de Historial: <b>dos controles iguales con dos papeles distintos</b>.</li>
+      <li>Al cambiar, el contenido se reemplaza en sitio: no hay sensación de <b>ir a otra página</b>.</li></ul></div>`,
+  a: `
+    <div class="note"><h3>A · Cabecera del cliente</h3>
+      <p>La cabecera es <b>la identidad del cliente</b> (inicial, nombre, estado) y las pestañas cuelgan de ella, separadas del contenido por la raya <code>border</code> de lado a lado. Todo lo que está por encima de la raya es "el cliente"; lo de debajo, la página.</p></div>
+    <div class="note"><h3>Por qué subrayadas</h3><ul>
+      <li>Dejan la <b>píldora lima solo para filtros</b> (el segmentado de Historial y Progreso). Navegar ≠ filtrar.</li>
+      <li>Icono a dos colores (gris + lima 65 %, trazo 1.9) + <code>caps</code>. Programa y Progreso reutilizan la pesa y las barras de la barra de abajo: el mismo lenguaje que las pestañas de la app, en pequeño.</li>
+      <li>La raya lima de 3 px es la de la barra de abajo, girada al filo inferior.</li></ul></div>
+    <div class="note"><h3>Páginas</h3><p>El contenido <b>desliza en horizontal</b> al cambiar de pestaña (y se puede deslizar con el dedo, <code>useSlidePages</code> ya existe). Se cambia de página, no de vista.</p></div>
+    <div class="note"><h3>Coste</h3><p>Bajo: cabecera nueva + una variante del TabBar. La barra de la app se queda como está.</p></div>`,
+  b: `
+    <div class="note"><h3>B · Barra del cliente</h3>
+      <p>Al abrir la ficha, <b>la barra de abajo cambia</b>: Entreno / Programa / Progreso / Clientes deja paso a Programa / Historial / Progreso / Info del cliente, con el mismo componente (<code>BottomTabBar</code>: surface 60 %, radio lg, raya lima arriba, iconos a dos colores).</p></div>
+    <div class="note"><h3>Por qué se entiende</h3><ul>
+      <li>Es <b>el mismo gesto que moverse por la app</b>: abajo eliges la página, arriba ves en qué página estás (título grande).</li>
+      <li>La etiqueta <b>FICHA DE ANA</b> sobre la barra deja claro de quién son esas cuatro páginas.</li>
+      <li>Arriba queda libre para el contenido; el filtro lima de Historial ya no compite con nada.</li></ul></div>
+    <div class="note"><h3>Riesgos</h3><ul>
+      <li>Se pierde la navegación de la app mientras estás en la ficha: para salir, ‹ (o el gesto atrás). Es lo normal en una pantalla apilada, pero hoy la ficha vive dentro de la pestaña Clientes.</li>
+      <li>Más trabajo: la ficha pasa a ser una pantalla apilada con su propio tab navigator.</li></ul></div>`,
+};
+
+let v = 'a', tab = 'programs';
+const phone = document.getElementById('phone');
+const idx = () => TABS.findIndex((t) => t.id === tab);
+const pagesHtml = () => `<div class="body"><div class="pages" style="transform:translateX(-${idx() * 100}%)">${TABS.map((t) => `<div class="page">${PAGES[t.id]()}</div>`).join('')}</div></div>`;
+const appbar = `<div class="appbar"><span class="logo">BUD<i>I</i></span><span class="help">?</span></div>`;
+
+function render() {
+  document.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
+  document.getElementById('notes').innerHTML = NOTES[v];
+  const cur = TABS[idx()];
+  if (v === 'now') {
+    phone.className = 'phone v-now';
+    phone.innerHTML = `${appbar}
+      <div class="dhead"><span class="backbtn">‹</span><span class="dname">Ana López</span><span class="dlast">Ayer</span></div>
+      <div class="tabbar" id="tb"><span class="pill"></span>${TABS.map((t) => `<button role="tab" data-t="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join('')}</div>
+      ${pagesHtml()}`;
+    const tb = phone.querySelector('#tb'), w = (tb.clientWidth - 6 - 9) / 4;
+    Object.assign(tb.querySelector('.pill').style, { width: w + 'px', left: 3 + idx() * (w + 3) + 'px' });
+  } else if (v === 'a') {
+    phone.className = 'phone';
+    phone.innerHTML = `${appbar}
+      <div class="idhead"><span class="backbtn">‹</span>
+        <span class="avatar">AL<span class="dot"></span></span>
+        <div class="idtext"><div class="n">Ana López</div><div class="s">Con app · entrenó <b>ayer</b></div></div></div>
+      <div class="utabs" role="tablist">${TABS.map((t) => `<button role="tab" data-t="${t.id}" aria-selected="${t.id === tab}">${ico(t)}${t.label}</button>`).join('')}</div>
+      ${pagesHtml()}`;
+  } else {
+    phone.className = 'phone';
+    phone.innerHTML = `${appbar}
+      <div class="btitle"><div class="crumb"><span class="backbtn">‹</span><span class="avatar">AL<span class="dot"></span></span><span class="who">Ana López<small>Con app · entrenó ayer</small></span></div>
+        <div class="ptitle">${cur.label}</div></div>
+      ${pagesHtml()}
+      <div class="bwrap"><div class="bclient">Ficha de <b>Ana</b></div>
+        <div class="bbar" id="bb"><span class="line"></span>${TABS.map((t) => `<button role="tab" data-t="${t.id}" aria-selected="${t.id === tab}">${ico(t)}${t.label}</button>`).join('')}</div></div>`;
+    const bb = phone.querySelector('#bb'), w = (bb.clientWidth - 4) / 4;
+    bb.querySelector('.line').style.left = 2 + idx() * w + w / 2 - 13 + 'px';
+  }
+}
+// Cambiar de pestaña: solo se mueven las páginas y el indicador, sin repintar (para que se vea el deslizamiento).
+phone.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  const seg = e.target.closest('.seg button');
+  tab = b.dataset.t;
+  if (v === 'b') { render(); return; }
+  phone.querySelectorAll('[data-t]').forEach((x) => x.setAttribute('aria-selected', x.dataset.t === tab));
+  phone.querySelector('.pages').style.transform = `translateX(-${idx() * 100}%)`;
+  const pill = phone.querySelector('.tabbar .pill');
+  if (pill) pill.style.left = 3 + idx() * (parseFloat(pill.style.width) + 3) + 'px';
+});
+phone.addEventListener('click', (e) => {
+  const s = e.target.closest('.seg button'); if (!s) return;
+  s.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === s));
+});
+document.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { v = b.dataset.v; render(); });
+render();
+</script>
+</body>
+</html>
