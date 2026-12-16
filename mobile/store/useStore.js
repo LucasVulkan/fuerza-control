@@ -276,6 +276,18 @@ function seatLockedError() {
   return Object.assign(new Error(i18n.t('trainer.errSeatLocked')), { code: 'SEAT_LOCKED' });
 }
 
+/**
+ * El código es de un cliente MÍO (entrenador y cliente en el mismo móvil). Entrar
+ * con él traería aquí, como míos, su programa, sus sesiones y su historial, que
+ * ya viven en este móvil a su nombre: se para antes de tocar el asiento.
+ */
+const canonCode = (c) => (c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function ownClientError(clients, code) {
+  const want = canonCode(code);
+  if (!want || !Object.values(clients ?? {}).some((c) => canonCode(c.code) === want)) return null;
+  return Object.assign(new Error(i18n.t('trainer.errOwnClient')), { code: 'OWN_CLIENT' });
+}
+
 // El programa del entrenador de este cliente: el activo si es suyo, si no el último que
 // llegó. Su progreso es lo que se sube y lo que se conserva al aplicar un programa nuevo (E57).
 const trainerProgramOf = (clientSync, activeId) => {
@@ -1406,7 +1418,9 @@ export const useStore = create(
               [programId]: { ...normalizeIncomingProgram(data.program), owner: clientId, kind: 'program' },
             },
             sessionTemplates: mergeFileSessions(s.sessionTemplates, data),
-            customExercises: { ...s.customExercises, ...(data.customExercises ?? {}) },
+            // Solo rellena huecos: un ejercicio que ya está aquí es el mío (los que
+            // le asigné viajan con su mismo id) y el del fichero no lo pisa.
+            customExercises: { ...(data.customExercises ?? {}), ...s.customExercises },
             // Incoming program becomes active; the previous active is archived.
             ...patchClient(s, clientId, (c) => assignActiveProgram(c, programId)),
           }));
@@ -2500,8 +2514,9 @@ export const useStore = create(
             if (!hasActiveProgram) {
               update.clients = { ...s.clients, [owner]: { ...existingClient, activeProgramId: newProgramId } };
             }
-            // Open editor for the new program
-            update.ui = { ...s.ui, _editingProgramId: newProgramId };
+            // El editor no se abre aquí: quien quiera abrirlo llama a
+            // `setEditingProgram`. Dejar `_editingProgramId` puesto sin abrirlo
+            // hacía que el «Editar» de mi Programa abriera el del cliente.
           } else if (kind !== 'template') {
             update.profile = { ...s.profile, activeProgramId: newProgramId, onboardingCompleted: true };
           }
@@ -4775,7 +4790,10 @@ export const useStore = create(
           // Import any custom exercise definitions the client sent (so trainer can resolve names)
           if (clientCustom && Object.keys(clientCustom).length > 0) {
             set((s) => ({
-              customExercises: { ...s.customExercises, ...clientCustom },
+              // Solo los que faltan: los que le asigné vuelven con su mismo id,
+              // y su copia (quizá tocada en su móvil) no pisa la mía, que es la
+              // que usan mis programas y los de los demás clientes.
+              customExercises: { ...clientCustom, ...s.customExercises },
             }));
           }
 
@@ -5065,7 +5083,7 @@ export const useStore = create(
             tagRegistry: card.tagRegistry,
             goalRegistry: card.goalRegistry,
             metrics: card.metrics,
-            customExercises: { ...progs.customExercises, ...(incoming.customExercises ?? {}) },
+            customExercises: { ...(incoming.customExercises ?? {}), ...progs.customExercises },   // lo del cliente solo rellena huecos
             clientLogs: { ...s.clientLogs, [clientId]: mergeClientLog(s.clientLogs[clientId], incoming.workoutLog, { update: true, deleted: s.deletedClientLogIds }) },
             // El programa que se le asignó aquí mientras tanto manda sobre el de la ficha guardada.
             clients: { ...s.clients, [clientId]: { ...card.client, ...(assigned ? { activeProgramId: cur.activeProgramId } : {}), programMissing: undefined } },
@@ -5114,6 +5132,8 @@ export const useStore = create(
        * solo escribir un código y cancelar.
        */
       validateClientCode: async (code) => {
+        const own = ownClientError(get().clients, code);
+        if (own) throw own;
         await ensureClientSession();
         const slot = await getSlotByClientCode(code);
         if (!slot) throw Object.assign(new Error(i18n.t('trainer.errCodeNotFound')), { code: 'CODE_NOT_FOUND' });
@@ -5212,6 +5232,8 @@ export const useStore = create(
        * @param {boolean} [opts.mergeHistory] Fusionar el historial del hueco con el local.
        */
       linkToTrainer: async (code, { mergeHistory = false } = {}) => {
+        const own = ownClientError(get().clients, code);
+        if (own) throw own;
         await get()._flushRelease();
         const userId = await ensureClientSession();
         const slot = await getSlotByClientCode(code);
@@ -5243,6 +5265,14 @@ export const useStore = create(
         if (!seat) throw Object.assign(new Error(i18n.t('trainer.lostTitle')), { code: 'NO_SEAT' });
         const { programJson } = seat;
         if (!programJson) throw new Error(i18n.t('trainer.errNoProgramYet'));
+        // Por si el código no estaba en la ficha (se reemitió en otro móvil): el
+        // programa del asiento es el de un cliente de este móvil. Se suelta el
+        // asiento y no se importa nada.
+        const local = get().programs[programJson.program?.id];
+        if (local && local.owner !== 'me') {
+          await releaseClientSlot(undefined, seat.slotId).catch(() => {});
+          throw Object.assign(new Error(i18n.t('trainer.errOwnClient')), { code: 'OWN_CLIENT' });
+        }
 
         // Para volver a él al desconectarse. Si ya estaba conectado (cambia de
         // entrenador), el de antes de todo, no el del entrenador anterior.

@@ -71,6 +71,7 @@ export default function MyProgramScreen() {
   const exerciseLibrary    = useStore((s) => s.exerciseLibrary);
   const customExercises    = useStore((s) => s.customExercises);
   const setPrintingProgram = useStore((s) => s.setPrintingProgram);
+  const setEditingProgram  = useStore((s) => s.setEditingProgram);
   const getEffectiveTemplate = useStore((s) => s.getEffectiveTemplate);
   // Suscrito SOLO para repintar al editar una sesión: `getEffectiveTemplate` es
   // estable y por sí sola nunca dispara un render (mismo truco que la Home).
@@ -268,7 +269,9 @@ export default function MyProgramScreen() {
               <ProgramActions
                 editRef={editRef}
                 viewRef={viewRef}
-                onEdit={canEdit ? () => navigate('programEditor') : null}
+                // Con el id: `_editingProgramId` es global, y sin fijarlo el editor
+                // abría el último que quedó marcado (el de un cliente).
+                onEdit={canEdit ? () => setEditingProgram(activeProgram.id) : null}
                 // Se fija SIEMPRE el programa que se va a mirar:
                 // `_viewingProgramId` es global, y entrar sin fijarlo dejaba ver
                 // el último que se abrió (una plantilla, el de un cliente).

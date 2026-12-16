@@ -633,6 +633,7 @@ describe('linkToTrainer — modelo de conexión', () => {
 
   beforeEach(() => {
     Object.values(syncMock).forEach((fn) => fn.mockReset?.());
+    useStore.setState({ clients: {} });   // un código de un cliente mío no entra (OWN_CLIENT)
     syncMock.getSlotByClientCode.mockResolvedValue(slot);
     syncMock.linkClientToSlot.mockResolvedValue('slot_1');
     syncMock.seatOf.mockResolvedValue({
@@ -676,6 +677,7 @@ describe('linkToTrainer — modelo de conexión', () => {
 describe('validateClientCode — sin programa ni client_id publicados', () => {
   beforeEach(() => {
     Object.values(syncMock).forEach((fn) => fn.mockReset?.());
+    useStore.setState({ clients: {} });
   });
 
   it('lee is_linked y program_name, que es todo lo que el servidor publica', async () => {
@@ -3215,5 +3217,64 @@ describe('recorridos y avisos vistos (U17-01 §3.1)', () => {
     useStore.getState().resetTip('tour.program');                // lo no visto no hace nada
     useStore.getState().resetTip('tour.home');
     expect(useStore.getState().profile.tipsSeen).toEqual({});
+  });
+});
+
+describe('lo del cliente no se cuela en lo mío', () => {
+  it('copiar un programa a un cliente no deja el editor apuntando a él', () => {
+    useStore.setState((s) => ({
+      programs: { prog_src: { id: 'prog_src', name: 'Base', owner: 'me', kind: 'template', status: 'active', stages: [{ id: 'st', name: 'E1', days: [] }], currentStageIndex: 0 } },
+      clients: { cli_e: { id: 'cli_e', name: 'Ana', activeProgramId: null } },
+      ui: { ...s.ui, _editingProgramId: null },
+    }));
+    const id = useStore.getState().cloneProgramFromTemplate('prog_src', { owner: 'cli_e' });
+    expect(useStore.getState().programs[id].owner).toBe('cli_e');
+    expect(useStore.getState().ui._editingProgramId).toBeNull();
+  });
+
+  it('el código de un cliente mío no entra, y no toca el servidor', async () => {
+    syncMock.getSlotByClientCode.mockReset();
+    syncMock.linkClientToSlot.mockReset();
+    useStore.setState({ clients: { cli_o: { id: 'cli_o', name: 'Ana', slotId: 'slot_o', code: 'ABCD-EFGH' } } });
+    await expect(useStore.getState().validateClientCode('abcdefgh')).rejects.toMatchObject({ code: 'OWN_CLIENT' });
+    await expect(useStore.getState().linkToTrainer('ABCD-EFGH')).rejects.toMatchObject({ code: 'OWN_CLIENT' });
+    expect(syncMock.getSlotByClientCode).not.toHaveBeenCalled();
+    expect(syncMock.linkClientToSlot).not.toHaveBeenCalled();
+  });
+
+  it('un asiento con el programa de un cliente mío se suelta sin importar nada', async () => {
+    syncMock.releaseClientSlot.mockClear();
+    syncMock.seatOf.mockReset();
+    syncMock.seatOf.mockResolvedValue({ slotId: 'slot_x', programJson: { program: { id: 'prog_cli', name: 'De Ana' } } });
+    useStore.setState((s) => ({
+      programs: { prog_cli: { id: 'prog_cli', name: 'De Ana', owner: 'cli_x', kind: 'program', status: 'active' } },
+      profile: { ...s.profile, activeProgramId: null },
+    }));
+    await expect(useStore.getState()._adoptSeat({ userId: 'anon_1' })).rejects.toMatchObject({ code: 'OWN_CLIENT' });
+    expect(syncMock.releaseClientSlot).toHaveBeenCalledWith(undefined, 'slot_x');
+    expect(useStore.getState().programs.prog_cli.owner).toBe('cli_x');
+    expect(useStore.getState().profile.activeProgramId).toBeNull();
+  });
+
+  it('bajar el historial del cliente no pisa mis ejercicios personalizados', async () => {
+    syncMock.downloadHistory.mockReset();
+    syncMock.downloadHistory.mockResolvedValue({
+      history: [{ id: 'log_e1', timestamp: 1, exercises: [] }],
+      customExercises: {
+        cx_mio:   { id: 'cx_mio', name: 'Tocado por el cliente', isCustom: true },
+        cx_suyo:  { id: 'cx_suyo', name: 'Suyo', isCustom: true },
+      },
+      progress: null, updatedAt: null,
+    });
+    useStore.setState((s) => ({
+      customExercises: { cx_mio: { id: 'cx_mio', name: 'Mío', isCustom: true } },
+      clients:    { cli_cx: { id: 'cli_cx', name: 'Ana', slotId: 'slot_cx', slotOwner: 'trainer_1', code: 'AB' } },
+      clientLogs: {},
+      trainerSync: { ...s.trainerSync, userId: 'trainer_1', mode: 'code' },
+    }));
+    await useStore.getState().downloadClientHistory('cli_cx');
+    const { customExercises } = useStore.getState();
+    expect(customExercises.cx_mio.name).toBe('Mío');
+    expect(customExercises.cx_suyo.name).toBe('Suyo');
   });
 });

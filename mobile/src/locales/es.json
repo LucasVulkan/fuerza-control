@@ -539,6 +539,7 @@
     "errSeatLocked": "Este código está vinculado a una cuenta. Si es la tuya, vuelve a entrar con ella.",
     "errCodeNotFound": "Código no encontrado. Revisa que esté bien escrito o pide uno nuevo a tu entrenador.",
     "errNoProgramYet": "Tu entrenador aún no ha subido ningún programa. Vuelve a intentarlo más tarde.",
+    "errOwnClient": "Ese código es de uno de tus clientes. Para entrenar con él, conéctate desde su móvil.",
     "errNotConnected": "No estás conectado a ningún entrenador.",
     "connectedToast": "Conectado con el entrenador",
     "tagLost": "DESCONECTADO",

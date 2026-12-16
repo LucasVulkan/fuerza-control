@@ -539,6 +539,7 @@
     "errSeatLocked": "This code is linked to an account. If it's yours, sign in again with it.",
     "errCodeNotFound": "Code not found. Check it is typed correctly or ask your trainer for a new one.",
     "errNoProgramYet": "Your trainer hasn't uploaded a program yet. Try again later.",
+    "errOwnClient": "That code belongs to one of your clients. To train with it, connect from their phone.",
     "errNotConnected": "You're not connected to any trainer.",
     "connectedToast": "Connected to your trainer",
     "tagLost": "DISCONNECTED",
