@@ -38,9 +38,35 @@ function marcadores(valor) {
 
 const valorEn = (obj, ruta) => ruta.split('.').reduce((o, k) => o?.[k], obj);
 
+/**
+ * Claves repetidas en un mismo objeto. `JSON.parse` se queda con la última sin
+ * avisar: en dic-2026 un segundo `"metrics"` en la raíz (los nombres de las
+ * medidas, C11-02) borró las explicaciones de Carga y salían las claves crudas.
+ */
+function repetidas(texto) {
+  const pilas = [], fuera = [];
+  const re = /"(?:[^"\\]|\\.)*"\s*:|[{}]|"(?:[^"\\]|\\.)*"/g;
+  for (const [tok] of texto.matchAll(re)) {
+    if (tok === '{') pilas.push(new Set());
+    else if (tok === '}') pilas.pop();
+    else if (tok.endsWith(':')) {
+      const k = tok.slice(0, tok.lastIndexOf('"') + 1);
+      const nivel = pilas.at(-1);
+      if (nivel.has(k)) fuera.push(k);
+      nivel.add(k);
+    }
+  }
+  return fuera;
+}
+
 describe('locales', () => {
   it.each(IDIOMAS)('%s.json es JSON válido', (lang) => {
     expect(() => cargar(lang)).not.toThrow();
+  });
+
+  it.each(IDIOMAS)('%s.json no repite claves en un mismo objeto', (lang) => {
+    const ruta = fileURLToPath(new URL(`./${lang}.json`, import.meta.url));
+    expect(repetidas(readFileSync(ruta, 'utf8'))).toEqual([]);
   });
 
   it('es y en tienen exactamente las mismas claves', () => {

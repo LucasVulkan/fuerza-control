@@ -277,6 +277,13 @@
     }
   },
     "metrics": {
+    "waist": "Cintura",
+    "hip": "Cadera",
+    "chest": "Pecho",
+    "arm": "Brazo",
+    "thigh": "Muslo",
+    "calf": "Gemelo",
+    "bodyFat": "% de grasa",
     "e1rm": {
       "name": "1RM estimado",
       "what": "Estima el peso máximo que podrías levantar una sola vez, sin tener que intentarlo de verdad. Sirve para seguir tu progreso en un ejercicio aunque cambies de repeticiones cada semana.",
@@ -2281,7 +2288,6 @@
     "activateStarLabel": "Activar",
     "removeActiveTitle": "Quitar como activo",
     "setActiveTitle": "Marcar como activo",
-    "deleteProgramConfirm": "¿Eliminar este programa?",
     "toastDownloaded": "↓ Programa descargado",
     "sessionFallback": "Sesión",
     "deleteClientTitle": "Eliminar cliente",
@@ -3725,14 +3731,5 @@
     "toastDone": "Cuenta eliminada",
     "errTitle": "No se pudo eliminar la cuenta",
     "errBody": "Inténtalo otra vez en un momento."
-  },
-  "metrics": {
-    "waist": "Cintura",
-    "hip": "Cadera",
-    "chest": "Pecho",
-    "arm": "Brazo",
-    "thigh": "Muslo",
-    "calf": "Gemelo",
-    "bodyFat": "% de grasa"
   }
 }

@@ -277,6 +277,13 @@
     }
   },
     "metrics": {
+    "waist": "Waist",
+    "hip": "Hip",
+    "chest": "Chest",
+    "arm": "Arm",
+    "thigh": "Thigh",
+    "calf": "Calf",
+    "bodyFat": "Body fat %",
     "e1rm": {
       "name": "Estimated 1RM",
       "what": "Estimates the heaviest weight you could lift once, without having to actually attempt it. It lets you track progress on an exercise even when your rep counts change week to week.",
@@ -2281,7 +2288,6 @@
     "activateStarLabel": "Activate",
     "removeActiveTitle": "Remove as active",
     "setActiveTitle": "Set as active",
-    "deleteProgramConfirm": "Delete this program?",
     "toastDownloaded": "↓ Program downloaded",
     "sessionFallback": "Session",
     "deleteClientTitle": "Delete client",
@@ -3725,14 +3731,5 @@
     "toastDone": "Account deleted",
     "errTitle": "Couldn't delete the account",
     "errBody": "Try again in a moment."
-  },
-  "metrics": {
-    "waist": "Waist",
-    "hip": "Hip",
-    "chest": "Chest",
-    "arm": "Arm",
-    "thigh": "Thigh",
-    "calf": "Calf",
-    "bodyFat": "Body fat %"
   }
 }
