@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próxima sesión por secciones</title>
+<meta name="claude:search" content="Maqueta móvil de la hoja de Progresión de una app de entrenamiento: la tarjeta «En la próxima sesión» dividida en secciones (qué se recomienda, al completar, si fallas). Fondo oscuro con acento lima; controles a la izquierda para cambiar el tipo de progresión, las series, el freno de RPE y las sesiones seguidas, y comparar con la tarjeta actual.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: src/themes.js (formaFit) y src/theme.js (spacing, textStyles).
+     Tarjeta por secciones = EditorIdentityCard: surface, radio md, overflow hidden,
+     secciones con padding lg separadas por el «corte» (4 dp del color bg). */
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1f1f1f; --surface2: #272727; --btnFill: #3a3a3a;
+    --text: #e6e6e6; --mutedLight: #949494; --muted: #585858; --border: #3a3a3a;
+    --accent: #aae216; --onAccent: #000; --accent10: rgba(184,255,0,.1); --page: #070707;
+    --xs: 2px; --xs2: 4px; --sm: 6px; --sm2: 8px; --md: 10px; --lg: 15px; --xl: 20px; --xxl: 28px;
+    --r-xxs: 2px; --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 18px;
+    color-scheme: dark;
+  }
+  .t-heading { font: 800 18px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.2px; }
+  .t-itemTitle { font: 900 16px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.2px; }
+  .t-body { font: 500 14px/1.45 Inter, system-ui, sans-serif; }
+  .t-bodyStrong { font: 700 14px/1.35 Inter, system-ui, sans-serif; }
+  .t-button { font: 900 14px/1.2 Inter, system-ui, sans-serif; }
+  .t-label { font: 500 12px/1.4 Inter, system-ui, sans-serif; }
+  .t-labelStrong { font: 800 12px/1.2 Inter, system-ui, sans-serif; }
+  .t-caps { font: 800 12px/1.2 Inter, system-ui, sans-serif; letter-spacing: 1.6px; text-transform: uppercase; }
+
+  body { background: var(--page); color: var(--text); font-family: Inter, system-ui, sans-serif; padding: 32px 16px 80px; overflow-x: clip; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { display: block; flex: none; }
+  .wrap { max-width: 900px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; justify-content: center; }
+  .notes { flex: 1 1 320px; max-width: 440px; display: grid; gap: 14px; color: var(--mutedLight); font: 500 14px/1.55 Inter, sans-serif; }
+  .notes h1 { color: var(--text); font: 900 22px/1.2 Inter, sans-serif; letter-spacing: -.5px; }
+  .notes h2 { color: var(--text); font: 800 14px Inter, sans-serif; margin-top: 6px; }
+  .notes ul { padding-left: 18px; display: grid; gap: 4px; }
+  .notes b { color: var(--text); }
+  .ctl { display: grid; gap: 10px; }
+  .ctl label { display: grid; gap: 6px; color: var(--mutedLight); font: 700 12px Inter, sans-serif; }
+
+  .phone { width: 375px; max-width: 100%; background: #000; border-radius: 28px; border: 1px solid #1a1a1a; overflow: hidden; flex: none; }
+  .sheet { background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0;
+    margin-top: 48px; padding: var(--sm) var(--lg) var(--xxl); display: grid; gap: var(--xl); }
+  .handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto calc(var(--xl) * -1 + var(--sm)); }
+  .head { display: flex; align-items: center; justify-content: space-between; }
+  .head-t { display: flex; align-items: center; gap: var(--sm2); }
+  .badge { width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--accent10); color: var(--accent); display: grid; place-items: center; }
+  .accept { color: var(--accent); }
+  .muted { color: var(--mutedLight); }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .card { background: var(--surface); border-radius: var(--r-md); padding: var(--md) var(--lg); display: grid; gap: var(--xs2); }
+  .exercise { margin-top: calc(var(--sm2) - var(--xl)); }
+
+  /* La tarjeta nueva, por secciones */
+  .ficha { background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
+  .sec { padding: var(--lg); display: grid; gap: var(--sm2); }
+  .cut { height: var(--xs2); background: var(--bg); }
+  .ficha.raya .cut { height: 1px; background: var(--border); margin: 0 var(--lg); }
+  .sec > .t-caps { color: var(--mutedLight); }
+  .kv { display: flex; align-items: baseline; justify-content: space-between; gap: var(--md); }
+  .kv .k { color: var(--text); }
+  .kv .v { color: var(--accent); white-space: nowrap; text-align: right; }
+  .kv .v.plain { color: var(--text); }
+  .big { color: var(--accent); }
+  .cond { display: grid; gap: var(--xs2); }
+  .cond p { display: flex; gap: var(--sm2); align-items: flex-start; color: var(--mutedLight); }
+  .cond svg { color: var(--accent); margin-top: 1px; }
+  .rows { display: grid; gap: var(--sm); }
+  .def { color: var(--mutedLight); }
+  .def b { color: var(--text); font-weight: 700; }
+  .foot { color: var(--mutedLight); }
+
+  /* La tarjeta de hoy, para comparar */
+  .old { background: var(--surface); border-radius: var(--r-md); padding: var(--lg); display: grid; gap: var(--sm2); max-width: 345px; }
+  .old .lead, .old .goal { color: var(--mutedLight); }
+  .old .goal b { color: var(--text); font-weight: 700; }
+  .old .else { border-top: 1px solid var(--border); padding-top: var(--sm2); color: var(--mutedLight); }
+
+  .seg { display: flex; flex-wrap: wrap; background: var(--surface2); border-radius: 999px; padding: var(--xs2); gap: var(--xs2); }
+  .seg button { flex: 1; text-align: center; padding: var(--sm2) var(--sm); border-radius: 999px; color: var(--text); font: 700 13px Inter, sans-serif; min-height: 36px; }
+  .seg button.on { background: var(--accent); color: var(--onAccent); }
+
+  /* «Cómo progresa» plegado, solo de contexto */
+  .group { border-radius: var(--r-md); overflow: hidden; display: grid; gap: var(--xs); }
+  .row { display: flex; align-items: center; gap: var(--md); min-height: 58px; background: var(--surface); border-radius: var(--r-xxs); padding: var(--sm) var(--lg); }
+  .row .ri { width: 30px; height: 30px; border-radius: var(--r-md); background: var(--surface2); color: var(--accent); display: grid; place-items: center; }
+  .row .meta { flex: 1; display: grid; gap: var(--xs); }
+  .row .meta small { color: var(--mutedLight); }
+  .row .val { color: var(--accent); white-space: nowrap; }
+  .row .chev { color: var(--muted); }
+  .how { display: grid; gap: var(--sm2); }
+  .how > .t-caps { color: var(--mutedLight); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="notes">
+    <h1>En la próxima sesión, por secciones</h1>
+    <p>La tarjeta se parte como la ficha del ejercicio en el editor (<b>EditorIdentityCard</b>): una tarjeta <b>surface</b> con secciones separadas por el corte de 4 dp del fondo. Cada sección tiene su rótulo y una sola idea.</p>
+    <ul>
+      <li><b>Qué se recomienda</b>: la acción a la izquierda y la cifra en lima a la derecha.</li>
+      <li><b>Al completar</b>: lo que hay que hacer en negrita y, debajo, las condiciones con un check (sesiones seguidas, freno de RPE, mínimo).</li>
+      <li><b>Si fallas</b>: una frase que dice qué es fallar y luego qué pasa, en filas clave · valor.</li>
+    </ul>
+    <h2>Probar</h2>
+    <div class="ctl" id="ctl"></div>
+    <h2>La tarjeta de hoy</h2>
+    <div id="old"></div>
+  </div>
+  <div class="phone"><div class="sheet" id="sheet"></div></div>
+</div>
+
+<script>
+{
+const EX = { name: 'Press militar con barra', sets: 4, min: 8, max: 12, inc: 2.5, rpe: 8 };
+const S = { up: 'weight', when: 'all', brake: 'no', times: '2', down: 'fail', sep: 'corte' };
+const most = Math.floor(EX.sets / 2) + 1;
+
+const OPTS = [
+  ['up', 'Qué sube', [['weight', 'Peso'], ['assist', 'Ayuda'], ['reps', 'Reps'], ['effort', 'Esfuerzo'], ['none', 'Nada']]],
+  ['when', 'Cuándo sube', [['all', 'Todas'], ['most', 'La mayoría']]],
+  ['brake', 'Freno por esfuerzo', [['no', 'No'], ['rpe', 'RPE 8']]],
+  ['times', 'Cuántas sesiones seguidas', [['1', '1'], ['2', '2'], ['3', '3']]],
+  ['down', 'Si fallas', [['fail', 'Baja un 10 %'], ['never', 'Nunca baja']]],
+  ['sep', 'Separación', [['corte', 'Corte (ficha)'], ['raya', 'Raya fina']]],
+];
+
+const ln = (d, w = 2) => `<path d="${d}" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+const ic = (d, s = 16, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24">${ln(d, w)}</svg>`;
+const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
+const f = (n) => String(n).replace('.', ',');
+
+const sec = (title, body) => `<div class="sec"><span class="t-caps">${title}</span>${body}</div>`;
+const kv = (k, v, plain) => `<div class="kv"><span class="t-bodyStrong k">${k}</span><span class="t-itemTitle tnum v ${plain ? 'plain' : ''}">${v}</span></div>`;
+const kvs = (k, v) => `<div class="kv"><span class="t-body k">${k}</span><span class="t-labelStrong v">${v}</span></div>`;
+const cond = (list) => list.length ? `<div class="cond">${list.map((c) => `<p class="t-label">${ic(CHECK, 14, 2.4)}<span>${c}</span></p>`).join('')}</div>` : '';
+
+function sections() {
+  const n = +S.times;
+  const assist = S.up === 'assist';
+  if (S.up === 'none') return [sec('En la próxima sesión',
+    `<p class="t-body muted">No se recomendará ningún cambio: verás lo que hiciste la última vez y tú decides.</p>`)];
+
+  if (S.up === 'effort') return [
+    sec('En la próxima sesión', kv('Se recomendará', `RPE ${EX.rpe}`) +
+      `<p class="t-label foot">El peso con el que tus ${EX.min} reps cuesten RPE ${EX.rpe}.</p>`),
+    sec('Cómo se calcula', `<p class="t-body muted">Con la media de tus tres últimas sesiones con RPE apuntado.</p>`),
+    sec('Si cuesta más', `<div class="rows">${kvs(`Por encima de RPE ${EX.rpe}`, 'Menos peso')}${kvs(`Por debajo de RPE ${EX.rpe}`, 'Más peso')}</div>`),
+  ];
+
+  if (S.up === 'reps') return [
+    sec('En la próxima sesión', kv('Se recomendará subir', '+1 rep por serie')),
+    sec('Al completar', `<p class="t-bodyStrong">El total de reps de la última vez</p>`),
+    sec('Si fallas', `<p class="t-label def">Fallar es hacer <b>menos reps en total</b> que la vez anterior.</p>
+      <div class="rows">${kvs('Una vez', 'Se mantiene')}${kvs('Dos seguidas', 'Lo que hiciste +1')}</div>`),
+  ];
+
+  const unit = assist ? ' de ayuda' : '';
+  const goal = S.when === 'all' ? `${EX.max} reps en las ${EX.sets} series` : `${EX.max} reps en ${most} de ${EX.sets} series`;
+  const c = [];
+  if (S.when === 'most') c.push(`Y ninguna serie por debajo de ${EX.min}`);
+  if (S.brake === 'rpe') c.push(`Sin pasar de RPE ${EX.rpe} en ninguna serie`);
+  if (n > 1) c.push(`${n} sesiones seguidas, con el mismo peso${assist ? ' de ayuda' : ''}`);
+
+  const fail = [];
+  fail.push(kvs('Una vez', assist ? 'Misma ayuda' : 'Mismo peso'));
+  fail.push(kvs('Por mucho o dos seguidas', S.down === 'never' ? (assist ? 'Misma ayuda' : 'Mismo peso') : (assist ? '+10 % de ayuda' : '−10 %')));
+  if (n > 1) fail.push(kvs(assist ? 'Más ayuda de la recomendada' : 'Menos peso del recomendado', 'Cuenta como fallo'));
+
+  return [
+    sec('En la próxima sesión', kv(assist ? 'Se recomendará quitar' : 'Se recomendará subir', `${assist ? '' : '+'}${f(EX.inc)} kg${unit}`)),
+    sec('Al completar', `<p class="t-bodyStrong">${goal}</p>${cond(c)}`),
+    sec('Si fallas', `<p class="t-label def">Fallar es que <b>una serie se quede por debajo de ${EX.min} reps</b>.${n > 1 ? ' Cada fallo vuelve a empezar la cuenta.' : ''}</p>
+      <div class="rows">${fail.join('')}</div>
+      ${S.down === 'never' ? '' : `<p class="t-label foot">Por mucho: faltan más del 15 % de las reps del mínimo.</p>`}`),
+  ];
+}
+
+function oldCard() {
+  if (S.up === 'none' || S.up === 'effort') return '<p class="t-label">Igual que hoy en este tipo.</p>';
+  const assist = S.up === 'assist';
+  if (S.up === 'reps') return `<div class="old"><span class="t-caps muted">En la próxima sesión</span><p class="t-body lead">Se recomendará subir</p><span class="t-itemTitle big">+1 rep por serie</span><p class="t-body goal">al completar <b>el total de reps de la última vez</b>.</p><p class="t-label else">Si no llegas, se recomendará mantener las mismas reps.</p></div>`;
+  const n = +S.times;
+  const goal = (S.when === 'all' ? `<b>${EX.max} reps en todas las series${n > 1 ? ` ${n} sesiones seguidas` : ''}</b>` : `<b>${EX.max} reps en ${most} de ${EX.sets} series${n > 1 ? ` ${n} sesiones seguidas` : ''}</b> sin bajar de ${EX.min}`)
+    + (S.brake === 'rpe' ? ` y sin pasar de <b>RPE ${EX.rpe}</b>` : '');
+  const foot = (assist ? 'Si no llegas, se recomendará mantener la misma ayuda.' : 'Si no llegas, se recomendará mantener el mismo peso.')
+    + (S.down === 'fail' ? (assist ? ' Si fallas por mucho o varias veces seguidas, se recomendará subirla un 10 %.' : ' Si fallas por mucho o varias veces seguidas, se recomendará bajar un 10 %.') : '')
+    + (n > 1 ? (assist ? ' Si usas más ayuda de la recomendada, vuelve a contar.' : ' Si usas menos peso del recomendado, vuelve a contar.') : '');
+  return `<div class="old"><span class="t-caps muted">En la próxima sesión</span><p class="t-body lead">${assist ? 'Se recomendará quitar' : 'Se recomendará subir'}</p><span class="t-itemTitle big">${assist ? '' : '+'}${f(EX.inc)} kg${assist ? ' de ayuda' : ''}</span><p class="t-body goal">al completar ${goal}.</p><p class="t-label else">${foot}</p></div>`;
+}
+
+const ROWS = [['Cuánto sube', 'Kilos fijos cada vez', '+2,5 kg', 'M12 5v14M5 12h14'], ['Cuándo sube', 'Series que llegan arriba', null, 'M4 6h16M4 12h16M4 18h10'], ['Si fallas', 'Fallo grande o dos seguidos', null, 'M12 5v14M6 13l6 6 6-6'], ['Freno por esfuerzo', 'No sube si cuesta demasiado', null, 'M4 15.5a8 8 0 0 1 16 0M12 15.5l4.3-4.8']];
+
+function render() {
+  document.getElementById('ctl').innerHTML = OPTS.map(([k, l, os]) => `<label>${l}<span class="seg" role="group" aria-label="${l}">${os.map(([v, t]) => `<button type="button" id="${k}-${v}" data-k="${k}" data-v="${v}" class="${S[k] === v ? 'on' : ''}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</span></label>`).join('');
+  document.getElementById('old').innerHTML = oldCard();
+  const val = { 'Cuándo sube': `${S.when === 'all' ? 'Todas' : 'La mayoría'}${S.times > 1 ? ` · ${S.times} sesiones` : ''}`, 'Si fallas': S.down === 'fail' ? '−10 %' : 'No baja', 'Freno por esfuerzo': S.brake === 'rpe' ? 'RPE 8' : 'No' };
+  const weighty = S.up === 'weight' || S.up === 'assist';
+  document.getElementById('sheet').innerHTML = `<div class="handle"></div>
+    <div class="head"><span class="head-t"><span class="badge">${ic('M3 17l6-6 4 4 8-8M15 7h6v6')}</span><span class="t-heading">Progresión</span></span><span class="t-button accept">Aceptar</span></div>
+    <div class="card exercise"><span class="t-bodyStrong">${S.up === 'assist' ? 'Dominada asistida' : EX.name}</span><span class="t-label muted tnum">${EX.sets} × ${EX.min}–${EX.max} reps</span></div>
+    <div class="ficha ${S.sep}">${sections().join('<div class="cut"></div>')}</div>
+    ${weighty ? `<div class="how"><span class="t-caps">Cómo progresa</span><div class="group">${ROWS.map(([t, s, v, d]) => `<div class="row"><span class="ri">${ic(d, 18)}</span><span class="meta"><b class="t-bodyStrong">${t}</b><small class="t-label">${s}</small></span><span class="val t-labelStrong">${v ?? val[t]}</span>${ic('M9 6l6 6-6 6')}</div>`).join('')}</div></div>` : ''}`;
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  S[b.dataset.k] = b.dataset.v;
+  render();
+  document.getElementById(`${b.dataset.k}-${b.dataset.v}`)?.focus();
+});
+render();
+}
+</script>
+</body>
+</html>

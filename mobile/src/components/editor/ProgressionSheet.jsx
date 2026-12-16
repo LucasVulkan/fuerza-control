@@ -22,6 +22,7 @@ import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-nativ
 import { Text } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { MAX_RELIABLE_REPS } from '../../utils/oneRm';
+import { BIG_FAIL } from '../../utils/progression';
 import {
   upOptions, showHow, isEffort as isEffortForm, libraryStep,
 } from '../../utils/progressionForm';
@@ -286,6 +287,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   const goalTxt  = isTime ? `${maxTime} s` : repsTxt(repsFixed ? minReps : maxReps);
   const floorTxt = isTime ? `${minTime} s` : repsTxt(minReps);
   const majority = Math.floor(sets / 2) + 1;
+  const times = prog.times ?? 1;   // P22: veces seguidas
 
   const caps = (txt) => <Text style={[styles.caps, styles.capsGap]}>{txt.toUpperCase()}</Text>;
   const hint = (txt) => <Text style={styles.hint}>{txt}</Text>;
@@ -310,30 +312,38 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
 
   // ── En la próxima sesión (§4): solo depende de lo elegido en la hoja, sin historial.
   const nx = (k, o) => t(`exerciseEditor.sheet.next.${k}`, o);
-  const nextCard = { title: nx('title') };
+  // Una línea = trozos: texto suelto, ['k', palabra clave] o ['a', cifra en lima].
+  // «**x**» dentro de un texto también es palabra clave (rich).
+  const K = (s) => ['k', s];
+  const A = (s) => ['a', s];
+  const rich = (s) => s.split('**').map((p, i) => (i % 2 ? K(p) : p));
+  const nextLines = [];
   if (tile === 'none') {
-    nextCard.lead = nx('none');
+    nextLines.push([nx('none')]);
   } else if (tile === 'effort') {
-    nextCard.goal = nx('effort', { rpe: prog.targetRpe });
-    nextCard.foot = nx('effortFoot');
+    nextLines.push([K(nx('effortKw')), ' ', nx('effort', { reps: minReps }), ' ', A(nx('effortRpe', { rpe: prog.targetRpe }))], [nx('effortFoot')]);
   } else if (tile === 'reps' || tile === 'time') {
-    nextCard.lead = nx('raise');
-    nextCard.big  = tile === 'reps' ? nx('jumpReps', { count: prog.incValue }) : nx('jumpSecs', { value: prog.incValue });
-    nextCard.goal = nx(tile === 'reps' ? 'goalReps' : 'goalSecs');
-    nextCard.foot = nx(tile === 'reps' ? 'keepReps' : 'keepSecs');
+    nextLines.push(
+      [K(nx('raise')), ' ', A(tile === 'reps' ? nx('jumpReps', { count: prog.incValue }) : nx('jumpSecs', { value: prog.incValue }))],
+      [K(nx('whenKw')), ' ', nx(tile === 'reps' ? 'goalReps' : 'goalSecs')],
+      [K(nx('lessKw')), ' ', nx('lessText')],
+    );
   } else {
-    const pct = prog.incType === 'pct';
-    nextCard.lead = nx(assist ? 'remove' : 'raise');
-    nextCard.big  = pct
+    const jump = prog.incType === 'pct'
       ? nx(assist ? 'assistPct' : 'jumpPct', { value: prog.incPct })
       : nx(assist ? 'assistKg' : 'jumpKg', { value: prog.incValue, unit: weightLabel });
-    const goalKey = prog.when === 'part' ? (repsFixed || isTime ? 'goalPart' : 'goalPartRange') : 'goalAll';
-    nextCard.goal = nx(goalKey, { goal: goalTxt, need: majority, n: sets, min: minReps })
-      + (prog.when === 'rpe' ? nx('goalBrake', { rpe: prog.maxRpe }) : '');
-    nextCard.foot = nx(assist ? 'keepAssist' : 'keepWeight')
-      + (prog.down === 'fail' ? ` ${nx(assist ? 'raiseAssist' : 'dropWeight')}` : '');
+    const goal = prog.when === 'part'
+      ? nx('goalPart', { goal: goalTxt, need: majority, n: sets }) + (repsFixed || isTime ? '' : nx('goalMin', { min: minReps }))
+      : nx('goalAll', { goal: goalTxt, series: t('progression.next.seriesAll', { count: sets }) });
+    const fail = prog.down === 'fail'
+      ? [' ', nx(assist ? 'failRaise' : 'failDrop', { pct: Math.round(BIG_FAIL * 100), what: nx(isTime ? 'failWhatTime' : 'failWhatReps') })]
+      : [nx(assist ? 'failKeepAssist' : 'failKeep')];
+    nextLines.push(
+      [K(nx(assist ? 'remove' : 'raise')), ' ', A(jump)],
+      [K(nx('whenKw')), ' ', ...rich(goal + (prog.when === 'rpe' ? nx('goalBrake', { rpe: prog.maxRpe }) : '') + (times > 1 ? nx('goalTimes', { count: times }) : '') + '.')],
+      [K(nx('failKw')), ...fail],
+    );
   }
-  if (nextCard.goal && !nextCard.goal.endsWith('.')) nextCard.goal += '.';   // el punto de «al completar…»
 
   const effortRir = 10 - prog.targetRpe;
   // Misma regla que el motor: pasado MAX_RELIABLE_REPS no calcula (§2.3).
@@ -372,13 +382,21 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
     });
     rows.push({
       id: 'when', icon: ROW_ICON.when, title: t('exerciseEditor.sheet.when'), sub: rk('whenSub'),
-      value: prog.when === 'part' ? t('exerciseEditor.sheet.partTitle') : rk('whenAll'),
+      value: (() => {
+        const when = prog.when === 'part' ? t('exerciseEditor.sheet.partTitle') : rk('whenAll');
+        return times > 1 ? rk('timesVal', { when, count: times }) : when;
+      })(),
       body: (
-        <View style={styles.cards}>
-          {whenCard('all', sets, t('exerciseEditor.sheet.allTitle'), t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
-          {whenCard('part', majority, t('exerciseEditor.sheet.partTitle'),
-            t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
-              { need: majority, n: sets, goal: goalTxt, min: floorTxt }), sets < 2)}
+        <View style={styles.whenBody}>
+          <View style={styles.cards}>
+            {whenCard('all', sets, t('exerciseEditor.sheet.allTitle'), t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
+            {whenCard('part', majority, t('exerciseEditor.sheet.partTitle'),
+              t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
+                { need: majority, n: sets, goal: goalTxt, min: floorTxt }), sets < 2)}
+          </View>
+          <Text style={styles.timesLabel}>{rk('timesLabel')}</Text>
+          {seg([1, 2, 3], String, times, (id) => onPatch({ times: id }))}
+          {hint(rk('timesHint'))}
         </View>
       ),
     });
@@ -511,11 +529,12 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
 
         {/* ── En la próxima sesión: lo que se recomendará con lo elegido (P19-02) ── */}
         <View style={styles.next}>
-          <Text style={styles.caps}>{nextCard.title.toUpperCase()}</Text>
-          {nextCard.lead ? <Text style={styles.nextBody}>{nextCard.lead}</Text> : null}
-          {nextCard.big ? <Text style={styles.nextBig}>{nextCard.big}</Text> : null}
-          {nextCard.goal ? <Bold text={nextCard.goal} style={styles.nextBody} boldStyle={styles.nextBold} /> : null}
-          {nextCard.foot ? <Text style={styles.nextFoot}>{nextCard.foot}</Text> : null}
+          <Text style={styles.caps}>{nx('title').toUpperCase()}</Text>
+          {nextLines.map((line, i) => (
+            <Text key={i} style={[styles.nextBody, i > 0 && styles.nextRule]}>
+              {line.map((p, j) => (typeof p === 'string' ? p : <Text key={j} style={p[0] === 'a' ? styles.nextAcc : styles.nextBold}>{p[1]}</Text>))}
+            </Text>
+          ))}
         </View>
 
         {/* Si la tarjeta de arriba cambia de alto (otro «Qué sube»), la lista se desliza. */}
@@ -568,15 +587,12 @@ const makeStyles = (th) => StyleSheet.create({
   warn: { color: th.colors.orange },
   off: { opacity: 0.4 },
 
-  // En la próxima sesión: tarjeta `surface`, líneas a `sm2`, el pie bajo una raya.
+  // En la próxima sesión: tarjeta `surface`, líneas a `sm2`, de la segunda en adelante bajo una raya.
   next: { backgroundColor: th.colors.surface, borderRadius: th.radius.md, padding: spacing.lg, gap: spacing.sm2 },
   nextBody: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.body) },
   nextBold: { fontFamily: textStyles.bodyStrong.fontFamily, color: th.colors.text },
-  nextBig: { ...textStyles.itemTitle, color: th.colors.accent, fontVariant: ['tabular-nums'] },
-  nextFoot: {
-    ...textStyles.label, color: th.colors.mutedLight, lineHeight: lh(textStyles.label.fontSize, LINE.body),
-    borderTopWidth: 1, borderTopColor: th.colors.border, paddingTop: spacing.sm2,
-  },
+  nextAcc: { fontFamily: textStyles.bodyStrong.fontFamily, color: th.colors.accent, fontVariant: ['tabular-nums'] },
+  nextRule: { borderTopWidth: 1, borderTopColor: th.colors.border, paddingTop: spacing.sm2 },
 
   // Tarjetas de carácter sobre la hoja (`surface`; nada va en `bg` dentro de una
   // hoja, DragSheet): la elegida se rellena de lima con el texto en negro.
@@ -593,6 +609,8 @@ const makeStyles = (th) => StyleSheet.create({
 
   // Cuándo sube: tarjetas grandes con borde (no rellenas), un cuadradito por serie.
   cards: { flexDirection: 'row', gap: spacing.sm2 },
+  whenBody: { gap: spacing.md },
+  timesLabel: { ...textStyles.bodyStrong, color: th.colors.text },
   cardSlot: { flex: 1 },
   card: {
     flex: 1, backgroundColor: th.colors.surface2, borderRadius: th.radius.md,

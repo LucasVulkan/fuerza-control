@@ -22,6 +22,8 @@
  *     mode:   'all_complete' | 'part' | 'rpe'    // UI: Todas · La mayoría · RPE máx.
  *     need:   2      // 'part': series que tienen que llegar a la meta (ausente: la mayoría)
  *     maxRpe: 8      // 'rpe': sube solo si ninguna serie pasa de maxRpe (la más dura)
+ *     times:  1      // 'double': sesiones seguidas que hay que cumplir la regla antes
+ *                    // de subir (P22). 1, 2 o 3; ausente o cualquier otro valor = 1
  *   }
  *
  *   increment: { type: 'fixed' | 'pct', value: 2.5, pct: 5 }
@@ -195,7 +197,7 @@ export function resolveProgressionConfig(exConfig, def) {
     // hacen cuentas con él).
     // En un ejercicio propio, Exacto vive en el `def` junto a su progresión.
     exact: type === 'effort' && (ec.weightStep === 'exact' || (!!defProg && d.weightStep === 'exact')),
-    evaluation: { mode, need, maxRpe: ev.maxRpe ?? 8 },
+    evaluation: { mode, need, maxRpe: ev.maxRpe ?? 8, ...(ev.times === 2 || ev.times === 3 ? { times: ev.times } : {}) },
     increment: {
       type:  inc.type === 'pct' ? 'pct' : 'fixed',
       value: (inc.type === 'stepped' ? inc.steps?.[0]?.value : undefined) ?? inc.value ?? defaultIncrement(type, d, step),
@@ -386,17 +388,51 @@ function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist =
   const amount = (v) => (timed ? `${v} s` : t('progression.next.reps', { count: v }));
   const part = ev.mode === 'part' && cur.need < n;
   // Las cifras llevan su unidad («Llega a 15 reps»): un número suelto no se entiende.
-  const goalLine = (again) => t('progression.next.goal', {
+  const goalLine = (again, repeat) => t('progression.next.goal', {
     goal: amount(goal),
     series: part ? t('progression.next.seriesPart', { need: cur.need, count: n }) : t('progression.next.seriesAll', { count: n }),
     extra: part && goal !== floor ? t('progression.next.extraRange', { min: amount(floor) })
       : ev.mode === 'rpe' ? t('progression.next.extraRpe', { max: ev.maxRpe }) : '',
-    purpose: t(`progression.next.${assist ? 'toAssist' : again ? 'toUpAgain' : 'toUp'}`),
+    purpose: t(`progression.next.${assist ? 'toAssist' : repeat ? 'toUpRepeat' : again ? 'toUpAgain' : 'toUp'}`),
   });
   const missingLine = () => t('progression.next.missing', { count: cur.missing, amount: amount(cur.missing), min: unit(floor) });
   const base = { icon: '→', suggestedTime: null, ...(assist ? { assist: true } : {}) };
 
+  // Veces seguidas (P22, solo con times > 1). `rec`: el peso que el motor recomendó
+  // tras la sesión anterior; usar menos (en asistidas, más ayuda) es un fallo leve
+  // que pone la cuenta a cero y vuelve a recomendar `rec`. Si la anterior también
+  // fue fallo (de peso o de reps), o faltan muchas reps, baja −10 % desde `rec`
+  // (salvo «Nunca baja»). Faltar reps en una sesión por debajo de `rec` no añade más
+  // reglas que ese «muchas reps»: lo demás lo cubre el mantener.
+  const times = ev.times;
+  let rec = null;
+  let prevFailed = false;
+  if (times > 1 && earlier.length) {
+    const before = chipDouble(prog, earlier[0], n, floor, goal, t, { timed, assist, earlier: earlier.slice(1) });
+    rec = before.suggestedWeight;
+    prevFailed = ['lowerWeight', 'fail', 'bigFail', 'secondFail'].includes(before.reason);
+  }
+  if (rec != null && (assist ? w > rec : w < rec)) {
+    const down = (prevFailed || cur.big) && prog.down !== 'never' && rec > 0;
+    return { ...base, type: down ? 'down' : 'hold', icon: down ? '⬇' : '→', reason: 'lowerWeight',
+      why: t(`progression.next.${assist ? 'lowerAssist' : 'lowerWeight'}`, { weight: t('progression.withWeight', { kg: rec }) }),
+      suggestedWeight: down ? stepDown(rec, prog.step, assist) : rec };
+  }
+
   if (cur.up) {
+    if (times > 1) {
+      // La cuenta incluye la última sesión y sigue con las anteriores que cumplieron con el mismo peso.
+      let count = 1;
+      for (const s of earlier) {
+        const j = judge(s);
+        if (!j.up || j.w !== w) break;
+        count++;
+      }
+      if (count < times) {
+        return { ...base, suggestedWeight: w, type: 'hold', reason: 'streak', streak: { count, of: times },
+          why: t('progression.next.streak', { count, of: times, next: goalLine(false, true) }) };
+      }
+    }
     const inc = computeIncrement(w, prog.increment, prog.step);
     return { ...base, type: 'up', icon: '⬆', reason: 'up', why: cap(goalLine(true)),
       suggestedWeight: assist ? Math.max(0, round2(w - inc)) : round2(w + inc) };
@@ -660,6 +696,8 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
       : t('progression.rule.whenAll');
 
   const inc = prog.increment;
+  // P22: «· 2 veces seguidas», solo en Peso y Ayuda.
+  const rep = ev.times > 1 ? t('progression.rule.timesSuffix', { count: ev.times }) : '';
   if (prog.type === 'reps' || prog.type === 'time') {
     const timed = prog.type === 'time';
     const text  = inc.type === 'pct' ? `${inc.pct} %`
@@ -682,16 +720,16 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
     return t(assist ? 'progression.rule.assistShort' : 'progression.rule.weightShort', {
       inc: text,
       goal: timed ? goal : t('progression.rule.incReps', { count: goal }),
-    });
+    }) + rep;
   }
   if (parts) return {
     action: t(assist ? 'progression.rule.assistAction' : 'progression.rule.weightAction', { inc: text }),
-    when:   t('progression.rule.whenGoal', { when, goal: timed ? goal : t('progression.rule.incReps', { count: goal }) }),
+    when:   t('progression.rule.whenGoal', { when, goal: timed ? goal : t('progression.rule.incReps', { count: goal }) }) + rep,
     down:   prog.down === 'never' ? null
       : t(assist ? 'progression.rule.assistDownLine' : 'progression.rule.weightDownLine'),
   };
   const head = t(assist ? 'progression.rule.assistUp' : 'progression.rule.weightUp',
-    { inc: text, when, goal: timed ? goal : t('progression.rule.incReps', { count: goal }) });
+    { inc: text, when, goal: timed ? goal : t('progression.rule.incReps', { count: goal }) }) + rep;
   if (prog.down === 'never') return head;
   return head + t(assist ? 'progression.rule.assistDown' : 'progression.rule.weightDown');
 }
