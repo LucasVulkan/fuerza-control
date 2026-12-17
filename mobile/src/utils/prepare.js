@@ -4,6 +4,7 @@
  * su resumen. La pantalla solo pinta.
  */
 import { isPrepared } from './sessionOverride';
+import { resolveRx } from './rx';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -62,5 +63,20 @@ export function summaryRows(rows, base, { kgs, timed, mode, rpeOn, fmt, num = St
     ].filter(Boolean).join(' · ');
     const changed = r.kg > 0 || !base[i] || ['sets', 'target', 'pct', 'rpe'].some((k) => !same(r[k], base[i][k]));
     return { text, changed };
+  });
+}
+
+/**
+ * ¿Hay algo que enviar en la cabeza de la cola? La nota y el sustituto valen
+ * siempre; las filas, solo si siguen encajando con el programa (un parche
+ * descartado, `patchDropped`, no le llegaría al cliente). `lib` = la librería.
+ */
+export function hasSendable(override, template, lib = {}) {
+  const byId = new Map((template?.exercises ?? []).map((ex) => [ex.exerciseId, ex]));
+  return Object.entries(override?.exercises ?? {}).some(([id, entry]) => {
+    if (!entry) return false;
+    if (entry.replaceWith || (entry.note ?? '').trim()) return true;
+    if (!isPrepared(entry) || !byId.has(id)) return false;
+    return !resolveRx(byId.get(id), lib[id], { patch: entry }).patchDropped;
   });
 }

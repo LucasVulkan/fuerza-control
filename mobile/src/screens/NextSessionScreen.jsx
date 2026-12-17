@@ -22,6 +22,7 @@ import { useStore } from '../../store/useStore';
 import { clientStageIndex, stageDaysAt } from '../utils/stageProgress';
 import { sessionPlan } from '../utils/sessionPlan';
 import { headOf } from '../utils/sessionOverride';
+import { hasSendable } from '../utils/prepare';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import PrepareExerciseCard from '../components/PrepareExerciseCard';
@@ -103,7 +104,10 @@ export default function NextSessionScreen({ navigation, route }) {
     navigation.navigate('ExerciseSelector', { blockPicker: true, currentExerciseId: exerciseId, templateId: selectedId, eyebrow: client.name });
   }
 
-  const hasTargets = Object.values(override?.exercises ?? {}).length > 0;
+  // Solo lo que le llegaría: un parche descartado por cambiar las filas no cuenta (P24-08).
+  const hasTargets = hasSendable(override, template, allExercises);
+  // Borrar sí sale con un parche descartado: es como se quita.
+  const hasAny = Object.values(override?.exercises ?? {}).length > 0;
 
   async function handleSend() {
     Keyboard.dismiss();
@@ -130,7 +134,7 @@ export default function NextSessionScreen({ navigation, route }) {
         onBack={() => navigation.goBack()}
         eyebrow={t('nextSession.title')}
         title={client.name}
-        right={hasTargets ? (ink) => (
+        right={hasAny ? (ink) => (
           <TouchableOpacity onPress={handleClear} hitSlop={12} accessibilityRole="button">
             <Text style={[styles.clearText, { color: ink }]}>{t('nextSession.clear')}</Text>
           </TouchableOpacity>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { patchRows, prepTag, summaryRows } from './prepare';
+import { patchRows, prepTag, summaryRows, hasSendable } from './prepare';
 
 const base = [{ sets: 3, target: 5 }];
 const fmt = (kg) => `${kg} kg`;
@@ -45,5 +45,26 @@ describe('summaryRows', () => {
   it('en % la cifra es el %; en tiempo, segundos', () => {
     expect(summaryRows([{ sets: 3, target: 5, pct: 80 }], [{ sets: 3, target: 5, pct: 80 }], { ...o, mode: 'pct', rpeOn: false })[0].text).toBe('3 × 5 · 80 %');
     expect(summaryRows([{ sets: 3, target: 40 }], [{ sets: 3, target: 40 }], { ...o, timed: true, kgs: [], rpeOn: false })[0].text).toBe('3 × 40 s');
+  });
+});
+
+describe('hasSendable', () => {
+  const tpl = { exercises: [{ exerciseId: 'sq', mode: 'prog', rpe: 'off', rows: [{ sets: 3, target: 5 }] }] };
+  const ov = (entry) => ({ exercises: { sq: entry } });
+
+  it('un peso preparado que encaja se envía', () => {
+    expect(hasSendable(ov({ rows: [{ kg: 100 }] }), tpl)).toBe(true);
+  });
+  it('un parche descartado por cambiar las filas del programa no', () => {
+    // Se preparó con 2 filas sobre un programa de 2; el programa ahora tiene 1.
+    expect(hasSendable(ov({ rows: [{ kg: 100 }, { kg: 90 }] }), tpl)).toBe(false);
+  });
+  it('la nota y el sustituto se envían aunque las filas se hayan descartado', () => {
+    expect(hasSendable(ov({ rows: [{ kg: 100 }, { kg: 90 }], note: 'ojo' }), tpl)).toBe(true);
+    expect(hasSendable(ov({ replaceWith: 'fs' }), tpl)).toBe(true);
+  });
+  it('nada preparado, nada que enviar', () => {
+    expect(hasSendable(null, tpl)).toBe(false);
+    expect(hasSendable(ov({}), tpl)).toBe(false);
   });
 });

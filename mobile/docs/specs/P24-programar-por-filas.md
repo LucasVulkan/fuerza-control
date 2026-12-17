@@ -780,4 +780,5 @@ Desvíos pequeños, hechos al implementar sin preguntar:
     del bloque de próxima sesión (en la maqueta, después). Con una fila el peso
     es Próximo peso (D6), no una columna. Sustituir escribe `replaceWith` con el
     selector de ejercicios de los bloques; el Workout aún no sustituye.
-    Pendiente: con solo un parche descartado, «Enviar» sigue activo.
+    «Enviar» cuenta solo lo que le llegaría al cliente (`hasSendable`): con
+    solo un parche descartado se desactiva; «Borrar» sigue para quitarlo.
