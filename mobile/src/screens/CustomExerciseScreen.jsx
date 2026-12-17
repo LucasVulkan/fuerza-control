@@ -504,6 +504,7 @@ export default function CustomExerciseScreen({ navigation, route }) {
           minTime={minTime}
           maxTime={maxTime}
           onPatch={patchProg}
+          withStep
         />
       </DragSheet>
 

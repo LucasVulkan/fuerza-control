@@ -13,37 +13,33 @@
  * metric, range }; el resto son los valores de Volumen que se recuerdan bajo el
  * nombre (series y reps no se tocan aquí: siguen en Volumen).
  */
-import { useState, useEffect, useId, startTransition } from 'react';
+import { useState, useEffect, startTransition } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Reanimated, {
-  useSharedValue, useAnimatedStyle, withTiming, Easing, interpolate, interpolateColor, FadeIn, LinearTransition,
+  useSharedValue, useAnimatedStyle, withTiming, Easing, interpolate, FadeIn, LinearTransition,
 } from 'react-native-reanimated';
-import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { Text } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
-import { MAX_RELIABLE_REPS } from '../../utils/oneRm';
 import { BIG_FAIL } from '../../utils/progression';
-import {
-  upOptions, showHow, isEffort as isEffortForm, libraryStep,
-} from '../../utils/progressionForm';
+import { upOptions, libraryStep } from '../../utils/progressionForm';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import SegmentedControl from '../ui/SegmentedControl';
 import StepField from '../ui/StepField';
+import NumberChips from '../ui/NumberChips';
 import AnimatedHeight from '../ui/AnimatedHeight';
 
 // Los iconos de las tarjetas de «Qué sube»: un solo trazo, sin rellenos, cada uno
 // centrado en su caja de 24×24 (el dibujo ocupa lo mismo a cada lado del 12).
-// Peso y Esfuerzo son la excepción (P19-04): los dibujó el usuario, son de relleno
-// y llevan su propia caja (`TILE_BOX`) recortada para que pesen como los demás.
-// `draw(color, gradId)`: el id del degradado de Esfuerzo es único por cara (cada
-// botón pinta la cara apagada y la elegida a la vez, cada una con su color).
+// Peso es la excepción (P19-04): lo dibujó el usuario, es de relleno y lleva su
+// propia caja (`TILE_BOX`) recortada para que pese como los demás. (Esfuerzo se
+// fue en P24-07: ahora es «Programar por: RPE».)
 const SW = 2;
 const line = (c, extra) => ({ stroke: c, strokeWidth: SW, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none', ...extra });
 const TILE_BOX = {
   weight: { w: 32, vb: '0 7 54 40' },     // mockups/iconos/peso.svg
-  effort: { w: 43, vb: '1 11.5 52 29' },  // mockups/iconos/esfuerzo.svg
 };
 const DEFAULT_BOX = { w: 24, vb: '0 0 24 24' };
 const TILE_ICON = {
@@ -70,23 +66,10 @@ const TILE_ICON = {
     <Circle cx={12} cy={13.2} r={7.3} {...line(c)} />
     <Path d="M10 3h4M12 3v2.8M12 9.5v3.9l2.6 1.7" {...line(c)} />
   </>),
-  // Esfuerzo: un cuentarrevoluciones. El «1» a medio tono, las letras llenas y el
-  // arco con degradado de lleno a medio tono.
-  effort: (c, gradId) => (<>
-    <Path d="M18.8289 28.0218L17.3267 37.0703H15.1441L16.3105 30.063H16.2575L14.0263 31.3001L14.3356 29.4091L16.8009 28.0218H18.8289Z" fill={c} fillOpacity={0.5} />
-    <Path d="M19.3447 37.0703L20.8469 28.0218H24.5848C25.2622 28.0218 25.8277 28.144 26.2814 28.3885C26.735 28.63 27.0575 28.9776 27.2489 29.4312C27.4404 29.8818 27.4846 30.4165 27.3815 31.035C27.2813 31.6595 27.0575 32.1911 26.7099 32.63C26.3653 33.0659 25.9205 33.3988 25.3756 33.6285C24.8336 33.8583 24.218 33.9731 23.5288 33.9731H21.165L21.4566 32.25H23.4139C23.7409 32.25 24.0236 32.2073 24.2622 32.1219C24.5008 32.0335 24.6908 31.901 24.8322 31.7243C24.9765 31.5446 25.0722 31.3148 25.1194 31.035C25.1635 30.7552 25.1429 30.524 25.0575 30.3413C24.975 30.1558 24.8292 30.0173 24.6201 29.926C24.4139 29.8318 24.1488 29.7846 23.8248 29.7846H22.7468L21.5318 37.0703H19.3447ZM25.1238 32.9348L26.6922 37.0703H24.3064L22.7865 32.9348H25.1238ZM29.1819 28.0218H31.8903L33.26 33.6241H33.366L36.5913 28.0218H39.2997L37.7975 37.0703H35.6679L36.5913 31.5122H36.5162L33.4323 37.0129H32.0759L30.8211 31.4812H30.746L29.8093 37.0703H27.6797L29.1819 28.0218Z" fill={c} />
-    <Path d="M26.1045 13.4062C29.3486 13.2771 32.5644 13.8851 35.5625 15.083L33.5898 18.374C31.2438 17.394 28.7105 16.8402 26.1045 16.8281C15.9611 16.384 6.064 24.3311 4.36621 34.6895C4.16188 35.8226 4.04639 36.9751 4.02051 38.1348C4.01507 38.3767 3.91197 38.6092 3.7373 38.7803C3.56225 38.9515 3.32905 39.0478 3.08691 39.0479C2.84479 39.0479 2.61159 38.9514 2.43652 38.7803C2.26186 38.6092 2.15876 38.3767 2.15332 38.1348C2.12736 36.8794 2.19861 35.6218 2.36816 34.376C3.71232 23.0058 14.2979 13.4282 26.1045 13.4062ZM50.374 30.6748C50.7438 31.8043 51.031 32.9675 51.2227 34.1582C51.4196 35.2695 51.5404 36.3954 51.5889 37.5264L46.6367 37.5166C46.632 36.6434 46.5746 35.7719 46.46 34.9072C46.3502 33.9459 46.1616 32.9988 45.9033 32.0723L50.374 30.6748ZM37.4111 15.9092C42.6323 18.5002 47.0155 22.9099 49.4482 28.291L45.0557 29.6631C43.2072 25.3445 39.8083 21.6555 35.625 19.3555L37.4111 15.9092Z" fill={`url(#${gradId})`} />
-    <Defs>
-      <LinearGradient id={gradId} x1="44.215" y1="18.8489" x2="21.1664" y2="26.3368" gradientUnits="userSpaceOnUse">
-        <Stop stopColor={c} />
-        <Stop offset="0.5" stopColor={c} stopOpacity={0.5} />
-      </LinearGradient>
-    </Defs>
-  </>),
   // Nada: una raya.
   none: (c) => <Path d="M6 12h12" {...line(c, { strokeWidth: 2.4 })} />,
 };
-const TILE_ORDER = ['weight', 'reps', 'time', 'effort', 'none'];
+const TILE_ORDER = ['weight', 'reps', 'time', 'none'];
 // Los iconos de las filas de «Cómo progresa» (24×24, trazo de 2, sin relleno).
 const ROW_ICON = {
   plus:  'M12 5v14M5 12h14',
@@ -117,7 +100,7 @@ function useFill(on) {
  * colores de cada estado; las dos caras se funden mientras entra el lima.
  * `bg` es el fondo en reposo; `faceStyle`, la colocación de las dos caras.
  */
-function FillButton({ on, disabled, onPress, style, bg, faceStyle, face, a11yLabel }) {
+export function FillButton({ on, disabled, onPress, style, bg, faceStyle, face, a11yLabel }) {
   const th = useTheme();
   const p  = useFill(on);
   const [r, setR] = useState(0);
@@ -155,25 +138,6 @@ const fillStyles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.96 }] },
   off:     { opacity: 0.4 },
 });
-
-/** Las tarjetas de «Cuándo sube» van con borde (no rellenas): el borde se enciende. Viven dentro de una fila (`surface`), así que van en `surface2`. */
-function WhenCard({ on, disabled, onPress, children }) {
-  const th     = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  const p      = useFill(on);
-  const border = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(p.get(), [0, 1], [th.colors.surface2, th.colors.accent]),
-  }));
-  return (
-    <Pressable onPress={onPress} disabled={disabled} style={styles.cardSlot} accessibilityRole="button" accessibilityState={{ selected: on, disabled }}>
-      {({ pressed }) => (
-        <Reanimated.View style={[styles.card, border, pressed && fillStyles.pressed, disabled && fillStyles.off]}>
-          {children}
-        </Reanimated.View>
-      )}
-    </Pressable>
-  );
-}
 
 /**
  * Una fila de «Cómo progresa»: icono, título y subtítulo, el valor elegido y un
@@ -217,7 +181,7 @@ function SettingRow({ icon, title, sub, value, open, onToggle, children }) {
 }
 
 /** «**negrita** y el resto»: la parte que importa de cada frase va en negrita. */
-function Bold({ text, style, boldStyle }) {
+export function Bold({ text, style, boldStyle }) {
   return (
     <Text style={style}>
       {text.split('**').map((part, i) => (i % 2 ? <Text key={i} style={boldStyle}>{part}</Text> : part))}
@@ -238,37 +202,34 @@ function TrendIcon() {
   );
 }
 
-export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, minTime, maxTime, onPatch }) {
+// `withStep`: el alta de ejercicio propio no tiene otra fila de Escalón, así que
+// la hoja se lo sigue enseñando; en el editor vive en Programación (P24-07).
+export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, minTime, maxTime, onPatch, withStep = false }) {
   const styles = useThemedStyles(makeStyles);
   const th     = useTheme();
   const { t }                  = useTranslation();
   const { label: weightLabel } = useWeightUnit();
   const [openRow, setOpenRow]     = useState(null);   // «Cómo progresa»: una fila abierta como mucho
-  // Id del degradado del icono de Esfuerzo (sin los «:» de useId, que url(#…) no admite en web).
-  const gradUid = `eff${useId().replace(/:/g, '')}`;
   const { def, sets } = ctx;
   const isTime    = ctx.metric === 'time';
   const repsFixed = !ctx.range;
-  const effort    = isEffortForm(prog, ctx);
   const assist    = def?.progressionDirection === 'decrease';
-  const isWeight  = prog.up === 'weight' && !effort;
-  const libStep   = libraryStep(def, effort);
+  const isWeight  = prog.up === 'weight';
+  const libStep   = libraryStep(def, false);
 
-  // ── Qué sube: Esfuerzo es Peso calculado con el RPE (el `how` del formulario).
+  // ── Qué sube.
   const offered = upOptions(ctx);
-  const effortTile = showHow({ ...prog, up: 'weight' }, ctx);
-  const tiles = TILE_ORDER.filter((id) => (id === 'effort' ? effortTile : offered.includes(id)));
-  const tile = effort ? 'effort' : prog.up;
+  const tiles = TILE_ORDER.filter((id) => offered.includes(id));
+  const tile = prog.up;
   // La tarjeta tocada se rellena al momento: el cambio del formulario repinta
   // todo el editor y va en una transición, sin frenar el toque ni la animación.
   const [picked, setPicked] = useState(tile);
   const [seen, setSeen]     = useState(tile);
   if (seen !== tile) { setSeen(tile); setPicked(tile); setOpenRow(null); }
   const pickTile = (id) => {
-    // Con Rango, Por esfuerzo pasa solo a reps fijas: lo hace quien recibe `onPatch` (P23-02).
     setOpenRow(null);
     setPicked(id);
-    startTransition(() => onPatch(id === 'effort' ? { up: 'weight', how: 'effort' } : { up: id, how: 'rules' }));
+    startTransition(() => onPatch({ up: id, how: 'rules' }));
   };
   const sayKey = tile === 'weight'
     ? (assist ? 'assist' : isTime ? 'weightTime' : repsFixed ? 'weightFixed' : 'weight')
@@ -279,7 +240,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   const meta = prog.up === 'reps' ? t('exerciseEditor.sheet.metaReps', { sets, reps: minReps })
     : prog.up === 'time' ? t('exerciseEditor.sheet.metaSecs', { sets, secs: minTime })
     : isTime ? t('exerciseEditor.sheet.metaTime', { sets, min: minTime, max: maxTime })
-    : repsFixed || effort ? t('exerciseEditor.sheet.metaFixed', { sets, reps: minReps })
+    : repsFixed ? t('exerciseEditor.sheet.metaFixed', { sets, reps: minReps })
     : t('exerciseEditor.sheet.metaRange', { sets, min: minReps, max: maxReps });
 
   // La meta de Peso: el máximo del rango o las reps fijas; con Tiempo, los segundos.
@@ -291,25 +252,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
 
   const caps = (txt) => <Text style={[styles.caps, styles.capsGap]}>{txt.toUpperCase()}</Text>;
   const hint = (txt) => <Text style={styles.hint}>{txt}</Text>;
-  const squares = (hit) => (
-    <View style={styles.squares}>
-      {Array.from({ length: Math.min(sets, 10) }, (_, i) => (
-        <View key={i} style={[styles.square, i < hit ? styles.squareHit : styles.squareMid]} />
-      ))}
-    </View>
-  );
-  const whenCard = (id, hit, title, sub, disabled) => (
-    <WhenCard
-      on={id === 'part' ? prog.when === 'part' : prog.when !== 'part'}
-      disabled={disabled}
-      onPress={() => onPatch({ when: id === 'part' ? 'part' : prog.when === 'rpe' ? 'rpe' : 'all_complete' })}
-    >
-      {squares(hit)}
-      <Text style={styles.cardTitle}>{title}</Text>
-      <Text style={styles.cardSub}>{sub}</Text>
-    </WhenCard>
-  );
-
   // ── En la próxima sesión (§4): solo depende de lo elegido en la hoja, sin historial.
   const nx = (k, o) => t(`exerciseEditor.sheet.next.${k}`, o);
   // Una línea = trozos: texto suelto, ['k', palabra clave] o ['a', cifra en lima].
@@ -320,8 +262,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   const nextLines = [];
   if (tile === 'none') {
     nextLines.push([nx('none')]);
-  } else if (tile === 'effort') {
-    nextLines.push([K(nx('effortKw')), ' ', nx('effort', { reps: minReps }), ' ', A(nx('effortRpe', { rpe: prog.targetRpe }))], [nx('effortFoot')]);
   } else if (tile === 'reps' || tile === 'time') {
     nextLines.push(
       [K(nx('raise')), ' ', A(tile === 'reps' ? nx('jumpReps', { count: prog.incValue }) : nx('jumpSecs', { value: prog.incValue }))],
@@ -344,10 +284,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
       [K(nx('failKw')), ...fail],
     );
   }
-
-  const effortRir = 10 - prog.targetRpe;
-  // Misma regla que el motor: pasado MAX_RELIABLE_REPS no calcula (§2.3).
-  const effortUnreliable = effort && minReps + effortRir > MAX_RELIABLE_REPS;
 
   // ── Cómo progresa (§5): cada fila con su valor a la vista y su cuerpo plegado.
   // El escalón del ejercicio es el salto más pequeño que permite su material: a él
@@ -388,14 +324,21 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
       })(),
       body: (
         <View style={styles.whenBody}>
-          <View style={styles.cards}>
-            {whenCard('all', sets, t('exerciseEditor.sheet.allTitle'), t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
-            {whenCard('part', majority, t('exerciseEditor.sheet.partTitle'),
-              t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
-                { need: majority, n: sets, goal: goalTxt, min: floorTxt }), sets < 2)}
-          </View>
+          {/* Todas · La mayoría (D4): el segmentado en su fila, y debajo lo que significa. */}
+          <SegmentedControl
+            options={[
+              { id: 'all', label: t('exerciseEditor.sheet.allTitle') },
+              { id: 'part', label: t('exerciseEditor.sheet.partTitle'), disabled: sets < 2 },
+            ]}
+            value={prog.when === 'part' ? 'part' : 'all'}
+            onChange={(id) => onPatch({ when: id === 'part' ? 'part' : prog.when === 'rpe' ? 'rpe' : 'all_complete' })}
+          />
+          {hint(prog.when === 'part'
+            ? t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
+              { need: majority, n: sets, goal: goalTxt, min: floorTxt })
+            : t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
           <Text style={styles.timesLabel}>{rk('timesLabel')}</Text>
-          {seg([1, 2, 3], String, times, (id) => onPatch({ times: id }))}
+          <NumberChips values={[1, 2, 3]} value={times} onChange={(id) => onPatch({ times: id })} onSurface />
           {hint(rk('timesHint'))}
         </View>
       ),
@@ -426,15 +369,17 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
           : t('exerciseEditor.sheet.brakeOffHint'))}
       </>),
     });
-    rows.push({
-      id: 'step', icon: ROW_ICON.round, title: rk('step'), sub: rk('stepSub'), value: `${step} ${weightLabel}`,
-      body: (
-        <View>
-          {stepControl}
-          {hint(t('exerciseEditor.sheet.stepHint', { step, unit: weightLabel }))}
-        </View>
-      ),
-    });
+    if (withStep) {
+      rows.push({
+        id: 'step', icon: ROW_ICON.round, title: rk('step'), sub: rk('stepSub'), value: `${step} ${weightLabel}`,
+        body: (
+          <View>
+            {stepControl}
+            {hint(t('exerciseEditor.sheet.stepHint', { step, unit: weightLabel }))}
+          </View>
+        ),
+      });
+    }
   } else if (prog.up === 'reps' || prog.up === 'time') {
     const reps = prog.up === 'reps';
     rows.push({
@@ -444,26 +389,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
         <StepField horizontal flat label={rk('each')} unit={reps ? rk('repsUnit') : 's'} value={prog.incValue}
           onChange={(v) => onPatch({ incValue: v })} min={reps ? 1 : 5} max={reps ? 5 : 30} step={reps ? 1 : 5} />
       ),
-    });
-  } else if (effort) {
-    rows.push({
-      id: 'target', icon: ROW_ICON.gauge, title: t('exerciseEditor.sheet.effortGoal'), sub: rk('targetSub'),
-      value: rk('rpeVal', { rpe: prog.targetRpe }),
-      body: (
-        <View>
-          <StepField horizontal flat label="RPE" value={prog.targetRpe} onChange={(v) => onPatch({ targetRpe: v })} min={6} max={10} />
-          {hint(effortRir === 0 ? t('exerciseEditor.effortFailure') : t('exerciseEditor.sheet.rir', { count: effortRir }))}
-          {effortUnreliable && <Text style={[styles.hint, styles.warn]}>{t('exerciseEditor.effortUnreliable', { max: MAX_RELIABLE_REPS })}</Text>}
-        </View>
-      ),
-    });
-    rows.push({
-      id: 'step', icon: ROW_ICON.round, title: rk('step'), sub: rk('stepSub'),
-      value: `${step} ${weightLabel}`,
-      body: (<>
-        {stepControl}
-        {hint(t('exerciseEditor.stepSizeHint'))}
-      </>),
     });
   }
 
@@ -497,7 +422,6 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
                       <Svg width={(TILE_BOX[icon] ?? DEFAULT_BOX).w} height={24} viewBox={(TILE_BOX[icon] ?? DEFAULT_BOX).vb}>
                         {TILE_ICON[icon](
                           on ? th.colors.onAccent : id === 'none' ? th.colors.mutedLight : th.colors.accent,
-                          `${gradUid}-${on ? 'on' : 'off'}`,
                         )}
                       </Svg>
                       <Text style={[styles.tileText, on && styles.tileTextOn]} numberOfLines={1}>
@@ -548,8 +472,76 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
   );
 }
 
+/**
+ * El cuerpo de la hoja «1RM de referencia» (P24-07 §11.2): de dónde sale el 1RM
+ * del que cada fila toma su %. `oneRm` = { kind: 'est' } | { kind: 'fixed', kg,
+ * setAt, upOnSuccess }; `onChange(oneRm)`. `start` = el kg con el que arranca Fijo
+ * (el 1RM estimado de hoy, si lo hay). Cambiar el kg guarda `setAt` = hoy.
+ */
+export function OneRmSheet({ oneRm, step, start, onChange }) {
+  const styles = useThemedStyles(makeStyles);
+  const th     = useTheme();
+  const { t }  = useTranslation();
+  const { label: weightLabel, toDisplay, toKg } = useWeightUnit();
+  const fixed = oneRm?.kind === 'fixed';
+  const k = (key, o) => t(`exerciseEditor.oneRm.${key}`, o);
+  const pick = (kind) => {
+    if (kind === 'est') onChange({ kind: 'est' });
+    else if (!fixed) onChange({ kind: 'fixed', kg: start > 0 ? start : 100, setAt: new Date().toISOString(), upOnSuccess: 0 });
+  };
+  const up = oneRm?.upOnSuccess ?? 0;
+  return (
+    <AnimatedHeight>
+      <View style={styles.body}>
+        <Bold text={k('say')} style={styles.say0} boldStyle={styles.sayBold} />
+        <View style={styles.tiles}>
+          {['est', 'fixed'].map((id) => {
+            const on = (id === 'fixed') === fixed;
+            return (
+              <FillButton
+                key={id} on={on} onPress={() => pick(id)} style={styles.tile} bg={th.colors.surface}
+                faceStyle={styles.oneTileFace} a11yLabel={k(id)}
+                face={(lit) => <Text style={[styles.tileText, lit && styles.tileTextOn]}>{k(id)}</Text>}
+              />
+            );
+          })}
+        </View>
+        <Bold text={k(fixed ? 'sayFixed' : 'sayEst')} style={styles.say0} boldStyle={styles.sayBold} />
+        {fixed && (
+          <View style={styles.group}>
+            <View style={styles.oneRow}>
+              <StepField
+                boxed label={k('rowKg')} unit={weightLabel}
+                value={toDisplay(oneRm.kg)} min={toDisplay(10)} max={toDisplay(600)} step={toDisplay(step)} decimal
+                onChange={(v) => onChange({ ...oneRm, kg: toKg(v), setAt: new Date().toISOString() })}
+              />
+            </View>
+            <View style={[styles.oneRow, styles.oneRowStack]}>
+              <Text style={styles.timesLabel}>{k('upTitle')}</Text>
+              <Text style={styles.hint}>{k('upHint')}</Text>
+              <SegmentedControl
+                options={[0, 2.5, 5].map((v) => ({ id: v, label: v ? k('upBy', { kg: String(v).replace('.', ','), unit: weightLabel }) : k('upNone') }))}
+                value={up}
+                onChange={(v) => onChange({ ...oneRm, upOnSuccess: v })}
+              />
+            </View>
+          </View>
+        )}
+      </View>
+    </AnimatedHeight>
+  );
+}
+
 const makeStyles = (th) => StyleSheet.create({
   body: { gap: spacing.xl, paddingBottom: spacing.sm },
+  // 1RM de referencia: texto de la hoja, casillas a su alto y las dos filas de Fijo.
+  say0: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
+  oneTileFace: { alignItems: 'center', justifyContent: 'center', height: 44 },
+  oneRow: {
+    backgroundColor: th.colors.surface, borderRadius: th.radius.xxs, minHeight: 58,
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, justifyContent: 'center',
+  },
+  oneRowStack: { gap: spacing.sm, paddingVertical: spacing.md },
   trendIcon: {
     width: 28, height: 28, borderRadius: th.radius.sm, backgroundColor: th.tint.accent10,
     alignItems: 'center', justifyContent: 'center',
@@ -568,9 +560,6 @@ const makeStyles = (th) => StyleSheet.create({
   caps: { ...textStyles.caps, color: th.colors.mutedLight },
   capsGap: { marginBottom: spacing.sm2 },
   hint: { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.sm, lineHeight: lh(textStyles.label.fontSize, LINE.row) },
-  // Aviso: el naranja de `optRowWarn` (EditorRows).
-  warn: { color: th.colors.orange },
-  off: { opacity: 0.4 },
 
   // En la próxima sesión: tarjeta `surface`, líneas a `sm2`, de la segunda en adelante bajo una raya.
   next: { backgroundColor: th.colors.surface, borderRadius: th.radius.md, padding: spacing.lg, gap: spacing.sm2 },
@@ -592,21 +581,9 @@ const makeStyles = (th) => StyleSheet.create({
   say: { ...textStyles.body, color: th.colors.mutedLight, marginTop: spacing.md, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
   sayBold: { fontFamily: textStyles.labelStrong.fontFamily, color: th.colors.text },
 
-  // Cuándo sube: tarjetas grandes con borde (no rellenas), un cuadradito por serie.
-  cards: { flexDirection: 'row', gap: spacing.sm2 },
+  // Cuándo sube: el segmentado, su frase y Sesiones seguidas.
   whenBody: { gap: spacing.md },
   timesLabel: { ...textStyles.bodyStrong, color: th.colors.text },
-  cardSlot: { flex: 1 },
-  card: {
-    flex: 1, backgroundColor: th.colors.surface2, borderRadius: th.radius.md,
-    padding: spacing.md, borderWidth: 1.5,
-  },
-  squares: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2, marginBottom: spacing.md },
-  square: { width: 18, height: 18, borderRadius: th.radius.xs },
-  squareHit: { backgroundColor: th.colors.accent },
-  squareMid: { backgroundColor: th.colors.surface2, borderWidth: 1, borderColor: th.colors.mutedLight },
-  cardTitle: { ...textStyles.bodyStrong, color: th.colors.text },
-  cardSub: { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs2 },
 
   // Cómo progresa: la lista plegada de `optGroup` (radio md fuera, xs entre filas;
   // el contenedor recorta) con filas del alto de `navRowGrouped`.

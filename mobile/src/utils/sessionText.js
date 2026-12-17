@@ -21,6 +21,7 @@
  */
 import { targetLabel, exerciseName } from './prescription';
 import { progressionChip } from './progression';
+import { rowOfSet } from './rx';
 import { sessionSlots } from './sessionSlots';
 import { variantParts, VARIANT_DIMS, displayVariant } from './variants';
 import es from '../locales/es.json';
@@ -28,6 +29,43 @@ import en from '../locales/en.json';
 
 /** El separador entre el nombre, la receta y el peso de una línea. */
 export const SEP = ' · ';
+
+/**
+ * Lo hecho en un ejercicio, una pastilla por grupo de series SEGUIDAS con las
+ * mismas reps (o segundos) y el mismo peso, dentro de la misma fila (P24 §13.2):
+ * `3× 5 · 100 kg @7,5/8/8,5`. El `N×` solo si hay más de una; el `@` solo si
+ * alguna lleva RPE (cada serie, separadas por `/`; sin RPE, `–`).
+ *
+ * @param {object[]} sets  `{ weight, reps, time, rpe, done, row }`
+ * @param {object} [rx]    la `rx` del entreno (su `rows` da la fila de una serie sin `row`)
+ * @param {{ unit?: string, decimal?: string }} [opts]
+ * @returns {{ row: number, n: number, label: string, text: string }[]}
+ *   `label` sin el `N×` (la pantalla pinta el `N×` aparte), `text` completo.
+ */
+export function formatDone(sets, rx, { unit = 'kg', decimal = ',' } = {}) {
+  const num = (v) => String(Math.round(v * 100) / 100).replace('.', decimal);
+  const timed = rx?.measure === 'time';
+  const groups = [];
+  (sets ?? []).filter((s) => s.done || s.weight || s.reps || s.time).forEach((s, i) => {
+    const row = s.row ?? (rx?.rows?.length ? rowOfSet(rx.rows, i) : 0);
+    const kg = parseFloat(s.weight) || 0;
+    const v = parseFloat(timed ? s.time : s.reps) || 0;
+    const rpe = parseFloat(s.rpe) > 0 ? parseFloat(s.rpe) : null;
+    const g = groups[groups.length - 1];
+    if (g && g.row === row && g.kg === kg && g.v === v) g.rpe.push(rpe);
+    else groups.push({ row, kg, v, rpe: [rpe] });
+  });
+  return groups.map((g) => {
+    const label = [
+      v0(g.v, timed, num),
+      g.kg > 0 ? `${num(g.kg)} ${unit}` : null,
+    ].filter(Boolean).join(SEP)
+      + (g.rpe.some((r) => r != null) ? ` @${g.rpe.map((r) => (r == null ? '–' : num(r))).join('/')}` : '');
+    const n = g.rpe.length;
+    return { row: g.row, n, label, text: n > 1 ? `${n}× ${label}` : label };
+  });
+}
+const v0 = (v, timed, num) => (v > 0 ? (timed ? `${num(v)} s` : num(v)) : '–');
 
 /**
  * Lo que toca levantar hoy, en kg, o null si no hay nada que decir. `recent`:

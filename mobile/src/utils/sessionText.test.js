@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sessionToText, SEP, parseSessionText, readAnswer, parseRx, exerciseIndex, resolveName } from './sessionText';
+import { sessionToText, formatDone, SEP, parseSessionText, readAnswer, parseRx, exerciseIndex, resolveName } from './sessionText';
 import { compose } from './exerciseIdentity';
 import { EXERCISE_LIBRARY as LIB } from '../data/exerciseLibrary';
 import es from '../locales/es.json';
@@ -323,5 +323,43 @@ describe('variantes en el texto', () => {
     const find = exerciseIndex(LIB);
     expect(resolveName(['Jalón al pecho', 'agarre raro'], find)).toEqual({ exerciseId: 'pulldown', variant: null });
     expect(resolveName(['Lat Pulldown', 'Neutral'], find)).toEqual({ exerciseId: 'pulldown', variant: { grip: 'neutral' } });
+  });
+});
+
+describe('formatDone (P24 §13.2)', () => {
+  const S = (weight, reps, rpe, row) => ({ weight, reps, rpe, done: true, ...(row != null ? { row } : {}) });
+
+  it('series seguidas iguales en una pastilla, con el RPE de cada una', () => {
+    const p = formatDone([S(100, 5, 7.5), S(100, 5, 8), S(100, 5, 8.5)]);
+    expect(p.map((x) => x.text)).toEqual(['3× 5 · 100 kg @7,5/8/8,5']);
+    expect(p[0]).toMatchObject({ n: 3, label: '5 · 100 kg @7,5/8/8,5' });
+  });
+
+  it('si cambian reps o peso, otra pastilla; el N× solo con más de una', () => {
+    const p = formatDone([S(100, 5, 8), S(100, 5, 9), S(100, 4, 10)]);
+    expect(p.map((x) => x.text)).toEqual(['2× 5 · 100 kg @8/9', '4 · 100 kg @10']);
+    expect(formatDone([S(100, 5), S(105, 5), S(100, 5)]).map((x) => x.text))
+      .toEqual(['5 · 100 kg', '5 · 105 kg', '5 · 100 kg']);
+  });
+
+  it('sin RPE no hay @; una serie sin RPE entre otras sale con –', () => {
+    expect(formatDone([S(80, 8), S(80, 8)])[0].text).toBe('2× 8 · 80 kg');
+    expect(formatDone([S(80, 8, 7), S(80, 8)])[0].text).toBe('2× 8 · 80 kg @7/–');
+  });
+
+  it('con filas, nunca se agrupa entre filas (por `row` o por las series de la rx)', () => {
+    const rx = { rows: [{ sets: 1 }, { sets: 1 }] };
+    expect(formatDone([S(100, 5), S(100, 5)], rx).map((x) => [x.row, x.text])).toEqual([[0, '5 · 100 kg'], [1, '5 · 100 kg']]);
+    expect(formatDone([S(100, 5, null, 0), S(100, 5, null, 0)]).map((x) => x.text)).toEqual(['2× 5 · 100 kg']);
+  });
+
+  it('en tiempo, segundos; sin peso, solo lo demás; unidad y decimal a elección', () => {
+    const rx = { measure: 'time' };
+    expect(formatDone([{ time: 40, done: true }, { time: 40, done: true }], rx)[0].text).toBe('2× 40 s');
+    expect(formatDone([S(102.5, 5)], null, { unit: 'lb', decimal: '.' })[0].text).toBe('5 · 102.5 lb');
+  });
+
+  it('ignora lo no hecho', () => {
+    expect(formatDone([S(100, 5), { weight: '', reps: '', done: false }]).map((x) => x.text)).toEqual(['5 · 100 kg']);
   });
 });

@@ -76,17 +76,41 @@ const NUM_SHIFT  = 6;
 // Ancho de las franjas ± de la Caja: el área táctil de siempre y un poco más.
 const STRIP_W = 40;
 
+// Variante `boxed` (P24-07, D1): − / + en una caja `surface2` de 34 visibles con
+// 44 de área táctil, y el número suelto (sin celda detrás) en `heading`.
+const BOX_TOUCH   = 44;
+const BOX_INPUT_W = 64;
+
 /**
  * Un ± que se nota al pulsar: un círculo lima tenue aparece de golpe bajo el
  * glifo y se apaga al soltar, y el glifo se encoge un poco. Sin caja en reposo
  * (regla 1). Con `side` es una FRANJA de todo el alto de la Caja, pegada a su
  * borde (`left` / `right`), y al pulsar se ilumina la franja entera.
  */
-function StepButton({ onPress, plus, sf, side }) {
+function StepButton({ onPress, plus, sf, side, boxed }) {
   const p = useSharedValue(0);
   const ring  = useAnimatedStyle(() => ({ opacity: p.get(), transform: [{ scale: 0.7 + 0.3 * p.get() }] }));
   const glyph = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.18 * p.get() }] }));
   const fill  = useAnimatedStyle(() => ({ opacity: p.get() }));
+  if (boxed) {
+    return (
+      <Pressable
+        style={sf.boxBtn}
+        onPress={onPress}
+        onPressIn={() => p.set(1)}
+        onPressOut={() => p.set(withTiming(0, { duration: 260 }))}
+        accessibilityRole="button"
+      >
+        <View style={sf.boxFace}>
+          <Reanimated.View style={[sf.stripPress, fill]} />
+          <Reanimated.View style={[sf.glyphBox, glyph]}>
+            <View style={sf.glyphBar} />
+            {plus && <View style={[sf.glyphBar, sf.glyphBarV]} />}
+          </Reanimated.View>
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       style={side ? [sf.strip, side === 'left' ? sf.stripLeft : sf.stripRight] : sf.stepBtn}
@@ -107,7 +131,12 @@ function StepButton({ onPress, plus, sf, side }) {
 
 // `decimal`: admite decimales aunque el paso no sea menor que 1 (un salto de peso
 // que sube de 2.5 en 2.5 y deja escribir 7.5).
-export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal }) {
+// `boxed` (P24-07): la variante del editor nuevo, siempre horizontal y sin celda
+// del número; el label es opcional (una fila que ya lo pinta aparte). `changed`
+// pone el número en naranja y `note` va debajo de él («antes 5»). `steps`: lista
+// de valores permitidos (0,5 · 1 · 1,25…); el − / + salta al vecino y lo
+// escrito se ajusta al más cercano.
+export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, changed, note, steps }) {
   const sf = useThemedStyles(makeSf);
   const swipeLock = useSwipeLock();   // un deslizamiento que empieza aquí no cambia de ejercicio (P16-04)
   const [draft, setDraft] = useState(String(value));
@@ -136,7 +165,10 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
 
   function stepBy(dir) {
     const from = pendingRef.current ?? numVal;
-    const to   = round(Math.min(max, Math.max(min, from + dir * step)));
+    const at   = steps ? steps.findIndex((v) => v === from) : -1;
+    const to   = steps
+      ? steps[Math.min(steps.length - 1, Math.max(0, (at < 0 ? nearestIdx(steps, from) : at) + dir))]
+      : round(Math.min(max, Math.max(min, from + dir * step)));
     if (to === from) return;   // en el tope no pasa nada: ni vibra ni se mueve
     Haptics.selectionAsync().catch(() => {});
     pendingRef.current = to;
@@ -162,16 +194,20 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   }
   function handleBlur() {
     const n = decimals ? parseFloat(draft) : parseInt(draft, 10);
-    if (!isNaN(n)) { const c = round(Math.min(max, Math.max(min, n))); setDraft(String(c)); onChange(c); }
+    if (!isNaN(n)) {
+      const c = steps ? steps[nearestIdx(steps, n)] : round(Math.min(max, Math.max(min, n)));
+      setDraft(String(c)); onChange(c);
+    }
     else setDraft(String(value));
   }
 
+  const vText = boxed ? [sf.boxValueText, changed && sf.changed] : sf.valueText;
   const valueCell = (
-      <Pressable style={sf.valueWrap} onPress={() => inputRef.current?.focus()}>
+      <Pressable style={boxed ? sf.boxValueWrap : sf.valueWrap} onPress={() => inputRef.current?.focus()}>
         <Reanimated.View style={[sf.valueRow, numStyle]}>
         {!!unit && (
           <Text
-            style={[sf.valueText, sf.valueMirror]}
+            style={[vText, sf.valueMirror]}
             numberOfLines={1}
             onLayout={(e) => setNumW(e.nativeEvent.layout.width)}
           >
@@ -180,8 +216,8 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
         )}
         <TextInput
           ref={inputRef}
-          style={[sf.valueText, sf.valueInput,
-            !!unit && numW > 0 && { width: Math.min(numW + MEASURE_SLACK, VALUE_INPUT_W) }]}
+          style={[vText, sf.valueInput, boxed && sf.boxInput,
+            !!unit && numW > 0 && { width: Math.min(numW + MEASURE_SLACK, boxed ? BOX_INPUT_W : VALUE_INPUT_W) }]}
           keyboardType={decimals ? 'decimal-pad' : (signed ? 'numbers-and-punctuation' : 'numeric')}
           value={draft}
           onChangeText={handleChangeText}
@@ -190,8 +226,22 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
         />
         {!!unit && <Text style={sf.unit}>{unit}</Text>}
         </Reanimated.View>
+        {!!note && <Text style={sf.boxNote}>{note}</Text>}
       </Pressable>
   );
+
+  if (boxed) {
+    return (
+      <View {...swipeLock} style={sf.boxRow}>
+        {!!label && <Text style={[sf.labelHorizontal, sf.boxLabel]} numberOfLines={1}>{label}</Text>}
+        <View style={sf.boxControls}>
+          <StepButton sf={sf} boxed onPress={() => stepBy(-1)} />
+          {valueCell}
+          <StepButton sf={sf} boxed plus onPress={() => stepBy(1)} />
+        </View>
+      </View>
+    );
+  }
 
   if (horizontal) {
     return (
@@ -220,6 +270,8 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
     </View>
   );
 }
+
+const nearestIdx = (list, v) => list.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(list[b] - v) ? i : b), 0);
 
 const makeSf = (th) => StyleSheet.create({
   card: {
@@ -350,4 +402,20 @@ const makeSf = (th) => StyleSheet.create({
   // Fuera del flujo y transparente: solo está para que `onLayout` dé el ancho.
   valueMirror: { position: 'absolute', opacity: 0 },
   unit: { ...textStyles.label, color: th.colors.mutedLight },
+
+  // ── `boxed` (P24-07, D1) ──────────────────────────────────────────────────
+  boxRow:      { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  boxLabel:    { flex: 1 },
+  boxControls: { flexDirection: 'row', alignItems: 'center' },
+  // 44 de área táctil alrededor de la caja de 34.
+  boxBtn:  { width: BOX_TOUCH, height: BOX_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  boxFace: {
+    width: STEP_BTN, height: STEP_BTN, borderRadius: th.radius.sm, overflow: 'hidden',
+    backgroundColor: th.colors.surface2, alignItems: 'center', justifyContent: 'center',
+  },
+  boxValueWrap: { minWidth: 72, alignItems: 'center', justifyContent: 'center' },
+  boxValueText: { ...textStyles.heading, color: th.colors.text, textAlign: 'center', includeFontPadding: false },
+  boxInput:     { width: BOX_INPUT_W },
+  boxNote:      { ...textStyles.label, color: th.colors.orange, textAlign: 'center' },
+  changed:      { color: th.colors.orange },
 });

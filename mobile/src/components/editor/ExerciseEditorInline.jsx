@@ -27,13 +27,17 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text, TextInput } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../store/useStore';
-import { progressionRule } from '../../utils/progression';
-import { resolveRx, migrateExConfig } from '../../utils/rx';
+import { progressionRule, progressionChip, DEFAULT_TARGET } from '../../utils/progression';
+import { resolveRx, newProg } from '../../utils/rx';
 import {
-  initProgForm, patchProgForm, buildProgression, isEffort as isEffortForm, needsRpe,
+  initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
 } from '../../utils/progressionForm';
-import { MAX_RELIABLE_REPS } from '../../utils/oneRm';
-import { exerciseLinkGroups, exerciseInstanceCount } from '../../utils/exerciseLinks';
+import { exerciseState } from '../../utils/oneRm';
+import {
+  STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, loOf, hiOf,
+} from '../../utils/editorRows';
+import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs } from '../../utils/exerciseLinks';
+import { headOf } from '../../utils/sessionOverride';
 import { warmupSteps } from '../../utils/warmup';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
@@ -50,7 +54,9 @@ import StepField from '../ui/StepField';
 import { OptionRow, ToggleRow, NavRow, NoteRow, CHEVRON_GREY, GROUPED_ROW_H } from '../ui/EditorRows';
 import { GRID } from '../workout/grid';
 import DragSheet from '../DragSheet';
-import ProgressionSheet from './ProgressionSheet';
+import ProgressionSheet, { OneRmSheet, Bold } from './ProgressionSheet';
+import RowsEditor from './RowsEditor';
+import NextSessionBlock from './NextSessionBlock';
 
 // ─── WarmupStepRow ────────────────────────────────────────────────────────────
 
@@ -111,36 +117,34 @@ function WarmupStepRow({ index, step, onChange, onRemove }) {
 
 // Editor state derived from an exConfig — used at mount and to re-sync after
 // joining a link group (which may adopt the group's config).
+const EMPTY_LOG = [];
+
 function computeInitial(exConfig, def) {
   // `def.inputType`: un ejercicio propio de Tiempo lo trae del alta (P65).
   const rx = resolveRx(exConfig, def);
-  const { sets, minReps, maxReps, minTime, maxTime } = rx;
-  const initMetric = rx.measure;
-  // «Rango» o «Reps fijas» se deduce de lo guardado (§5.1); con Reps y Tiempo
-  // no hay rango, solo un inicio (§4.4).
-  const range = minReps !== maxReps;
-  const ctx = { def, sets, metric: initMetric, range };
-  const prog = initProgForm(exConfig, def, ctx);
-  const startReps = prog.up === 'reps' && initMetric === 'reps';
-  const startTime = prog.up === 'time' && initMetric === 'time';
-
+  const rows0 = rx.rows.map(({ sets, target, pct, rpe }) => ({
+    sets, target, ...(pct > 0 ? { pct } : {}), ...(rpe > 0 ? { rpe } : {}),
+  }));
+  const ctx = { def, sets: totalSets(rows0), metric: rx.measure, range: isRange(rows0) };
+  // La hoja ya no tiene Esfuerzo: ahora es el modo RPE (`how` siempre 'rules').
+  const prog = { ...initProgForm(exConfig, def, ctx), how: 'rules' };
+  // Reps y Tiempo como progresión piden un solo valor de inicio (§5.1).
+  const startOne = (prog.up === 'reps' && rx.measure === 'reps') || (prog.up === 'time' && rx.measure === 'time');
   const w = exConfig.warmup ?? null;
 
   return {
-    sets,
+    rows:           startOne ? withRange(rows0, false) : rows0,
+    measure:        rx.measure,
+    mode:           rx.mode,
+    // Lo que pide la progresión se enciende solo (§5.4).
+    rpe:            rx.rpe === 'off' && needsRpe(prog, ctx) ? 'log' : rx.rpe,
+    oneRm:          rx.oneRm ?? { kind: 'est' },
+    betweenSets:    rx.betweenSets,
     restSec:        exConfig.restSec      ?? 90,
-    minReps,
-    maxReps:        startReps ? minReps : maxReps,
-    minTime,
-    maxTime:        startTime ? minTime : maxTime,
-    repsMode:       range && !startReps ? 'range' : 'fixed',
-    metric:         initMetric,
     isKey:          exConfig.isKey        ?? false,
     variant:        exConfig.variant      ?? null,
     tempo:          exConfig.tempo        ?? '',
     trainerNote:    exConfig.trainerNote  ?? '',
-    // Lo que pide la progresión se enciende solo (§5.4).
-    trackRpe:       rx.trackRpe || needsRpe(prog, ctx),
     prog,
     dropset:        exConfig.dropset ?? false,
     supersetWithNext: exConfig.supersetWithNext ?? false,
@@ -151,49 +155,50 @@ function computeInitial(exConfig, def) {
   };
 }
 
-// Lo que el editor pide, con los campos de siempre (se guarda migrado a filas).
-function buildLegacy(s, hold, def) {
-  const isTimeMode = s.metric === 'time';
-  const inputType  = s.metric === 'time' ? 'weight_time' : 'weight_reps';
-  const pctx = { def, sets: s.sets, metric: s.metric, range: s.repsMode === 'range' };
-  const { progression, weightStep, progressionModel } = buildProgression(s.prog, pctx);
+// Lo que el editor guarda: la forma de P24 §4.1 (filas, modo, RPE, 1RM…). `hold`
+// de la etapa (`deload`) no se toca: no sale en los updates y se conserva.
+function buildUpdates(s, def) {
+  const pctx = { def, sets: totalSets(s.rows), metric: s.measure, range: isRange(s.rows) };
+  const { progression, weightStep } = buildProgression(s.prog, pctx);
+  // En modo RPE el RPE siempre va en las filas.
+  const rpe = s.mode === 'rpe' ? 'target' : s.rpe;
   const warmup = s.warmupMode === 'auto'
     ? { mode: 'auto', sets: s.warmupSets, restSec: s.warmupRestSec }
     : s.warmupMode === 'custom'
       ? { mode: 'custom', steps: s.warmupCustomSteps, restSec: s.warmupRestSec }
       : null;
 
-  const updates = {
-    sets: s.sets, restSec: s.restSec, inputType,
+  return {
+    // El editor siempre apunta peso: `weighted` se vacía.
+    weighted: undefined,
+    measure: s.measure,
+    mode: s.mode,
+    rows: cleanRows(s.rows, { mode: s.mode, rpe }),
+    rpe,
+    progression: newProg(progression),
+    oneRm: s.mode === 'pct' ? s.oneRm : undefined,
+    betweenSets: s.betweenSets && rpe === 'target' ? true : undefined,
+    // Solo si difiere del escalón de la librería (§5.5); null lo deja a ella.
+    weightStep,
+    restSec:      s.restSec,
     isKey:        s.isKey,
     // Solo informa (P09-exercise-variants.md §2.3); vacía se guarda null. Un
     // ejercicio aparte conserva su variante fija: es lo que permite deshacerlo.
     variant:      def?.derived?.variant ?? cleanVariant(s.variant, def) ?? null,
     tempo:        s.tempo.trim() || null,
     trainerNote:  s.trainerNote.trim() || null,
-    // Lo que pide la progresión (Por esfuerzo, RPE máx.) se guarda encendido (§5.4).
-    trackRpe:     s.trackRpe || needsRpe(s.prog, pctx),
     dropset:      s.dropset || null,
     supersetWithNext: s.supersetWithNext || null,
     warmup,
-    progressionModel,
-    // `hold` lo escribe la etapa (applyRx), no la hoja: sin él, tocar un
-    // ejercicio de una etapa de descarga cancelaba la descarga.
-    progression: hold ? { ...progression, hold } : progression,
-    // Solo si difiere del escalón de la librería (§5.5); null lo deja a ella.
-    weightStep,
   };
+}
 
-  // Reps y Tiempo piden un solo valor de inicio, y Por esfuerzo reps fijas
-  // (§5.1): min = max.
-  const oneReps = s.repsMode === 'fixed' || progression.type === 'reps' || progression.type === 'effort';
-  if (isTimeMode) {
-    updates.minTime = s.minTime; updates.maxTime = progression.type === 'time' ? s.minTime : s.maxTime;
-    updates.minReps = null;      updates.maxReps = null;
-  } else {
-    updates.minReps = s.minReps; updates.maxReps = oneReps ? s.minReps : s.maxReps;
-  }
-  return updates;
+// Las reps (o segundos) de una fila nueva al cambiar de medida, de la librería.
+function defTarget(measure, range, def) {
+  const time = measure === 'time';
+  const lo = (time ? def?.minTime : def?.minReps) ?? DEFAULT_TARGET[time ? 'minTime' : 'minReps'];
+  const hi = (time ? def?.maxTime : def?.maxReps) ?? DEFAULT_TARGET[time ? 'maxTime' : 'maxReps'];
+  return range && hi > lo ? [lo, hi] : lo;
 }
 
 // `eyebrow`, `corner` y `onCardLayout` son de la tarjeta de identidad (P16-03):
@@ -205,8 +210,8 @@ export default function ExerciseEditorInline({
 }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const { t }                  = useTranslation();
-  const { label: weightLabel } = useWeightUnit();
+  const { t, i18n }            = useTranslation();
+  const { label: weightLabel, toDisplay } = useWeightUnit();
   const updateExerciseParams   = useStore((s) => s.updateExerciseParams);
   const setExerciseLinkGroup   = useStore((s) => s.setExerciseLinkGroup);
   const programs               = useStore((s) => s.programs);
@@ -216,25 +221,32 @@ export default function ExerciseEditorInline({
   const identityCheck          = useStore((s) => s.identityCheck);
   const changeExerciseIdentity = useStore((s) => s.changeExerciseIdentity);
   const showToast              = useStore((s) => s.showToast);
+  const setOverrideTarget      = useStore((s) => s.setOverrideTarget);
+  const workoutLog             = useStore((s) => s.workoutLog);
+  const clientLogs             = useStore((s) => s.clientLogs);
+  // De quién es el programa: con un cliente, «Próxima sesión de {nombre}» (P24 §11.1.5).
+  const ownerId    = programs[sessionTemplatesAll[templateId]?.programId]?.owner ?? 'me';
+  const isClient   = ownerId !== 'me';
+  const clientName = useStore((s) => s.clients[ownerId]?.name);
+  const ovRaw      = useStore((s) => s.clients[ownerId]?.nextOverrides?.[templateId]);
   const lib = useMemo(() => ({ ...exerciseLibrary, ...customExercises }), [exerciseLibrary, customExercises]);
 
   const initialRef = useRef(computeInitial(exConfig, def));
 
   const i = initialRef.current;
 
-  const [sets,           setSets]           = useState(i.sets);
+  const [rows,           setRows]           = useState(i.rows);
+  const [measure,        setMeasure]        = useState(i.measure);
+  const [mode,           setMode]           = useState(i.mode);
+  const [rpe,            setRpe]            = useState(i.rpe);
+  const [oneRm,          setOneRm]          = useState(i.oneRm);
+  const [betweenSets,    setBetweenSets]    = useState(i.betweenSets);
+  const [sel,            setSel]            = useState(0);   // la fila abierta de la tabla
   const [restSec,        setRestSec]        = useState(i.restSec);
-  const [minReps,        setMinReps]        = useState(i.minReps);
-  const [maxReps,        setMaxReps]        = useState(i.maxReps);
-  const [minTime,        setMinTime]        = useState(i.minTime);
-  const [maxTime,        setMaxTime]        = useState(i.maxTime);
-  const [metric,         setMetric]         = useState(i.metric);
   const [isKey,          setIsKey]          = useState(i.isKey);
   const [variant,        setVariant]        = useState(i.variant);
   const [tempo,          setTempo]          = useState(i.tempo);
   const [trainerNote,    setTrainerNote]    = useState(i.trainerNote);
-  const [repsMode,       setRepsMode]       = useState(i.repsMode);
-  const [trackRpe,       setTrackRpe]       = useState(i.trackRpe);
   const [prog,           setProg]           = useState(i.prog);
   const [dropset,        setDropset]        = useState(i.dropset);
   const [supersetWithNext, setSupersetWithNext] = useState(i.supersetWithNext);
@@ -243,9 +255,13 @@ export default function ExerciseEditorInline({
   const [warmupCustomSteps, setWarmupCustomSteps] = useState(i.warmupCustomSteps);
   const [warmupRestSec,     setWarmupRestSec]     = useState(i.warmupRestSec);
   const [sheetOpen,       setSheetOpen]       = useState(false);
+  const [oneRmOpen,       setOneRmOpen]       = useState(false);
   const [warmupSheetOpen, setWarmupSheetOpen] = useState(false);
   const [tempoSheetOpen,  setTempoSheetOpen]  = useState(false);
   const [variantSheetOpen, setVariantSheetOpen] = useState(false);
+  const [now] = useState(() => Date.now());   // «hoy» de las cuentas del 1RM
+  // Las filas de cada medida, para recuperarlas al volver (Reps ↔ Tiempo).
+  const memoRows = useRef({});
 
   const stateRef  = useRef(null);
   const dirtyRef  = useRef(false);
@@ -254,34 +270,29 @@ export default function ExerciseEditorInline({
   useEffect(() => { updateRef.current = updateExerciseParams; }, [updateExerciseParams]);
 
   const cur = {
-    sets, restSec, minReps, maxReps, minTime, maxTime, metric, repsMode, isKey, variant, tempo, trainerNote,
-    trackRpe, prog,
+    rows, measure, mode, rpe, oneRm, betweenSets, restSec, isKey, variant, tempo, trainerNote,
+    prog,
     dropset, supersetWithNext,
     warmupMode, warmupSets, warmupCustomSteps, warmupRestSec,
   };
   stateRef.current = cur;
 
-  const stageHold = resolveRx(exConfig, def).deload ? 'deload' : null;
   // Lo que se escribe en el store a partir del estado del editor: la
-  // configuración entera y normalizada (`hold`: el de la etapa, ver abajo).
-  const buildUpdates = useCallback((s, hold) => {
-    // Se guarda en filas (P24-03; una fila). `weighted` y `deload` se vacían: el
-    // editor siempre apunta peso y `hold` es de la etapa.
-    return { weighted: undefined, deload: undefined, ...migrateExConfig(buildLegacy(s, hold, def), def) };
-  }, [def]);
+  // configuración entera y normalizada.
+  const buildUpd = useCallback((s) => buildUpdates(s, def), [def]);
 
   const commitValues = useCallback((s) => {
-    const updates = buildUpdates(s, stageHold);
+    const updates = buildUpd(s);
     // De vuelta a como estaba al entrar en el editor (P16-01): se escribe lo
-    // original tal cual, no su versión normalizada (`tempo: null`, `inputType`…
+    // original tal cual, no su versión normalizada (`tempo: null`…
     // que antes no estaban), para que el borrador no cuente como cambiado.
     const orig = useStore.getState().ui._editorDraft?.snapshot.templates[templateId]
       ?.exercises?.find((e) => e.exerciseId === exConfig.exerciseId);
-    if (orig && deepEqual(updates, buildUpdates(computeInitial(orig, def), resolveRx(orig, def).deload ? 'deload' : null))) {
+    if (orig && deepEqual(updates, buildUpd(computeInitial(orig, def)))) {
       for (const k of Object.keys(updates)) updates[k] = orig[k];
     }
     updateRef.current(templateId, exConfig.exerciseId, updates);
-  }, [templateId, exConfig.exerciseId, stageHold, def, buildUpdates]);
+  }, [templateId, exConfig.exerciseId, def, buildUpd]);
 
   const isFirstRender = useRef(true);
   useEffect(() => {
@@ -291,8 +302,8 @@ export default function ExerciseEditorInline({
     timerRef.current = setTimeout(() => { commitValues(stateRef.current); }, 400);
     return () => clearTimeout(timerRef.current);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sets, restSec, minReps, maxReps, minTime, maxTime, metric, repsMode, isKey, variant, tempo, trainerNote,
-      trackRpe, prog, dropset,
+  }, [rows, measure, mode, rpe, oneRm, betweenSets, restSec, isKey, variant, tempo, trainerNote,
+      prog, dropset,
       supersetWithNext, warmupMode, warmupSets, warmupCustomSteps, warmupRestSec]);
 
   useEffect(() => {
@@ -310,14 +321,13 @@ export default function ExerciseEditorInline({
   const currentGroup = exConfig.linkGroup ?? null;
 
   function applyValues(v) {
-    setSets(v.sets);           setRestSec(v.restSec);
-    setMinReps(v.minReps);     setMaxReps(v.maxReps);
-    setMinTime(v.minTime);     setMaxTime(v.maxTime);
-    setMetric(v.metric);       setRepsMode(v.repsMode);   setTempo(v.tempo);
+    setRows(v.rows);           setMeasure(v.measure);     setMode(v.mode);
+    setRpe(v.rpe);             setOneRm(v.oneRm);         setBetweenSets(v.betweenSets);
+    setRestSec(v.restSec);     setTempo(v.tempo);
     setVariant(v.variant);
     setIsKey(v.isKey);
     setTrainerNote(v.trainerNote);
-    setTrackRpe(v.trackRpe);   setProg(v.prog);
+    setProg(v.prog);
     setDropset(v.dropset);
     setSupersetWithNext(v.supersetWithNext);
     setWarmupMode(v.warmupMode);   setWarmupSets(v.warmupSets);
@@ -350,78 +360,122 @@ export default function ExerciseEditorInline({
     .map((st) => t('exerciseEditor.warmup.rampStep', { pct: st.pct, reps: st.reps }))
     .join(' · ');
 
-  const isTime = metric === 'time';
+  const isTime = measure === 'time';
+  const range  = isRange(rows);
+  const rpeOn  = mode === 'rpe' || rpe === 'target';
+  const ctx    = { def, sets: totalSets(rows), metric: measure, range };
+  const lockRpe = needsRpe(prog, ctx);
+  const assist  = def?.progressionDirection === 'decrease';
+  const libStep = libraryStep(def, mode === 'rpe');
+  const stepEff = prog.step ?? libStep;
+  const startOne = prog.up === 'reps' && !isTime;   // Reps de inicio: no hay rango
+  const r = Math.min(sel, rows.length - 1);         // la fila abierta
 
-  // ── Progresión: lo que se ofrece sale de `progressionForm` (§5.3) ───────────
-  const ctx = { def, sets, metric, range: repsMode === 'range' };
-  // Un cambio deja el estado coherente de una vez, sin pasar por un render a
-  // medias: lo que deja de valer vuelve al primero válido (§5.3), Registrar RPE
-  // se enciende si la progresión lo pide (§5.4) y Reps o Tiempo piden un solo
-  // valor de inicio, el mínimo del rango (§5.1).
-  function settle(next, c) {
-    setProg(next);
-    if (needsRpe(next, c)) setTrackRpe(true);
-    if (next.up === 'reps' && c.metric === 'reps') { setMaxReps(minReps); setRepsMode('fixed'); }
-    if (next.up === 'time' && c.metric === 'time') setMaxTime(minTime);
+  // ── Cambios que dejan el resto coherente de una vez (§5.3, §11.1) ───────────
+  // Filas, medida y regla se normalizan juntas: lo que deja de valer vuelve al
+  // primero válido, RPE se enciende si la regla lo pide y Reps o Tiempo como
+  // progresión piden un solo valor de inicio.
+  function commitRows(nextRows, nextMeasure, progPatch = {}) {
+    const c  = { def, sets: totalSets(nextRows), metric: nextMeasure, range: isRange(nextRows) };
+    const np = patchProgForm(prog, progPatch, c);
+    const one = (np.up === 'reps' && nextMeasure === 'reps') || (np.up === 'time' && nextMeasure === 'time');
+    setRows(one ? withRange(nextRows, false) : nextRows);
+    setMeasure(nextMeasure);
+    if (!deepEqual(np, prog)) setProg(np);
+    if (rpe === 'off' && needsRpe(np, c)) setRpe('log');
   }
-  const patchProg = (patch) => {
-    // Por esfuerzo pide reps fijas: con Rango se pasa sola, en el mismo cambio (P23-02).
-    const c = patch.how === 'effort' && ctx.range ? { ...ctx, range: false } : ctx;
-    if (c !== ctx) { setMaxReps(minReps); setRepsMode('fixed'); }
-    settle(patchProgForm(prog, patch, c), c);
-  };
-  // Volumen puede dejar sin valer lo elegido: menos series, otra medida, un Rango.
-  function changeVolume(over, apply) {
-    const c = { ...ctx, ...over };
-    apply();
-    settle(patchProgForm(prog, {}, c), c);
+  function patchProg(patch) {
+    const np = patchProgForm(prog, patch, ctx);
+    setProg(np);
+    if (rpe === 'off' && needsRpe(np, ctx)) setRpe('log');
+    if ((np.up === 'reps' && !isTime) || (np.up === 'time' && isTime)) setRows(withRange(rows, false));
   }
-  const effort    = isEffortForm(prog, ctx);
-  const lockRpe   = needsRpe(prog, ctx);
-  const assist    = def?.progressionDirection === 'decrease';
-  // Reps y Tiempo piden un solo valor de inicio, no un rango (§5.1).
-  const startReps = prog.up === 'reps' && !isTime;
-  const startTime = prog.up === 'time' && isTime;
 
-  const effortRir = 10 - prog.targetRpe;
-  // Misma regla que el motor: pasado MAX_RELIABLE_REPS no calcula (§2.3).
-  const effortUnreliable = effort && minReps + effortRir >= MAX_RELIABLE_REPS;
-  const effortWarn = effortUnreliable ? (
-    <Text style={styles.warnHint}>{t('exerciseEditor.effortUnreliable', { max: MAX_RELIABLE_REPS })}</Text>
-  ) : null;
+  // ── La próxima sesión del cliente: su historial, lo recomendado y lo preparado ─
+  const log     = isClient ? (clientLogs[ownerId] ?? EMPTY_LOG) : workoutLog;
+  const refs    = recentExerciseRefs({ workoutLog: log, program: ownerProgram, templateId, exConfig, getTemplate: getTpl }, 3);
+  const lastEx  = refs[0]?.exercise ?? null;
+  const exNow   = { ...exConfig, ...buildUpdates(cur, def) };
+  const chip    = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
+  const e1rm    = exerciseState(log, exConfig.exerciseId, { at: now }).e1rm;
+  // El mayor peso de la última vez en cada fila (la fila sin él hereda la anterior).
+  const lastKgs = rows.reduce((acc, _, k) => {
+    const m = Math.max(0, ...(lastEx?.sets ?? []).filter((x) => (x.row ?? 0) === k).map((x) => parseFloat(x.weight) || 0));
+    return [...acc, m > 0 ? m : acc[k - 1] ?? null];
+  }, []);
+  const recKgs  = rows.map((_, k) => chip?.rows?.[k]?.kg ?? null);
+  const prepRows = headOf(ovRaw)?.exercises?.[exConfig.exerciseId]?.rows;
+  const prepared = prepRows?.length === rows.length ? prepRows : null;   // otro número de filas: se descartó (P24-06)
+  const pin     = prepared?.[r]?.kg ?? null;
+  const recKg   = recKgs[r];
+  const curKg   = pin ?? recKg ?? lastKgs[r];
+  const nextBlock = isClient && !!clientName ? {
+    last: refs.length ? {
+      date: new Date(refs[0].timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', ''),
+      sets: lastEx.sets, rx: lastEx.rx,
+    } : null,
+  } : null;
+  const nextSrc = mode === 'pct'
+    ? t('exerciseEditor.next.srcPct', { pct: rows[r].pct, rm: toDisplay(Math.round((chip?.oneRm ?? 0) * 2) / 2) })
+    : mode === 'rpe' ? t('exerciseEditor.next.srcRpe', { rpe: rows[r].rpe })
+      : t('exerciseEditor.next.srcProg');
+  const check = nextBlock?.last && !isTime && curKg > 0
+    ? nextCheck({ e1rm, kg: curKg, reps: loOf(rows[r].target), want: rpeOn ? rows[r].rpe : null, step: stepEff })
+    : null;
+  // Próximo peso = lo preparado de la próxima sesión (la misma entrada que Preparar).
+  function pinKg(kg) {
+    const base = prepared ?? rows.map(() => ({}));
+    const v = kg === recKg ? null : kg;
+    setOverrideTarget(ownerId, templateId, exConfig.exerciseId, { rows: base.map((row, k) => (k === r ? { ...row, kg: v } : row)) });
+  }
 
-  // Rango y Reps fijas; desde Tiempo pasan también a reps, todo en un solo
-  // cambio para que `settle` vea el estado coherente (P23-01).
-  function selectRepsMode(m) {
-    changeVolume({ metric: 'reps', range: m === 'range' }, () => {
-      setMetric('reps');
-      setMaxReps(m === 'fixed' ? minReps : Math.min(50, minReps + 4));
-      setRepsMode(m);
-    });
+  // ── «Programar por» y «Series» ────────────────────────────────────────────
+  function changeMode(m) {
+    if (m === mode) return;
+    const kgs = rows.map((_, k) => recKgs[k] ?? lastKgs[k]);
+    if (m === 'pct' && rpe === 'off') setRpe('log');
+    if (m === 'rpe') setRpe('target');
+    setMode(m);
+    commitRows(switchMode(rows, m, { kgs, e1rm }), measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {});
+  }
+  // Rango · Reps fijas · Tiempo; pasar entre Reps y Tiempo recuerda las filas de cada una.
+  function selectSeries(id) {
+    if (id === 'time') {
+      if (isTime) return;
+      memoRows.current.reps = rows;
+      const next = memoRows.current.time ?? rows.map((x) => ({ ...x, target: defTarget('time', range, def) }));
+      // % y RPE piden reps: con Tiempo vuelve a Progresión.
+      if (mode !== 'prog') setMode('prog');
+      commitRows(next, 'time');
+      return;
+    }
+    const wantRange = id === 'range';
+    if (isTime) {
+      memoRows.current.time = rows;
+      const back = memoRows.current.reps ?? rows.map((x) => ({ ...x, target: defTarget('reps', wantRange, def) }));
+      commitRows(withRange(back, wantRange), 'reps');
+    } else commitRows(withRange(rows, wantRange), 'reps');
+  }
+  function selectRpe(v) {
+    setRpe(v);
+    if (v === 'target') setRows(withRpe(rows));
   }
 
   // ── Live summary ────────────────────────────────────────────────────────────
-  const rangeTxt = isTime
-    ? `${minTime === maxTime ? minTime : `${minTime}–${maxTime}`} s`
-    : effort
-      ? t('exerciseEditor.effortVolume', { reps: minReps, rpe: prog.targetRpe })
-      : `${minReps === maxReps ? minReps : `${minReps}–${maxReps}`} reps`;
   // El calentamiento abre la prescripción, así que va delante: "C×2 · 3 × 8–12…".
   const warmupCount = warmupMode === 'auto'
     ? warmupSets
     : warmupMode === 'custom' ? warmupCustomSteps.length : 0;
   const volumeLine = [
     warmupCount > 0 ? t('exerciseEditor.warmup.summaryCount', { n: warmupCount }) : null,
-    `${sets} × ${rangeTxt}`,
+    rowsLine(rows, { mode, rpeOn, timed: isTime }),
     t('exerciseEditor.restSummary', { s: restSec }),
     dropset ? t('exerciseEditor.dropsetSummary') : null,
   ].filter(Boolean).join(' · ');
 
   // La frase de la regla sale del mismo motor que decide (§5.2): la tarjeta, la
   // fila y la hoja dicen lo mismo.
-  // `inputType` de ahora: con otra medida elegida y sin guardar, la frase
-  // seguiría hablando de reps (P61).
-  const ruleCfg = { ...exConfig, ...buildUpdates(cur, null) };
+  const ruleCfg = { ...exConfig, ...buildUpdates(cur, def) };
   // La tarjeta dice solo cuándo sube (P16-03, D10): `parts` ya no trae la cola «baja si…».
   const rulePieces = progressionRule(ruleCfg, def, t, weightLabel, { parts: true });
   const ruleSep    = rulePieces.when && rulePieces.when[0] === rulePieces.when[0].toUpperCase() ? ' · ' : ' ';
@@ -429,9 +483,23 @@ export default function ExerciseEditorInline({
   const ruleShort = progressionRule(ruleCfg, def, t, weightLabel, { short: true });
   const progTitle = prog.up === 'none'
     ? t('exerciseEditor.progTitle.none')
-    : effort
-      ? t('exerciseEditor.progTitle.effort')
-      : t(`exerciseEditor.progTitle.${prog.up === 'weight' ? (assist ? 'assist' : 'weight') : prog.up}`);
+    : t(`exerciseEditor.progTitle.${prog.up === 'weight' ? (assist ? 'assist' : 'weight') : prog.up}`);
+  // «+2,5 kg · todas llegan · 2 sesiones» (Peso, sin asistencia); lo demás, como siempre.
+  const times = prog.times ?? 1;
+  const ruleNav = prog.up === 'weight' && !assist
+    ? {
+      strong: prog.incType === 'pct' ? `+${prog.incPct} %` : `+${prog.incValue} ${weightLabel}`,
+      sub: [t(`exerciseEditor.ruleSub.${prog.when === 'part' ? 'part' : 'all'}`), times > 1 ? t('exerciseEditor.ruleSub.times', { count: times }) : null].filter(Boolean).join(' · '),
+    }
+    : { strong: progTitle, sub: ruleShort };
+  const oneRmNav = oneRm?.kind === 'fixed'
+    ? {
+      strong: t('exerciseEditor.oneRm.fixed'),
+      sub: oneRm.upOnSuccess > 0
+        ? t('exerciseEditor.oneRm.subFixedUp', { kg: toDisplay(oneRm.kg), up: String(oneRm.upOnSuccess).replace('.', ','), unit: weightLabel })
+        : t('exerciseEditor.oneRm.subFixed', { kg: toDisplay(oneRm.kg), unit: weightLabel }),
+    }
+    : { strong: t('exerciseEditor.oneRm.est'), sub: t('exerciseEditor.oneRm.subEst') };
 
   const warmupRestTxt = warmupRestSec > 0
     ? t('exerciseEditor.warmup.restShort', { s: warmupRestSec })
@@ -504,6 +572,7 @@ export default function ExerciseEditorInline({
       {/* ══ TARJETA DE IDENTIDAD (P16-03): volumen, regla que sube y vinculación ══ */}
       <EditorIdentityCard
         eyebrow={eyebrow}
+        clientName={isClient ? clientName : undefined}
         name={def?.name ?? exConfig.exerciseId}
         line={volumeLine}
         corner={corner}
@@ -511,10 +580,17 @@ export default function ExerciseEditorInline({
       >
         <View style={styles.ruleRow}>
           <View style={styles.ruleIcon}><ProgressionIcon size={13} color={th.colors.accent} /></View>
-          <Text style={styles.ruleText}>
-            <Text style={styles.ruleStrong}>{rulePieces.action}</Text>
-            {rulePieces.when ? `${ruleSep}${rulePieces.when}` : ''}
-          </Text>
+          {mode === 'prog' ? (
+            <Text style={styles.ruleText}>
+              <Text style={styles.ruleStrong}>{rulePieces.action}</Text>
+              {rulePieces.when ? `${ruleSep}${rulePieces.when}` : ''}
+            </Text>
+          ) : (
+            <Bold
+              text={t(`exerciseEditor.cardRule.${mode === 'pct' ? 'pct' : betweenSets ? 'rpeBetween' : 'rpe'}`)}
+              style={styles.ruleText} boldStyle={styles.ruleStrong}
+            />
+          )}
         </View>
         {linkedTxt ? (
           <View style={styles.linkedRow}>
@@ -527,60 +603,65 @@ export default function ExerciseEditorInline({
         ) : null}
       </EditorIdentityCard>
 
-      {/* ══ VOLUMEN ══════════════════════════════════════════════════════════ */}
+      {/* ══ PROGRAMAR POR (P24-07): de qué depende el peso ═══════════════════ */}
       <View style={styles.block}>
-        <Text style={styles.secLabel}>{t('exerciseEditor.sectionVolume').toUpperCase()}</Text>
+        <Text style={styles.secLabel}>{t('exerciseEditor.programBy').toUpperCase()}</Text>
+        <SegmentedControl
+          options={['prog', 'pct', 'rpe'].map((id) => ({
+            id, label: t(`exerciseEditor.programByOpt.${id}`), disabled: id !== 'prog' && isTime,
+          }))}
+          value={mode}
+          onChange={changeMode}
+        />
+        <Text style={styles.modeHint}>{t(`exerciseEditor.programByHint.${mode}`)}</Text>
+      </View>
+
+      {/* ══ SERIES ═══════════════════════════════════════════════════════════ */}
+      <View style={styles.block}>
+        <Text style={styles.secLabel}>{t('exerciseEditor.sectionSeries').toUpperCase()}</Text>
         {/* Rango · Reps fijas · Tiempo (P23-01). Con Reps como progresión no hay
-            rango: el campo de abajo es solo el inicio. */}
+            rango, y el modo RPE pide reps fijas (P23-02). */}
         <SegmentedControl
           options={[
-            { id: 'range', label: t('exerciseEditor.repsMode.range'), disabled: startReps },
+            { id: 'range', label: t('exerciseEditor.repsMode.range'), disabled: startOne || mode === 'rpe' },
             { id: 'fixed', label: t('exerciseEditor.repsMode.fixed') },
             { id: 'time',  label: t('exerciseEditor.metricTime') },
           ]}
-          value={isTime ? 'time' : repsMode}
-          onChange={(m) => (m === 'time' ? changeVolume({ metric: 'time' }, () => setMetric('time')) : selectRepsMode(m))}
+          value={isTime ? 'time' : range ? 'range' : 'fixed'}
+          onChange={selectSeries}
         />
-
+        <RowsEditor
+          rows={rows} orig={initialRef.current.rows} mode={mode} rpeOn={rpeOn} timed={isTime}
+          startLabel={startOne} sel={r} onSel={setSel}
+          onRows={(next) => commitRows(next, measure)}
+        />
+        {/* Descanso: aparte, vale para todas las filas */}
         <View style={styles.optGroup}>
           <View style={styles.stepRow}>
-            <StepField horizontal flat label={t('exerciseEditor.fieldSets')} value={sets} onChange={(v) => changeVolume({ sets: v }, () => setSets(v))} min={1} max={8} />
-          </View>
-
-          {startTime ? (
-            <View style={styles.stepRow}>
-              <StepField horizontal flat label={t('exerciseEditor.fieldStartTime')} value={minTime} onChange={(v) => { setMinTime(v); setMaxTime(v); }} min={5} max={300} unit="s" />
-            </View>
-          ) : isTime ? (
-            <>
-              <View style={styles.stepRow}>
-                <StepField horizontal flat label={t('exerciseEditor.fieldMinTime')} value={minTime} onChange={(v) => { setMinTime(v); if (v > maxTime) setMaxTime(v); }} min={5} max={300} unit="s" />
-              </View>
-              <View style={styles.stepRow}>
-                <StepField horizontal flat label={t('exerciseEditor.fieldMaxTime')} value={maxTime} onChange={(v) => { setMaxTime(v); if (v < minTime) setMinTime(v); }} min={5} max={300} unit="s" />
-              </View>
-            </>
-          ) : startReps || repsMode === 'fixed' ? (
-            <View style={styles.stepRow}>
-              <StepField horizontal flat label={t(startReps ? 'exerciseEditor.fieldStartReps' : 'exerciseEditor.fieldFixedReps')} value={minReps} onChange={(v) => { setMinReps(v); setMaxReps(v); }} min={1} max={50} />
-            </View>
-          ) : (
-            <>
-              <View style={styles.stepRow}>
-                <StepField horizontal flat label={t('exerciseEditor.fieldMinReps')} value={minReps} onChange={(v) => { setMinReps(v); if (v > maxReps) setMaxReps(v); }} min={1} max={50} />
-              </View>
-              <View style={styles.stepRow}>
-                <StepField horizontal flat label={t('exerciseEditor.fieldMaxReps')} value={maxReps} onChange={(v) => { setMaxReps(v); if (v < minReps) setMinReps(v); }} min={1} max={50} />
-              </View>
-            </>
-          )}
-
-          <View style={styles.stepRow}>
-            <StepField horizontal flat label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
+            <StepField boxed label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
           </View>
         </View>
-        {effortWarn}
       </View>
+
+      {/* ══ PRÓXIMA SESIÓN DE {CLIENTE} (solo el programa de un cliente) ═════ */}
+      {isClient && !!clientName && (
+        <NextSessionBlock
+          clientName={clientName}
+          history={!!nextBlock?.last}
+          last={nextBlock?.last}
+          row={r} multi={rows.length > 1}
+          src={nextSrc}
+          rec={recKg}
+          delta={mode === 'prog' && recKg != null ? Math.round((recKg - (lastKgs[r] ?? recKg)) * 100) / 100 : null}
+          cur={curKg ?? null}
+          pinned={pin != null && pin !== recKg}
+          check={check}
+          step={stepEff}
+          onKg={pinKg}
+          onUse={() => pinKg(recKg)}
+          onFix={pinKg}
+        />
+      )}
 
       {/* ══ PROGRAMACIÓN (P64 — maqueta link-exercises §1A) ═════════════════
           Un grupo de fichas: título = nombre de la ficha, meta = valor en
@@ -588,13 +669,47 @@ export default function ExerciseEditorInline({
       <View style={styles.block}>
         <Text style={styles.secLabel}>{t('exerciseEditor.sectionProgramming').toUpperCase()}</Text>
         <View style={styles.optGroup}>
-          <NavRow
-            grouped
-            icon={<ProgressionIcon size={15} color={th.colors.accent} />}
-            title={t('exerciseEditor.sectionProgression')}
-            strong={progTitle}
-            subtitle={ruleShort}
-            onPress={() => setSheetOpen(true)}
+          {mode === 'prog' && (
+            <NavRow
+              grouped
+              icon={<ProgressionIcon size={15} color={th.colors.accent} />}
+              title={t('exerciseEditor.sectionProgression')}
+              strong={ruleNav.strong}
+              subtitle={ruleNav.sub}
+              onPress={() => setSheetOpen(true)}
+            />
+          )}
+          {mode === 'pct' && (
+            <NavRow
+              grouped
+              icon={<ProgressionIcon size={15} color={th.colors.accent} />}
+              title={t('exerciseEditor.oneRm.title')}
+              strong={oneRmNav.strong}
+              subtitle={oneRmNav.sub}
+              onPress={() => setOneRmOpen(true)}
+            />
+          )}
+          {rpeOn && (
+            <ToggleRow
+              label={t('exerciseEditor.between.title')}
+              hint={t(`exerciseEditor.between.${betweenSets ? 'on' : 'off'}`)}
+              alwaysHint
+              value={betweenSets}
+              onChange={setBetweenSets}
+            />
+          )}
+          {/* Escalón de peso: − / + entre 0,5 · 1 · 1,25 · 2 · 2,5 · 5; cambiado, en naranja */}
+          <OptionRow
+            label={t('exerciseEditor.stepRow.title')}
+            hint={stepEff === libStep ? t('exerciseEditor.stepRow.lib') : t('exerciseEditor.stepRow.changed', { kg: libStep, unit: weightLabel })}
+            warn={stepEff !== libStep}
+            right={(
+              <StepField
+                boxed steps={STEP_VALUES} min={STEP_VALUES[0]} max={STEP_VALUES[STEP_VALUES.length - 1]} decimal
+                unit={weightLabel} value={stepEff} changed={stepEff !== libStep}
+                onChange={(v) => patchProg({ step: v === libStep ? null : v })}
+              />
+            )}
           />
           <NavRow
             grouped
@@ -630,14 +745,28 @@ export default function ExerciseEditorInline({
           value={isKey}
           onChange={setIsKey}
         />
-        <ToggleRow
-          label={t('exerciseEditor.trackRpeLabel')}
-          value={trackRpe || lockRpe}
-          disabled={lockRpe}
-          alwaysHint={lockRpe}
-          hint={lockRpe ? t('exerciseEditor.trackRpeLocked') : undefined}
-          onChange={setTrackRpe}
-        />
+        {/* RPE: No · Apunta · Objetivo (D4: el segmentado en su fila). En % siempre
+            se apunta; en modo RPE va en las series y no hay selector. */}
+        {mode === 'rpe' ? (
+          <OptionRow label={t('exerciseEditor.rpeOpt.title')} hint={t('exerciseEditor.rpeOpt.hintRpeMode')} />
+        ) : (
+          <View style={styles.segRow}>
+            <View style={styles.segMeta}>
+              <Text style={styles.optRowLabel}>{t('exerciseEditor.rpeOpt.title')}</Text>
+              <Text style={styles.optRowHint}>
+                {t(mode === 'pct' && rpe === 'log' ? 'exerciseEditor.rpeOpt.hintPct'
+                  : `exerciseEditor.rpeOpt.${rpe === 'off' ? 'hintOff' : rpe === 'log' ? 'hintLog' : 'hintTarget'}`)}
+              </Text>
+            </View>
+            <SegmentedControl
+              options={(mode === 'pct' ? ['log', 'target'] : ['off', 'log', 'target']).map((id) => ({
+                id, label: t(`exerciseEditor.rpeOpt.${id}`), disabled: id === 'off' && lockRpe,
+              }))}
+              value={rpe}
+              onChange={selectRpe}
+            />
+          </View>
+        )}
         {!isTime && (
           <ToggleRow
             label={t('exerciseEditor.dropsetLabel')}
@@ -905,11 +1034,26 @@ export default function ExerciseEditorInline({
           name={def?.name ?? exConfig.exerciseId}
           prog={prog}
           ctx={ctx}
-          minReps={minReps}
-          maxReps={maxReps}
-          minTime={minTime}
-          maxTime={maxTime}
+          minReps={loOf(rows[0].target)}
+          maxReps={hiOf(rows[0].target)}
+          minTime={loOf(rows[0].target)}
+          maxTime={hiOf(rows[0].target)}
           onPatch={patchProg}
+        />
+      </DragSheet>
+
+      {/* ══ HOJA: 1RM de referencia (modo %) ═════════════════════════════════ */}
+      <DragSheet
+        visible={oneRmOpen}
+        onClose={() => setOneRmOpen(false)}
+        title={t('exerciseEditor.oneRm.title')}
+        doneLabel={t('common.accept')}
+      >
+        <OneRmSheet
+          oneRm={oneRm}
+          step={stepEff}
+          start={e1rm > 0 ? Math.round(e1rm / stepEff) * stepEff : null}
+          onChange={setOneRm}
         />
       </DragSheet>
 
@@ -957,6 +1101,8 @@ const makeStyles = (th) => StyleSheet.create({
 
 
   hint: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
+  // La línea gris bajo «Programar por»: 12 en la maqueta (P24-07).
+  modeHint: { ...textStyles.label, color: th.colors.mutedLight },
   // Aviso de fiabilidad de Por esfuerzo: el naranja de `optRowWarn` (EditorRows).
   warnHint: { ...textStyles.body, color: th.colors.orange, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
 
@@ -983,6 +1129,16 @@ const makeStyles = (th) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     justifyContent:    'center',
   },
+
+  // Una opción con su segmentado en su propia fila bajo el título (D4).
+  segRow: {
+    backgroundColor:   th.colors.surface,
+    borderRadius:      th.radius.xxs,
+    paddingHorizontal: spacing.lg,
+    paddingVertical:   spacing.md,
+    gap:               spacing.md,
+  },
+  segMeta: { gap: spacing.xs },
 
   tempoValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tempoValue:    { ...textStyles.bodyStrong, color: th.colors.mutedLight },

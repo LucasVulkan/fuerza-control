@@ -16,14 +16,15 @@ import { Text } from './Text';
 import { spacing, textStyles } from '../../theme';
 import { useThemedStyles } from '../../useTheme';
 
-export default function NumberChips({ values, value, onChange }) {
+// `onSurface`: va sobre una fila `surface`, así que los chips son `surface2`.
+export default function NumberChips({ values, value, onChange, onSurface = false }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.row}>
       {values.map((n) => (
         <TouchableOpacity
           key={n}
-          style={[styles.chip, value === n && styles.chipOn]}
+          style={[styles.chip, onSurface && styles.chipRaised, value === n && styles.chipOn]}
           onPress={() => onChange(n)}
           activeOpacity={0.75}
         >
@@ -43,6 +44,7 @@ const makeStyles = (th) => StyleSheet.create({
     borderRadius:    th.radius.sm,
     backgroundColor: th.colors.surface,
   },
+  chipRaised: { backgroundColor: th.colors.surface2 },
   chipOn:     { backgroundColor: th.colors.accent },
   chipText:   { ...textStyles.itemTitle, color: th.colors.mutedLight },
   chipTextOn: { color: th.colors.onAccent },

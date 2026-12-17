@@ -146,7 +146,8 @@ const makeStyles = (th) => StyleSheet.create({
   container: {
     flexDirection:   'row',
     backgroundColor: th.colors.surface2,
-    borderRadius:    th.radius.full,
+    // P24-07 (D3): sin redondeo completo; el resalte `sm` es concéntrico (md − padding).
+    borderRadius:    th.radius.md,
     padding:         PAD,
     gap:             GAP,
   },
@@ -156,7 +157,7 @@ const makeStyles = (th) => StyleSheet.create({
     padding:       PAD,
     gap:           GAP,
   },
-  highlight: { flex: 1, borderRadius: th.radius.full },
+  highlight: { flex: 1, borderRadius: th.radius.sm },
   slot:      { flex: 1 },
   option: {
     flex:            1,
