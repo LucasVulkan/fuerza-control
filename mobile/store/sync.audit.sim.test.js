@@ -474,12 +474,12 @@ describe('S8-S9 «enviado» sin que el servidor lo confirme (carreras)', () => {
   it('S8 arreglado (E55): una prescripción cambiada mientras se envían las anteriores sigue en local y sin enviar (regla R-C1: nada se da por enviado sin confirmar)', async () => {
     const { t, clientId, programId } = await trainerAndClient();
     const tpl = t.s.programs[programId].stages[0].days[0].sessionTemplateId;
-    t.s.setOverrideTarget(clientId, tpl, 'ex1', { weight: 50 });
+    t.s.setOverrideTarget(clientId, tpl, 'ex1', { rows: [{ kg: 50 }] });
     const sending = t.s.sendOverrides(clientId);
-    t.s.setOverrideTarget(clientId, tpl, 'ex2', { weight: 80 });
-    expect(t.s.clients[clientId].nextOverrides[tpl].exercises.ex2).toBeDefined();   // montaje: la segunda edición entró
+    t.s.setOverrideTarget(clientId, tpl, 'ex2', { rows: [{ kg: 80 }] });
+    expect(t.s.clients[clientId].nextOverrides[tpl].queue[0].exercises.ex2).toBeDefined();   // montaje: la segunda edición entró
     await sending;
-    expect(t.s.clients[clientId].nextOverrides[tpl].exercises.ex2).toBeDefined();
+    expect(t.s.clients[clientId].nextOverrides[tpl].queue[0].exercises.ex2).toBeDefined();
     expect(t.s.clients[clientId].overridesDirty).toBe(true);
   });
   it('S9 arreglado (E55): un cambio del programa hecho mientras viaja la subida sigue pendiente de enviar (regla R-C1)', async () => {
@@ -1005,7 +1005,7 @@ describe('R-C1 / R-C2 cumple: enviar y subir', () => {
   ])('R-C1 cumple: enviar %s sin red lanza y queda sucio', async (what, key, dirty) => {
     const { t, clientId, programId } = await trainerAndClient();
     const tpl = t.s.programs[programId].stages[0].days[0].sessionTemplateId;
-    t.s.setOverrideTarget(clientId, tpl, 'ex1', { weight: 50 });
+    t.s.setOverrideTarget(clientId, tpl, 'ex1', { rows: [{ kg: 50 }] });
     t.store.setState((s) => ({ clients: { ...s.clients, [clientId]: { ...s.clients[clientId], activeProgramId: programId } } }));
     t.store.setState((s) => ({ programs: { ...s.programs, [programId]: { ...s.programs[programId], name: 'Z' } } }));
     t.s.markProgramDirtyForClients(programId);

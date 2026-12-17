@@ -12,6 +12,8 @@
  * en kg, como strings; pasarlos a lo que el usuario ve es cosa de la pantalla.
  */
 
+import { rowOfSet } from './rx';
+
 const has = (v) => v != null && v !== '';
 
 /** El primero que tenga valor: entrenador → última vez → nada. */
@@ -23,18 +25,22 @@ function ref(coach, last) {
 
 /**
  * @param {object} p
- * @param {array}  p.lastSets    series de la última sesión
- * @param {object} p.overrideEx  objetivo del entrenador para este ejercicio
- * @param {number} p.index       índice de la serie
+ * @param {array}  p.lastSets  series de la última sesión
+ * @param {object} p.rx        `resolveRx(…, { patch })`: lo preparado (`rx.prepared`) manda en gris→azul
+ * @param {number} p.index     índice de la serie
  * @returns {{ weight: Ref, reps: Ref, time: Ref, rpe: Ref }}  Ref = { value, source }
  *   source: 'coach' (azul) · 'last' (gris) · 'none'
  */
-export function planSet({ lastSets, overrideEx, index }) {
+export function planSet({ lastSets, rx, index }) {
   const last = lastSets?.[index];
+  const row = rx?.prepared?.[rowOfSet(rx.rows, index)];
+  // Un objetivo en rango no es un número que proponer: se queda la última vez.
+  const fixed = Array.isArray(row?.target) ? undefined : row?.target;
+  const timed = rx?.measure === 'time';
   return {
-    weight: ref(overrideEx?.weight, last?.weight),
-    reps:   ref(overrideEx?.reps,   last?.reps),
-    time:   ref(overrideEx?.time,   last?.time),
-    rpe:    ref(overrideEx?.rpe),
+    weight: ref(row?.kg, last?.weight),
+    reps:   ref(timed ? undefined : fixed, last?.reps),
+    time:   ref(timed ? fixed : undefined, last?.time),
+    rpe:    ref(row?.rpe),
   };
 }

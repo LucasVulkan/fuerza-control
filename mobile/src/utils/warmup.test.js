@@ -67,7 +67,7 @@ describe('computeWarmupWeights', () => {
 
 describe('resolveWorkWeight', () => {
   it('trainer override wins over everything', () => {
-    const overrideEx = { weight: 90 };
+    const overrideEx = 90;   // el kg pedido de la 1.ª fila (P24-06)
     const lastExercise = { sets: [{ weight: '80', reps: '5', time: '', done: true }] };
     expect(resolveWorkWeight(overrideEx, lastExercise, 70)).toBe(90);
   });
@@ -96,7 +96,7 @@ describe('resolveWorkWeight', () => {
   it('P56: el peso del plan va tras el del entrenador y antes de la última sesión', () => {
     const lastExercise = { sets: [{ weight: '60', reps: '12', done: true }] };
     expect(resolveWorkWeight(null, lastExercise, 50, { suggestedWeight: 62.5 })).toBe(62.5);
-    expect(resolveWorkWeight({ weight: 90 }, lastExercise, 50, { suggestedWeight: 62.5 })).toBe(90);
+    expect(resolveWorkWeight(90, lastExercise, 50, { suggestedWeight: 62.5 })).toBe(90);
   });
 
   it('I01 §13.3: en asistidos la base es la ayuda que propone la progresión; sin número, la cascada', () => {
@@ -120,7 +120,7 @@ describe('I01 §13 — calentamiento', () => {
 
   it('I01 §13.1: sin nada escrito sigue la cascada, y el entrenador manda siempre', () => {
     expect(resolveWorkWeight(null, lastExercise, undefined, { suggestedWeight: 62.5 }, { warmupStarted: false })).toBe(62.5);
-    expect(resolveWorkWeight({ weight: 90 }, lastExercise, 70, null, { warmupStarted: false })).toBe(90);
+    expect(resolveWorkWeight(90, lastExercise, 70, null, { warmupStarted: false })).toBe(90);
   });
 
   it('I01 §13.2: en lb cada peso es múltiplo de 5 lb tras toDisplay (redondeo a 0,5 lb de useWeightUnit)', () => {

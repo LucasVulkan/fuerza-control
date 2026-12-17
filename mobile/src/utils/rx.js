@@ -187,9 +187,13 @@ export function shiftTarget(target, s) {
  * (la migra al vuelo) y la nueva.
  *
  * `stageDelta` = { setsDelta, repsShift }: la regla de etapa, sobre las filas.
+ * `patch` = lo preparado para este ejercicio (§10), la ÚLTIMA capa: cada fila
+ * suya pisa lo que fija (`sets`, `target`, `kg`, `pct`, `rpe`). Si trae filas y
+ * el programa tiene otro número de ellas, se descarta (`patchDropped: true`).
+ * `prepared` = las filas del parche aplicado (o null): lo que es «del entrenador».
  * Los agregados (`sets`, `minReps`…) valen lo de hoy con una fila.
  */
-export function resolveRx(exConfig, def, { stageDelta } = {}) {
+export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
   const d = def ?? {};
   const ex = migrateExConfig(exConfig ?? {}, def);
   const inputType = inputTypeOf(ex, d);
@@ -199,18 +203,27 @@ export function resolveRx(exConfig, def, { stageDelta } = {}) {
   const libLo = timed ? d.minTime ?? DEFAULT_TARGET.minTime : d.minReps ?? DEFAULT_TARGET.minReps;
   const libHi = timed ? d.maxTime ?? DEFAULT_TARGET.maxTime : d.maxReps ?? DEFAULT_TARGET.maxReps;
   const { setsDelta = 0, repsShift = 0 } = stageDelta ?? {};
-  const rows = (ex.rows?.length ? ex.rows : [{ sets: d.sets ?? 3 }]).map((r) => {
+  let rows = (ex.rows?.length ? ex.rows : [{ sets: d.sets ?? 3 }]).map((r) => {
     let target = r.target ?? (libLo === libHi ? libLo : [libLo, libHi]);
     if (repsShift && !timed) target = shiftTarget(target, repsShift);
     return { ...r, sets: setsDelta ? Math.max(1, r.sets + setsDelta) : r.sets, target };
   });
+  // Lo preparado, la última capa (§10). Otro número de filas → el parche de este ejercicio se descarta.
+  const patchDropped = !!patch?.rows?.length && patch.rows.length !== rows.length;
+  const prepared = patch?.rows?.length && !patchDropped ? patch.rows : null;
+  if (prepared) {
+    rows = rows.map((r, i) => {
+      const o = Object.fromEntries(Object.entries(prepared[i] ?? {}).filter(([, v]) => v != null && v !== ''));
+      return { ...r, ...o };
+    });
+  }
   const [lo, hi] = bounds(rows[0].target);
 
   const progression = resolveProgressionConfig(ex, def);
   const rpe = ex.rpe ?? 'off';
   return {
     measure, weighted: inputType.startsWith('weight_'), inputType,
-    mode: ex.mode ?? 'prog', rpe, rows, range: rows.some((r) => Array.isArray(r.target)),
+    mode: ex.mode ?? 'prog', rpe, rows, prepared, patchDropped, range: rows.some((r) => Array.isArray(r.target)),
     progression,
     weightStep: progression.step,
     restSec: ex.restSec ?? d.restSec ?? DEFAULT_REST_SEC,
@@ -226,6 +239,16 @@ export function resolveRx(exConfig, def, { stageDelta } = {}) {
     maxTime: timed ? hi : libVal(d, 'maxTime'),
     trackRpe: rpe !== 'off',
   };
+}
+
+/** Fila (índice en `rx.rows`) a la que pertenece la serie `i`. */
+export function rowOfSet(rows, i) {
+  let left = i;
+  for (let r = 0; r < rows.length; r++) {
+    left -= rows[r].sets ?? 0;
+    if (left < 0) return r;
+  }
+  return rows.length - 1;
 }
 
 // El objetivo de la otra medida: librería o por defecto.
@@ -246,7 +269,7 @@ export function logRx(rx, { kg, goal } = {}) {
     measure: rx.measure, mode: rx.mode, rpe: rx.rpe,
     rows: rx.rows.map((r, i) => ({
       sets: r.sets, target: r.target,
-      ...(i === 0 && kg > 0 ? { kg } : {}),
+      ...(r.kg > 0 ? { kg: r.kg } : i === 0 && kg > 0 ? { kg } : {}),
       ...(r.pct != null ? { pct: r.pct } : {}),
       ...(r.rpe != null ? { rpe: r.rpe } : {}),
     })),

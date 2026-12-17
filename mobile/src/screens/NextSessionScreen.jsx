@@ -24,6 +24,7 @@ import { clientStageIndex, stageDaysAt } from '../utils/stageProgress';
 import { sessionPlan } from '../utils/sessionPlan';
 import { targetLabel } from '../utils/prescription';
 import { resolveRx } from '../utils/rx';
+import { headOf } from '../utils/sessionOverride';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import { GRID } from '../components/workout/grid';
@@ -121,7 +122,7 @@ export default function NextSessionScreen({ navigation, route }) {
   const selectedId = (selRaw && templateIds.includes(selRaw)) ? selRaw : (nextId ?? templateIds[0] ?? null);
 
   const template = selectedId ? getEffectiveTemplate(selectedId) : null;
-  const override = client?.nextOverrides?.[selectedId] ?? null;
+  const override = headOf(client?.nextOverrides?.[selectedId]);   // la cabeza de la cola (P24-06)
 
   // Most recent logged session of the selected template.
   const lastLog = useMemo(() => {
@@ -136,14 +137,18 @@ export default function NextSessionScreen({ navigation, route }) {
   const buildSeed = (ov = override) => {
     const ex = ov?.exercises ?? {};
     const seed = {};
-    (template?.exercises ?? []).forEach(({ exerciseId }) => {
+    (template?.exercises ?? []).forEach((exConfig) => {
+      const { exerciseId } = exConfig;
       const o = ex[exerciseId] ?? {};
+      // Esta pantalla edita la primera fila; la pantalla de filas es P24-08.
+      const r = o.rows?.[0] ?? {};
+      const timed = resolveRx(exConfig, allExercises[exerciseId]).measure === 'time';
       seed[exerciseId] = {
-        weight: o.weight != null ? String(toDisplay(o.weight)) : '',
-        reps:   o.reps   != null ? String(o.reps)   : '',
-        time:   o.time   != null ? String(o.time)   : '',
-        rpe:    o.rpe    != null ? String(o.rpe)    : '',
-        note:   o.note   ?? '',
+        weight: r.kg != null ? String(toDisplay(r.kg)) : '',
+        reps:   !timed && typeof r.target === 'number' ? String(r.target) : '',
+        time:   timed && typeof r.target === 'number' ? String(r.target) : '',
+        rpe:    r.rpe != null ? String(r.rpe) : '',
+        note:   o.note ?? '',
       };
     });
     return seed;
@@ -163,7 +168,15 @@ export default function NextSessionScreen({ navigation, route }) {
   function commitField(exerciseId, field) {
     const v = draft[exerciseId]?.[field]?.trim() ?? '';
     // Se guarda SIEMPRE en kg; en pantalla va en la unidad del usuario.
-    setOverrideTarget(clientId, selectedId, exerciseId, { [field]: field === 'weight' ? String(toKg(v)) : v });
+    if (field === 'note') { setOverrideTarget(clientId, selectedId, exerciseId, { note: v }); return; }
+    // Un parche con filas tiene que traer tantas como el programa, o se descarta: las demás, vacías.
+    const exConfig = template.exercises.find((e) => e.exerciseId === exerciseId);
+    const n = resolveRx(exConfig, allExercises[exerciseId]).rows.length;
+    const rows = Array.from({ length: n }, (_, i) => headOf(client.nextOverrides?.[selectedId])?.exercises?.[exerciseId]?.rows?.[i] ?? {});
+    const key = { weight: 'kg', reps: 'target', time: 'target', rpe: 'rpe' }[field];
+    const num = parseFloat(String(v).replace(',', '.'));
+    rows[0] = { ...rows[0], [key]: Number.isFinite(num) ? (field === 'weight' ? toKg(num) : num) : null };
+    setOverrideTarget(clientId, selectedId, exerciseId, { rows });
   }
 
   const hasTargets = Object.values(override?.exercises ?? {}).length > 0;

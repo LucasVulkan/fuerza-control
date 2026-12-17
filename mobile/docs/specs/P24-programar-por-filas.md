@@ -8,12 +8,12 @@
 > Fase P24-03 · hecho · La forma nueva: filas, modo y resolveRx · §7
 > Fase P24-04 · hecho · El entreno guarda lo pedido; el motor juzga contra eso · §8
 > Fase P24-05 · hecho · El motor por filas, por % y por RPE · §9
-> Fase P24-06 · pendiente · Lo preparado como parche, en cola · §10
+> Fase P24-06 · hecho · Lo preparado como parche, en cola · §10
 > Fase P24-07 · pendiente · El editor de ejercicio · §11
 > Fase P24-08 · pendiente · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-05. Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-06. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -754,3 +754,12 @@ Desvíos pequeños, hechos al implementar sin preguntar:
     queda en 80, antes subía a 82,5); desaparecen «Al llegar», «Exacto» y
     «casi sube / casi baja». Los textos con varias filas usan la primera (se
     afinan en P24-09). `betweenSetsKg` está hecha y con tests, sin UI (P24-09).
+11. **P24-06**: `resolveRx(…, { patch })` devuelve además `prepared` (las
+    filas aplicadas) y `patchDropped` (filas distintas al programa: Preparar
+    avisa en P24-08). Lo preparado se gasta solo con un entreno de fecha ≥
+    `sentAt` (o `createdAt`); antes `saveSession` lo gastaba siempre. Cuando el
+    entrenador entrena él al cliente, ahora también se lee y se gasta su
+    preparado (antes no). `replaceWith` es solo el dato: el Workout aún no
+    sustituye ni escribe `replaces` (P24-08 / C13). Un parche con `sets` cambia
+    lo que se juzga, pero no cuántas series enseña el Workout (ninguna UI de
+    hoy lo escribe; P24-08).

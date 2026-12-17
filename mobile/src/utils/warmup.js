@@ -43,7 +43,7 @@ export function computeWarmupWeights(steps, workWeightKg, { lb = false, assist =
 
 /**
  * Reference work weight for the day, resolved in cascade (spec §2):
- * 1. Trainer's one-off prescription (`pendingOverrides`) for this exercise.
+ * 1. Trainer's one-off prescription (`pendingOverrides`): el peso pedido de la 1.ª fila (`rx.prepared[0].kg`).
  * 2. The weight of today's plan (`chip.suggestedWeight`, P56 §6.2): the
  *    warmup ramps toward what the progression asks for, not last week's.
  *    En asistidas (`chip.assist`) ese número es la ayuda propuesta y también
@@ -57,8 +57,8 @@ export function computeWarmupWeights(steps, workWeightKg, { lb = false, assist =
  * calentamiento marcada (`warmupStarted` false), manda lo escrito sobre el plan
  * y la última vez (el override del entrenador sigue mandando).
  */
-export function resolveWorkWeight(overrideEx, lastExercise, typedFirstWorkWeight, chip = null, { warmupStarted } = {}) {
-  if (overrideEx?.weight != null) return overrideEx.weight;
+export function resolveWorkWeight(preparedKg, lastExercise, typedFirstWorkWeight, chip = null, { warmupStarted } = {}) {
+  if (preparedKg != null) return preparedKg;
   if (warmupStarted === false && typedFirstWorkWeight > 0) return typedFirstWorkWeight;
   if (chip && chip.suggestedWeight > 0) return chip.suggestedWeight;
   const top = topSetWeight(lastExercise);

@@ -61,7 +61,7 @@ import {
 } from '../src/utils/stageProgress';
 import { applyRx } from '../src/utils/stageRx';
 import { isStageLocked } from '../src/utils/stageLocks';
-import { consumeOverride, overrideStatus, stampForSend, dropConsumed } from '../src/utils/sessionOverride';
+import { consumeOverride, stampForSend, dropConsumed, migrateOverrides, headOf, isPrepared } from '../src/utils/sessionOverride';
 import { buildBackupJson, BACKUP_STORAGE_KEY } from '../src/utils/backupPayload';
 import { migrateLegacySession } from '../src/config/supabase';
 import {
@@ -3036,7 +3036,11 @@ export const useStore = create(
         // RPE escritos y las reps en gris se guardaba SIN reps, y la progresión
         // por esfuerzo no podía calcular nada (QA P48). El RPE y el resto se
         // conservan.
-        const sessionOverride = get().clientSync.pendingOverrides?.[activeSession.templateId] ?? null;
+        // Lo preparado (P24-06): la cabeza de la cola, del cliente si le entreno yo.
+        // Solo la gasta un entreno con fecha igual o posterior a su envío (o creación).
+        const overridesMap = forClient ? get().clients[forClient]?.nextOverrides : get().clientSync.pendingOverrides;
+        const ovHead = headOf(overridesMap?.[activeSession.templateId]);
+        const sessionOverride = ovHead && savedAt >= new Date(ovHead.sentAt ?? ovHead.createdAt ?? 0).getTime() ? ovHead : null;
         const library = get().getEffectiveLibrary();
         function resolveSet(s, plan) {
           const fill = (k) => (s[k] !== '' && s[k] != null ? s[k] : plan[k].value);
@@ -3060,7 +3064,7 @@ export const useStore = create(
         const exercises = template.exercises
           .map((exConfig) => {
             const { exerciseId, restSec, variant } = exConfig;
-            const rx = resolveRx(exConfig, library[exerciseId]);
+            const rx = resolveRx(exConfig, library[exerciseId], { patch: sessionOverride?.exercises?.[exerciseId] });
             const setsData = activeSession.setsState[exerciseId] ?? [];
             // Linked exercises autofill from the group's latest performance
             // (any session of the group), not just this template's. Las tres
@@ -3076,14 +3080,14 @@ export const useStore = create(
             // El mismo chip que enseña la tarjeta (el texto no importa aquí).
             const chip = progressionChip(exConfig, library[exerciseId], recent, () => '', { logs: workoutLog, at: savedAt });
             const plan = (i) => planSet({
-              lastSets, overrideEx: sessionOverride?.exercises?.[exerciseId], index: i,
+              lastSets, rx, index: i,
             });
             const resolved = setsData.map((s, i) => resolveSet(s, plan(i)));
             const validSets = resolved.filter((s) => s.weight !== '' || s.reps !== '' || s.time !== '' || s.done);
             if (validSets.length === 0) return null;
             // El peso que proponía el Workout: lo preparado, o la sugerencia del motor.
-            const prepared = sessionOverride?.exercises?.[exerciseId];
-            const kg = parseFloat(prepared?.weight) || chip?.suggestedWeight || null;
+            const prepared = rx.prepared && isPrepared(sessionOverride?.exercises?.[exerciseId]);
+            const kg = rx.prepared?.[0]?.kg || chip?.suggestedWeight || null;
             return {
               exerciseId, sets: withRow(validSets), restSec, ...exNote(exerciseId),
               // Lo que se pidió ese día (§4.4): con eso se juzga el entreno, no con lo de hoy.
@@ -3107,7 +3111,7 @@ export const useStore = create(
         // Tag the entry if the trainer had prescribed targets for this session.
         // Solo en mi móvil de cliente: una prescripción no es para el entreno
         // que apunta un entrenador.
-        const wasAdapted = !forClient && !!get().clientSync.pendingOverrides?.[activeSession.templateId];
+        const wasAdapted = !forClient && !!sessionOverride;
 
         const logEntry = {
           id: generateId('log'),
@@ -3175,13 +3179,14 @@ export const useStore = create(
             ? { clientLogs: { ...s.clientLogs, [forClient]: mergeClientLog(s.clientLogs[forClient], [logEntry]) } }
             : { workoutLog: [...s.workoutLog, logEntry], ui: { ...s.ui, homeTab: 'session' } }),
           activeSession: INITIAL_ACTIVE_SESSION,
-          // Consume the trainer's one-off prescription for this session, if any.
-          ...(!forClient && s.clientSync.pendingOverrides?.[activeSession.templateId] ? {
-            clientSync: {
-              ...s.clientSync,
-              pendingOverrides: consumeOverride(s.clientSync.pendingOverrides, activeSession.templateId),
-            },
-          } : {}),
+          // Gasta la cabeza de lo preparado para esta sesión, si la había (P24-06).
+          ...(sessionOverride ? (forClient
+            ? patchClient(s, forClient, (c) => ({
+              nextOverrides: consumeOverride(c.nextOverrides, activeSession.templateId),
+              // Con app, su hueco aún lo tiene: el próximo envío lo quita (P24-06).
+              ...(c.slotId ? { overridesDirty: true } : {}),
+            }))
+            : { clientSync: { ...s.clientSync, pendingOverrides: consumeOverride(s.clientSync.pendingOverrides, activeSession.templateId) } }) : {}),
           ...(stageUpdate ? {
             programs: {
               ...s.programs,
@@ -3645,6 +3650,10 @@ export const useStore = create(
         // §3.3): un backup viejo, o el programa de un entrenador sin actualizar.
         migrateExerciseRefs(data, get().getEffectiveLibrary());
         data = { ...data, ...migratePersistedExConfigs(data, get().getEffectiveLibrary()) };   // P24-03, como arriba
+        // Lo preparado de un backup viejo → cola de uno (P24-06).
+        if (data.clients) {
+          data = { ...data, clients: Object.fromEntries(Object.entries(data.clients).map(([id, c]) => [id, c?.nextOverrides ? { ...c, nextOverrides: migrateOverrides(c.nextOverrides) } : c])) };
+        }
         // Sin cuenta, la parte de clientes reemplaza a los del móvil (C10-06): sus congelados se van con ellos.
         const replacingClients = !!sections.clients && !get().trainerSync.userId;
         const summary = { added: 0, kept: 0, replaced: 0, account: false };
@@ -4730,33 +4739,39 @@ export const useStore = create(
       // ── Next-session overrides (trainer side) ──────────────────────────────
       // A one-off prescription for the NEXT occurrence of a client's session.
       // Stored on the client; delivered to the client and consumed there later.
-      setOverrideTarget: (clientId, templateId, exerciseId, patch) => {
+      // `entry` = { rows, replaceWith, note }, solo lo cambiado (P24-06 §10): un campo
+      // vacío (null, '', sin filas con algo) se quita. Escribe en la cabeza de la cola.
+      setOverrideTarget: (clientId, templateId, exerciseId, entry) => {
         if (get()._isReadOnlyClient(clientId)) return;
         if (get().isClientFrozen(clientId)) return get()._paywall('frozen', clientId);
         set((s) => {
           const client = s.clients[clientId];
           if (!client) return {};
-          const overrides = { ...(client.nextOverrides ?? {}) };
-          const ov = overrides[templateId] ?? {
-            templateId, createdAt: new Date().toISOString(), exercises: {},
-          };
-          const exMap  = { ...(ov.exercises ?? {}) };
-          const merged = { ...(exMap[exerciseId] ?? {}), ...patch };
-          // Drop blank fields so an empty entry doesn't linger.
+          const overrides = { ...(migrateOverrides(client.nextOverrides) ?? {}) };
+          const now = new Date().toISOString();
+          const ov = overrides[templateId] ?? { templateId, queue: [{ id: generateId('ovr'), createdAt: now, updatedAt: now, exercises: {} }] };
+          const [head, ...tail] = ov.queue;
+          const exMap = { ...(head.exercises ?? {}) };
+          const merged = { ...(exMap[exerciseId] ?? {}), ...entry };
+          if (merged.rows) {
+            merged.rows = merged.rows.map((r) => Object.fromEntries(Object.entries(r ?? {}).filter(([, v]) => v != null && v !== '')));
+            if (!merged.rows.some((r) => Object.keys(r).length)) delete merged.rows;
+          }
           Object.keys(merged).forEach((k) => {
             if (merged[k] == null || merged[k] === '') delete merged[k];
           });
           if (Object.keys(merged).length === 0) delete exMap[exerciseId];
           else exMap[exerciseId] = merged;
 
-          if (Object.keys(exMap).length === 0) delete overrides[templateId];
-          else overrides[templateId] = { ...ov, exercises: exMap, updatedAt: new Date().toISOString() };
+          if (Object.keys(exMap).length === 0 && tail.length === 0) delete overrides[templateId];
+          else overrides[templateId] = { ...ov, queue: [{ ...head, exercises: exMap, updatedAt: now }, ...tail] };
 
           // overridesDirty mirrors programDirty: unsent changes to deliver.
           return { clients: { ...s.clients, [clientId]: { ...client, nextOverrides: overrides, overridesDirty: true } } };
         });
       },
 
+      // Quita la cabeza de la cola (la plantilla, si no hay más).
       clearOverride: (clientId, templateId) => {
         if (get()._isReadOnlyClient(clientId)) return;
         if (get().isClientFrozen(clientId)) return get()._paywall('frozen', clientId);
@@ -5398,10 +5413,7 @@ export const useStore = create(
           // (a session of that template logged at/after the override was sent).
           // Independent of program updates, so handled before the early return.
           const log = get().workoutLog;
-          const fresh = {};
-          Object.entries(overrides ?? {}).forEach(([tid, ov]) => {
-            if (overrideStatus(ov, log) !== 'consumed') fresh[tid] = ov;
-          });
+          const fresh = dropConsumed(migrateOverrides(overrides), log, { requireSent: false });
           set((s) => ({ clientSync: { ...s.clientSync, pendingOverrides: fresh } }));
 
           if (!programJson || !updatedAt) return;
@@ -6139,6 +6151,9 @@ export const useStore = create(
 
           // Default the next-session overrides map on older persisted state.
           if (state.clientSync && !state.clientSync.pendingOverrides) state.clientSync.pendingOverrides = {};
+          // Lo preparado de antes → cola de uno (P24-06). Idempotente.
+          if (state.clientSync) state.clientSync.pendingOverrides = migrateOverrides(state.clientSync.pendingOverrides);
+          Object.values(state.clients ?? {}).forEach((c) => { if (c.nextOverrides) c.nextOverrides = migrateOverrides(c.nextOverrides); });
 
           // Migrate: every program owns at least one stage
           // (`docs/specs/P06-stage-planner.md` §3). The migrated stage gets

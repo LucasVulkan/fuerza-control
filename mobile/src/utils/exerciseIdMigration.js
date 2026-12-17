@@ -179,7 +179,8 @@ export function migrateExerciseRefs(data, lib) {
     if (ctx.isLegacy(id)) { data.exerciseAliases[alias] = LEGACY_IDS[id].id; ctx.changed = true; }
   }
   for (const [tid, ov] of Object.entries(data.clientSync?.pendingOverrides ?? {})) {
-    renameKeys(ov?.exercises, ctx.plans[tid], ctx);
+    // Forma vieja (`exercises`) o cola de P24-06 (`queue[].exercises`).
+    for (const q of [ov, ...(ov?.queue ?? [])]) renameKeys(q?.exercises, ctx.plans[tid], ctx);
   }
 
   const s = data.activeSession;

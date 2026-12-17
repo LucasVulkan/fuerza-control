@@ -38,6 +38,7 @@ import { useStore, ownerLogOf } from '../../../store/useStore';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { progressionChip, progressionRule } from '../../utils/progression';
 import { resolveRx } from '../../utils/rx';
+import { isPrepared } from '../../utils/sessionOverride';
 import { planSet } from '../../utils/setPlan';
 import { warmupSteps, computeWarmupWeights, resolveWorkWeight } from '../../utils/warmup';
 import { targetLabel as buildTarget, firstTimeRx } from '../../utils/prescription';
@@ -141,11 +142,12 @@ export default function ExerciseCard({
   // Trainer note (instructions written in the program editor)
   const trainerNote = exConfig.trainerNote?.trim() || null;
   // Coach next-session prescription (one-off): blue target ghosts + line + note.
-  const hasCoachTarget = !!(overrideEx && (overrideEx.weight != null || overrideEx.reps != null
-                            || overrideEx.time != null || overrideEx.rpe != null));
+  // `overrideEx` = el parche de lo preparado (P24-06); `rx.prepared` es null si se descartó.
+  const rx = resolveRx(exConfig, def, { patch: overrideEx });
+  const hasCoachTarget = !!rx.prepared && isPrepared(overrideEx);
   const coachNote = overrideEx?.note?.trim() || null;
   // RPE column (opt-in per exercise from the program editor)
-  const { trackRpe, inputType } = resolveRx(exConfig, def);
+  const { trackRpe, inputType } = rx;
   const [noteExpanded, setNoteExpanded] = useState(false);
   // Client feedback note input visibility
   const [noteInputOpen, setNoteInputOpen] = useState(false);
@@ -183,7 +185,7 @@ export default function ExerciseCard({
     ? parseFloat(firstWorkWeight) : undefined;
   const workWeightKg = !hasWarmup ? null
     : warmupDone.size > 0 && warmupBase != null ? warmupBase
-    : resolveWorkWeight(overrideEx, lastExercise, typedFirstWorkWeight, progression, { warmupStarted: warmupDone.size > 0 });
+    : resolveWorkWeight(rx.prepared?.[0]?.kg, lastExercise, typedFirstWorkWeight, progression, { warmupStarted: warmupDone.size > 0 });
   const warmupComputed = computeWarmupWeights(warmupStepsArr, workWeightKg, { lb: isLb, assist: !!progression?.assist });
   const warmupNoReference = hasWarmup && workWeightKg == null;
   const warmupRestSec = exConfig.warmup?.restSec ?? 60;
@@ -863,7 +865,7 @@ export default function ExerciseCard({
               // El gris es lo de la última vez (P18 §5, `planSet`), o lo del
               // entrenador en azul. ✓ guarda lo que se ve, y `saveSession` usa la
               // misma función.
-              const plan = planSet({ lastSets: lastExercise?.sets, overrideEx, index: wi });
+              const plan = planSet({ lastSets: lastExercise?.sets, rx, index: wi });
               // `planSet` devuelve kg; la pantalla pinta en la unidad del usuario.
               const weightRef = plan.weight.value !== ''
                 ? { ...plan.weight, value: String(toDisplay(plan.weight.value)) } : plan.weight;

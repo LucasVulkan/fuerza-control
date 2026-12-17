@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { planSet } from './setPlan';
+import { resolveRx } from './rx';
+
+// rx de un ejercicio de una fila de 3 series con lo preparado en esa fila.
+const rxWith = (row, measure) => resolveRx({ rows: [{ sets: 3, target: 8 }], ...(measure ? { measure } : {}) }, null, { patch: { rows: [row] } });
 
 const last3 = (weight, reps) => reps.map((r) => ({ weight, reps: String(r), done: true }));
 
@@ -17,12 +21,12 @@ describe('planSet — el gris es la última vez (P18 §5)', () => {
     expect([0, 1, 2].map((index) => planSet({ ...base, index }).reps.value)).toEqual(['12', '11', '10']);
   });
   it('el entrenador gana a la última vez', () => {
-    const p = planSet({ ...base, overrideEx: { weight: 70, reps: 5 } });
+    const p = planSet({ ...base, rx: rxWith({ kg: 70, target: 5 }) });
     expect(p.weight).toEqual({ value: '70', source: 'coach' });
     expect(p.reps).toEqual({ value: '5', source: 'coach' });
   });
   it('cada campo sale de su propia fuente', () => {
-    const p = planSet({ overrideEx: { weight: 70 }, lastSets: [{ weight: '60', reps: '12', time: '40' }], index: 0 });
+    const p = planSet({ rx: rxWith({ kg: 70 }), lastSets: [{ weight: '60', reps: '12', time: '40' }], index: 0 });
     expect([p.weight.source, p.reps.source, p.time.source]).toEqual(['coach', 'last', 'last']);
     expect(p.time.value).toBe('40');
   });
@@ -31,7 +35,7 @@ describe('planSet — el gris es la última vez (P18 §5)', () => {
   });
   it('el RPE solo tiene entrenador', () => {
     expect(planSet({ ...base, lastSets: [{ rpe: '8' }] }).rpe).toEqual({ value: '', source: 'none' });
-    expect(planSet({ ...base, overrideEx: { rpe: 8 } }).rpe).toEqual({ value: '8', source: 'coach' });
+    expect(planSet({ ...base, rx: rxWith({ rpe: 8 }) }).rpe).toEqual({ value: '8', source: 'coach' });
   });
   it('sin historial ni entrenador, vacío; una serie de más, vacía', () => {
     const p = planSet({ lastSets: undefined, index: 0 });
@@ -40,7 +44,7 @@ describe('planSet — el gris es la última vez (P18 §5)', () => {
   });
   // Un null o un texto vacío del entrenador no es valor.
   it('un objetivo del entrenador null o vacío no cuenta: gana la última vez', () => {
-    expect(planSet({ ...base, overrideEx: { weight: null } }).weight).toEqual({ value: '60', source: 'last' });
-    expect(planSet({ ...base, overrideEx: { weight: '' } }).weight).toEqual({ value: '60', source: 'last' });
+    expect(planSet({ ...base, rx: rxWith({ kg: null }) }).weight).toEqual({ value: '60', source: 'last' });
+    expect(planSet({ ...base, rx: rxWith({ kg: '' }) }).weight).toEqual({ value: '60', source: 'last' });
   });
 });
