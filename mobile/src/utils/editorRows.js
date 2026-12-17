@@ -88,3 +88,17 @@ export function nextCheck({ e1rm, kg, reps, want = null, step = 2.5 }) {
   const fix = (bad || miss) && Math.abs(delta) >= step - 1e-9 ? to : null;
   return { e1rm, kg, pct, reps, want, rir, est, bad, miss, ok, short: bad ? -rir : 0, fix, up: fix != null && fix > kg };
 }
+
+/**
+ * Los pesos de cada fila de la próxima sesión: `lastKgs` = el mayor de la última
+ * vez en cada fila (la que no lo tiene hereda el de la anterior) y `recKgs` = lo
+ * que recomienda el motor (`chipRows` = `chip.rows`). El editor y Preparar leen
+ * lo mismo por aquí.
+ */
+export function nextKgs(rows, lastSets, chipRows) {
+  const lastKgs = rows.reduce((acc, _, k) => {
+    const m = Math.max(0, ...(lastSets ?? []).filter((x) => (x.row ?? 0) === k).map((x) => parseFloat(x.weight) || 0));
+    return [...acc, m > 0 ? m : acc[k - 1] ?? null];
+  }, []);
+  return { lastKgs, recKgs: rows.map((_, k) => chipRows?.[k]?.kg ?? null) };
+}

@@ -253,3 +253,16 @@ describe('P24-04 — el entreno guarda lo pedido', () => {
     });
   });
 });
+
+describe('resolveRx · parche con filas añadidas o quitadas (P24-08)', () => {
+  const ex = { exerciseId: 'sq', rows: [{ sets: 3, target: 5 }], mode: 'prog', rpe: 'off' };
+  it('con programRows igual al del programa, el parche vale con más filas y la nueva hereda la última', () => {
+    const rx = resolveRx(ex, {}, { patch: { rows: [{}, { sets: 2, target: 3, kg: 90 }], programRows: 1 } });
+    expect(rx.patchDropped).toBe(false);
+    expect(rx.rows).toEqual([{ sets: 3, target: 5 }, { sets: 2, target: 3, kg: 90 }]);
+  });
+  it('sin programRows (o si el programa cambió) un número distinto de filas se descarta', () => {
+    expect(resolveRx(ex, {}, { patch: { rows: [{}, {}] } }).patchDropped).toBe(true);
+    expect(resolveRx(ex, {}, { patch: { rows: [{}, {}], programRows: 2 } }).patchDropped).toBe(true);
+  });
+});

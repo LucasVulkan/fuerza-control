@@ -3,83 +3,39 @@
  * session. Not the program editor: targets here are single-use and consumed
  * when the client trains that session. Reached from the client card's "···".
  *
- * Per session (selector at top), each exercise shows what the client did last
- * time and an editable target (weight / reps) + a one-off note. "Enviar"
+ * Per session (selector at top), each exercise is a foldable card
+ * (`PrepareExerciseCard`, P24-08): rows, what the client did last time and the
+ * one-off changes, written as a patch (`setOverrideTarget`, P24-06). "Enviar"
  * uploads the overrides to the client's slot.
  *
- * Sin nodo en Figma: cada pieza se copia de una pantalla ya migrada, como el
- * Recap. Cabecera, segmentado de sesiones y resumen del editor de sesión
- * (`SessionEditorScreen`); tarjeta y rejilla de celdas del Workout
- * (`workout/ExerciseCard` + `SetRow`) — lo que se escribe aquí es lo que el
- * cliente verá en esa misma tarjeta, en azul.
+ * Sin nodo en Figma: cabecera, segmentado de sesiones y resumen del editor de
+ * sesión (`SessionEditorScreen`); el contenido de cada ejercicio es el del
+ * editor (`RowsEditor`, `NextSessionBlock`).
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { View, TouchableOpacity, ScrollView, StyleSheet, Keyboard } from 'react-native';
-import { Text, TextInput } from '../components/ui/Text';
+import { Text } from '../components/ui/Text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
 import { clientStageIndex, stageDaysAt } from '../utils/stageProgress';
 import { sessionPlan } from '../utils/sessionPlan';
-import { targetLabel } from '../utils/prescription';
-import { resolveRx } from '../utils/rx';
 import { headOf } from '../utils/sessionOverride';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
-import { GRID } from '../components/workout/grid';
+import PrepareExerciseCard from '../components/PrepareExerciseCard';
 import { spacing, textStyles, lh } from '../theme';
-import { useTheme, useThemedStyles } from '../useTheme';
-import { useWeightUnit } from '../hooks/useWeightUnit';
+import { useThemedStyles } from '../useTheme';
 
 import { showDialog } from '../components/ui/dialog';
-// Radio de la tarjeta de ejercicio del Workout (`ExerciseCard`: R_CARD).
-const R_CARD  = 16;
 
-/** Editable target fields for an exercise: [key, column label] pairs. */
-function fieldsFor(inputType, trackRpe, t, weightLabel) {
-  const reps = ['reps', t('workout.reps')];
-  const time = ['time', t('workout.timeSec')];
-  const kg   = ['weight', weightLabel];
-  const base = inputType === 'reps'        ? [reps]
-             : inputType === 'time'        ? [time]
-             : inputType === 'weight_time' ? [kg, time]
-             :                               [kg, reps];
-  if (trackRpe) base.push(['rpe', 'RPE']);
-  return base;
-}
-
-// Los pesos del historial están en kg; se muestran en la unidad del usuario.
-function lastSummary(lastExData, inputType, toDisplay, label) {
-  const sets = lastExData?.sets ?? [];
-  if (!sets.length) return null;
-  const clean = (vals) => vals.filter((v) => v !== '' && v != null);
-
-  if (inputType === 'time') {
-    const times = clean(sets.map((s) => s.time));
-    return times.length ? `${times.join(', ')} s` : null;
-  }
-
-  const weights = [...new Set(clean(sets.map((s) => s.weight)))];
-  const wPart = weights.length === 0 ? ''
-    : weights.length === 1 ? `${toDisplay(weights[0])} ${label}`
-    : `${toDisplay(Math.min(...weights.map(Number)))}–${toDisplay(Math.max(...weights.map(Number)))} ${label}`;
-  const secondVals = inputType === 'weight_time'
-    ? clean(sets.map((s) => s.time))
-    : clean(sets.map((s) => s.reps));
-  const second = secondVals.length
-    ? (inputType === 'weight_time' ? `${secondVals.join(', ')} s` : secondVals.join(', '))
-    : '';
-  if (!wPart && !second) return null;
-  return [wPart, second].filter(Boolean).join(' · ');
-}
+const EMPTY_LOG = [];
 
 export default function NextSessionScreen({ navigation, route }) {
   const { t } = useTranslation();
-  const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
-  const { label: weightLabel, toDisplay, toKg } = useWeightUnit();
   const clientId = route.params?.clientId;
 
   const clients          = useStore((s) => s.clients);
@@ -124,59 +80,27 @@ export default function NextSessionScreen({ navigation, route }) {
   const template = selectedId ? getEffectiveTemplate(selectedId) : null;
   const override = headOf(client?.nextOverrides?.[selectedId]);   // la cabeza de la cola (P24-06)
 
-  // Most recent logged session of the selected template.
-  const lastLog = useMemo(() => {
-    const log = clientLogs?.[clientId] ?? [];
-    return [...log]
-      .filter((e) => e.sessionTemplateId === selectedId)
-      .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))[0] ?? null;
-  }, [clientLogs, clientId, selectedId]);
+  // Qué tarjeta está abierta: la primera de cada sesión hasta que se toca otra.
+  const [openSt, setOpenSt] = useState({ tid: null, id: null });
+  const openId = openSt.tid === selectedId ? openSt.id : template?.exercises?.[0]?.exerciseId ?? null;
+  const [now] = useState(() => Date.now());   // «hoy» de las cuentas del 1RM
 
-  // Local draft seeded from the stored override; committed on blur. Reset when
-  // the session changes via the render-time reset pattern (no effect needed).
-  const buildSeed = (ov = override) => {
-    const ex = ov?.exercises ?? {};
-    const seed = {};
-    (template?.exercises ?? []).forEach((exConfig) => {
-      const { exerciseId } = exConfig;
-      const o = ex[exerciseId] ?? {};
-      // Esta pantalla edita la primera fila; la pantalla de filas es P24-08.
-      const r = o.rows?.[0] ?? {};
-      const timed = resolveRx(exConfig, allExercises[exerciseId]).measure === 'time';
-      seed[exerciseId] = {
-        weight: r.kg != null ? String(toDisplay(r.kg)) : '',
-        reps:   !timed && typeof r.target === 'number' ? String(r.target) : '',
-        time:   timed && typeof r.target === 'number' ? String(r.target) : '',
-        rpe:    r.rpe != null ? String(r.rpe) : '',
-        note:   o.note ?? '',
-      };
-    });
-    return seed;
-  };
-  const [draft, setDraft]       = useState(buildSeed);
-  const [draftKey, setDraftKey] = useState(selectedId);
-  if (draftKey !== selectedId) {
-    setDraftKey(selectedId);
-    setDraft(buildSeed());
-  }
+  // Sustituir: el selector deja su elección en `ui._blockPickerResult` (como el de los bloques).
+  const pickFor = useRef(null);
+  const pickerResult = useStore((s) => s.ui._blockPickerResult);
+  const setPickerResult = useStore((s) => s.setBlockPickerResult);
+  useEffect(() => {
+    if (!pickerResult || !pickFor.current) return;
+    setOverrideTarget(clientId, pickFor.current.tid, pickFor.current.id, { replaceWith: pickerResult });
+    pickFor.current = null;
+    setPickerResult(null);
+  }, [pickerResult, clientId, setOverrideTarget, setPickerResult]);
 
   if (!client) return null;
 
-  function setField(exerciseId, field, value) {
-    setDraft((d) => ({ ...d, [exerciseId]: { ...d[exerciseId], [field]: value } }));
-  }
-  function commitField(exerciseId, field) {
-    const v = draft[exerciseId]?.[field]?.trim() ?? '';
-    // Se guarda SIEMPRE en kg; en pantalla va en la unidad del usuario.
-    if (field === 'note') { setOverrideTarget(clientId, selectedId, exerciseId, { note: v }); return; }
-    // Un parche con filas tiene que traer tantas como el programa, o se descarta: las demás, vacías.
-    const exConfig = template.exercises.find((e) => e.exerciseId === exerciseId);
-    const n = resolveRx(exConfig, allExercises[exerciseId]).rows.length;
-    const rows = Array.from({ length: n }, (_, i) => headOf(client.nextOverrides?.[selectedId])?.exercises?.[exerciseId]?.rows?.[i] ?? {});
-    const key = { weight: 'kg', reps: 'target', time: 'target', rpe: 'rpe' }[field];
-    const num = parseFloat(String(v).replace(',', '.'));
-    rows[0] = { ...rows[0], [key]: Number.isFinite(num) ? (field === 'weight' ? toKg(num) : num) : null };
-    setOverrideTarget(clientId, selectedId, exerciseId, { rows });
+  function substitute(exerciseId) {
+    pickFor.current = { tid: selectedId, id: exerciseId };
+    navigation.navigate('ExerciseSelector', { blockPicker: true, currentExerciseId: exerciseId, templateId: selectedId, eyebrow: client.name });
   }
 
   const hasTargets = Object.values(override?.exercises ?? {}).length > 0;
@@ -198,7 +122,6 @@ export default function NextSessionScreen({ navigation, route }) {
 
   function handleClear() {
     clearOverride(clientId, selectedId);
-    setDraft(buildSeed(null));
   }
 
   return (
@@ -243,64 +166,27 @@ export default function NextSessionScreen({ navigation, route }) {
               </View>
             )}
 
-            {(template?.exercises ?? []).map((exConfig, i) => {
-              const exerciseId = exConfig.exerciseId;
-              const def       = allExercises[exerciseId];
-              const { inputType, trackRpe } = resolveRx(exConfig, def);
-              const fields    = fieldsFor(inputType, trackRpe, t, weightLabel);
-              const last      = lastLog?.exercises?.find((e) => e.exerciseId === exerciseId);
-              const summary   = lastSummary(last, inputType, toDisplay, weightLabel);
-              const target    = targetLabel(def, exConfig, t);
-              const d = draft[exerciseId] ?? {};
+            {(template?.exercises ?? []).map((exConfig) => {
+              const id = exConfig.exerciseId;
+              const entry = override?.exercises?.[id];
               return (
-                <View key={exerciseId} style={styles.card}>
-                  {/* Header de la tarjeta del Workout: número + nombre + prescripción */}
-                  <View style={styles.header}>
-                    <Text style={styles.num}>{String(i + 1).padStart(2, '0')}</Text>
-                    <View style={styles.nameBlock}>
-                      <Text style={styles.name} numberOfLines={2}>{def?.name ?? exerciseId}</Text>
-                      {target ? <Text style={styles.target} numberOfLines={2}>{target}</Text> : null}
-                    </View>
-                  </View>
-
-                  <View style={styles.body}>
-                    <Text style={styles.lastLine}>
-                      {summary ? t('nextSession.last', { summary }) : t('nextSession.noLast')}
-                    </Text>
-
-                    {/* Rejilla del Workout: cabeceras de columna + una fila de celdas */}
-                    <View style={styles.colHeader}>
-                      {fields.map(([key, label]) => (
-                        <Text key={key} style={styles.colLabel}>{label.toUpperCase()}</Text>
-                      ))}
-                    </View>
-                    <View style={styles.cellRow}>
-                      {fields.map(([key]) => (
-                        <TextInput
-                          key={key}
-                          style={styles.cell}
-                          value={d[key] ?? ''}
-                          onChangeText={(v) => setField(exerciseId, key, v)}
-                          onBlur={() => commitField(exerciseId, key)}
-                          keyboardType={key === 'reps' || key === 'time' ? 'numeric' : 'decimal-pad'}
-                          placeholder="–"
-                          placeholderTextColor={th.colors.muted}
-                        />
-                      ))}
-                    </View>
-
-                    {/* Nota de un solo uso — mismo material que las celdas */}
-                    <TextInput
-                      style={styles.noteInput}
-                      value={d.note ?? ''}
-                      onChangeText={(v) => setField(exerciseId, 'note', v)}
-                      onBlur={() => commitField(exerciseId, 'note')}
-                      placeholder={t('nextSession.notePlaceholder')}
-                      placeholderTextColor={th.colors.muted}
-                      multiline
-                    />
-                  </View>
-                </View>
+                <PrepareExerciseCard
+                  key={id}
+                  exConfig={exConfig}
+                  def={allExercises[id]}
+                  replaceDef={entry?.replaceWith ? allExercises[entry.replaceWith] : null}
+                  clientName={client.name}
+                  log={clientLogs?.[clientId] ?? EMPTY_LOG}
+                  program={activeProgram}
+                  templateId={selectedId}
+                  getTemplate={getEffectiveTemplate}
+                  entry={entry}
+                  now={now}
+                  open={openId === id}
+                  onToggle={() => setOpenSt({ tid: selectedId, id: openId === id ? null : id })}
+                  onWrite={(patch) => setOverrideTarget(clientId, selectedId, id, patch)}
+                  onSubstitute={() => substitute(id)}
+                />
               );
             })}
           </ScrollView>
@@ -348,94 +234,6 @@ const makeStyles = (th) => StyleSheet.create({
   summaryMain:  { ...textStyles.heading, color: th.colors.text },
   summaryLabel: { color: th.colors.accent },
   summaryHint:  { ...textStyles.body, lineHeight: lh(textStyles.body.fontSize), color: th.colors.mutedLight },
-
-  // ── Tarjeta ── (`workout/ExerciseCard`: card / header / body)
-  card: {
-    backgroundColor: th.colors.surface,
-    borderRadius:    R_CARD,
-    overflow:        'hidden',
-    // Mismo borde transparente que la del Workout: sin él, Android no recorta
-    // de forma fiable una vista con overflow hidden + radio.
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  header: {
-    flexDirection:   'row',
-    alignItems:      'flex-start',
-    gap:             10,
-    backgroundColor: th.colors.surface2,
-    paddingTop:      14,
-    paddingRight:    12,
-    paddingBottom:   14,
-    paddingLeft:     16,
-  },
-  num: {
-    ...textStyles.itemTitle,
-    lineHeight:  22,
-    minWidth:    22,
-    color:       th.colors.accent,
-    fontVariant: ['tabular-nums'],
-  },
-  nameBlock: { flex: 1, minWidth: 0 },
-  name: {
-    ...textStyles.itemTitleQuiet,
-    lineHeight: 22,
-    color:      th.colors.text,
-  },
-  target: {
-    ...textStyles.bodyStrong,
-    color:       th.colors.mutedLight,
-    marginTop:   3,
-    fontVariant: ['tabular-nums'],
-  },
-  body: {
-    paddingTop:        12,
-    paddingBottom:     14,
-    paddingHorizontal: 16,
-  },
-  lastLine: {
-    ...textStyles.body,
-    lineHeight:   lh(textStyles.body.fontSize),
-    color:        th.colors.mutedLight,
-    marginBottom: 12,
-  },
-
-  // Rejilla (`ExerciseCard` colHeader/colLabel + celda de `SetRow`). El valor va
-  // en azul: es el objetivo del entrenador, y así lo pinta el Workout del cliente.
-  colHeader: { flexDirection: 'row', gap: GRID.GAP, marginBottom: 8 },
-  colLabel: {
-    ...textStyles.caps,
-    flex:      1,
-    color:     th.colors.muted,
-    textAlign: 'center',
-  },
-  cellRow: { flexDirection: 'row', gap: GRID.GAP },
-  cell: {
-    ...textStyles.itemTitle,
-    flex:              1,
-    height:            GRID.CELL_H,
-    backgroundColor:   th.colors.bg,
-    borderRadius:      GRID.RADIUS,
-    paddingHorizontal: spacing.xs,
-    paddingVertical:   0,
-    color:             th.colors.blue,
-    textAlign:         'center',
-    fontVariant:       ['tabular-nums'],
-  },
-  // Nota puntual: el mismo material que las celdas de encima (fondo `bg`,
-  // radio de celda), y a tamaño de lectura — a 12 no se leía (QA 23-sep).
-  noteInput: {
-    ...textStyles.body,
-    lineHeight:        lh(textStyles.body.fontSize),
-    marginTop:         12,
-    minHeight:         GRID.CELL_H,
-    backgroundColor:   th.colors.bg,
-    borderRadius:      GRID.RADIUS,
-    paddingHorizontal: spacing.md,
-    paddingVertical:   spacing.sm2,
-    color:             th.colors.text,
-    textAlignVertical: 'top',
-  },
 
   // ── Enviar ──
   footer: {

@@ -10,10 +10,10 @@
 > Fase P24-05 · hecho · El motor por filas, por % y por RPE · §9
 > Fase P24-06 · hecho · Lo preparado como parche, en cola · §10
 > Fase P24-07 · hecho · El editor de ejercicio · §11
-> Fase P24-08 · pendiente · Preparar · §12
+> Fase P24-08 · hecho · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-07. Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -773,3 +773,11 @@ Desvíos pequeños, hechos al implementar sin preguntar:
     a Tiempo desde % o RPE vuelve a Progresión. El botón ancho sale si el peso
     cambia al menos un escalón. Las cajas usan el mínimo del objetivo, como el
     motor.
+13. **P24-08**: para poder añadir y quitar filas en Preparar, el parche
+    guarda `programRows` (cuántas filas tenía el programa al prepararlo); se
+    descarta solo si el programa cambia ese número, no por traer otro número de
+    filas. «+ Añadir fila» y «Quitar esta fila» van dentro de las filas, antes
+    del bloque de próxima sesión (en la maqueta, después). Con una fila el peso
+    es Próximo peso (D6), no una columna. Sustituir escribe `replaceWith` con el
+    selector de ejercicios de los bloques; el Workout aún no sustituye.
+    Pendiente: con solo un parche descartado, «Enviar» sigue activo.

@@ -34,7 +34,7 @@ import {
 } from '../../utils/progressionForm';
 import { exerciseState } from '../../utils/oneRm';
 import {
-  STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, loOf, hiOf,
+  STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, loOf, hiOf,
 } from '../../utils/editorRows';
 import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs } from '../../utils/exerciseLinks';
 import { headOf } from '../../utils/sessionOverride';
@@ -398,12 +398,7 @@ export default function ExerciseEditorInline({
   const exNow   = { ...exConfig, ...buildUpdates(cur, def) };
   const chip    = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
   const e1rm    = exerciseState(log, exConfig.exerciseId, { at: now }).e1rm;
-  // El mayor peso de la última vez en cada fila (la fila sin él hereda la anterior).
-  const lastKgs = rows.reduce((acc, _, k) => {
-    const m = Math.max(0, ...(lastEx?.sets ?? []).filter((x) => (x.row ?? 0) === k).map((x) => parseFloat(x.weight) || 0));
-    return [...acc, m > 0 ? m : acc[k - 1] ?? null];
-  }, []);
-  const recKgs  = rows.map((_, k) => chip?.rows?.[k]?.kg ?? null);
+  const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
   const prepRows = headOf(ovRaw)?.exercises?.[exConfig.exerciseId]?.rows;
   const prepared = prepRows?.length === rows.length ? prepRows : null;   // otro número de filas: se descartó (P24-06)
   const pin     = prepared?.[r]?.kg ?? null;

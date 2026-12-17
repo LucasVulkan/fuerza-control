@@ -209,12 +209,15 @@ export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
     return { ...r, sets: setsDelta ? Math.max(1, r.sets + setsDelta) : r.sets, target };
   });
   // Lo preparado, la última capa (§10). Otro número de filas → el parche de este ejercicio se descarta.
-  const patchDropped = !!patch?.rows?.length && patch.rows.length !== rows.length;
+  // `patch.programRows`: cuántas filas tenía el programa cuando se preparó con filas añadidas o
+  // quitadas (P24-08); mientras coincida, el parche vale con su número de filas.
+  const patchDropped = !!patch?.rows?.length && patch.rows.length !== rows.length && patch.programRows !== rows.length;
   const prepared = patch?.rows?.length && !patchDropped ? patch.rows : null;
   if (prepared) {
-    rows = rows.map((r, i) => {
-      const o = Object.fromEntries(Object.entries(prepared[i] ?? {}).filter(([, v]) => v != null && v !== ''));
-      return { ...r, ...o };
+    const base = rows;
+    rows = prepared.map((p, i) => {
+      const o = Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v != null && v !== ''));
+      return { ...(base[i] ?? base[base.length - 1]), ...o };
     });
   }
   const [lo, hi] = bounds(rows[0].target);

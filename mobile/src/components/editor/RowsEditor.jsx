@@ -7,7 +7,10 @@
  *
  * Solo pinta: `rows` y `onRows(next)`. `orig` = las filas al entrar en el editor
  * (lo cambiado sale en naranja; las reps, con «antes N»). La hace una vez el
- * editor y la usará Preparar (P24-08), por eso vive aparte.
+ * editor y la usa Preparar (P24-08), por eso vive aparte.
+ *
+ * `extra` (solo Preparar): suma a la tabla las columnas de peso y % RM:
+ *   { kgLabel, kg(i) → texto, kgChg(i), rm(i) → { text, bad } | null }
  */
 import { useEffect } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
@@ -24,20 +27,21 @@ import { loOf } from '../../utils/editorRows';
 const CHEVRON_MS = 200;
 
 // El chevron de la fila abierta gira 90° (Reanimated, como el de «Cómo progresa»).
-function Chevron({ open, color }) {
+export function Chevron({ open, color }) {
   const p = useSharedValue(open ? 1 : 0);
   useEffect(() => { p.set(withTiming(open ? 1 : 0, { duration: CHEVRON_MS, easing: Easing.out(Easing.cubic) })); }, [open, p]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${p.get() * 90}deg` }] }));
   return <Reanimated.View style={style}><ArrowIcon size={11} color={color} /></Reanimated.View>;
 }
 
-export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel, sel, onSel, onRows }) {
+export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel, sel, onSel, onRows, extra }) {
   const { t }  = useTranslation();
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const multi  = rows.length > 1;
-  const cols   = ['sets', 'reps', ...(mode === 'pct' ? ['pct'] : []), ...(rpeOn ? ['rpe'] : [])];
-  const colName = { sets: t('exerciseEditor.rows.colSets'), reps: t(timed ? 'exerciseEditor.rows.colTime' : 'exerciseEditor.rows.colReps'), pct: t('exerciseEditor.rows.colPct'), rpe: t('exerciseEditor.rows.colRpe') };
+  // En % el % ya es la cifra del peso: sin columna de % RM.
+  const cols   = ['sets', 'reps', ...(extra ? ['kg'] : []), ...(mode === 'pct' ? ['pct'] : []), ...(rpeOn ? ['rpe'] : []), ...(extra && mode !== 'pct' ? ['rm'] : [])];
+  const colName = { sets: t('exerciseEditor.rows.colSets'), reps: t(timed ? 'exerciseEditor.rows.colTime' : 'exerciseEditor.rows.colReps'), pct: t('exerciseEditor.rows.colPct'), rpe: t('exerciseEditor.rows.colRpe'), kg: extra?.kgLabel, rm: t('exerciseEditor.rows.colRm') };
 
   const patch = (i, over) => onRows(rows.map((r, j) => (j === i ? { ...r, ...over } : r)));
   const setTarget = (i, k, v) => {
@@ -82,9 +86,9 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
     return out;
   }
 
-  const cell = (R, k) => (k === 'sets' ? R.sets
+  const cell = (R, k, i) => (k === 'sets' ? R.sets
     : k === 'reps' ? (Array.isArray(R.target) ? `${R.target[0]}–${R.target[1]}` : R.target)
-    : k === 'pct' ? R.pct : R.rpe ?? '—');
+    : k === 'pct' ? R.pct : k === 'kg' ? extra.kg(i) ?? '—' : k === 'rm' ? extra.rm(i)?.text ?? '—' : R.rpe ?? '—');
 
   return (
     <View style={styles.group}>
@@ -102,8 +106,9 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
                 <Pressable style={[styles.line, styles.tr]} onPress={() => onSel(i)} accessibilityRole="button" accessibilityState={{ expanded: on }}>
                   <Text style={[styles.ix, on && styles.ixOn]}>{i + 1}</Text>
                   {cols.map((k) => {
-                    const chg = O && ((k === 'sets' && O.sets !== R.sets) || (k === 'reps' && JSON.stringify(O.target) !== JSON.stringify(R.target)));
-                    return <Text key={k} style={[styles.cellText, styles.cellCol, on && styles.cellOn, chg && styles.chg]}>{cell(R, k)}</Text>;
+                    const chg = (O && ((k === 'sets' && O.sets !== R.sets) || (k === 'reps' && JSON.stringify(O.target) !== JSON.stringify(R.target)))) || (k === 'kg' && extra.kgChg(i));
+                    const bad = k === 'rm' && extra.rm(i)?.bad;
+                    return <Text key={k} style={[styles.cellText, styles.cellCol, on && styles.cellOn, chg && styles.chg, bad && styles.bad]}>{cell(R, k, i)}</Text>;
                   })}
                   <View style={styles.chCol}><Chevron open={on} color={on ? th.colors.text : th.colors.muted} /></View>
                 </Pressable>
@@ -148,6 +153,7 @@ const makeStyles = (th) => StyleSheet.create({
   cellText: { ...textStyles.heading, color: th.colors.mutedLight, fontVariant: ['tabular-nums'] },
   cellOn:  { color: th.colors.text },
   chg:     { color: th.colors.orange },
+  bad:     { color: th.colors.redText },
   sub:     { gap: spacing.xs, marginTop: spacing.xs },
   removeText: { ...textStyles.bodyStrong, color: th.tint.red50 },
   add: {
