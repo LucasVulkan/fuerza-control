@@ -8,7 +8,7 @@
  * Forma nueva guardada: `measure`, `weighted: false` (solo si no se apunta
  * peso), `mode` 'prog'|'rpe', `rows: [{ sets, target, rpe? }]`, `rpe`
  * 'off'|'log'|'target', `progression: { up, evaluation, increment, down, … }`,
- * `deload`, `weightStep`.
+ * `deload`, `weightStep`. P24-05: ya no hay `effortWhen` ni `exact` (se descartan al migrar).
  *
  * Importa de `progression.js` y éste de aquí (ciclo): solo se llaman en tiempo
  * de ejecución, nunca al cargar el módulo.
@@ -30,7 +30,7 @@ const UP_OF = { double: 'weight', weight: 'weight', effort: 'weight', reps: 'rep
 /** Progresión vieja `{ type, … }` → nueva `{ up, … }`. En un `def` lleva además `mode` y `targetRpe`. */
 export function newProg(p, { forDef = false } = {}) {
   const rest = { ...p };
-  for (const k of ['type', 'hold', 'targetRpe']) delete rest[k];
+  for (const k of ['type', 'hold', 'targetRpe', 'effortWhen', 'exact']) delete rest[k];
   return {
     up: UP_OF[p.type] ?? 'weight',
     ...(p.type === 'weight' ? { goalFloor: true } : {}),
@@ -43,7 +43,7 @@ export function newProg(p, { forDef = false } = {}) {
 export function legacyProg(p, mode, targetRpe, hold) {
   if (!p?.up && mode !== 'rpe') return undefined;
   const rest = { ...p };
-  for (const k of ['up', 'goalFloor', 'exact', 'mode', 'targetRpe']) delete rest[k];
+  for (const k of ['up', 'goalFloor', 'mode', 'targetRpe']) delete rest[k];
   return {
     ...rest,
     type: mode === 'rpe' ? 'effort' : p?.up === 'weight' ? (p.goalFloor ? 'weight' : 'double') : p?.up,
@@ -58,7 +58,7 @@ export function legacyView(ec) {
   const p = ec.progression;
   return {
     sets: sumSets(ec.rows),
-    weightStep: p?.exact ? 'exact' : ec.weightStep ?? undefined,
+    weightStep: ec.weightStep ?? undefined,
     progression: legacyProg(p, ec.mode, ec.rows[0]?.rpe, ec.deload ? 'deload' : null),
   };
 }
@@ -134,7 +134,6 @@ export function migrateExConfig(old, def) {
     const type = progressionModel && progressionModel !== 'double_progression' ? LEGACY_REVERSE_MAP[progressionModel] : null;
     if (type) progression = { up: UP_OF[type] };
   }
-  if (progression && effort && weightStep === 'exact') progression.exact = true;
 
   return {
     ...rest,

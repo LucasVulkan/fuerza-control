@@ -42,7 +42,8 @@ describe('migrateExConfig', () => {
     expect(m.mode).toBe('rpe');
     expect(m.rpe).toBe('target');
     expect(m.rows).toEqual([{ sets: 3, target: 5, rpe: 8.5 }]);
-    expect(m.progression).toMatchObject({ up: 'weight', effortWhen: 'reach', exact: true });
+    // P24-05: effortWhen y exact se descartan al migrar
+    expect(m.progression).toEqual({ up: 'weight' });
     expect(m.weightStep).toBeNull();
   });
 

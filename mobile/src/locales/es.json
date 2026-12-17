@@ -2994,6 +2994,8 @@
     "effort_noWeight": "Elige un peso con el que llegues al RPE objetivo",
     "why_effortNoRpe": "No apuntaste el RPE, así que el peso se queda igual",
     "why_effortUnreliable": "Con tantas reps objetivo, el peso no se puede calcular",
+    "why_pct": "Es el porcentaje de tu 1RM de referencia",
+    "why_pctNoRm": "Sin 1RM de referencia: apunta tú el peso",
     "why_effortEasier": "Rendiste por encima del objetivo",
     "why_effortHarder": "Rendiste por debajo del objetivo",
     "why_effortOnTarget": "Clavaste el objetivo",

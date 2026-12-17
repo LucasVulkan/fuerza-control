@@ -25,9 +25,10 @@ export function epley1RM(weight, reps, rpe = null) {
   if (!w || w <= 0 || !r || r < 1) return null;
   const rpeNum = parseFloat(rpe);
   if (r > MAX_RELIABLE_REPS) return null;
-  if (rpeNum >= 5 && rpeNum <= 10) {
-    // reps in reserve, con tope: cota baja, como e1rmAtLeast (T12 §4.1)
-    r = Math.min(MAX_RELIABLE_REPS, r + (10 - rpeNum));
+  if (rpeNum > 0 && rpeNum <= 10) {
+    // reps in reserve, con tope: cota baja, como e1rmAtLeast (T12 §4.1). Un RPE
+    // por debajo de 5 cuenta como 5: muy fácil no puede bajar el 1RM (QA P48).
+    r = Math.min(MAX_RELIABLE_REPS, r + (10 - Math.max(5, rpeNum)));
   }
   if (r === 1) return w;
   return w * (1 + r / 30);

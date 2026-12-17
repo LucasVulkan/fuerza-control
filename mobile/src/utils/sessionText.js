@@ -34,10 +34,10 @@ export const SEP = ' · ';
  * las últimas veces del ejercicio, la más reciente primero (el mismo chip que
  * la tarjeta, P18 §2.6).
  */
-export function todayWeight(exConfig, def, recent, t) {
+export function todayWeight(exConfig, def, recent, t, ctx) {
   const sets = recent?.[0]?.sets ?? [];
   if (!sets.length) return null;
-  const chip = progressionChip(exConfig, def, recent, t);
+  const chip = progressionChip(exConfig, def, recent, t, ctx);
   const w = chip?.suggestedWeight ?? Math.max(0, ...sets.map((s) => parseFloat(s.weight) || 0));
   return w > 0 ? w : null;
 }
@@ -79,11 +79,13 @@ function blockLine(block, allExercises, t, language, fmtWeight) {
  * @param opts.recentExercises  (exConfig) → las últimas veces que lo hizo, la
  *                           más reciente primero. Sin ella no salen pesos (el
  *                           editor, un grupo).
+ * @param opts.logs, opts.at  el workoutLog y «hoy» (`Date.now()`) para el 1RM del
+ *                           % y del RPE (`progressionChip`).
  * @param opts.clientName    abre la cabecera: pegado en Clientes, el texto dice
  *                           solo de quién es (§6.4).
  */
 export function sessionToText(template, allExercises, t, {
-  language, fmtWeight = (kg) => `${kg}kg`, recentExercises, clientName,
+  language, fmtWeight = (kg) => `${kg}kg`, recentExercises, clientName, logs, at,
 } = {}) {
   const label = template.label ? t('workout.sessionLabel', { label: template.label }) : null;
   const title = [
@@ -97,7 +99,7 @@ export function sessionToText(template, allExercises, t, {
     if (slot.kind === 'block') return [blockLine(slot.block, allExercises, t, language, fmtWeight)];
     return slot.members.map((ex) => {
       const def = allExercises[ex.exerciseId];
-      const kg  = recentExercises ? todayWeight(ex, def, recentExercises(ex), t) : null;
+      const kg  = recentExercises ? todayWeight(ex, def, recentExercises(ex), t, { logs, at }) : null;
       return [
         exerciseName(def, language, ex.exerciseId),
         // La variante con el mismo « · » que en pantalla: el lector sabe

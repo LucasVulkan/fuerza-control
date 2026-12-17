@@ -88,14 +88,12 @@ describe('P55 — leer y guardar (§5.5)', () => {
     expect(buildProgression({ ...init(press, c), up: 'none' }, c).progression.type).toBe('none');
     expect(buildProgression({ ...init(press, c), up: 'time' }, ctx({ metric: 'time' })).progressionModel).toBe('time_progression');
   });
-  it('Por esfuerzo guarda targetRpe y effortWhen; Exacto fuerza beat y weightStep exact', () => {
+  it('Por esfuerzo guarda targetRpe (sin effortWhen ni Exacto desde P24-05)', () => {
     const c = ctx({ range: false });
-    const f = { ...init(press, c), how: 'effort', targetRpe: 8, effWhen: 'reach' };
-    expect(buildProgression(f, c).progression).toMatchObject({ type: 'effort', targetRpe: 8, effortWhen: 'reach' });
-    const ex = buildProgression({ ...f, exact: true }, c);
-    expect(ex.weightStep).toBe('exact');
-    expect(ex.progression.effortWhen).toBe('beat');
-    expect(initProgForm({ sets: 3, weightStep: 'exact', progression: ex.progression }, c.def, c).exact).toBe(true);
+    const f = { ...init(press, c), how: 'effort', targetRpe: 8 };
+    const p = buildProgression(f, c).progression;
+    expect(p).toMatchObject({ type: 'effort', targetRpe: 8 });
+    expect(p).not.toHaveProperty('effortWhen');
   });
   it('weightStep solo si difiere del que se resuelve sin él', () => {
     const c = ctx({ def: { ...BB, weightStep: 5 } });

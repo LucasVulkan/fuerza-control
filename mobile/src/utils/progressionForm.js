@@ -13,9 +13,8 @@
  *   times     1 | 2 | 3                              Veces seguidas para subir (P22; solo Peso por reglas)
  *   incType   'fixed' | 'pct', incValue, incPct      Cuánto sube
  *   down      'never' | 'fail'                       Cuándo baja
- *   targetRpe, effWhen 'beat' | 'reach'              Por esfuerzo
+ *   targetRpe                                        Por esfuerzo
  *   step      escalón propio del ejercicio, o null (= el de la librería)
- *   exact     Por esfuerzo con el peso calculado sin redondear al escalón
  *
  * `ctx` = { def, sets, metric: 'reps' | 'time', range: boolean } — lo que viene
  * de Volumen: `range` es «Rango» frente a «Reps fijas».
@@ -100,9 +99,7 @@ export function initProgForm(exConfig, def, ctx) {
     incPct:   p.increment.pct,
     down:     p.down === 'never' ? 'never' : 'fail',
     targetRpe: p.targetRpe,
-    effWhen:  p.effortWhen,
     step:     exConfig?.weightStep > 0 ? exConfig.weightStep : null,
-    exact:    p.exact,
   };
   return patchProgForm(raw, {}, ctx);
 }
@@ -122,14 +119,11 @@ export function buildProgression(f, ctx) {
   };
   if (type === 'double' && f.down === 'never') progression.down = 'never';
   if (effort) {
-    progression.targetRpe  = f.targetRpe;
-    // Sin escalón (Exacto) no hay «Al llegar» que valga.
-    progression.effortWhen = f.exact ? 'beat' : f.effWhen;
+    progression.targetRpe = f.targetRpe;
   }
 
   let weightStep = null;
-  if (effort && f.exact) weightStep = 'exact';
-  else if (f.step != null && f.step !== libraryStep(ctx.def, effort)) weightStep = f.step;
+  if (f.step != null && f.step !== libraryStep(ctx.def, effort)) weightStep = f.step;
 
   return {
     progression,

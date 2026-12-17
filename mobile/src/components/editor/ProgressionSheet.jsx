@@ -459,27 +459,12 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
     });
     rows.push({
       id: 'step', icon: ROW_ICON.round, title: rk('step'), sub: rk('stepSub'),
-      value: prog.exact ? t('exerciseEditor.stepSizeOpt.exact') : `${step} ${weightLabel}`,
+      value: `${step} ${weightLabel}`,
       body: (<>
-        {seg(['step', 'exact'], (id) => t(`exerciseEditor.stepSizeOpt.${id}`), prog.exact ? 'exact' : 'step', (id) => onPatch({ exact: id === 'exact' }))}
-        {!prog.exact && stepControl}
-        {hint(t(prog.exact ? 'exerciseEditor.stepSizeExactHint' : 'exerciseEditor.stepSizeHint'))}
+        {stepControl}
+        {hint(t('exerciseEditor.stepSizeHint'))}
       </>),
     });
-    // Con Exacto el peso se mueve con cualquier cambio y «Al llegar» no se daría nunca.
-    if (!prog.exact) {
-      rows.push({
-        id: 'effWhen', icon: ROW_ICON.when, title: t('exerciseEditor.sheet.when'), sub: rk('effWhenSub'),
-        value: t(`exerciseEditor.effWhen.${prog.effWhen}`),
-        body: (
-          <View>
-            {seg(['beat', 'reach'], (id) => t(`exerciseEditor.effWhen.${id}`), prog.effWhen, (id) => onPatch({ effWhen: id }))}
-            {hint(t(`exerciseEditor.effWhenHint.${prog.effWhen}`, { step, unit: weightLabel }))}
-            {hint(t('exerciseEditor.effDownHint'))}
-          </View>
-        ),
-      });
-    }
   }
 
   return (

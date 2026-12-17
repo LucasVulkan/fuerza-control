@@ -3074,7 +3074,7 @@ export const useStore = create(
             }, 3).map((r) => r.exercise);
             const lastSets = recent[0]?.sets ?? [];
             // El mismo chip que enseña la tarjeta (el texto no importa aquí).
-            const chip = progressionChip(exConfig, library[exerciseId], recent, () => '');
+            const chip = progressionChip(exConfig, library[exerciseId], recent, () => '', { logs: workoutLog, at: savedAt });
             const plan = (i) => planSet({
               lastSets, overrideEx: sessionOverride?.exercises?.[exerciseId], index: i,
             });

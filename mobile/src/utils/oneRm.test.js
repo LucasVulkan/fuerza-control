@@ -43,8 +43,9 @@ describe('epley1RM', () => {
       expect(epley1RM(100, 13)).toBeNull();
     });
 
-    test('out-of-range RPE is ignored', () => {
-      expect(epley1RM(100, 5, '3')).toBeCloseTo(116.7, 1);
+    test('RPE below 5 counts as 5 (lower bound); above 10 is ignored', () => {
+      expect(epley1RM(100, 5, '3')).toBeCloseTo(100 * (1 + 10 / 30), 1);
+      expect(epley1RM(100, 5, '11')).toBeCloseTo(116.7, 1);
     });
   });
 });

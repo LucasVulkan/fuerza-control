@@ -7,13 +7,13 @@
 > Fase P24-02 · hecho · Un solo 1RM · §6
 > Fase P24-03 · hecho · La forma nueva: filas, modo y resolveRx · §7
 > Fase P24-04 · hecho · El entreno guarda lo pedido; el motor juzga contra eso · §8
-> Fase P24-05 · pendiente · El motor por filas, por % y por RPE · §9
+> Fase P24-05 · hecho · El motor por filas, por % y por RPE · §9
 > Fase P24-06 · pendiente · Lo preparado como parche, en cola · §10
 > Fase P24-07 · pendiente · El editor de ejercicio · §11
 > Fase P24-08 · pendiente · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-04. Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-05. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -744,3 +744,13 @@ Desvíos pequeños, hechos al implementar sin preguntar:
    goalFloor?`), porque el historial se sube a Supabase. El WhatsApp y el lector
    de lo pegado no cambian: describen la sesión que viene (la plantilla), no
    un entreno hecho.
+10. **P24-05**: el motor juzga con la regla de evaluación de HOY (todas /
+    mayoría / freno) y con los objetivos y filas del log; `sessionMet` sin
+    regla usa la guardada en el log. En RPE se mantiene el tope de 2,5 al
+    escalón de la librería (QA P48, P54.3; el del ejercicio se respeta), y en
+    `epley1RM` un RPE por debajo de 5 cuenta como 5 (muy fácil no baja el 1RM).
+    Por §9.3, RPE es más conservador que antes: el mejor 1RM de 4 semanas (no
+    la media de 3 sesiones) y `kgForRpe` redondea hacia abajo (80 × 5 @7 se
+    queda en 80, antes subía a 82,5); desaparecen «Al llegar», «Exacto» y
+    «casi sube / casi baja». Los textos con varias filas usan la primera (se
+    afinan en P24-09). `betweenSetsKg` está hecha y con tests, sin UI (P24-09).

@@ -141,9 +141,11 @@ describe('progression.type = "effort" (P10-effort-progression.md §4.2)', () => 
     const chip = getProgression(cfg(), lib, at('8'), tk);
     expect(chip).toMatchObject({ type: 'hold', suggestedWeight: 80, why: 'progression.why_effortOnTarget' });
   });
-  it('más fácil (RPE 7) → sube a 82.5', () => {
-    const chip = getProgression(cfg(), lib, at('7'), tk);
+  it('más fácil (RPE 6) → sube a 82.5', () => {
+    // P24-05: el peso baja siempre al escalón (kgForRpe): RPE 7 daba 82,16 → 80 (hold); antes 82,5.
+    const chip = getProgression(cfg(), lib, at('6'), tk);
     expect(chip).toMatchObject({ type: 'up', suggestedWeight: 82.5, why: 'progression.why_effortEasier' });
+    expect(getProgression(cfg(), lib, at('7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 80 });
   });
   it('más duro (RPE 9) → baja a 77.5', () => {
     const chip = getProgression(cfg(), lib, at('9'), tk);
@@ -165,18 +167,20 @@ describe('progression.type = "effort" (P10-effort-progression.md §4.2)', () => 
     const chip = getProgression(cfg({ progression: { type: 'effort', targetRpe: 8, hold: 'deload' } }), lib, at('6'), tk);
     expect(chip).toMatchObject({ type: 'hold', reason: 'deload', suggestedWeight: 80 });
   });
-  it('redondea al escalón de la librería, como mucho 2.5; 0 o sin él → 2.5', () => {
-    // RPE 7 → 82.16: con paso 1 → 82; con paso 5 → 82.5 (a 5 se comía la subida, QA P54.3); con 0 o sin él → 82.5.
+  it('baja al escalón de la librería, como mucho 2.5; 0 o sin él → 2.5', () => {
+    // P24-05: RPE 7 → 82.16 y `kgForRpe` baja al escalón: con paso 1 → 82; con paso 5 (tope 2,5), 0 o sin él → 80 (antes 82.5, redondeo al más cercano).
     expect(getProgression(cfg(), { weightStep: 1 }, at('7'), tk).suggestedWeight).toBe(82);
-    expect(getProgression(cfg(), { weightStep: 5 }, at('7'), tk).suggestedWeight).toBe(82.5);
-    expect(getProgression(cfg(), { weightStep: 0 }, at('7'), tk).suggestedWeight).toBe(82.5);
-    expect(getProgression(cfg(), null, at('7'), tk).suggestedWeight).toBe(82.5);
+    expect(getProgression(cfg(), { weightStep: 5 }, at('7'), tk).suggestedWeight).toBe(80);
+    expect(getProgression(cfg(), { weightStep: 0 }, at('7'), tk).suggestedWeight).toBe(80);
+    expect(getProgression(cfg(), null, at('7'), tk).suggestedWeight).toBe(80);
   });
-  it('QA P54.3: peso muerto (escalón 5) a 60 kg, 3×4 @7 o 3×5 @8 pidiendo 4 @8 → sube a 62.5', () => {
+  it('P24-05 (antes QA P54.3): peso muerto con escalón 5 a 60 kg, 3×4 @7 o 3×5 @8 pidiendo 4 @8 → 61,67 → mantiene 60', () => {
+    // Antes subía a 62,5 (redondeo al más cercano); ahora `kgForRpe` baja al escalón (tope 2,5 de la librería).
     const dl = { sets: 3, minReps: 4, maxReps: 4, progression: { type: 'effort', targetRpe: 8 } };
     const rows = (reps, rpe) => [1, 2, 3].map(() => ({ weight: '60', reps, rpe, done: true }));
-    expect(getProgression(dl, { weightStep: 5 }, rows('4', '7'), tk)).toMatchObject({ type: 'up', suggestedWeight: 62.5 });
-    expect(getProgression(dl, { weightStep: 5 }, rows('5', '8'), tk)).toMatchObject({ type: 'up', suggestedWeight: 62.5 });
+    expect(getProgression(dl, { weightStep: 5 }, rows('4', '7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 60 });
+    expect(getProgression(dl, { weightStep: 5 }, rows('5', '8'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 60 });
+    expect(getProgression(dl, { weightStep: 2.5 }, rows('4', '7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 60 });
   });
   it('el escalón del ejercicio (exConfig.weightStep) manda sobre el de la librería, también por encima de 2.5', () => {
     expect(getProgression(cfg({ weightStep: 5 }), { weightStep: 5 }, at('7'), tk).suggestedWeight).toBe(80);
@@ -195,19 +199,19 @@ describe('progression.type = "effort" (P10-effort-progression.md §4.2)', () => 
     // contaba la serie de 8 @7 (47.5), y con todas fáciles salía «apunta el RPE».
     const c = cfg({ minReps: 8, maxReps: 8 });
     const mixed = [['10', '6'], ['9', '6'], ['8', '7']].map(([reps, rpe]) => ({ weight: '47', reps, rpe, done: true }));
-    // 65.8, 65.8, 64.2 → 65.27 / (1 + 10/30) = 48.95 → 50
-    expect(getProgression(c, lib, mixed, tk)).toMatchObject({ type: 'up', suggestedWeight: 50 });
+    // P24-05: el mejor e1RM (65.8) / (1 + 10/30) = 49.35 → 47.5 (antes la media, 50)
+    expect(getProgression(c, lib, mixed, tk)).toMatchObject({ type: 'up', suggestedWeight: 47.5 });
     const easy = [1, 2, 3].map(() => ({ weight: '47', reps: '10', rpe: '5', done: true }));
-    expect(getProgression(c, lib, easy, tk)).toMatchObject({ type: 'up', suggestedWeight: 50 });
+    expect(getProgression(c, lib, easy, tk)).toMatchObject({ type: 'up', suggestedWeight: 47.5 });
   });
 
-  it('series con pesos distintos: media de los e1RM', () => {
+  it('series con pesos distintos: el mejor e1RM (P24-05; antes la media)', () => {
     const sets = [
       { weight: '85', reps: '5', rpe: '9', done: true },  // 85 × (1 + 6/30) = 102
       { weight: '75', reps: '5', rpe: '7', done: true },  // 75 × (1 + 8/30) = 95
     ];
-    // media 98.5 → 98.5 / (1 + 7/30) = 79.86 → 80; el máximo apuntado era 85 → baja
-    expect(getProgression(cfg(), lib, sets, tk)).toMatchObject({ type: 'down', suggestedWeight: 80 });
+    // el mejor 102 → 102 / (1 + 7/30) = 82.7 → 82.5 (antes media 98.5 → 80); el máximo apuntado era 85 → baja
+    expect(getProgression(cfg(), lib, sets, tk)).toMatchObject({ type: 'down', suggestedWeight: 82.5 });
   });
   it('resolveProgressionConfig trae targetRpe (8 por defecto)', () => {
     expect(resolveProgressionConfig({ progression: { type: 'effort' } }, null).targetRpe).toBe(8);
@@ -488,17 +492,13 @@ describe('P54 — lectura de lo antiguo y escalón (§4.1)', () => {
     expect(resolveProgressionConfig({}, { progressionDirection: 'decrease' }).direction).toBe('decrease');
   });
   it('P65: def.progression es el valor por defecto: exConfig.progression > def.progression > campos viejos', () => {
-    const def = { progressionModel: 'time_progression', weightStep: 5, progression: { type: 'effort', targetRpe: 9, effortWhen: 'reach' } };
+    const def = { progressionModel: 'time_progression', weightStep: 5, progression: { type: 'effort', targetRpe: 9 } };
     // Sin progresión en la plantilla, manda la del def (por encima de progressionModel).
-    expect(resolveProgressionConfig({}, def)).toMatchObject({ type: 'effort', targetRpe: 9, effortWhen: 'reach', step: 2.5 });
+    expect(resolveProgressionConfig({}, def)).toMatchObject({ type: 'effort', targetRpe: 9, step: 2.5 });
     // Con la suya, la de la plantilla.
     expect(resolveProgressionConfig({ progression: { type: 'reps' } }, def).type).toBe('reps');
     // Un `hold` suelto de una etapa (sin type) no tapa la del def.
     expect(resolveProgressionConfig({ progression: { hold: 'deload' } }, def).type).toBe('effort');
-    // Exacto del def solo cuenta si la progresión viene del def.
-    const exactDef = { weightStep: 'exact', progression: { type: 'effort' } };
-    expect(resolveProgressionConfig({}, exactDef).exact).toBe(true);
-    expect(resolveProgressionConfig({ weightStep: null, progression: { type: 'effort' } }, exactDef).exact).toBe(false);
     // Sin progression en el def, los campos viejos como siempre.
     expect(resolveProgressionConfig({}, { progressionModel: 'time_progression' }).type).toBe('time');
   });
@@ -509,11 +509,10 @@ describe('P54 — lectura de lo antiguo y escalón (§4.1)', () => {
   it('el salto por defecto de Peso es el escalón resuelto', () => {
     expect(resolveProgressionConfig({ weightStep: 1.25, progression: { type: 'double' } }, { weightStep: 5 }).increment.value).toBe(1.25);
   });
-  it('`down` ausente se queda en null (el defecto lo pone el chip); effortWhen en beat', () => {
+  it('`down` ausente se queda en null (el defecto lo pone el chip)', () => {
     const r = resolveProgressionConfig({ progression: { type: 'double' } }, null);
     expect(r.down).toBeNull();
-    expect(r.effortWhen).toBe('beat');
-    expect(resolveProgressionConfig({ progression: { type: 'double', down: 'never', effortWhen: 'reach' } }, null)).toMatchObject({ down: 'never', effortWhen: 'reach' });
+    expect(resolveProgressionConfig({ progression: { type: 'double', down: 'never' } }, null)).toMatchObject({ down: 'never' });
   });
 });
 
@@ -544,33 +543,6 @@ describe('P54 — el escalón en pct y en Por esfuerzo (§4.4)', () => {
   });
 });
 
-describe("P54 — Por esfuerzo: effortWhen 'reach' (§4.4)", () => {
-  const tk = (k) => k;
-  const cfg = (extra = {}, progression = {}) => ({ sets: 3, minReps: 5, maxReps: 5, progression: { type: 'effort', targetRpe: 8, ...progression }, ...extra });
-  const at = (rpe, reps = ['5', '5', '5'], weight = '80') => reps.map((r) => ({ weight, reps: r, rpe, done: true }));
-
-  it("'beat' (por defecto): el RPE previsto mantiene", () => {
-    expect(getProgression(cfg(), { weightStep: 2.5 }, at('8'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 80 });
-  });
-  it("'reach': el RPE previsto con todas las reps sube un escalón", () => {
-    expect(getProgression(cfg({}, { effortWhen: 'reach' }), { weightStep: 2.5 }, at('8'), tk))
-      .toMatchObject({ type: 'up', suggestedWeight: 82.5, effort: true, why: 'progression.why_effortReached' });
-  });
-  it("'reach' sube un escalón del ejercicio, no 2,5", () => {
-    expect(getProgression(cfg({ weightStep: 5 }, { effortWhen: 'reach' }), { weightStep: 2.5 }, at('8'), tk).suggestedWeight).toBe(85);
-  });
-  it("'reach': si alguna serie no llega a las reps objetivo, mantiene", () => {
-    expect(getProgression(cfg({}, { effortWhen: 'reach' }), BB, at('8', ['5', '5', '4']), tk)).toMatchObject({ type: 'hold', suggestedWeight: 80 });
-  });
-  it("'reach' no pisa lo que ya sube o baja", () => {
-    expect(getProgression(cfg({}, { effortWhen: 'reach' }), BB, at('7'), tk)).toMatchObject({ type: 'up', why: 'progression.why_effortEasier' });
-    expect(getProgression(cfg({}, { effortWhen: 'reach' }), BB, at('9'), tk)).toMatchObject({ type: 'down' });
-  });
-  it("'reach' sin RPE apuntado sigue pidiendo el RPE", () => {
-    expect(getProgression(cfg({}, { effortWhen: 'reach' }), BB, at(''), tk)).toMatchObject({ type: 'hold', why: 'progression.why_effortNoRpe' });
-  });
-});
-
 describe('P55 — lo típico del peso corporal solo decide el valor por defecto (§5.3-bis, QA P55.5)', () => {
   it('sin progresión guardada, un Doble de la librería sin lastre se lee como Reps; con lastre, no', () => {
     expect(resolveProgressionConfig({}, LIB.pull_up_supine).type).toBe('reps');
@@ -586,7 +558,7 @@ describe('P55 — lo típico del peso corporal solo decide el valor por defecto 
   });
 });
 
-describe('P55 — Por esfuerzo: e1rm, raw y Exacto (§5.4-bis)', () => {
+describe('P55 — Por esfuerzo: e1rm y raw (§5.4-bis; sin Exacto desde P24-05)', () => {
   const tk = (k) => k;
   const cfg = (extra = {}, progression = {}) => ({ sets: 3, minReps: 4, maxReps: 4, progression: { type: 'effort', targetRpe: 8, ...progression }, ...extra });
   const at = (rpe, weight = '60') => ['4', '4', '4'].map((r) => ({ weight, reps: r, rpe, done: true }));
@@ -599,19 +571,13 @@ describe('P55 — Por esfuerzo: e1rm, raw y Exacto (§5.4-bis)', () => {
   it('sin cálculo (sin RPE, descarga) e1rm y raw son null', () => {
     expect(getProgression(cfg(), {}, at(''), tk)).toMatchObject({ e1rm: null, raw: null });
   });
-  it('Exacto redondea a 0,1 donde el escalón da 62.5', () => {
-    expect(getProgression(cfg(), { weightStep: 2.5 }, at('7'), tk).suggestedWeight).toBe(62.5);
-    expect(getProgression(cfg({ weightStep: 'exact' }), { weightStep: 2.5 }, at('7'), tk).suggestedWeight).toBe(61.7);
+  it('el peso baja al escalón (62.5 antes; Exacto 61.7 ya no existe)', () => {
+    expect(getProgression(cfg(), { weightStep: 2.5 }, at('7'), tk).suggestedWeight).toBe(60);
+    expect(getProgression(cfg(), { weightStep: 1 }, at('7'), tk).suggestedWeight).toBe(61);
   });
-  it("Exacto ignora 'Al llegar' (el peso se mueve con cualquier cambio)", () => {
-    const c = cfg({ weightStep: 'exact' }, { effortWhen: 'reach' });
-    expect(getProgression(c, { weightStep: 2.5 }, at('7'), tk).why).not.toBe('progression.why_effortReached');
-  });
-  it('resolveProgressionConfig: step siempre numérico y exact solo en Por esfuerzo', () => {
-    const eff = resolveProgressionConfig({ weightStep: 'exact', progression: { type: 'effort' } }, { weightStep: 5 });
-    expect(eff).toMatchObject({ exact: true, step: 2.5 });
-    const rules = resolveProgressionConfig({ weightStep: 'exact', progression: { type: 'double' } }, { weightStep: 5 });
-    expect(rules).toMatchObject({ exact: false, step: 5 });
+  it('resolveProgressionConfig: step siempre numérico (sin `exact`); en Por esfuerzo el de la librería topa en 2,5', () => {
+    expect(resolveProgressionConfig({ weightStep: 'exact', progression: { type: 'effort' } }, { weightStep: 5 })).toMatchObject({ step: 2.5 });
+    expect(resolveProgressionConfig({ weightStep: 'exact', progression: { type: 'double' } }, { weightStep: 5 })).toMatchObject({ step: 5 });
   });
 });
 
@@ -654,56 +620,39 @@ describe('P55 — progressionRule (§5.2)', () => {
       .toBe('progression.rule.totalUp{"inc":"5 s","what":"progression.rule.whatTime"}');
     expect(progressionRule({ sets: 3, minReps: 5, maxReps: 5, progression: { type: 'effort', targetRpe: 8 } }, BB, tk))
       .toBe('progression.rule.effortBeat{"reps":5,"rpe":8}');
-    expect(progressionRule({ progression: { type: 'effort', effortWhen: 'reach' }, minReps: 5 }, BB, tk)).toContain('effortReach');
     expect(progressionRule({ progression: { type: 'none' } }, BB, tk)).toBe('progression.rule.none');
   });
 });
 
-describe('P56 — Por esfuerzo: el 1RM de las tres últimas sesiones (§6.5)', () => {
+describe('P56 — Por esfuerzo: el 1RM sale de exerciseState (P24-05; antes la media de tres sesiones)', () => {
   const tk = (k) => k;
-  const cfg = { sets: 3, minReps: 5, maxReps: 5, progression: { type: 'effort', targetRpe: 8 } };
+  const cfg = { exerciseId: 'ex', sets: 3, minReps: 5, maxReps: 5, progression: { type: 'effort', targetRpe: 8 } };
   const lib = { weightStep: 2.5 };
-  // 5 reps @8 = 7RM: 60 kg → 1RM 74; 57 → 70.3; 63 → 77.7 (su media es 74).
+  // 5 reps @8 = 7RM: 60 kg → 1RM 74; 57 → 70.3; 63 → 77.7.
   const ses = (w, rpe = '8') => [1, 2, 3].map(() => ({ weight: String(w), reps: '5', rpe, done: true }));
   const ONE_RM = 1 + 7 / 30;
 
-  it('con tres sesiones el 1RM es la media de las tres', () => {
+  it('con varias sesiones el 1RM es el mejor, no la media', () => {
     const c = getProgression(cfg, lib, ses(60), tk, { earlier: [ses(57), ses(63)] });
-    expect(c.e1rm).toBeCloseTo(74, 5);
-    expect(c.e1rmSessions).toBe(3);
-    // El peso de partida sigue siendo el de la última sesión.
-    expect(c.suggestedWeight).toBe(60);
+    expect(c.e1rm).toBeCloseTo(63 * ONE_RM, 5);
+    expect(c.e1rmSessions).toBe(1);
   });
-  it('solo cuenta la última y las dos anteriores', () => {
-    const c = getProgression(cfg, lib, ses(60), tk, { earlier: [ses(57), ses(63), ses(100)] });
-    expect(c.e1rm).toBeCloseTo(74, 5);
-    expect(c.e1rmSessions).toBe(3);
-  });
-  it('una sesión anterior sin RPE no cuenta', () => {
-    const c = getProgression(cfg, lib, ses(60), tk, { earlier: [ses(50, ''), ses(63)] });
-    expect(c.e1rm).toBeCloseTo((60 + 63) / 2 * ONE_RM, 5);
-    expect(c.e1rmSessions).toBe(2);
+  it('con los logs reales cuentan las 4 semanas hasta `at`, no solo las tres últimas', () => {
+    const W = 7 * 24 * 3600 * 1000;
+    const log = (ts, w) => ({ timestamp: ts, exercises: [{ exerciseId: 'ex', sets: ses(w) }] });
+    const logs = [log(1 * W, 100), log(10 * W, 63), log(11 * W, 60)];
+    // a las 11 semanas, la de 100 kg (semana 1) queda fuera de la ventana
+    expect(getProgression(cfg, lib, ses(60), tk, { logs, at: 11 * W }).e1rm).toBeCloseTo(63 * ONE_RM, 5);
+    // sin `at` pasado de ventana, el 1RM de 63 caduca: sin 1RM, pide el RPE
+    expect(getProgression(cfg, lib, ses(60), tk, { logs, at: 20 * W })).toMatchObject({ e1rm: null, noRpe: true });
   });
   it('con una sola sesión, la de hoy', () => {
     const c = getProgression(cfg, lib, ses(60), tk);
     expect(c.e1rm).toBeCloseTo(60 * ONE_RM, 5);
-    expect(c.e1rmSessions).toBe(1);
   });
   it('la última sin RPE sigue pidiendo el RPE, aunque haya anteriores con él', () => {
     const c = getProgression(cfg, lib, ses(60, ''), tk, { earlier: [ses(57), ses(63)] });
     expect(c).toMatchObject({ type: 'hold', suggestedWeight: 60, why: 'progression.why_effortNoRpe', e1rm: null });
-  });
-  it('última de descarga con RPE: el 1RM sale de las anteriores, sin pedir el RPE', () => {
-    const c = getProgression(cfg, lib, ses(40), tk, { earlier: [ses(60), ses(63)], lastDeload: true });
-    expect(c.why).not.toBe('progression.why_effortNoRpe');
-    expect(c.e1rm).toBeCloseTo((60 + 63) / 2 * ONE_RM, 5);
-    expect(c.e1rmSessions).toBe(2);
-    // El peso de partida (flecha y delta) sigue siendo el de la última.
-    expect(c.suggestedWeight).not.toBeNull();
-  });
-  it('última de descarga y ninguna anterior válida: why_effortNoRpe', () => {
-    const c = getProgression(cfg, lib, ses(40), tk, { earlier: [], lastDeload: true });
-    expect(c).toMatchObject({ type: 'hold', suggestedWeight: 40, why: 'progression.why_effortNoRpe', e1rm: null });
   });
   it('Por reglas ignora las opciones', () => {
     const rules = { sets: 3, minReps: 8, maxReps: 12, progression: { type: 'double' } };
@@ -914,10 +863,9 @@ describe('I01-01 — huecos de mutación', () => {
     expect(getProgression(cfg3, assisted, r, tk)).toMatchObject({ type: 'hold', suggestedWeight: 20, assist: true });
   });
 
-  // P12 §5.4-bis: «Exacto: se guarda `weightStep:'exact'`»; §12.2 (`def.progression` como valor por defecto)
-  // mata progression.js:192:77 (`d.weightStep === 'exact'` → true)
-  test('ejercicio propio en Por esfuerzo con escalón numérico no es Exacto', () => {
-    expect(resolveProgressionConfig({}, { weightStep: 5, progression: { type: 'effort' } }).exact).toBe(false);
+  // P24-05: Exacto desapareció; el escalón de la librería sigue topando en 2,5 en Por esfuerzo.
+  test('ejercicio propio en Por esfuerzo: el escalón es el numérico (tope 2,5)', () => {
+    expect(resolveProgressionConfig({}, { weightStep: 5, progression: { type: 'effort' } })).toMatchObject({ step: 2.5 });
   });
 
   // P12 §4.5: «chip.effort → peso = suggestedWeight; reps = minReps»; P10 §5.2
@@ -1028,16 +976,8 @@ describe('T12-01 — motor de progresión', () => {
     });
   });
 
-  describe('§3.5 Por esfuerzo: mantiene pero la última sesión sola movería el peso', () => {
+  describe('§3.5 Por esfuerzo: «casi sube / casi baja» ya no existe (P24-05: el 1RM es el mejor de las semanas)', () => {
     const cfg = { sets: 3, minReps: 5, maxReps: 5, progression: { type: 'effort', targetRpe: 8 } };
-    const recent = (last) => [{ sets: rowsOf('100', [5, 5, 5], last) }, { sets: rowsOf('97.5', [5, 5, 5], '7.5') }, { sets: rowsOf('95', [5, 5, 5], '8') }];
-    it('95/97,5/100 a RPE 8/7,5/7: mantiene y dice que otra sesión así sube', () => {
-      expect(progressionChip(cfg, BB, recent('7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 100, why: 'progression.why_effortAlmostUp' });
-    });
-    it('al revés: dice que otra sesión así baja', () => {
-      const r = [{ sets: rowsOf('100', [5, 5, 5], '9') }, { sets: rowsOf('100', [5, 5, 5], '7.5') }, { sets: rowsOf('100', [5, 5, 5], '7.5') }];
-      expect(progressionChip(cfg, BB, r, tk)).toMatchObject({ type: 'hold', why: 'progression.why_effortAlmostDown' });
-    });
     it('si la última sola también mantiene, sigue «Clavaste el objetivo»', () => {
       expect(progressionChip(cfg, BB, [{ sets: rowsOf('100', [5, 5, 5], '8') }], tk).why).toBe('progression.why_effortOnTarget');
     });

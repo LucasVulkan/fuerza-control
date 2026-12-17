@@ -91,6 +91,8 @@ function useShareSession(program, log, allExercises, clientName) {
       language: i18n.language,
       fmtWeight: fmt,
       clientName,
+      logs: log,
+      at: Date.now(),
       recentExercises: (exConfig) => recentExerciseRefs({
         workoutLog: log, program, templateId, exConfig, getTemplate: getEffectiveTemplate,
       }, 3).map((r) => r.exercise),

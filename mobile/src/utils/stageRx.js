@@ -220,25 +220,20 @@ export function applyRx(exercises, rx, allExercises = {}) {
     if (r.progressionHold !== null) {
       // Materializar la progresión resuelta: un ejercicio sin `progression`
       // explícita hereda la del `def`, y si escribiéramos solo la descarga
-      // perderíamos el resto al no existir el objeto. `step`, `direction` y `exact`
-      // son del ejercicio y se resuelven siempre: no se escriben (`exact` se
-      // conserva tal cual). `down` solo si venía guardado — su defecto depende de
+      // perderíamos el resto al no existir el objeto. `step` y `direction`
+      // son del ejercicio y se resuelven siempre: no se escriben. `down` solo si venía guardado — su defecto depende de
       // las series de la sesión (§4.1).
       const { down, ...prog } = resolveProgressionConfig(ex, def);
       delete prog.hold;
       delete prog.step;
       delete prog.direction;
-      delete prog.exact;
-      next.progression = {
-        ...newProg({
-          ...prog,
-          // 'weight' se lee como 'double' pero con meta = minReps: reescribirlo
-          // cambiaría cuándo sube (P12-progresion-clara.md §4.1).
-          ...(ex.progression?.goalFloor ? { type: 'weight' } : {}),
-          ...(down != null ? { down } : {}),
-        }),
-        ...(ex.progression?.exact ? { exact: true } : {}),
-      };
+      next.progression = newProg({
+        ...prog,
+        // 'weight' se lee como 'double' pero con meta = minReps: reescribirlo
+        // cambiaría cuándo sube (P12-progresion-clara.md §4.1).
+        ...(ex.progression?.goalFloor ? { type: 'weight' } : {}),
+        ...(down != null ? { down } : {}),
+      });
       next.deload = r.progressionHold === 'deload' || undefined;
     }
 

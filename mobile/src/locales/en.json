@@ -2994,6 +2994,8 @@
     "effort_noWeight": "Pick a weight that gets you to the target RPE",
     "why_effortNoRpe": "No RPE logged, so the weight stays the same",
     "why_effortUnreliable": "Too many target reps to work out the weight",
+    "why_pct": "A percentage of your reference 1RM",
+    "why_pctNoRm": "No reference 1RM: enter the weight yourself",
     "why_effortEasier": "You beat the target",
     "why_effortHarder": "You fell short of the target",
     "why_effortOnTarget": "You hit the target",

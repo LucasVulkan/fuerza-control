@@ -232,7 +232,7 @@ export default function CustomExerciseScreen({ navigation, route }) {
       progressionDirection: 'increase',
       sets,
       ...target,
-      // El escalón elegido, o 'exact' (Por esfuerzo); si no, el de partida.
+      // El escalón elegido; si no, el de partida.
       weightStep: weightStep ?? DRAFT_STEP,
       restSec,
       tips:       notes.trim() ? [notes.trim()] : [],

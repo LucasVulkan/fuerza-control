@@ -34,7 +34,7 @@ import SetRow from './SetRow';
 import SetPills from './SetPills';
 import { GRID } from './grid';
 import NotesModal from './NotesModal';
-import { useStore } from '../../../store/useStore';
+import { useStore, ownerLogOf } from '../../../store/useStore';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { progressionChip, progressionRule } from '../../utils/progression';
 import { resolveRx } from '../../utils/rx';
@@ -156,8 +156,13 @@ export default function ExerciseCard({
   // ── Chip de progresión ─────────────────────────────────────────────────────
   // Va antes que el calentamiento: este rampa hacia el peso del plan (§6.2). El
   // mismo que guarda `saveSession` (P18 §2.6).
+  // El log de quien entrena (el del cliente si es su sesión), como el Workout;
+  // «hoy» se fija al montar: la utilidad no lee el reloj (P24-05).
+  const workoutLog = useStore((s) => ownerLogOf(s));
+  const [now] = useState(() => Date.now());
   const progression = progressionChip(exConfig, def,
-    recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t);
+    recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
+    { logs: workoutLog, at: now });
 
   // ── Warmup (spec §4.3/§4.4) ───────────────────────────────────────────────
   // Informational only — NOT part of setsState, nothing is persisted. Purely

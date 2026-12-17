@@ -33,7 +33,6 @@
  *     como ausente: baja con las reglas de P18 §3.3.
  *
  *   targetRpe: 8                      // 'effort'
- *   effortWhen: 'beat' | 'reach'      // 'effort'; ausente → 'beat'
  *
  *   hold: null | 'deload'
  *     Suspende la progresión durante una etapa de descarga. NO oculta el chip:
@@ -44,8 +43,7 @@
  * }
  *
  * Fuera de `progression`: `exConfig.weightStep`, el escalón de peso del
- * ejercicio (ausente → el de la librería, o 2,5), o 'exact' en Por esfuerzo
- * (el peso calculado sin redondear al escalón, §5.4-bis).
+ * ejercicio (ausente → el de la librería, o 2,5).
  *
  * ── Lectura de lo antiguo (sin migrar datos) ────────────────────────────────
  * `type: 'weight'` → 'double' con meta = minReps · `mode: 'pct'` +
@@ -55,7 +53,7 @@
  * `progressionModel` antiguo de la plantilla o de la librería.
  */
 
-import { e1rmAtLeast, weightForReps } from './oneRm';
+import { epley1RM, exerciseState, kgForRpe, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
 import { inputTypeOf, legacyProg, legacyView, logExRx, resolveRx, setsGiven } from './rx';
 
@@ -128,10 +126,10 @@ export function isTimed(exConfig, def) {
 // ── resolveProgressionConfig ──────────────────────────────────────────────────
 
 /**
- * El escalón de peso del ejercicio: el suyo, el de la librería o 2,5 (§4.1).
- * En Por esfuerzo el de la librería es como mucho 2,5: ahí es la resolución de
- * la carga, no el salto de la automática, y a 5 kg un punto de RPE (+2,8 %) no
- * movía el peso por debajo de ~90 kg (QA P48, otra vez en QA P54.3).
+ * El escalón de peso del ejercicio: el suyo, el de la librería o 2,5 (§9.6).
+ * El mismo para todo: subida, −10 %, % 1RM y RPE. En RPE el de la librería
+ * es como mucho 2,5: a 5 kg un punto de RPE no movía el peso por debajo de
+ * ~90 kg (QA P48, P54.3). El que pones tú en el ejercicio se respeta.
  */
 function resolveStep(ec, d, type) {
   if (ec.weightStep > 0) return ec.weightStep;
@@ -193,11 +191,6 @@ export function resolveProgressionConfig(exConfig, def) {
     type,
     direction,
     step,
-    // 'exact' solo vale en Por esfuerzo; en Por reglas se lee como ausente. El
-    // `step` de arriba sigue siendo un número (stageRx y defaultIncrement
-    // hacen cuentas con él).
-    // En un ejercicio propio, Exacto vive en el `def` junto a su progresión.
-    exact: type === 'effort' && (ec.weightStep === 'exact' || (!!defProg && d.weightStep === 'exact')),
     evaluation: { mode, need, maxRpe: ev.maxRpe ?? 8, ...(ev.times === 2 || ev.times === 3 ? { times: ev.times } : {}) },
     increment: {
       type:  inc.type === 'pct' ? 'pct' : 'fixed',
@@ -206,7 +199,6 @@ export function resolveProgressionConfig(exConfig, def) {
     },
     down:       p?.down ?? null,
     targetRpe:  p?.targetRpe ?? 8,
-    effortWhen: p?.effortWhen ?? 'beat',
     hold:       p?.hold ?? null,
   };
 }
@@ -231,29 +223,6 @@ function computeIncrement(currentValue, incrConfig, step) {
     return step ? Math.max(step, Math.round(raw / step) * step) : Math.max(1, Math.round(raw));
   }
   return incrConfig.value ?? step ?? 1;
-}
-
-/**
- * Counts sets that actually met the minimum threshold.
- *
- * A set with logged reps < minReps (or time < minTime) counts as FAILED.
- * A set marked done without entering reps/time counts as qualifying —
- * the user confirmed completion but chose not to log the numbers.
- *
- * @param {array}  doneSets Sets with any logged data
- * @param {object} targets  { minReps, minTime }
- * @returns {number}
- */
-function countQualifyingSets(doneSets, targets) {
-  const { minReps = 0, minTime = 0 } = targets;
-  return doneSets.filter((s) => {
-    const reps = parseInt(s.reps) || 0;
-    const time = parseFloat(s.time) || 0;
-    if (minTime > 0 && time > 0) return time >= minTime;
-    if (minReps > 0 && reps > 0) return reps >= minReps;
-    // No metric data entered → only the done tick confirms completion
-    return !!s.done;
-  }).length;
 }
 
 // El RPE de la serie más dura: una serie a RPE 9,5 no se compensa con otras a 7.
@@ -331,35 +300,94 @@ export function stepDown(w, step, assist = false) {
 }
 
 /**
- * Una sesión de «Peso · por reglas» en números (P18 §3.1-3.2). Un valor por
- * cada serie apuntada; ✓ sin número cuenta como la meta (confirmó que la
- * hizo). Una de las `n` que no se hizo impide subir, pero no es un fallo:
- * saltarse una serie no baja el peso.
+ * Una sesión en números (P18 §3.1-3.2, por filas: P24 §9.1). Cada serie se juzga
+ * contra el objetivo de SU fila (`s.row`; sin él, por posición). `rows` =
+ * [{ sets, floor, goal }]. Un valor por cada serie apuntada; ✓ sin número cuenta
+ * como la meta (confirmó que la hizo). Una de las que se piden que no se hizo
+ * impide subir, pero no es un fallo: saltarse una serie no baja el peso.
+ * `wRows` = el mayor peso hecho en cada fila; `w`, el de la primera.
  */
-function judgeDouble(prog, sets, { n, floor, goal, timed }) {
+function judgeSets(ev, sets, { rows, timed }) {
   const key = timed ? 'time' : 'reps';
-  const logged = loggedSets(sets);
-  const vals = logged.slice(0, n).map((s) => {
+  const exp = rows.flatMap((r, row) => Array.from({ length: r.sets }, () => row));
+  const n = exp.length;
+  const items = loggedSets(sets).map((s, i) => {
+    const row = s.row != null && rows[s.row] ? s.row : exp[Math.min(i, n - 1)] ?? 0;
+    const { floor, goal } = rows[row];
     const v = parseFloat(s[key]) || 0;
-    return v > 0 ? v : (s.done ? goal : 0);
+    return { row, floor, goal, v: v > 0 ? v : (s.done ? goal : 0), weight: parseFloat(s.weight) || 0 };
   });
-  const ev = prog.evaluation;
-  const atGoal = vals.filter((v) => v >= goal).length;
+  const vals = items.slice(0, n);
+  const atGoal = vals.filter((x) => x.v >= x.goal).length;
   // La mayoría (§3.1): con rango, además ninguna serie bajo el mínimo.
-  const need = Math.min(Math.max(ev.need, 1), n);
+  const need = Math.min(Math.max(ev.need ?? 1, 1), n);
   const reached = ev.mode === 'part'
-    ? atGoal >= need && (goal === floor || vals.every((v) => v >= floor))
+    ? atGoal >= need && vals.every((x) => x.goal === x.floor || x.v >= x.floor)
     : atGoal === n;
-  const rpe = ev.mode === 'rpe' ? maxRpeOf(logged) : null;
+  const rpe = ev.mode === 'rpe' ? maxRpeOf(loggedSets(sets)) : null;
   const rpeOver = rpe != null && rpe > ev.maxRpe;
-  const missing = vals.reduce((a, v) => a + Math.max(0, floor - v), 0);
+  const missing = vals.reduce((a, x) => a + Math.max(0, x.floor - x.v), 0);
+  const floorSum = rows.reduce((a, r) => a + r.floor * r.sets, 0);
+  const wRows = rows.map((_, r) => Math.max(0, ...items.filter((x) => x.row === r).map((x) => x.weight)));
   return {
-    w: Math.max(0, ...logged.map((s) => parseFloat(s.weight) || 0)),
-    total: vals.reduce((a, v) => a + v, 0),
+    w: wRows[0], wRows,
+    total: vals.reduce((a, x) => a + x.v, 0),
     up: reached && !rpeOver,
     rpeOver: reached && rpeOver,
-    rpe, missing, need,
-    big: floor > 0 && missing / (floor * n) > BIG_FAIL,
+    rpe, missing, need, atGoal,
+    big: floorSum > 0 && missing / floorSum > BIG_FAIL,
+  };
+}
+
+/** La evaluación con sus valores por defecto (`need` = la mayoría simple, `maxRpe` 8). */
+function normEval(ev, n) {
+  const mode = EVALUATION_MODES.includes(ev?.mode) ? ev.mode : 'all_complete';
+  return { mode, need: ev?.need ?? Math.floor(n / 2) + 1, maxRpe: ev?.maxRpe ?? 8 };
+}
+
+/** Los objetivos por fila de lo que pedía un entreno (su `rx` compacta): `{ rows: [{ sets, floor, goal }], timed }`. */
+function rowsOfRx(lrx, today) {
+  const lrows = lrx?.rows ?? [];
+  const timed = lrx?.measure ? lrx.measure === 'time' : today.timed;
+  const t0 = today.rows[0];
+  const bd = (target) => {
+    if (target == null) return { floor: t0.floor, goal: t0.goal };
+    const [lo, hi] = Array.isArray(target) ? target : [target, target];
+    return { floor: lo, goal: lrx.goalFloor ? lo : hi };
+  };
+  if (lrows.length && lrows.every((r) => r.sets > 0)) {
+    return { timed, rows: lrows.map((r) => ({ sets: r.sets, ...bd(r.target) })) };
+  }
+  return { timed, rows: [{ sets: today.rows.reduce((a, r) => a + r.sets, 0), ...bd(lrows[0]?.target) }] };
+}
+
+/**
+ * «¿Cumplió?» (P24 §9.5): un ejercicio de un entreno (`logEx` del workoutLog)
+ * juzgado contra SU `rx`, no contra la de hoy: cada serie contra el objetivo de
+ * su fila, todas / la mayoría, freno de RPE y fallo grande (P18). Es la única
+ * que dice «cumplió»: el motor, el 1RM fijo del % y lo que venga la usan.
+ *
+ * `evaluation` (opcional): la regla con la que juzgar; sin ella, la que guardó
+ * el entreno (el motor pasa la de hoy, que es lo que el programa pide ahora).
+ *
+ * @returns {{ met: boolean, partial: boolean, failedBig: boolean, reason: string }}
+ *   - met: cumplió la regla;
+ *   - partial: no cumplió pero llegó a la meta en alguna serie;
+ *   - failedBig: fallo grande (P18 §3.2);
+ *   - reason: 'met' | 'rpe' (cumplió pero pasó el freno) | 'bigFail' | 'missing' | 'range'.
+ */
+export function sessionMet(logEx, { evaluation } = {}) {
+  const sets = loggedSets(logEx?.sets);
+  const lrx = logExRx(logEx);
+  const flat = { timed: lrx.measure === 'time', rows: [{ sets: sets.length || 1, floor: 0, goal: 0 }] };
+  const j = rowsOfRx(lrx, flat);
+  const ev = normEval(evaluation ?? lrx.evaluation, j.rows.reduce((a, r) => a + r.sets, 0));
+  const cur = judgeSets(ev, sets, j);
+  return {
+    met: cur.up,
+    partial: !cur.up && cur.atGoal > 0,
+    failedBig: cur.big,
+    reason: cur.up ? 'met' : cur.rpeOver ? 'rpe' : cur.big ? 'bigFail' : cur.missing > 0 ? 'missing' : 'range',
   };
 }
 
@@ -378,13 +406,48 @@ const failed = (cur, prev) => cur.missing > 0 && !improved(cur, prev);
  * fallos y la mejora. Solo cuentan con el mismo peso: tras subir o bajar, la
  * racha empieza de cero (§3.4).
  */
-function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist = false, earlier = [], judges = null } = {}) {
+function chipDouble(prog, doneSets, today, t, { assist = false, earlier = [], judges = null } = {}) {
+  const ctx = {};
+  const res = decideDouble(prog, doneSets, today, t, { assist, earlier, judges }, ctx);
+  return { ...res, rows: rowsDouble(res, ctx, today, prog, assist) };
+}
+
+/**
+ * El peso de cada fila (P24 §9.1): si sube, todas a la vez un `increment` desde
+ * SU peso (el mayor hecho en esa fila); si baja, el −10 % a todas. La fila sin
+ * historial (nueva, o más filas que la última vez) hereda el peso de la fila
+ * anterior más cercana que lo tenga; sin ninguna, sin peso. La primera fila es
+ * `suggestedWeight`, tal cual lo decidió el motor.
+ */
+function rowsDouble(res, { cur, recRows }, today, prog, assist) {
+  let last = null;
+  const base = today.rows.map((_, r) => { if (cur.wRows[r] > 0) last = cur.wRows[r]; return last; });
+  return base.map((b, r) => {
+    if (r === 0) return { kg: res.suggestedWeight ?? null };
+    if (b == null) return { kg: null };
+    if (res.reason === 'up') {
+      const inc = computeIncrement(b, prog.increment, prog.step);
+      return { kg: assist ? Math.max(0, round2(b - inc)) : round2(b + inc) };
+    }
+    if (res.reason === 'bigFail' || res.reason === 'secondFail') return { kg: stepDown(b, prog.step, assist) };
+    if (res.reason === 'lowerWeight') {
+      const rec = recRows?.[r]?.kg ?? b;
+      return { kg: res.type === 'down' ? stepDown(rec, prog.step, assist) : rec };
+    }
+    return { kg: b };
+  });
+}
+
+function decideDouble(prog, doneSets, today, t, { assist, earlier, judges }, ctx) {
+  const { timed } = today;
+  const n = today.rows.reduce((a, r) => a + r.sets, 0);
+  const { floor, goal } = today.rows[0];
   // Cada sesión se juzga contra lo que ella pedía (`judges`, P24-04); sin eso, contra lo de hoy.
-  const today = { n, floor, goal, timed };
   const jLast = judges?.last ?? today;
   const jEarlier = judges?.earlier ?? [];
-  const judge = (sets, j = today) => judgeDouble(prog, sets, j);
+  const judge = (sets, j = today) => judgeSets(prog.evaluation, sets, j);
   const cur = judge(doneSets, jLast);
+  ctx.cur = cur;
   const [prev, prev2] = earlier.slice(0, 2).map((s, i) => judge(s, jEarlier[i] ?? today));
   const w = cur.w;
   const ev = prog.evaluation;
@@ -414,9 +477,10 @@ function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist =
   let rec = null;
   let prevFailed = false;
   if (times > 1 && earlier.length) {
-    const before = chipDouble(prog, earlier[0], n, floor, goal, t, {
-      timed, assist, earlier: earlier.slice(1), judges: { last: jEarlier[0], earlier: jEarlier.slice(1) },
+    const before = chipDouble(prog, earlier[0], today, t, {
+      assist, earlier: earlier.slice(1), judges: { last: jEarlier[0], earlier: jEarlier.slice(1) },
     });
+    ctx.recRows = before.rows;
     rec = before.suggestedWeight;
     prevFailed = ['lowerWeight', 'fail', 'bigFail', 'secondFail'].includes(before.reason);
   }
@@ -466,88 +530,111 @@ function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist =
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/**
- * El 1RM de una sesión: la media de lo que dan sus series con peso, reps y RPE
- * (cota baja por serie, `e1rmAtLeast`: una serie fácil sube el peso, nunca lo
- * baja ni se descarta, QA P48). `null` si ninguna lo da.
- */
-function sessionE1rm(sets) {
-  const v = sets.map((s) => e1rmAtLeast(s.weight, s.reps, s.rpe)).filter((x) => x !== null);
-  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-}
-
 /** Las series de una sesión que cuentan: con algo apuntado o con ✓. */
 const loggedSets = (sets) => (sets ?? []).filter((s) => s.done || s.weight || s.reps || s.time);
 
+/** Los entrenos del ejercicio para `exerciseState`: los reales (`logs`) o, sin ellos, las últimas veces. */
+const logsFor = (exerciseId, lastSets, earlier, logs) => logs
+  ?? [lastSets, ...earlier].map((sets, i) => ({ timestamp: -i, exercises: [{ exerciseId, sets }] }));
+
+/** El mayor peso apuntado en cada una de las `n` filas (las series sin `row` cuentan en la primera). */
+const maxByRow = (sets, n) => Array.from({ length: n }, (_, r) =>
+  Math.max(0, ...sets.filter((s) => (s.row ?? 0) === r).map((s) => parseFloat(s.weight) || 0)));
+
 /**
- * Por esfuerzo (P10-effort-progression.md §4.2): el e1RM es la media del de cada
- * sesión (§6.5: las tres últimas con RPE, no solo la última; un error de medio
- * punto al apuntar el RPE ya movía el peso más que un escalón); el peso
- * siguiente, el que da `targetRpe` a las reps objetivo, redondeado al escalón
- * del ejercicio (`step`).
- *
- * `history.earlier`: series de las sesiones anteriores a la última, ya sin las
- * de descarga, de más reciente a más antigua. `history.lastDeload`: la última
- * fue de descarga (series fáciles, la estimación menos fiable): no cuenta, y el
- * 1RM sale de las anteriores. La última que NO es de descarga y no da 1RM sigue
- * siendo «apunta el RPE»: la media no sustituye a apuntarlo.
- *
- * `effortWhen: 'reach'` (§4.4): si el cálculo deja el peso igual y todas las
- * series llegaron a las reps objetivo, sube un escalón.
+ * RPE (P24 §9.3, antes «Por esfuerzo»): el peso de cada fila es el que da
+ * `rpe` a sus reps según el 1RM del ejercicio (`exerciseState`: el mejor Epley,
+ * con RPE, de las últimas semanas), siempre hacia abajo al escalón (`kgForRpe`).
+ * Sin RPE apuntado en la última sesión no hay cálculo: mantiene y lo pide.
  */
-function chipEffort(prog, doneSets, n, targetReps, t, { earlier = [], lastDeload = false } = {}) {
-  const maxW = Math.max(0, ...doneSets.map((s) => parseFloat(s.weight) || 0));
-  const keep = (why) => ({
+function chipEffort(prog, rows, doneSets, t, { exerciseId, earlier, logs, at }) {
+  const maxes = maxByRow(doneSets, rows.length);
+  const hold = (why, extra = {}) => ({
     effort: true, type: 'hold', icon: '→', msg: t('progression.effort_noWeight'), why: t(why),
-    suggestedWeight: maxW || null, suggestedTime: null, e1rm: null, raw: null, e1rmSessions: null,
+    suggestedWeight: maxes[0] || null, suggestedTime: null, e1rm: null, raw: null, e1rmSessions: null,
     // Sin RPE no hay cálculo: la tarjeta lo dice en la línea, donde iría el 1RM.
     noRpe: why === 'progression.why_effortNoRpe',
+    rows: maxes.map((kg) => ({ kg: kg || null })), ...extra,
   });
+  const e1rm = doneSets.some((s) => parseFloat(s.rpe) > 0)
+    ? exerciseState(logsFor(exerciseId, doneSets, earlier, logs), exerciseId, { at }).e1rm : null;
+  if (e1rm == null) return hold('progression.why_effortNoRpe');
 
-  const lastE1rm = sessionE1rm(doneSets);
-  if (lastE1rm === null && !lastDeload) return keep('progression.why_effortNoRpe');
+  const reps = (r) => (Array.isArray(r.target) ? r.target[0] : r.target);
+  const rpeOf = (r) => r.rpe ?? prog.targetRpe;
+  const kgs = rows.map((r) => kgForRpe(e1rm, reps(r), rpeOf(r), prog.step));
+  if (kgs[0] === null) return hold('progression.why_effortUnreliable');
 
-  const sessions = [lastDeload ? null : lastE1rm, ...earlier.map((s) => sessionE1rm(loggedSets(s)))]
-    .filter((v) => v !== null)
-    .slice(0, 3);
-  if (!sessions.length) return keep('progression.why_effortNoRpe');
-
-  const e1rm = sessions.reduce((a, b) => a + b, 0) / sessions.length;
-  const raw  = weightForReps(e1rm, targetReps, prog.targetRpe);
-  if (raw === null) return keep('progression.why_effortUnreliable');
-
-  // Exacto (§5.4-bis): el cálculo tal cual, a 0,1 kg; sin escalón no hay
-  // «Al llegar» que valga (el peso se mueve con cualquier cambio).
-  const toWeight = (r) => (prog.exact ? Math.round(r * 10) / 10 : Math.round(r / prog.step) * prog.step);
-  const next = toWeight(raw);
-  const type = next > maxW ? 'up' : next < maxW ? 'down' : 'hold';
-
-  if (!prog.exact && type === 'hold' && prog.effortWhen === 'reach'
-      && countQualifyingSets(doneSets, { minReps: targetReps }) >= n) {
-    return {
-      effort: true, type: 'up', icon: '⬆',
-      msg: t('progression.effort_noWeight'), why: t('progression.why_effortReached'),
-      suggestedWeight: maxW + prog.step, suggestedTime: null, e1rm, raw, e1rmSessions: sessions.length,
-    };
-  }
-
-  let why = { up: 'why_effortEasier', down: 'why_effortHarder', hold: 'why_effortOnTarget' }[type];
-  // Mantiene por la media, pero la última sesión sola movería el peso (T12 §3.5).
-  if (type === 'hold' && !lastDeload && lastE1rm !== null) {
-    const rawLast = weightForReps(lastE1rm, targetReps, prog.targetRpe);
-    if (rawLast !== null) {
-      const alone = toWeight(rawLast);
-      if (alone > maxW) why = 'why_effortAlmostUp';
-      else if (alone < maxW) why = 'why_effortAlmostDown';
-    }
-  }
+  const type = kgs[0] > maxes[0] ? 'up' : kgs[0] < maxes[0] ? 'down' : 'hold';
+  const why = { up: 'why_effortEasier', down: 'why_effortHarder', hold: 'why_effortOnTarget' }[type];
   return {
     // `effort`: la tarjeta lo rotula «Peso objetivo» sea cual sea la dirección.
     effort: true,
     type, icon: { up: '⬆', down: '⬇', hold: '→' }[type],
     msg: t('progression.effort_noWeight'), why: t(`progression.${why}`),
-    suggestedWeight: next, suggestedTime: null, e1rm, raw, e1rmSessions: sessions.length,
+    suggestedWeight: kgs[0], suggestedTime: null,
+    e1rm, raw: weightForReps(e1rm, reps(rows[0]), rpeOf(rows[0])), e1rmSessions: 1,
+    rows: kgs.map((kg) => ({ kg })),
   };
+}
+
+/**
+ * % 1RM (P24 §9.2): el peso de cada fila es su % del 1RM de referencia,
+ * redondeado al escalón MÁS CERCANO. Referencia `est`: el 1RM del ejercicio
+ * (`exerciseState`); `fixed`: el que puso el entrenador + `upOnSuccess` por cada
+ * entreno en modo % desde `setAt` con todas las series cumplidas (`sessionMet`),
+ * contado en los logs, sin estado. Sin 1RM no hay peso: lo apunta el cliente.
+ */
+function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
+  const all = logsFor(exerciseId, lastSets, earlier, logs);
+  const o = rx.oneRm ?? { kind: 'est' };
+  let ref;
+  if (o.kind === 'fixed') {
+    const from = typeof o.setAt === 'string' ? Date.parse(o.setAt) : o.setAt;
+    const hits = o.upOnSuccess > 0 ? all.filter((e) => (from == null || e.timestamp >= from) && (at == null || e.timestamp <= at))
+      .flatMap((e) => e.exercises ?? [])
+      .filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct' && sessionMet(ex, { evaluation: { mode: 'all_complete' } }).met).length : 0;
+    ref = o.kg > 0 ? o.kg + (o.upOnSuccess || 0) * hits : null;
+  } else {
+    ref = exerciseState(all, exerciseId, { at }).e1rm;
+  }
+  const step = rx.progression.step;
+  const rows = rx.rows.map((r) => ({
+    kg: ref > 0 && r.pct > 0 ? round2(Math.round((ref * r.pct) / 100 / step) * step) : null,
+  }));
+  const lastW = Math.max(0, ...(lastSets ?? []).map((s) => parseFloat(s.weight) || 0));
+  const next = rows[0].kg;
+  const type = !next || !lastW ? 'hold' : next > lastW ? 'up' : next < lastW ? 'down' : 'hold';
+  return {
+    pct: true, type, icon: { up: '⬆', down: '⬇', hold: '→' }[type],
+    why: t(ref > 0 ? 'progression.why_pct' : 'progression.why_pctNoRm'),
+    suggestedWeight: next, suggestedTime: null, oneRm: ref > 0 ? ref : null, rows,
+  };
+}
+
+/**
+ * «Ajustar entre series» (P24 §9.4): al apuntar la serie `setIndex` con RPE, el
+ * peso de las SIGUIENTES de su fila que aún no están hechas, para llegar al RPE
+ * objetivo de la fila: `kgForRpe(epley1RM(esa serie), reps, rpe objetivo, escalón)`.
+ * Pura. Solo con `rx.betweenSets` y RPE objetivo en la fila; si no, `null`.
+ *
+ * @param {object} rx        `resolveRx(...)`
+ * @param {object[]} sets    las series del ejercicio: `{ weight, reps, rpe, row, done }`
+ * @param {number} setIndex  la serie recién apuntada
+ * @param {number} [step]    escalón; por defecto el de la rx
+ * @returns {{ kg: number, indexes: number[] } | null}
+ */
+export function betweenSetsKg(rx, sets, setIndex, step = rx.progression?.step ?? 2.5) {
+  const cur = sets?.[setIndex];
+  const row = cur?.row ?? 0;
+  const target = rx?.rows?.[row];
+  if (!rx?.betweenSets || !(target?.rpe > 0) || !cur) return null;
+  const e1rm = epley1RM(cur.weight, cur.reps, cur.rpe);
+  const reps = Array.isArray(target.target) ? target.target[0] : target.target;
+  const kg = e1rm == null || !(parseFloat(cur.rpe) > 0) ? null : kgForRpe(e1rm, reps, target.rpe, step);
+  if (kg == null) return null;
+  const indexes = sets.flatMap((s, i) => (i > setIndex && (s.row ?? 0) === row && !s.done ? [i] : []));
+  return indexes.length ? { kg, indexes } : null;
 }
 
 // ── Main entry point ──────────────────────────────────────────────────────────
@@ -577,21 +664,6 @@ export function progressionHistory(recent) {
 }
 
 /**
- * Lo que pedía un entreno (su `rx` guardada), para juzgarlo: series, suelo y
- * meta de su primera fila (hoy hay una). Lo que su rx no dice —un entreno sin
- * objetivo guardado— sale de hoy (`today`).
- */
-function judgedBy(lrx, today) {
-  const rows = lrx?.rows ?? [];
-  const n = rows.length && rows.every((r) => r.sets > 0) ? rows.reduce((a, r) => a + r.sets, 0) : today.n;
-  const timed = lrx?.measure ? lrx.measure === 'time' : today.timed;
-  const tgt = rows[0]?.target;
-  if (tgt == null) return { ...today, n, timed };
-  const [lo, hi] = Array.isArray(tgt) ? tgt : [tgt, tgt];
-  return { n, timed, floor: lo, goal: lrx.goalFloor ? lo : hi };
-}
-
-/**
  * Generates a progression chip for ExerciseCard.
  *
  * @param {object}   exConfig   Template exercise config (sets, minReps, progression, …)
@@ -600,57 +672,80 @@ function judgedBy(lrx, today) {
  * @param {function} t          i18next translate function
  * @param {object}   [opts]     `earlier`, `lastDeload` (§6.5), `lastGoal` (P18 §4.2) y
  *                              `lastRx` / `earlierRx` (P24-04): ver `progressionHistory`.
- * @returns chip object | null
+ *                              `logs` (el workoutLog) y `at` (hoy, `Date.now()` de la
+ *                              pantalla) para el 1RM del % y del RPE (P24-05); sin `logs`,
+ *                              las últimas veces (`lastSets` + `earlier`) y el último entreno.
+ * @returns chip object | null. `rows: [{ kg, reps?, time? }]`: el peso (y en Reps/Tiempo
+ *   lo que toca en cada serie) por fila; `suggestedWeight` es el de la primera.
  */
-export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastDeload = false, lastGoal = null, lastRx = null, earlierRx = [] } = {}) {
+export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = null, lastRx = null, earlierRx = [], logs = null, at } = {}) {
+  const rx = resolveRx(exConfig, def);
+  const exerciseId = exConfig?.exerciseId;
+  // En % el peso sale del 1RM: no hace falta que haya una última vez.
+  if (rx.mode === 'pct') return chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at });
+
   if (!lastSets?.length) return null;
 
   const doneSets = lastSets.filter((s) => s.done || s.weight || s.reps || s.time);
   if (!doneSets.length) return null;
 
-  const rx = resolveRx(exConfig, def);
   const prog = rx.progression;
   if (prog.type === 'none') return null;
 
-  const { minReps, maxReps, minTime, maxTime } = rx;
   // Sin series ni en la sesión ni en la librería, las que se hicieron.
-  const totalSets = setsGiven(exConfig, def) ? rx.sets : doneSets.length;
+  const given = setsGiven(exConfig, def);
+  const totalSets = given ? rx.sets : doneSets.length;
 
   // Descarga: la progresión se suspende ANTES de mirar el rendimiento. Da igual
   // lo bien que saliera la sesión — el bloque pide mantener. `reason` deja el
   // `type` intacto ('hold') para todo el que ya consuma el chip, y permite a la
   // tarjeta pintarlo distinto de un mantenimiento normal.
   if (prog.hold === 'deload') {
+    const maxes = maxByRow(doneSets, rx.rows.length);
     const maxW = Math.max(0, ...doneSets.map((s) => parseFloat(s.weight) || 0));
     const weightStr = maxW > 0 ? t('progression.withWeight', { kg: maxW }) : t('progression.sameWeight');
     return {
       type: 'hold', reason: 'deload', icon: '→',
       msg: t('progression.deload_hold', { weightStr }), why: t('progression.why_deload'),
       suggestedWeight: maxW || null, suggestedTime: null,
+      rows: maxes.map((kg, r) => ({ kg: (r === 0 ? maxW : kg) || null })),
     };
   }
 
   if (prog.type === 'effort') {
-    return chipEffort(prog, doneSets, totalSets, minReps, t, { earlier, lastDeload });
+    return chipEffort(prog, rx.rows, doneSets, t, { exerciseId, earlier, logs, at });
   }
+
+  const timed = rx.measure === 'time';
+  // Las filas de hoy con su suelo y su meta. Lo guardado como `type: 'weight'`
+  // (reps fijas, sin rango en el motor) tenía por meta el mínimo: leerlo con el
+  // máximo cambiaría cuándo sube (§4.1). Tiempo + Peso (P61): lo mismo en segundos.
+  const todayRows = rx.rows.map((r, i) => {
+    const [lo, hi] = Array.isArray(r.target) ? r.target : [r.target, r.target];
+    return { sets: given || i > 0 ? r.sets : doneSets.length, floor: lo, goal: rx.goalFloor ? lo : hi };
+  });
+  const today = { timed, rows: todayRows };
 
   if (prog.type === 'reps' || prog.type === 'time') {
-    return chipVolume(prog, doneSets, totalSets, t, { timed: prog.type === 'time', earlier, lastGoal });
+    const chip = chipVolume(prog, doneSets, totalSets, t, { timed: prog.type === 'time', earlier, lastGoal });
+    if (!chip) return chip;
+    // Cada fila con su peso y lo que toca en su primera serie.
+    const maxes = maxByRow(doneSets, rx.rows.length);
+    let at0 = 0;
+    chip.rows = rx.rows.map((r, i) => {
+      const per = chip.perSet?.[at0];
+      at0 += todayRows[i].sets;
+      return { kg: maxes[i] || null, ...(per != null ? { [prog.type]: per } : {}) };
+    });
+    return chip;
   }
-
-  // Lo guardado como `type: 'weight'` (reps fijas, sin rango en el motor) tenía
-  // por meta el mínimo: leerlo con `maxReps` cambiaría cuándo sube (§4.1).
-  // Tiempo + Peso (P61): la misma doble progresión sobre segundos.
-  const timed = rx.measure === 'time';
-  const floor = timed ? minTime : minReps;
-  const goal  = rx.goalFloor ? floor : (timed ? maxTime : maxReps);
 
   // `assist`: el número es la AYUDA; la tarjeta no puede decir «Subir a 17,5»
   // cuando lo que toca es quitar ayuda (QA P52).
   const judges = lastRx || earlierRx.length
-    ? { last: judgedBy(lastRx, { n: totalSets, floor, goal, timed }), earlier: earlierRx.map((r) => judgedBy(r, { n: totalSets, floor, goal, timed })) }
+    ? { last: rowsOfRx(lastRx, today), earlier: earlierRx.map((r) => rowsOfRx(r, today)) }
     : null;
-  return chipDouble(prog, doneSets, totalSets, floor, goal, t, { timed, assist: prog.direction === 'decrease', earlier, judges });
+  return chipDouble(prog, doneSets, today, t, { assist: prog.direction === 'decrease', earlier, judges });
 }
 
 /**
@@ -659,8 +754,10 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastD
  *
  * @param {object[]} recent  las últimas veces del ejercicio, la más reciente
  *   primero (`recentExerciseRefs(..., 3).map((r) => r.exercise)`)
+ * @param {{ logs?: object[], at?: number }} [ctx]  el workoutLog y «hoy» para el
+ *   1RM del % y del RPE (`getProgression`); la pantalla pasa `Date.now()`.
  */
-export function progressionChip(exConfig, def, recent, t) {
+export function progressionChip(exConfig, def, recent, t, ctx = {}) {
   // Reps y Tiempo no cuentan la descarga: su total no es una meta (T12 §3.1).
   // La tarjeta pasa `[lastExercise]`, que es null la primera vez.
   recent = (recent ?? []).filter(Boolean);
@@ -670,9 +767,10 @@ export function progressionChip(exConfig, def, recent, t) {
     if (kept.length) recent = kept;
   }
   const last = recent?.[0]?.sets;
-  if (!last?.length) return null;
-  try { return getProgression(exConfig, def, last, t, progressionHistory(recent)); }
-  catch { return null; }
+  try {
+    if (!last?.length && resolveRx(exConfig, def).mode !== 'pct') return null;
+    return getProgression(exConfig, def, last ?? [], t, { ...progressionHistory(recent), ...ctx });
+  } catch { return null; }
 }
 
 // ── progressionRule ───────────────────────────────────────────────────────────
@@ -705,12 +803,11 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
 
   if (prog.type === 'effort') {
     if (short) return t('progression.rule.effortShort', { reps: minReps, rpe: prog.targetRpe });
-    const reach = prog.effortWhen === 'reach' && !prog.exact;
     if (parts) return {
       action: t('progression.rule.effortAction', { reps: minReps, rpe: prog.targetRpe }),
-      when:   t(reach ? 'progression.rule.effortWhenReach' : 'progression.rule.effortWhenBeat'),
+      when:   t('progression.rule.effortWhenBeat'),
     };
-    return t(reach ? 'progression.rule.effortReach' : 'progression.rule.effortBeat',
+    return t('progression.rule.effortBeat',
       { reps: minReps, rpe: prog.targetRpe });
   }
 
