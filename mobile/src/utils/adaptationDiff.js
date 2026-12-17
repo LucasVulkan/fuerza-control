@@ -12,6 +12,7 @@
  */
 
 import { LIMITATION_GROUPS } from '../utils/archetypeAdapter';
+import { exSets } from './rx';
 
 /**
  * Compara las plantillas de sesión de dos resultados de `adaptArchetype` —
@@ -38,7 +39,7 @@ export function diffAdaptations(free, budgeted) {
       .map((ex) => ex.exerciseId)
       .filter((id) => !budgetedIds.has(id));
 
-    const sumSets = (exercises) => (exercises ?? []).reduce((n, ex) => n + (ex.sets ?? 0), 0);
+    const sumSets = (exercises) => (exercises ?? []).reduce((n, ex) => n + exSets(ex), 0);
     const setsDelta = sumSets(freeTpl.exercises) - sumSets(budgetedTpl.exercises);
 
     if (removedIds.length === 0 && setsDelta === 0) continue;

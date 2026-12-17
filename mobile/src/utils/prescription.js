@@ -21,7 +21,7 @@
  * (`{ reps }` o `{ time }`, la del chip): «3 × 9 reps». Los demás tipos no
  * cambian.
  */
-import { DEFAULT_TARGET, resolveProgressionConfig } from './progression';
+import { resolveRx, setsGiven } from './rx';
 import { isBodyweight } from './trainingLoad';
 
 /**
@@ -36,14 +36,12 @@ export function effortLabel(rpe, t) {
 
 export function targetLabel(def, exConfig, t, { compact = false, today = null } = {}) {
   if (!def) return '';
-  const inputType  = exConfig.inputType ?? def.inputType ?? (def.progressionModel === 'time_progression' ? 'time' : 'weight_reps');
-  const sets       = exConfig.sets ?? 0;
   // Lo que falta sale del mismo sitio que en el editor y el motor: si no, el
   // editor enseña «8–12» y aquí no hay nada que pintar.
-  const minReps    = exConfig.minReps ?? def.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps    = exConfig.maxReps ?? def.maxReps ?? DEFAULT_TARGET.maxReps;
-  const minTime    = exConfig.minTime ?? def.minTime ?? DEFAULT_TARGET.minTime;
-  const maxTime    = exConfig.maxTime ?? def.maxTime ?? DEFAULT_TARGET.maxTime;
+  const rx = resolveRx(exConfig, def);
+  const { measure, minReps, maxReps, minTime, maxTime, progression: prog } = rx;
+  // Sin series en ninguna parte, 0 (como antes).
+  const sets = setsGiven(exConfig, def) ? rx.sets : 0;
   // En compacto el «por lado» se cae: la fila no da para el matiz, y el nombre
   // del ejercicio ya suele decirlo.
   const unilateral = (!compact && def.isUnilateral)
@@ -51,9 +49,7 @@ export function targetLabel(def, exConfig, t, { compact = false, today = null } 
     : '';
   const x = compact ? '×' : ' × ';
 
-  const prog = resolveProgressionConfig(exConfig, def);
-
-  if (inputType === 'time' || inputType === 'weight_time') {
+  if (measure === 'time') {
     if (prog.type === 'time') return `${sets}${x}${today?.time ?? `${minTime}+`} s${unilateral}`;
     return `${sets}${x}${minTime}–${maxTime} s${unilateral}`;
   }
@@ -83,15 +79,10 @@ export function targetLabel(def, exConfig, t, { compact = false, today = null } 
  *         «haz las que puedas», sin carga sea cual sea Qué sube) · 'weight' (8–12 reps)
  */
 export function firstTimeRx(def, exConfig) {
-  const prog = resolveProgressionConfig(exConfig, def);
+  const { progression: prog, measure, minReps, maxReps, minTime, maxTime } = resolveRx(exConfig, def);
   if (prog.type === 'none') return null;
-  const inputType = exConfig.inputType ?? def?.inputType ?? (def?.progressionModel === 'time_progression' ? 'time' : 'weight_reps');
-  const minReps = exConfig.minReps ?? def?.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps = exConfig.maxReps ?? def?.maxReps ?? DEFAULT_TARGET.maxReps;
-  const minTime = exConfig.minTime ?? def?.minTime ?? DEFAULT_TARGET.minTime;
-  const maxTime = exConfig.maxTime ?? def?.maxTime ?? DEFAULT_TARGET.maxTime;
 
-  if (inputType === 'time' || inputType === 'weight_time') {
+  if (measure === 'time') {
     const v = prog.type === 'time' ? `${minTime}+` : minTime === maxTime ? `${minTime}` : `${minTime}–${maxTime}`;
     return { kind: 'time', value: `${v} s` };
   }

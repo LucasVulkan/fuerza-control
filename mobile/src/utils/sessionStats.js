@@ -1,5 +1,6 @@
 import { blockEstimatedSec } from '../utils/conditioningBlocks';
 import { warmupSteps } from '../utils/warmup';
+import { exSets, resolveRx } from './rx';
 
 // Transición/montaje por ejercicio o bloque: buscar máquina, montar peso, ajustar.
 const EXERCISE_OVERHEAD_SEC = 120;
@@ -28,10 +29,10 @@ export function sessionStats(template, allExercises) {
   const patternSets = {};
 
   for (const ex of exercises) {
-    const n = ex.sets ?? 0;
+    const n = exSets(ex);
     sets += n;
-    const isTimed = ex.inputType === 'time' || ex.inputType === 'weight_time';
-    const work = isTimed ? ((ex.minTime ?? 20) + (ex.maxTime ?? 40)) / 2 : 35;
+    const rx = resolveRx(ex);
+    const work = rx.measure === 'time' ? (rx.minTime + rx.maxTime) / 2 : 35;
     // Superset: chained (non-last) members share the rest of the group's last
     // member — count 0 here so it isn't double-counted.
     const rest = ex.supersetWithNext ? 0 : (ex.restSec ?? 90);

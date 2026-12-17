@@ -57,6 +57,7 @@
 
 import { e1rmAtLeast, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
+import { inputTypeOf, legacyProg, legacyView, resolveRx, setsGiven } from './rx';
 
 // ── Public constants ──────────────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ export const LEGACY_TYPE_MAP = {
 
 // `fixed` es el valor de librería para «Fija» (P10-effort-progression.md §3.1).
 // `submax` ya no se escribe: queda para leer como Fija lo guardado antes.
-const LEGACY_REVERSE_MAP = {
+export const LEGACY_REVERSE_MAP = {
   double_progression: 'double',
   time_progression:   'time',
   fixed:              'none',
@@ -120,9 +121,7 @@ function typicallyReps(def) {
  * Tiempo, «Peso» (`double`) evalúa en segundos (P61, §8.2).
  */
 export function isTimed(exConfig, def) {
-  const input = exConfig?.inputType
-    ?? def?.inputType
-    ?? ((exConfig?.progressionModel ?? def?.progressionModel) === 'time_progression' ? 'time' : 'weight_reps');
+  const input = inputTypeOf(exConfig, def);
   return input === 'time' || input === 'weight_time';
 }
 
@@ -156,11 +155,13 @@ function resolveStep(ec, d, type) {
  * @returns {object}         Fully populated progression config
  */
 export function resolveProgressionConfig(exConfig, def) {
-  const ec = exConfig ?? {};
+  // La forma nueva (filas) se lee con los campos viejos que usa esta función.
+  const ec = legacyView(exConfig) ?? {};
   const d  = def     ?? {};
   // Un ejercicio propio guarda su progresión entera en el `def` (P65): vale
   // mientras la plantilla no tenga la suya.
-  const defProg = !ec.progression?.type && d.progression?.type ? d.progression : null;
+  const dp = d.progression?.up ? legacyProg(d.progression, d.progression.mode, d.progression.targetRpe) : d.progression;
+  const defProg = !ec.progression?.type && dp?.type ? dp : null;
   const p  = ec.progression?.type ? ec.progression : defProg;
   // La dirección es del ejercicio (asistido = baja), no un ajuste: el
   // editor guardaba siempre 'increase' y una asistida editada pedía MÁS
@@ -580,15 +581,13 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastD
   const doneSets = lastSets.filter((s) => s.done || s.weight || s.reps || s.time);
   if (!doneSets.length) return null;
 
-  const prog = resolveProgressionConfig(exConfig, def);
+  const rx = resolveRx(exConfig, def);
+  const prog = rx.progression;
   if (prog.type === 'none') return null;
 
-  // Effective params: exConfig values override def defaults
-  const minReps   = exConfig?.minReps  ?? def?.minReps  ?? DEFAULT_TARGET.minReps;
-  const maxReps   = exConfig?.maxReps  ?? def?.maxReps  ?? DEFAULT_TARGET.maxReps;
-  const minTime   = exConfig?.minTime  ?? def?.minTime  ?? DEFAULT_TARGET.minTime;
-  const maxTime   = exConfig?.maxTime  ?? def?.maxTime  ?? DEFAULT_TARGET.maxTime;
-  const totalSets = exConfig?.sets     ?? def?.sets     ?? doneSets.length;
+  const { minReps, maxReps, minTime, maxTime } = rx;
+  // Sin series ni en la sesión ni en la librería, las que se hicieron.
+  const totalSets = setsGiven(exConfig, def) ? rx.sets : doneSets.length;
 
   // Descarga: la progresión se suspende ANTES de mirar el rendimiento. Da igual
   // lo bien que saliera la sesión — el bloque pide mantener. `reason` deja el
@@ -615,9 +614,9 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastD
   // Lo guardado como `type: 'weight'` (reps fijas, sin rango en el motor) tenía
   // por meta el mínimo: leerlo con `maxReps` cambiaría cuándo sube (§4.1).
   // Tiempo + Peso (P61): la misma doble progresión sobre segundos.
-  const timed = isTimed(exConfig, def);
+  const timed = rx.measure === 'time';
   const floor = timed ? minTime : minReps;
-  const goal  = exConfig?.progression?.type === 'weight' ? floor : (timed ? maxTime : maxReps);
+  const goal  = rx.goalFloor ? floor : (timed ? maxTime : maxReps);
 
   // `assist`: el número es la AYUDA; la tarjeta no puede decir «Subir a 17,5»
   // cuando lo que toca es quitar ayuda (QA P52).
@@ -668,14 +667,11 @@ export function progressionChip(exConfig, def, recent, t) {
 // `parts`: la regla en piezas para la ficha del Workout (U10-04) — `action` es
 // lo que pasa («Sube 2,5 kg»), `when` la condición y `down` cuándo baja.
 export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, parts = false } = {}) {
-  const prog = resolveProgressionConfig(exConfig, def);
+  const rx = resolveRx(exConfig, def);
+  const prog = rx.progression;
   if (prog.type === 'none') return parts ? { action: t('progression.rule.none') } : short ? '' : t('progression.rule.none');
 
-  const minReps = exConfig?.minReps ?? def?.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps = exConfig?.maxReps ?? def?.maxReps ?? DEFAULT_TARGET.maxReps;
-  const minTime = exConfig?.minTime ?? def?.minTime ?? DEFAULT_TARGET.minTime;
-  const maxTime = exConfig?.maxTime ?? def?.maxTime ?? DEFAULT_TARGET.maxTime;
-  const n       = exConfig?.sets ?? def?.sets ?? 3;
+  const { minReps, maxReps, minTime, maxTime, sets: n } = rx;
 
   if (prog.type === 'effort') {
     if (short) return t('progression.rule.effortShort', { reps: minReps, rpe: prog.targetRpe });
@@ -711,8 +707,8 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
   }
 
   // Tiempo + Peso (P61): la meta son los segundos.
-  const timed = isTimed(exConfig, def);
-  const legacy = exConfig?.progression?.type === 'weight';
+  const timed = rx.measure === 'time';
+  const legacy = rx.goalFloor;
   const goal = timed ? `${legacy ? minTime : maxTime} s` : legacy ? minReps : maxReps;
   const text = inc.type === 'pct' ? `${inc.pct} %` : `${inc.value} ${unit}`;
   const assist = prog.direction === 'decrease';

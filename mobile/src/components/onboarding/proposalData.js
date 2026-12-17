@@ -5,6 +5,7 @@
  * `OnboardingScreen`, que se borró.
  */
 import { EQUIP_PRESETS } from '../../utils/equipmentPresets';
+import { exSets } from '../../utils/rx';
 
 // Opciones de "días por semana" y de "sesiones por semana": el mismo rango en
 // las dos preguntas — una sola sesión ya es un programa válido y siete es el techo.
@@ -39,7 +40,7 @@ export const DEFAULT_ANSWERS = {
 
 export const totalWeeksOf = (phases) => (phases ?? []).reduce((n, p) => n + (p.durationWeeks ?? 0), 0);
 export const totalSetsOf  = (exercisesLists) => exercisesLists.reduce(
-  (n, exercises) => n + (exercises ?? []).reduce((m, ex) => m + (ex.sets ?? 0), 0), 0,
+  (n, exercises) => n + (exercises ?? []).reduce((m, ex) => m + exSets(ex), 0), 0,
 );
 
 /** Sesiones distintas del programa, en orden de aparición. */

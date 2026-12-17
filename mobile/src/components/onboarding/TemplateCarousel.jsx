@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useStore, normalizeOnboardingAnswers } from '../../../store/useStore';
 import { adaptArchetype } from '../../utils/archetypeAdapter';
+import { resolveRx } from '../../utils/rx';
 import { resolveColor } from '../../themes';
 import { spacing, textStyles, lh, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
@@ -129,14 +130,17 @@ function Card({ card, index, width, height, allEx, language }) {
           <View style={styles.exPanel}>
             <Text style={styles.sesName} numberOfLines={1}>{session.name}</Text>
             <ScrollView style={styles.exList} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-              {(session.exercises ?? []).map((e, n) => (
-                <View key={n} style={styles.exRow}>
-                  <Text style={styles.exName}>{exerciseName(allEx, e.exerciseId, language)}</Text>
-                  <Text style={styles.exSets}>
-                    {e.minReps ? `${e.sets} × ${e.minReps === e.maxReps ? e.minReps : `${e.minReps}–${e.maxReps}`}` : t('onboarding.preview.setCount', { sets: e.sets })}
-                  </Text>
-                </View>
-              ))}
+              {(session.exercises ?? []).map((e, n) => {
+                const rx = resolveRx(e, allEx[e.exerciseId]);
+                return (
+                  <View key={n} style={styles.exRow}>
+                    <Text style={styles.exName}>{exerciseName(allEx, e.exerciseId, language)}</Text>
+                    <Text style={styles.exSets}>
+                      {rx.measure === 'reps' ? `${rx.sets} × ${rx.minReps === rx.maxReps ? rx.minReps : `${rx.minReps}–${rx.maxReps}`}` : t('onboarding.preview.setCount', { sets: rx.sets })}
+                    </Text>
+                  </View>
+                );
+              })}
             </ScrollView>
           </View>
           <Pressable onPress={() => setEx(false)} accessibilityRole="button" hitSlop={spacing.md} style={styles.link}>

@@ -36,7 +36,7 @@ import { stageDiff, isEmptyDiff } from '../utils/programDiff';
 import {
   plannedSets, plannedSetsByGroup, SETS_TARGET_MIN, SETS_TARGET_MAX,
 } from '../utils/trainingLoad';
-import { DEFAULT_TARGET, resolveProgressionConfig } from '../utils/progression';
+import { resolveRx } from '../utils/rx';
 
 // Misma escala mínima que las barras de `LoadTab`: sin suelo, un programa de
 // 6 series por grupo pinta barras llenas y parece que va sobrado.
@@ -47,15 +47,8 @@ const SETS_SCALE_MIN = 24;
 /** Prescripción de un ejercicio, cayendo al `def` cuando el `exConfig` no la trae. */
 function prescription(exConfig, def, t) {
   const sets    = plannedSets(exConfig, def);
-  const model   = exConfig.progressionModel ?? def?.progressionModel;
-  const timed   = exConfig.inputType === 'time' || exConfig.inputType === 'weight_time'
-               || model === 'time_progression';
-  const minReps = exConfig.minReps ?? def?.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps = exConfig.maxReps ?? def?.maxReps ?? DEFAULT_TARGET.maxReps;
-  const minTime = exConfig.minTime ?? def?.minTime ?? DEFAULT_TARGET.minTime;
-  const maxTime = exConfig.maxTime ?? def?.maxTime ?? DEFAULT_TARGET.maxTime;
-
-  const prog = resolveProgressionConfig(exConfig, def);
+  const { measure, minReps, maxReps, minTime, maxTime, progression: prog } = resolveRx(exConfig, def);
+  const timed = measure === 'time';
 
   let range;
   if (timed)                       range = `${minTime}–${maxTime} s`;

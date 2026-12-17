@@ -15,6 +15,7 @@ import { spacing, textStyles, borders } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import { resolveColor } from '../../themes';
 import { estimateSessionSec } from '../../utils/sessionCompression';
+import { resolveRx } from '../../utils/rx';
 import { totalWeeksOf, totalSetsOf, proposalNote } from './proposalData';
 
 export function RotatingChevron({ open, size = 12, color }) {
@@ -99,21 +100,24 @@ export function SessionRow({ tpl, index, allEx, exName, expanded, onToggle, coun
         </Text>
         {expanded && (
           <View style={styles.previewExList}>
-            {(tpl.exercises ?? []).map((exCfg, idx) => (
+            {(tpl.exercises ?? []).map((exCfg, idx) => {
+              const rx = resolveRx(exCfg, allEx?.[exCfg.exerciseId]);
+              return (
               <View key={idx} style={styles.previewExItem}>
                 <Text style={styles.previewExOrder}>{exCfg.order ?? idx + 1}</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.previewExName}>{exName(exCfg.exerciseId)}</Text>
                   <Text style={styles.previewExMeta}>
                     {t('onboarding.preview.setCount', {
-                      sets: exCfg.sets,
-                      defaultValue: `${exCfg.sets} series`,
+                      sets: rx.sets,
+                      defaultValue: `${rx.sets} series`,
                     })}
-                    {exCfg.minReps && exCfg.maxReps ? ` · ${exCfg.minReps}–${exCfg.maxReps} reps` : ''}
+                    {rx.measure === 'reps' ? ` · ${rx.minReps}–${rx.maxReps} reps` : ''}
                   </Text>
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
         )}
       </View>

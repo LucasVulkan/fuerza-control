@@ -21,6 +21,7 @@ import { ROW_ICON } from '../components/ui/rowIcons';
 import { spacing, textStyles, borders, withOpacity, lh } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 import { formatSeconds } from '../utils/formatters';
+import { exSets } from '../utils/rx';
 import { defaultBlock } from '../utils/conditioningBlocks';
 import { prevBlockResult } from '../utils/sessionRecap';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
@@ -660,7 +661,7 @@ export default function WorkoutScreen() {
               />
             ));
             if (!isSuperset) return cards[0];
-            const rounds  = Math.max(...group.map((g) => g.exConfig.sets ?? 0));
+            const rounds  = Math.max(...group.map((g) => exSets(g.exConfig)));
             const restSec = group[group.length - 1].exConfig.restSec ?? 90;
             return (
               <SupersetBlock

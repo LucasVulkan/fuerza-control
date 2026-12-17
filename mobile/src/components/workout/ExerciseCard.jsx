@@ -21,8 +21,7 @@
  * chevrones, SetRow) y la línea izquierda del bloque de superserie.
  *
  * inputType: 'weight_reps' | 'reps' | 'time' | 'weight_time'
- *   Se lee de exConfig.inputType (nuevo campo flexible).
- *   Fallback a progressionModel === 'time_progression' para retrocompatibilidad.
+ *   Sale de resolveRx (utils/rx.js).
  */
 
 import { View, TouchableOpacity, Pressable, StyleSheet, Animated, Easing } from 'react-native';
@@ -38,6 +37,7 @@ import NotesModal from './NotesModal';
 import { useStore } from '../../../store/useStore';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { progressionChip, progressionRule } from '../../utils/progression';
+import { resolveRx } from '../../utils/rx';
 import { planSet } from '../../utils/setPlan';
 import { warmupSteps, computeWarmupWeights, resolveWorkWeight } from '../../utils/warmup';
 import { targetLabel as buildTarget, firstTimeRx } from '../../utils/prescription';
@@ -145,15 +145,11 @@ export default function ExerciseCard({
                             || overrideEx.time != null || overrideEx.rpe != null));
   const coachNote = overrideEx?.note?.trim() || null;
   // RPE column (opt-in per exercise from the program editor)
-  const trackRpe = !!exConfig.trackRpe;
+  const { trackRpe, inputType } = resolveRx(exConfig, def);
   const [noteExpanded, setNoteExpanded] = useState(false);
   // Client feedback note input visibility
   const [noteInputOpen, setNoteInputOpen] = useState(false);
   const hasClientNote = !!clientNote?.trim();
-
-  // Derive inputType — new field with fallback for existing exercises
-  const inputType = exConfig.inputType
-    ?? (def?.progressionModel === 'time_progression' ? 'time' : 'weight_reps');
 
   const hasTimer = inputType === 'time' || inputType === 'weight_time';
 

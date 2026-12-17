@@ -23,6 +23,7 @@ import { useStore } from '../../store/useStore';
 import { clientStageIndex, stageDaysAt } from '../utils/stageProgress';
 import { sessionPlan } from '../utils/sessionPlan';
 import { targetLabel } from '../utils/prescription';
+import { resolveRx } from '../utils/rx';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import { GRID } from '../components/workout/grid';
@@ -33,11 +34,6 @@ import { useWeightUnit } from '../hooks/useWeightUnit';
 import { showDialog } from '../components/ui/dialog';
 // Radio de la tarjeta de ejercicio del Workout (`ExerciseCard`: R_CARD).
 const R_CARD  = 16;
-
-/** Input type for an exercise (matches ExerciseCard's fallback logic). */
-function inputTypeFor(exConfig, def) {
-  return exConfig.inputType ?? def?.inputType ?? (def?.progressionModel === 'time_progression' ? 'time' : 'weight_reps');
-}
 
 /** Editable target fields for an exercise: [key, column label] pairs. */
 function fieldsFor(inputType, trackRpe, t, weightLabel) {
@@ -237,8 +233,8 @@ export default function NextSessionScreen({ navigation, route }) {
             {(template?.exercises ?? []).map((exConfig, i) => {
               const exerciseId = exConfig.exerciseId;
               const def       = allExercises[exerciseId];
-              const inputType = inputTypeFor(exConfig, def);
-              const fields    = fieldsFor(inputType, !!exConfig.trackRpe, t, weightLabel);
+              const { inputType, trackRpe } = resolveRx(exConfig, def);
+              const fields    = fieldsFor(inputType, trackRpe, t, weightLabel);
               const last      = lastLog?.exercises?.find((e) => e.exerciseId === exerciseId);
               const summary   = lastSummary(last, inputType, toDisplay, weightLabel);
               const target    = targetLabel(def, exConfig, t);

@@ -26,6 +26,8 @@
  * pregunta, otro contrato.
  */
 
+import { exSets } from './rx';
+
 const MAX_HOPS = 10;
 
 /** Sube por `derivedFrom` hasta dar con una plantilla del conjunto destino. */
@@ -63,7 +65,7 @@ function pairSessions(fromTemplates, toTemplates, allTemplates) {
 }
 
 const totalSets = (templates) => (templates ?? []).reduce(
-  (acc, tpl) => acc + (tpl?.exercises ?? []).reduce((a, ex) => a + (ex.sets ?? 0), 0),
+  (acc, tpl) => acc + (tpl?.exercises ?? []).reduce((a, ex) => a + exSets(ex), 0),
   0,
 );
 

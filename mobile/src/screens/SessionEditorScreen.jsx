@@ -53,7 +53,7 @@ import { sessionTag } from '../utils/editorIdentity';
 import { isTrainerProgram } from '../utils/stageLocks';
 import { variantLabel, displayVariant } from '../utils/variants';
 import { useWeightUnit } from '../hooks/useWeightUnit';
-import { DEFAULT_TARGET } from '../utils/progression';
+import { resolveRx } from '../utils/rx';
 
 import { showDialog } from '../components/ui/dialog';
 import { useSlidePages } from '../components/ui/useSlidePages';
@@ -71,17 +71,13 @@ const SS_GAP   = 2;
 // subtítulo separado por puntos medios; la única pill que queda es la del
 // formato de bloque.
 function rowMeta(exConfig, def, t) {
-  // Mismos valores por defecto que el Workout: exConfig ?? biblioteca ?? DEFAULT_TARGET.
-  const inputType = exConfig.inputType ?? def?.inputType ?? (def?.progressionModel === 'time_progression' ? 'time' : 'weight_reps');
-  const timed = inputType === 'time' || inputType === 'weight_time';
-  const minReps = exConfig.minReps ?? def?.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps = exConfig.maxReps ?? def?.maxReps ?? DEFAULT_TARGET.maxReps;
-  const range = timed
-    ? `${exConfig.minTime ?? def?.minTime ?? DEFAULT_TARGET.minTime}–${exConfig.maxTime ?? def?.maxTime ?? DEFAULT_TARGET.maxTime} s`
-    : exConfig.progression?.type === 'effort'
-      ? `${minReps} @RPE ${exConfig.progression.targetRpe ?? 8}`
+  const { measure, minReps, maxReps, minTime, maxTime, sets, progression: prog } = resolveRx(exConfig, def);
+  const range = measure === 'time'
+    ? `${minTime}–${maxTime} s`
+    : prog.type === 'effort'
+      ? `${minReps} @RPE ${prog.targetRpe}`
       : minReps === maxReps ? `${minReps}` : `${minReps}–${maxReps}`;
-  const parts = [`${exConfig.sets ?? 3} × ${range}`, `${exConfig.restSec ?? def?.restSec ?? 90}s`];
+  const parts = [`${sets} × ${range}`, `${exConfig.restSec ?? def?.restSec ?? 90}s`];
   if (exConfig.isKey) parts.unshift(t('common.keyExercise'));
   return parts.join(' · ');
 }

@@ -27,7 +27,8 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text, TextInput } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../store/useStore';
-import { DEFAULT_TARGET, progressionRule } from '../../utils/progression';
+import { progressionRule } from '../../utils/progression';
+import { resolveRx } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, isEffort as isEffortForm, needsRpe,
 } from '../../utils/progressionForm';
@@ -112,16 +113,9 @@ function WarmupStepRow({ index, step, onChange, onRemove }) {
 // joining a link group (which may adopt the group's config).
 function computeInitial(exConfig, def) {
   // `def.inputType`: un ejercicio propio de Tiempo lo trae del alta (P65).
-  const initInputType = exConfig.inputType ?? def?.inputType ?? (
-    (exConfig.progressionModel ?? def?.progressionModel) === 'time_progression' ? 'time' : 'weight_reps'
-  );
-  const initMetric = initInputType === 'time' || initInputType === 'weight_time' ? 'time' : 'reps';
-
-  const sets    = exConfig.sets    ?? 3;
-  const minReps = exConfig.minReps ?? def?.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps = exConfig.maxReps ?? def?.maxReps ?? DEFAULT_TARGET.maxReps;
-  const minTime = exConfig.minTime ?? def?.minTime ?? DEFAULT_TARGET.minTime;
-  const maxTime = exConfig.maxTime ?? def?.maxTime ?? DEFAULT_TARGET.maxTime;
+  const rx = resolveRx(exConfig, def);
+  const { sets, minReps, maxReps, minTime, maxTime } = rx;
+  const initMetric = rx.measure;
   // «Rango» o «Reps fijas» se deduce de lo guardado (§5.1); con Reps y Tiempo
   // no hay rango, solo un inicio (§4.4).
   const range = minReps !== maxReps;
@@ -146,7 +140,7 @@ function computeInitial(exConfig, def) {
     tempo:          exConfig.tempo        ?? '',
     trainerNote:    exConfig.trainerNote  ?? '',
     // Lo que pide la progresión se enciende solo (§5.4).
-    trackRpe:       (exConfig.trackRpe ?? false) || needsRpe(prog, ctx),
+    trackRpe:       rx.trackRpe || needsRpe(prog, ctx),
     prog,
     dropset:        exConfig.dropset ?? false,
     supersetWithNext: exConfig.supersetWithNext ?? false,
@@ -221,7 +215,7 @@ export default function ExerciseEditorInline({
     warmupMode, warmupSets, warmupCustomSteps, warmupRestSec,
   };
 
-  const stageHold = exConfig.progression?.hold ?? null;
+  const stageHold = resolveRx(exConfig, def).deload ? 'deload' : null;
   // Lo que se escribe en el store a partir del estado del editor: la
   // configuración entera y normalizada (`hold`: el de la etapa, ver abajo).
   const buildUpdates = useCallback((s, hold) => {
@@ -275,7 +269,7 @@ export default function ExerciseEditorInline({
     // que antes no estaban), para que el borrador no cuente como cambiado.
     const orig = useStore.getState().ui._editorDraft?.snapshot.templates[templateId]
       ?.exercises?.find((e) => e.exerciseId === exConfig.exerciseId);
-    if (orig && deepEqual(updates, buildUpdates(computeInitial(orig, def), orig.progression?.hold ?? null))) {
+    if (orig && deepEqual(updates, buildUpdates(computeInitial(orig, def), resolveRx(orig, def).deload ? 'deload' : null))) {
       for (const k of Object.keys(updates)) updates[k] = orig[k];
     }
     updateRef.current(templateId, exConfig.exerciseId, updates);

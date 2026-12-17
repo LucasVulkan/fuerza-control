@@ -21,6 +21,7 @@ import * as SecureStore from 'expo-secure-store';
 import { uploadBackup, findOrCreateFolder, pruneOldBackups, deleteAllBackups, refreshAccessToken, listBackups, downloadBackup } from '../src/services/driveService';
 import { GOOGLE_CLIENT_ID } from '../src/config/google';
 import { copyName } from '../src/utils/names';
+import { exSets, resolveRx } from '../src/utils/rx';
 import { RC_PRO_ENTITLEMENT } from '../src/config/revenuecat';
 import { registerBackupTask, unregisterBackupTask } from '../src/tasks/driveBackupTask';
 import {
@@ -2547,9 +2548,10 @@ export const useStore = create(
         if (!template) return;
         const emptySet = () => ({ weight: '', reps: '', time: '', done: false });
         const setsState = {};
-        template.exercises.forEach(({ exerciseId, sets }) => {
+        template.exercises.forEach((ex) => {
+          const { exerciseId } = ex;
           const given = prefill?.setsState?.[exerciseId] ?? [];
-          setsState[exerciseId] = Array.from({ length: sets }, (_, i) => given[i] ?? emptySet());
+          setsState[exerciseId] = Array.from({ length: exSets(ex) }, (_, i) => given[i] ?? emptySet());
         });
         const adHocExercises = (prefill?.adHoc ?? [])
           .filter((a) => !setsState[a.exerciseId])
@@ -2607,7 +2609,9 @@ export const useStore = create(
         let changed = false;
         const emptySet = () => ({ weight: '', reps: '', time: '', done: false });
 
-        template.exercises.forEach(({ exerciseId, sets }) => {
+        template.exercises.forEach((ex) => {
+          const { exerciseId } = ex;
+          const sets = exSets(ex);
           const existing = setsState[exerciseId] ?? [];
           if (existing.length !== sets) {
             changed = true;
@@ -3041,7 +3045,12 @@ export const useStore = create(
         const ownerProgramForLinks = template?.programId ? programs[template.programId] : null;
         const exercises = template.exercises
           .map((exConfig) => {
-            const { exerciseId, sets: totalSets, minReps, maxReps, restSec, variant } = exConfig;
+            const { exerciseId, restSec, variant } = exConfig;
+            const rx = resolveRx(exConfig, library[exerciseId]);
+            const totalSets = exSets(exConfig);
+            // Los de tiempo no llevan reps en el log (como antes).
+            const minReps = rx.measure === 'reps' ? rx.minReps : undefined;
+            const maxReps = rx.measure === 'reps' ? rx.maxReps : undefined;
             const setsData = activeSession.setsState[exerciseId] ?? [];
             // Linked exercises autofill from the group's latest performance
             // (any session of the group), not just this template's. Las tres
@@ -3071,7 +3080,7 @@ export const useStore = create(
               ...todayVariant(exerciseId, variant),
               // Una sesión de etapa de descarga no cuenta para la media del 1RM
               // de Por esfuerzo (§6.5): el log la marca.
-              ...(exConfig.progression?.hold === 'deload' ? { deload: true } : {}),
+              ...(rx.deload ? { deload: true } : {}),
             };
           })
           .filter(Boolean);
@@ -3112,7 +3121,7 @@ export const useStore = create(
             : (get().profile.bodyWeight ?? null),
           // Full planned volume of the template — skipped exercises drop out of
           // `exercises`, so the recap can't reconstruct the plan without this.
-          plannedSets: template.exercises.reduce((a, ex) => a + (ex.sets ?? 0), 0),
+          plannedSets: template.exercises.reduce((a, ex) => a + exSets(ex), 0),
           ...(wasAdapted ? { adapted: true } : {}),
           ...(blocksLog.length > 0 ? { blocks: blocksLog } : {}),
           exercises: [

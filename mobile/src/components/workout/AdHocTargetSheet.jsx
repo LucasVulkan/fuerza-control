@@ -25,6 +25,7 @@ import { spacing, textStyles } from '../../theme';
 import { useThemedStyles } from '../../useTheme';
 import DragSheet from '../DragSheet';
 import StepField from '../ui/StepField';
+import { resolveRx } from '../../utils/rx';
 
 export default function AdHocTargetSheet({ def, name, sets, config, onSets, onConfig, onClose }) {
   const { t }  = useTranslation();
@@ -32,8 +33,8 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
 
   // Misma decisión que `buildTarget` en la tarjeta: el tipo de dato sale del
   // ejercicio, no de una preferencia. Una plancha se mide en segundos.
-  const isTimed = def?.progressionModel === 'time_progression';
-  const val = (key, fallback) => config?.[key] ?? def?.[key] ?? fallback;
+  const rx = resolveRx(config, def);
+  const isTimed = rx.measure === 'time';
 
   return (
     <DragSheet visible onClose={onClose} title={name}>
@@ -48,7 +49,7 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
           />
           <StepField
             label={t('exerciseEditor.fieldRest')}
-            value={val('restSec', 90)}
+            value={rx.restSec}
             onChange={(v) => onConfig({ restSec: v })}
             min={0}
             max={300}
@@ -61,14 +62,14 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
           <View style={styles.row}>
             <StepField
               label={t('exerciseEditor.fieldMinTime')}
-              value={val('minTime', 20)}
-              onChange={(v) => onConfig({ minTime: v, maxTime: Math.max(v, val('maxTime', 40)) })}
+              value={rx.minTime}
+              onChange={(v) => onConfig({ minTime: v, maxTime: Math.max(v, rx.maxTime) })}
               min={5} max={300} step={5} unit="s"
             />
             <StepField
               label={t('exerciseEditor.fieldMaxTime')}
-              value={val('maxTime', 40)}
-              onChange={(v) => onConfig({ maxTime: v, minTime: Math.min(v, val('minTime', 20)) })}
+              value={rx.maxTime}
+              onChange={(v) => onConfig({ maxTime: v, minTime: Math.min(v, rx.minTime) })}
               min={5} max={300} step={5} unit="s"
             />
           </View>
@@ -78,14 +79,14 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
                 vez de dejar "10–6", que la tarjeta pintaría tal cual. */}
             <StepField
               label={t('exerciseEditor.fieldMinReps')}
-              value={val('minReps', 8)}
-              onChange={(v) => onConfig({ minReps: v, maxReps: Math.max(v, val('maxReps', 12)) })}
+              value={rx.minReps}
+              onChange={(v) => onConfig({ minReps: v, maxReps: Math.max(v, rx.maxReps) })}
               min={1} max={50}
             />
             <StepField
               label={t('exerciseEditor.fieldMaxReps')}
-              value={val('maxReps', 12)}
-              onChange={(v) => onConfig({ maxReps: v, minReps: Math.min(v, val('minReps', 8)) })}
+              value={rx.maxReps}
+              onChange={(v) => onConfig({ maxReps: v, minReps: Math.min(v, rx.minReps) })}
               min={1} max={50}
             />
           </View>
