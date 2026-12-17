@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refactor de programación · el flujo entero</title>
+<meta name="claude:search" content="Mapa del flujo de un entrenamiento en una app de fuerza: qué toca el entrenador, qué datos cambian, qué ve el cliente, escenarios de programación y ajuste, y maqueta del editor con el peso traducido por el 1RM al cambiar las repeticiones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --red:#ff5e58; --blue:#60a5fa;
+  --orange15:rgba(251,146,60,.15); --accent15:rgba(170,226,22,.14); --red15:rgba(255,94,88,.14); --blue15:rgba(96,165,250,.14);
+  --lg:15px; --r-sm:6px; --r-md:10px; --r-lg:16px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+main{max-width:1120px; margin:0 auto; display:grid; gap:48px}
+.doc{font:500 14px/1.6 var(--inter); color:var(--ink-dim)}
+.doc b, .doc strong{color:var(--text)}
+h1{font:900 28px/1.15 var(--inter); color:var(--text); margin:0 0 8px; letter-spacing:-.6px}
+h2{font:900 20px/1.25 var(--inter); color:var(--text); margin:0 0 6px; letter-spacing:-.3px}
+h3{font:800 15px/1.3 var(--inter); color:var(--text); margin:0}
+p{margin:0}
+code{font:600 12.5px ui-monospace,Consolas,monospace; color:#cfcfcf; background:var(--surface2); padding:1px 5px; border-radius:4px}
+.lead{max-width:760px}
+.sec > p{max-width:760px; margin-bottom:16px}
+
+/* Las piezas */
+.pieces{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px}
+.piece{background:var(--surface); border-radius:var(--r-md); padding:14px}
+.piece .nm{font:800 11px/16px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--accent)}
+.piece h3{margin:2px 0 6px}
+.piece p{font:500 13px/1.5 var(--inter)}
+
+/* El bucle: filas = pasos, columnas = entrenador · datos · cliente */
+.loop{display:grid; grid-template-columns:44px 1fr 1fr 1fr; gap:4px; font:500 13px/1.5 var(--inter)}
+.loop .hd{font:800 11px/16px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); padding:0 12px 4px}
+.loop .n{display:grid; place-items:center; font:italic 800 26px var(--barlow); color:var(--muted)}
+.loop .c{background:var(--surface); border-radius:var(--r-sm); padding:10px 12px; min-height:100%}
+.loop .c.e{background:transparent; border:1px dashed var(--surface2)}
+.loop .c .t{display:block; font:800 13.5px/1.35 var(--inter); color:var(--text); margin-bottom:2px}
+.loop .c .scr{display:inline-block; font:700 11px/16px var(--inter); color:var(--mutedLight); background:var(--surface2); border-radius:4px; padding:0 6px; margin-top:6px}
+.loop .data .t{color:var(--accent)}
+.loop .ph{grid-column:1/-1; display:flex; align-items:center; gap:10px; margin-top:12px; font:800 11px/16px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--mutedLight)}
+.loop .ph::after{content:""; flex:1; height:1px; background:var(--surface2)}
+.alt{margin-top:12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:8px}
+.alt div{border:1px dashed var(--surface3); border-radius:var(--r-md); padding:12px; font:500 13px/1.5 var(--inter)}
+
+/* Escenarios */
+.filters{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.legend{display:flex; flex-wrap:wrap; gap:14px; margin-bottom:14px; font:600 12px var(--inter)}
+.cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:8px}
+.sc{background:var(--surface); border-radius:var(--r-md); padding:14px; display:flex; flex-direction:column; gap:8px; font:500 13px/1.5 var(--inter)}
+.sc .top{display:flex; align-items:flex-start; gap:8px}
+.sc .id{font:italic 800 20px/20px var(--barlow); color:var(--muted); min-width:26px}
+.sc h3{flex:1}
+.sc .ex{color:var(--mutedLight); font-style:italic}
+.sc dl{margin:0; display:grid; grid-template-columns:86px 1fr; gap:4px 10px}
+.sc dt{font:800 10.5px/19px var(--inter); letter-spacing:.8px; text-transform:uppercase; color:var(--muted)}
+.sc dd{margin:0}
+.tag{font:800 10px/14px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:3px 7px; border-radius:999px; white-space:nowrap}
+.tag.bad{background:var(--red15); color:var(--red)}
+.tag.no{background:var(--surface3); color:var(--mutedLight)}
+.tag.ok{background:var(--accent15); color:var(--accent)}
+.tag.ask{background:var(--orange15); color:var(--orange)}
+.tag.ph{background:var(--blue15); color:var(--blue)}
+.sc .q{border-top:1px solid var(--surface2); padding-top:8px; color:var(--orange)}
+.sc .q b{color:var(--orange)}
+
+/* Maqueta */
+.mock{display:flex; gap:36px; flex-wrap:wrap; align-items:flex-start}
+.mock .notes{flex:1 1 320px; max-width:520px; display:grid; gap:12px; font:500 13.5px/1.6 var(--inter)}
+.mock .notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.cases{display:flex; flex-wrap:wrap; gap:6px}
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column}
+.shdr{display:flex; align-items:center; gap:12px; padding:44px var(--lg) 10px}
+.back{width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; color:var(--mutedLight); font:800 18px var(--inter)}
+.shdr .eb{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent)}
+.shdr .tt{font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.sbody{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 var(--lg) var(--lg)}
+.sbody::-webkit-scrollbar{display:none}
+.slab{font:800 12px/16px var(--inter); letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); margin:16px 0 6px}
+.card{background:var(--surface); border-radius:var(--r-md); padding:4px 12px}
+.seg{display:flex; background:var(--surface2); border-radius:var(--r-md); padding:3px; gap:3px; margin:8px 0}
+.seg span{flex:1; text-align:center; padding:7px 0; border-radius:var(--r-sm); font:800 13px var(--inter); color:var(--mutedLight)}
+.seg span.on{background:var(--accent); color:var(--onAccent)}
+.prw{display:flex; align-items:center; gap:6px; padding:1px 0; border-top:1px solid var(--surface2)}
+.prw.first{border-top:0}
+.prw .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.prw .l small{display:block; font:500 11px/14px var(--inter); color:var(--muted)}
+.prw b{min-width:72px; text-align:center; font:900 18px/22px var(--inter)}
+.prw b span{font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.prw b.chg{color:var(--orange)}
+.prw b.was{color:var(--accent)}
+.prw > button{width:44px; height:44px; border:5px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:11px; display:grid; place-items:center; font:800 16px var(--inter)}
+.nt{display:flex; align-items:center; gap:8px; padding:10px 0 6px}
+.nt .tx{flex:1; font:600 12.5px/17px var(--inter); color:var(--mutedLight)}
+.nt .tx b{color:var(--text)}
+.read{display:grid; grid-template-columns:1fr 1px 1fr; border-top:1px solid var(--surface2)}
+.read > hr{all:unset; background:var(--surface3); margin:10px 0}
+.gauge{padding:10px 12px 10px 0; height:104px; display:flex; flex-direction:column}
+.gauge + hr + .gauge{padding:10px 0 10px 12px}
+.gauge .k{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.gauge .v{font:900 18px/24px var(--inter); margin-top:2px; white-space:nowrap}
+.gauge .v span{font:700 12px var(--inter); color:var(--mutedLight); margin-left:3px}
+.gauge .ft{margin-top:auto; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.bar{height:6px; border-radius:3px; background:var(--surface3); margin-top:12px; position:relative; overflow:hidden}
+.bar i{position:absolute; inset:0 auto 0 0; border-radius:3px; background:var(--accent)}
+.scale{position:relative; height:6px; border-radius:3px; background:var(--surface3); margin-top:12px}
+.scale i{position:absolute; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:5px; background:var(--accent)}
+.lnk{display:flex; align-items:center; min-height:44px; font:700 13px var(--inter); color:var(--mutedLight); border-top:1px solid var(--surface2); width:100%}
+.empty{padding:12px 0; font:600 13px/18px var(--inter); color:var(--mutedLight)}
+.optrow{display:flex; align-items:center; justify-content:space-between; min-height:48px; border-top:1px solid var(--surface2); font:700 14px var(--inter); color:var(--mutedLight)}
+.optrow:first-child{border-top:0}
+.optrow span:last-child{color:var(--text)}
+
+@media (max-width:760px){
+  .loop{grid-template-columns:30px 1fr}
+  .loop .hd{display:none}
+  .loop .c{grid-column:2}
+  .loop .n{grid-row:span 3}
+}
+</style>
+</head>
+<body>
+<main>
+
+<section class="doc lead">
+  <h1>El flujo entero de un entreno</h1>
+  <p>Qué toca el entrenador, qué dato cambia, qué ve el cliente y qué hace el motor, de punta a punta. Sirve para comprobar que el refactor (R0–R5) cubre todas las maneras de programar y de ajustar. Las pantallas tienen sus nombres reales del código.</p>
+</section>
+
+<section class="doc sec">
+  <h2>Las piezas (lo que deja el refactor)</h2>
+  <p>Hoy hay cuatro formas distintas de decir «este ejercicio, hoy, así» y cinco cálculos del 1RM. Después del refactor quedan estas piezas, y todas las pantallas las usan en vez de inventar las suyas.</p>
+  <div class="pieces">
+    <div class="piece"><div class="nm">Prescripción · R2</div><h3>Rx con filas</h3><p>Lo que pide el programa para un ejercicio: <code>rows: [{sets, target, load?, rpe?}]</code> y la regla de progresión. <code>load</code> = nada, <code>{kg}</code> o <code>{pct}</code>. El RPE va aparte.</p></div>
+    <div class="piece"><div class="nm">Preparado · R5</div><h3>Parche</h3><p>Lo que el entrenador cambia para <b>la próxima vez</b>: un trozo con la misma forma que la Rx. Se usa una vez y se gasta. En cola por sesión.</p></div>
+    <div class="piece"><div class="nm">Resolver · R2</div><h3>resolveRx</h3><p>Programa + etapa + parche + valores por defecto = la Rx del día. Una sola función en vez de ~20 copias.</p></div>
+    <div class="piece"><div class="nm">Estado · R1</div><h3>exerciseState</h3><p>1RM estimado, última vez y mejor serie del ejercicio (con su variante). Un solo cálculo, el mismo en las dos apps.</p></div>
+    <div class="piece"><div class="nm">Motor · R3/R4</div><h3>Progresión</h3><p>Compara la última vez con <b>lo que se pidió ese día</b>. Si cambió lo pedido, traduce el peso por el 1RM. Sigue sin guardar estado.</p></div>
+    <div class="piece"><div class="nm">Registro · R3</div><h3>Log con rx</h3><p>Cada entreno guarda lo hecho <b>y lo pedido</b> (<code>rx</code>), y de qué fila salió cada serie. De ahí sale «pedido frente a hecho».</p></div>
+  </div>
+</section>
+
+<section class="doc sec">
+  <h2>El bucle</h2>
+  <p>Un entreno de principio a fin con cliente con app. Cada fila es un paso: lo que hace el entrenador, el dato que se escribe o se lee, y lo que pasa en el móvil del cliente.</p>
+  <div class="loop">
+    <div></div><div class="hd">Entrenador</div><div class="hd">Datos</div><div class="hd">Cliente</div>
+
+    <div class="ph">Programar (una vez, y cuando cambia la etapa)</div>
+    <div class="n">1</div>
+    <div class="c"><span class="t">Monta el programa</span>Ejercicios, filas (3×8–12 o 2×10 + 2×5 + 2×3), carga en kg o % 1RM si quiere, RPE, regla de progresión.<br><span class="scr">ProgramEditorScreen · ExerciseEditorInline</span></div>
+    <div class="c data"><span class="t">Rx en la plantilla</span><code>sessionTemplates[A].exercises[i]</code> con filas. Sin peso, salvo que el entrenador lo fije.</div>
+    <div class="c e"></div>
+
+    <div class="n">2</div>
+    <div class="c"><span class="t">Planifica etapas</span>Acumulación 3×8–12 → intensificación 4×4–6 → descarga.<br><span class="scr">StagePlannerScreen</span></div>
+    <div class="c data"><span class="t">Plantillas derivadas</span><code>applyRx</code> copia las plantillas con el cambio de la etapa (<code>derivedFrom</code>). No cambia en el refactor, solo opera sobre filas.</div>
+    <div class="c e"></div>
+
+    <div class="n">3</div>
+    <div class="c"><span class="t">Lo asigna y lo envía</span><span class="scr">ClientsScreen · ficha</span></div>
+    <div class="c data"><span class="t">Sincroniza</span>El programa viaja al móvil del cliente.</div>
+    <div class="c"><span class="t">Le llega el programa</span>Lo ve en Programa y en Entreno.<br><span class="scr">ProgramScreen · HomeScreen</span></div>
+
+    <div class="ph">Antes de cada sesión (opcional)</div>
+    <div class="n">4</div>
+    <div class="c"><span class="t">Prepara la próxima</span>Ve lo que propone el motor y lo cambia: peso, reps, series, sustituir, nota. La maqueta v6.<br><span class="scr">NextSessionScreen → Preparar</span></div>
+    <div class="c data"><span class="t">Parche en cola</span>Un parche por ejercicio para la próxima A. Viaja al cliente. Se marca como gastado cuando se entrena.</div>
+    <div class="c"><span class="t">Ve lo preparado</span>En naranja en la tarjeta, con la nota del entrenador.</div>
+
+    <div class="ph">El entreno</div>
+    <div class="n">5</div>
+    <div class="c e"></div>
+    <div class="c data"><span class="t">Se monta la sesión</span><code>resolveRx</code>(programa + etapa + parche) y <code>exerciseState</code> → el motor da un peso por fila: <b>sube</b>, <b>repite</b>, <b>baja</b> o <b>traduce</b>.</div>
+    <div class="c"><span class="t">Abre el entreno</span>Cada serie con su peso propuesto y el gris de la última vez.<br><span class="scr">WorkoutScreen · ExerciseCard</span></div>
+
+    <div class="n">6</div>
+    <div class="c e"></div>
+    <div class="c data"><span class="t">Nada se guarda aún</span>Los cambios del cliente viven en la sesión abierta.</div>
+    <div class="c"><span class="t">Entrena y apunta</span>Puede cambiar peso o reps en cada serie, sustituir un ejercicio, añadir otro o quitar series. Apunta el RPE si se lo piden.</div>
+
+    <div class="n">7</div>
+    <div class="c e"></div>
+    <div class="c data"><span class="t">Log</span>Por ejercicio: <code>rx</code> del día (lo pedido), <code>source</code> (programa / preparado / libre), series con su fila. El parche queda gastado.<br><code>saveSession</code></div>
+    <div class="c"><span class="t">Guarda</span>Resumen con PR y 1RM.<br><span class="scr">SessionRecapScreen</span></div>
+
+    <div class="ph">Revisar y cerrar el bucle</div>
+    <div class="n">8</div>
+    <div class="c"><span class="t">Lo revisa</span>Pedido frente a hecho, RPE alto, PR, 1RM. Desde ahí, vuelve al paso 4 o al 1.<br><span class="scr">Hoy (maqueta) · ficha · Progreso · Carga</span></div>
+    <div class="c data"><span class="t">Sincroniza el log</span><code>exerciseState</code> lo lee en las dos apps: el mismo 1RM en todas las pantallas.</div>
+    <div class="c"><span class="t">Ve su progreso</span><span class="scr">StatsScreen · detalle del ejercicio</span></div>
+  </div>
+
+  <div class="alt">
+    <div><b>Cliente sin app</b> (C13): el entrenador prepara (4), envía por WhatsApp y apunta él (7) con el Workout en modo registro. Mismo log, mismo motor.</div>
+    <div><b>Pega lo que mandó el cliente</b> (C05): <span class="scr" style="font:700 11px var(--inter);background:var(--surface2);padding:0 6px;border-radius:4px">PasteWorkoutScreen</span> → Workout relleno → <code>saveSession</code>. Mismo camino desde el 7.</div>
+    <div><b>Sin entrenador</b>: el usuario es su propio entrenador. Hace 1, 2 y 4 él mismo, en las mismas pantallas.</div>
+    <div><b>Sesión libre</b>: sin programa. La Rx sale del objetivo que pone al añadir el ejercicio (<code>AdHocTargetSheet</code>). Cuenta para el 1RM, no para la progresión del programa.</div>
+  </div>
+</section>
+
+<section class="doc sec">
+  <h2>Escenarios</h2>
+  <p>Cada forma de programar o de cambiar algo: qué pasa hoy, qué pasa con el refactor, dónde se toca y dónde se ve. Lo naranja son decisiones que faltan.</p>
+  <div class="legend">
+    <span><span class="tag bad">Hoy mal</span> falla o da un peso malo</span>
+    <span><span class="tag no">Hoy no existe</span></span>
+    <span><span class="tag ok">Hoy bien</span> no cambia</span>
+    <span><span class="tag ph">R3</span> fase que lo arregla</span>
+  </div>
+  <div class="filters" id="filters"></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="doc sec">
+  <h2>Maqueta: cambiar las reps en el editor</h2>
+  <p>Tu pregunta: estás en 3×10 con 80 kg y en el editor pasas a 3×5. El peso se traduce solo, se ve de dónde sale y lo puedes cambiar ahí mismo.</p>
+  <div class="mock">
+    <div class="phone">
+      <div class="shdr">
+        <div class="back">‹</div>
+        <div><div class="eb" id="mEb">Ana · Sesión A</div><div class="tt">Sentadilla</div></div>
+      </div>
+      <div class="sbody" id="phone"></div>
+    </div>
+    <div class="notes">
+      <div class="cases" id="mcases"></div>
+      <h3>Cómo funciona</h3>
+      <ul>
+        <li>Sale <b>solo al editar el programa de un cliente</b> que tiene historial en ese ejercicio. En una plantilla de la biblioteca no hay a quién calcular.</li>
+        <li>Aparece cuando cambias algo que mueve el peso: reps, filas o carga. Series, descanso o regla no la sacan.</li>
+        <li>El número es el mismo que verá el cliente en el Workout si no tocas nada: el motor ya lo traduce solo (R3). Esta caja solo lo enseña.</li>
+        <li>Si lo cambias, se guarda como <b>preparado de la próxima sesión</b> (el mismo dato que Preparar). Después la progresión sigue desde lo que haga el cliente: no hay un «peso base» guardado.</li>
+        <li>Recámara de 2 al traducir: mejor corto el primer día. La siguiente vez ya ajusta con datos reales.</li>
+        <li>Con % del 1RM no hay nada que traducir: el peso sale del porcentaje.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ---------- Escenarios ---------- */
+const CATS = { prog: 'Programar', cam: 'Cambiar', prep: 'Preparar', ent: 'Entrenar', rev: 'Revisar', raro: 'Casos raros' };
+const S = [
+  // Programar
+  { c:'prog', t:'Programa y deja correr', ex:'3×8–12, doble progresión, +2,5 kg al cumplir todas.',
+    hoy:['ok','Hoy bien'], con:'Igual: una fila sin carga.', toca:'Editor del ejercicio', ve:'Workout: peso propuesto y chip ↑ / = / ↓', fase:'R2' },
+  { c:'prog', t:'Filas libres', ex:'2×10 + 2×5 + 2×3 en el mismo ejercicio.',
+    hoy:['no','Hoy no existe'], con:'Tres filas. Cada serie se juzga contra su fila; si se cumplen, suben todas a la vez un escalón, cada una desde su peso.', toca:'Editor: «+ Añadir fila»', ve:'Workout: separador por fila; resumen y WhatsApp por filas', fase:'R2 forma · R4 progresión' },
+  { c:'prog', t:'Por porcentajes', ex:'5×5 al 75 % del 1RM.',
+    hoy:['no','Hoy no existe'], con:'<code>load: {pct: 75}</code>. El peso lo calcula la app que entrena, ese día, con el 1RM de ese día. Al cliente le llega siempre kg.', toca:'Editor o Preparar: «Carga en kg · % 1RM»', ve:'Workout: kg; editor: «75 % de 107 = 80 kg»', fase:'R4',
+    q:'<b>Sin 1RM conocido</b> (cliente nuevo): propuesta, la primera vez sin peso y lo apunta el cliente.' },
+  { c:'prog', t:'Por esfuerzo', ex:'3×6 a RPE 8.',
+    hoy:['ok','Hoy bien','(tipo aparte)'], con:'RPE por fila, aparte de la carga. Cabe «100 kg y RPE 8». El RPE no impone el peso: si no cuadra, avisa (v6).', toca:'Editor, Preparar', ve:'Workout: RPE pedido; Preparar: «Saldrá»', fase:'R2 forma · R4' },
+  { c:'prog', t:'Días pesado y ligero', ex:'Sentadilla en A al 85 % y en C al 70 %.',
+    hoy:['bad','Hoy mal','(si se vinculan)'], con:'Las dos leen el mismo 1RM del ejercicio y progresan juntas sin vincularlas. Sin %, cada sesión sigue su cadena y el cambio de reps se traduce.', toca:'Editor de cada sesión', ve:'Progreso: un solo 1RM', fase:'R1 · R3' },
+  { c:'prog', t:'Etapas', ex:'Acumulación 3×8–12 → intensificación 4×4–6.',
+    hoy:['bad','Hoy mal'], con:'Al pasar de etapa, el motor traduce el peso por el 1RM: 60×12 → 67,5 kg para 5. Hoy sube 2,5 kg sobre el de 12, o baja un 10 % en el caso contrario.', toca:'StagePlanner', ve:'Workout: chip «Traducido desde 60×12»', fase:'R3' },
+  { c:'prog', t:'Descarga', ex:'Una semana con −40 % de series y peso.',
+    hoy:['ok','Hoy bien'], con:'La descarga queda en la rx del log; la semana siguiente se juzga contra lo de antes de la descarga, no contra la descarga.', toca:'StagePlanner', ve:'Workout: «Descarga»', fase:'R3' },
+
+  // Cambiar
+  { c:'cam', t:'Cambiar las reps en el editor', ex:'3×10 con 80 kg → 3×5.',
+    hoy:['bad','Hoy mal'], con:'Traduce: 85 kg «desde 80×10» (2 en recámara). Se ve en el editor y se puede cambiar ahí (maqueta de abajo).', toca:'Editor del ejercicio', ve:'Editor, Preparar y Workout: el mismo número', fase:'R3' },
+  { c:'cam', t:'Cambiar series, descanso o regla', ex:'3×10 → 4×10; +2,5 → +5 kg.',
+    hoy:['ok','Hoy bien'], con:'No traduce nada: el peso por serie no cambia. La regla nueva vale desde la próxima vez.', toca:'Editor', ve:'Workout', fase:'—' },
+  { c:'cam', t:'Pasar de kg a % (o al revés)', ex:'El entrenador cambia «Carga en».',
+    hoy:['no','Hoy no existe'], con:'Se guarda lo elegido; lo otro se enseña calculado. El peso del día no salta.', toca:'Editor, Preparar', ve:'Workout: kg siempre', fase:'R4' },
+  { c:'cam', t:'Sustituir un ejercicio en el programa', ex:'Sentadilla → prensa para siempre.',
+    hoy:['ok','Hoy bien'], con:'El nuevo arranca con su propio historial (o sin él). La sentadilla guarda el suyo por si vuelve.', toca:'Editor: «Sustituir»', ve:'Workout', fase:'—' },
+  { c:'cam', t:'Cambiar la variante', ex:'Sentadilla → sentadilla con pausa.',
+    hoy:['ok','Hoy bien'], con:'Si la variante tiene identidad aparte, 1RM e historial aparte. Si no, comparte.', toca:'Editor: Variante', ve:'Progreso por variante', fase:'R1' },
+  { c:'cam', t:'Editar el programa con algo preparado', ex:'Preparaste 100×5 y luego cambias el programa a 3×8.',
+    hoy:['bad','Hoy mal','(nadie lo comprueba)'], con:'El preparado gana en lo que fija; el resto sale del programa nuevo.', toca:'Editor', ve:'Preparar: aviso', fase:'R5',
+    q:'<b>Si cambian las filas</b> (1 → 3), un preparado de filas ya no encaja. Propuesta: se descarta y se avisa en Preparar.' },
+
+  // Preparar
+  { c:'prep', t:'Preparar la próxima sesión', ex:'El motor dice 82,5; el entrenador pone 85 y una nota.',
+    hoy:['ok','Hoy bien','(solo peso/reps)'], con:'Parche con la forma de la Rx: también series, filas, RPE, sustituir y añadir. Pantalla v6.', toca:'Preparar', ve:'Workout: naranja + nota', fase:'R5' },
+  { c:'prep', t:'Preparado fuera de la regla', ex:'Ejercicio 8–12; preparas 100×5.',
+    hoy:['bad','Hoy mal'], con:'Se juzga contra lo pedido ese día (3×5): si lo hizo, cumplió. La vez siguiente traduce de vuelta a 8–12.', toca:'Preparar', ve:'Workout', fase:'R3' },
+  { c:'prep', t:'Preparar dos veces la misma sesión', ex:'Preparas A y B; el cliente hace A; editas B y envías.',
+    hoy:['bad','Hoy mal','(la A vuelve)'], con:'Hoy el reenvío re-sella todas y la A ya hecha vuelve como pendiente. Se arregla primero; con R5, cola de parches por sesión.', toca:'Preparar → Enviar', ve:'Workout del cliente', fase:'R0 · R5' },
+  { c:'prep', t:'Preparar en libras', ex:'Entrenador con la app en lb.',
+    hoy:['bad','Hoy mal'], con:'Se guarda siempre en kg y se enseña en su unidad. Hoy guarda lb como si fueran kg.', toca:'Preparar', ve:'Workout del cliente', fase:'R0' },
+  { c:'prep', t:'Sustituir solo hoy', ex:'Hoy no hay rack: prensa en vez de sentadilla.',
+    hoy:['ok','Hoy bien','(C13)'], con:'El parche lleva <code>replaceWith</code>. La sentadilla sigue desde su última vez; la prensa usa su propia progresión.', toca:'Preparar o Workout', ve:'Workout', fase:'R5' },
+  { c:'prep', t:'Preparar varias sesiones', ex:'Las próximas 3 A con 80, 82,5 y 85.',
+    hoy:['no','Hoy no existe'], con:'Aparcado. La forma del dato (cola de parches por sesión) ya lo admite.', toca:'—', ve:'—', fase:'Más adelante' },
+
+  // Entrenar
+  { c:'ent', t:'El cliente cambia el peso en la serie', ex:'Le tocaban 82,5 y hace 85.',
+    hoy:['ok','Hoy bien'], con:'Lo hecho manda: la próxima parte de 85. El log guarda los dos (pedido 82,5, hecho 85).', toca:'Workout', ve:'Hoy: «hizo más de lo pedido»', fase:'R3' },
+  { c:'ent', t:'Fallo pequeño, grande o repetido', ex:'Le faltó 1 rep / le faltaron 5 / falló dos veces.',
+    hoy:['ok','Hoy bien','(P18, P22)'], con:'Igual, pero el fallo se mide contra lo pedido ese día, así que deja de haber fallos falsos tras un cambio.', toca:'—', ve:'Workout: chip; Hoy', fase:'R3' },
+  { c:'ent', t:'Añadir un ejercicio sobre la marcha', ex:'Termina con un curl que no estaba.',
+    hoy:['ok','Hoy bien'], con:'Rx desde su objetivo; <code>source: free</code>. Cuenta para su 1RM y su historial.', toca:'Workout: AdHocTargetSheet', ve:'Progreso', fase:'R2' },
+  { c:'ent', t:'Quitar o añadir series', ex:'Hace 2 de las 3.',
+    hoy:['ok','Hoy bien'], con:'Se juzga contra lo pedido (3): no cumplió todas. Si el entrenador quería 2, lo prepara.', toca:'Workout', ve:'Hoy', fase:'R3' },
+  { c:'ent', t:'«En la próxima sesión»', ex:'El cliente deja una nota para la próxima.',
+    hoy:['ok','Hoy bien','(P22)'], con:'No cambia.', toca:'Workout', ve:'Workout siguiente', fase:'—' },
+
+  // Revisar
+  { c:'rev', t:'Pedido frente a hecho', ex:'Pedí 3×5 con 100 y hizo 5, 5, 3.',
+    hoy:['no','Hoy no existe','(no se guarda lo pedido)'], con:'Comparación directa con la rx del log. Es lo que alimenta el feed Hoy.', toca:'—', ve:'Hoy, ficha, detalle del ejercicio', fase:'R3' },
+  { c:'rev', t:'El 1RM', ex:'¿Cuánto mueve Ana en sentadilla?',
+    hoy:['bad','Hoy mal','(5 cálculos)'], con:'Una sola cifra en editor, Preparar, Progreso, Carga y resumen, y la misma en el móvil del cliente.', toca:'—', ve:'En todas partes', fase:'R1' },
+  { c:'rev', t:'Corregir un entreno ya guardado', ex:'Apuntó 8 y eran 10.',
+    hoy:['ok','Hoy bien'], con:'El motor no guarda estado: la próxima sugerencia se recalcula con lo corregido.', toca:'Historial', ve:'Workout siguiente', fase:'—' },
+
+  // Raros
+  { c:'raro', t:'Dos móviles, dos versiones', ex:'El entrenador actualiza y el cliente no.',
+    hoy:['ok','Hoy bien','(motor igual)'], con:'La forma vieja se migra al abrir. Mientras la app no tenga clientes, sin compatibilidad hacia atrás.', toca:'—', ve:'—', fase:'R2',
+    q:'<b>Desde el lanzamiento</b>, cada cambio de forma necesita compatibilidad, como en nucleo.md.' },
+  { c:'raro', t:'El mismo ejercicio dos veces en una sesión', ex:'Sentadilla pesada al principio y ligera al final.',
+    hoy:['no','Por comprobar'], con:'Si el editor lo permite, el log necesita distinguir cuál es cuál (por posición).', toca:'Editor', ve:'—', fase:'R2', q:'<b>Lo miro</b> al escribir la spec.' },
+  { c:'raro', t:'Ids de sesión distintos en cada móvil', ex:'La sesión A del entrenador y la del cliente.',
+    hoy:['no','Por comprobar'], con:'El parche y el log se cruzan por id de plantilla: tienen que coincidir.', toca:'—', ve:'—', fase:'R0', q:'<b>Lo miro</b> al escribir la spec.' },
+];
+
+let cat = 'all';
+const fEl = document.getElementById('filters'), cEl = document.getElementById('cards');
+function renderFilters() {
+  const all = [['all', 'Todos'], ...Object.entries(CATS)];
+  fEl.innerHTML = all.map(([k, l]) => `<button class="ctl" aria-pressed="${cat === k}" data-c="${k}">${l}</button>`).join('');
+}
+function renderCards() {
+  let n = 0;
+  cEl.innerHTML = S.map((s, i) => ({ s, id: i + 1 })).filter(({ s }) => cat === 'all' || s.c === cat).map(({ s, id }) => `
+    <article class="sc">
+      <div class="top"><span class="id">${id}</span><h3>${s.t}</h3><span class="tag ${s.hoy[0]}">${s.hoy[1]}</span></div>
+      <div class="ex">${s.ex}${s.hoy[2] ? ' · ' + s.hoy[2] : ''}</div>
+      <dl>
+        <dt>Con refactor</dt><dd>${s.con}</dd>
+        <dt>Dónde toca</dt><dd>${s.toca}</dd>
+        <dt>Dónde se ve</dt><dd>${s.ve}</dd>
+        <dt>Fase</dt><dd><span class="tag ph">${s.fase}</span></dd>
+      </dl>
+      ${s.q ? `<div class="q">${s.q}</div>` : ''}
+    </article>`).join('');
+}
+fEl.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; renderFilters(); renderCards(); });
+renderFilters(); renderCards();
+
+/* ---------- Maqueta del editor ---------- */
+const r25 = (v) => Math.round(v / 2.5) * 2.5;
+const fmt = (v) => String(v).replace('.', ',');
+const epley = (w, r) => w * (1 + r / 30);
+const RECAMARA = 2;
+// Hacia abajo: redondear arriba se comería la recámara.
+const translate = (one, reps) => Math.floor(one / (1 + (reps + RECAMARA) / 30) / 2.5) * 2.5;
+const canDo = (one, kg) => Math.max(0, Math.floor(30 * (one / kg - 1) + 0.25));
+
+const M = {
+  down: { l: '10 → 5 reps', last: [80, 10], from: 10, reps: 5, mode: 'kg' },
+  up:   { l: '5 → 10 reps', last: [95, 5], from: 5, reps: 10, mode: 'kg' },
+  none: { l: 'Sin historial', last: null, from: 10, reps: 5, mode: 'kg' },
+  pct:  { l: 'Con % 1RM', last: [80, 10], from: 10, reps: 5, mode: 'pct', pct: 75 },
+};
+let mk = 'down', pin = null;
+const mcEl = document.getElementById('mcases'), ph = document.getElementById('phone');
+
+function renderMock() {
+  const m = M[mk];
+  mcEl.innerHTML = Object.entries(M).map(([k, v]) => `<button class="ctl" aria-pressed="${k === mk}" data-m="${k}">${v.l}</button>`).join('');
+  const one = m.last ? epley(...m.last) : null;
+  const auto = m.mode === 'pct' ? r25(one * m.pct / 100) : one ? translate(one, m.reps) : null;
+  const kg = pin ?? auto;
+  const pctRm = one && kg ? Math.round(kg / one * 100) : null;
+  const rir = one && kg ? canDo(one, kg) - m.reps : null;
+  const rpe = rir != null ? Math.max(5, Math.min(10, 10 - rir)) : null;
+
+  let peso;
+  if (!m.last) {
+    peso = `
+      <div class="nt"><span class="tx">Ana aún no ha hecho sentadilla. <b>El primer día lo apunta ella.</b></span></div>
+      <div class="prw"><span class="l">Peso<small>Opcional: lo preparas tú</small></span><button>−</button><b class="tnum" style="color:var(--muted)">—</b><button>+</button></div>`;
+  } else {
+    const changed = pin != null;
+    const tag = m.mode === 'pct' ? '<span class="tag ok">% 1RM</span>' : changed ? '<span class="tag ask">Personalizado</span>' : '<span class="tag ok">Traducido</span>';
+    const why = m.mode === 'pct'
+      ? `${m.pct} % de ${fmt(Math.round(one))} kg. No hay nada que traducir.`
+      : `Cambiaste de ${m.from} a ${m.reps} reps. <b>Desde ${fmt(m.last[0])}×${m.last[1]}</b>, el peso pasa a ${fmt(auto)} kg.`;
+    peso = `
+      <div class="nt"><span class="tx">${why}</span>${tag}</div>
+      ${m.mode === 'pct'
+        ? `<div class="prw"><span class="l">Carga<small>${fmt(kg)} kg hoy</small></span><button>−</button><b class="tnum">${m.pct}<span>%</span></b><button>+</button></div>`
+        : `<div class="prw"><span class="l">Peso<small>Próxima sesión</small></span><button data-k="-">−</button><b class="tnum ${changed ? 'chg' : ''}">${fmt(kg)}<span>kg</span></b><button data-k="+">+</button></div>`}
+      <div class="read">
+        <div class="gauge"><div class="k">1RM ${fmt(Math.round(one))} kg</div><div class="v tnum">${pctRm} <span>% RM</span></div><div class="bar"><i style="width:${Math.min(100, pctRm)}%"></i></div><div class="ft">Última: ${fmt(m.last[0])} × ${m.last[1]}</div></div>
+        <hr>
+        <div class="gauge"><div class="k">Saldrá</div><div class="v tnum">RPE ≈ ${fmt(rpe)}</div><div class="scale"><i style="left:${(rpe - 5) / 5 * 100}%"></i></div><div class="ft">${Math.max(0, rir)} en recámara</div></div>
+      </div>
+      ${changed ? '<button class="lnk" data-k="0">↺ Volver al peso traducido</button>' : ''}`;
+  }
+
+  ph.innerHTML = `
+    <div class="slab">Volumen</div>
+    <div class="card">
+      <div class="seg"><span>Rango</span><span class="on">Reps fijas</span><span>Tiempo</span></div>
+      <div class="prw"><span class="l">Series</span><button>−</button><b class="tnum">3</b><button>+</button></div>
+      <div class="prw"><span class="l">Reps<small>Antes ${m.from}</small></span><button>−</button><b class="tnum chg">${m.reps}</b><button>+</button></div>
+      <div class="prw"><span class="l">Descanso</span><button>−</button><b class="tnum">120<span>s</span></b><button>+</button></div>
+      <div class="prw"><span class="l">Carga en</span><b style="min-width:0;font:800 13px var(--inter);color:var(--mutedLight)">${m.mode === 'pct' ? '% 1RM' : 'kg'}</b></div>
+    </div>
+    <div class="slab">Peso de la próxima sesión</div>
+    <div class="card">${peso}</div>
+    <div class="slab">Programación</div>
+    <div class="card">
+      <div class="optrow"><span>Progresión</span><span>+2,5 kg · todas</span></div>
+      <div class="optrow"><span>Calentamiento</span><span>2 series</span></div>
+    </div>`;
+}
+mcEl.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mk = b.dataset.m; pin = null; renderMock(); });
+ph.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const m = M[mk]; const one = epley(...m.last); const auto = translate(one, m.reps);
+  const cur = pin ?? auto;
+  if (b.dataset.k === '0') pin = null;
+  else { const v = cur + (b.dataset.k === '+' ? 2.5 : -2.5); pin = v === auto ? null : v; }
+  renderMock();
+});
+renderMock();
+</script>
+</body>
+</html>

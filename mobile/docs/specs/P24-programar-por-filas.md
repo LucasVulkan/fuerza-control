@@ -1,0 +1,699 @@
+# Spec — Programar por filas: datos, motor, editor y Preparar          (archivo: P24-programar-por-filas.md)
+
+> Tema: programas
+> En corto: Rehace cómo se guarda y se calcula lo que pide cada ejercicio. Pasa a guardarse por filas de series (2×10 + 2×5 + 2×3), y se programa por progresión, por % del 1RM o por RPE. El 1RM se calcula de una sola manera, el entreno guarda lo que se pidió ese día, y lo que prepara el entrenador tiene la misma forma que el programa. Incluye el editor de ejercicio y Preparar nuevos.
+> Fase P24-01 · pendiente · Tres fallos de hoy · §5
+> Fase P24-02 · pendiente · Un solo 1RM · §6
+> Fase P24-03 · pendiente · La forma nueva: filas, modo y resolveRx · §7
+> Fase P24-04 · pendiente · El entreno guarda lo pedido; el motor juzga contra eso · §8
+> Fase P24-05 · pendiente · El motor por filas, por % y por RPE · §9
+> Fase P24-06 · pendiente · Lo preparado como parche, en cola · §10
+> Fase P24-07 · pendiente · El editor de ejercicio · §11
+> Fase P24-08 · pendiente · Preparar · §12
+> Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
+>
+> Estado: **escrita, sin implementar** (17-dic-2026). Sale del análisis de
+> [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
+> maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
+> el navegador y funcionan:
+> [`editor-ejercicio-cliente-5.html`](../mockups/editor-ejercicio-cliente-5.html)
+> (editor) y [`planificador-pesos-8.html`](../mockups/planificador-pesos-8.html)
+> (Preparar). El mapa de todos los casos está en
+> [`refactor-flujo-1.html`](../mockups/refactor-flujo-1.html). **La maqueta se
+> sigue al pie de la letra** (orden, textos, botones, tamaños). Lo que no cuadraba
+> con la app está decidido en §3 (17-dic).
+> Sustituye a C13 §3 (C13-01) y al contenido por ejercicio de C13 §5.2–5.3:
+> C13 se implementa **después** de P24-06 y P24-08.
+
+---
+
+## 1. Por qué
+
+La app no tiene clientes todavía. Hoy se puede cambiar la forma de los datos con
+una migración de una vez. Con entrenadores y meses de historial, cada cambio
+costaría compatibilidad entre versiones y migraciones sobre datos reales.
+
+Lo que falla hoy (detalle en `programacion.md` §1–2):
+
+1. **Lo que pide un ejercicio se dice de cuatro maneras**: editor, etapa,
+   preparado y sesión libre. Cada idea nueva hay que hacerla cuatro veces. La
+   cadena `exConfig.x ?? def.x ?? DEFAULT` está copiada en ~20 archivos.
+2. **Las series son iguales por construcción.** No caben 2×10 + 2×5 + 2×3.
+3. **El entreno no guarda lo que se pidió**, así que el motor juzga la última
+   vez contra lo que pide el programa **hoy**. Pasar de 8–12 a 5 reps da un
+   «cumplido» falso, y de 5 a 8–12 un «fallo grande» falso (−10 %).
+4. **El 1RM se calcula en cinco sitios** con reglas distintas (uno depende de
+   `Date.now()`). El entrenador y el cliente pueden ver cifras distintas.
+5. **Lo preparado tiene su propia forma** (`{weight, reps, time, rpe, note}`) y
+   no puede expresar filas, ni % ni RPE.
+
+## 2. Decisiones cerradas
+
+Con el usuario, 16 y 17-dic-2026:
+
+1. **Programar por: Progresión · % 1RM · RPE**, uno por ejercicio, arriba del
+   editor. Lo que se elige cambia en el momento las columnas de las filas. Es lo
+   primero que decide un entrenador: de qué depende el peso.
+   - **Progresión**: filas de series · reps (+ RPE si se activa). El peso sube
+     cuando se cumple la regla. Es la doble progresión de hoy.
+   - **% 1RM**: series · reps · %. El peso es el % del 1RM de ese día.
+   - **RPE**: series · reps · RPE. El peso recomendado se ajusta al RPE
+     objetivo. Es el «Por esfuerzo» de hoy, que sale de la hoja de Progresión.
+2. **Filas libres** en los tres modos. En Progresión, todas las filas suben a la
+   vez cuando se cumple la regla, cada una desde su propio peso.
+3. **Cambiar reps no cambia el peso**, ni en el editor ni en Preparar. **El
+   motor nunca baja solo**, tampoco si las reps nuevas no salen: lo enseña («RPE
+   +10», «−2 reps») y ofrece un botón para bajar.
+4. **Sin RPE objetivo no se recomienda subir ni bajar**, salvo que no salgan.
+   Con RPE objetivo, si lo que sale se aleja más de 1 punto.
+5. **RPE por ejercicio, opcional**: Opciones «RPE: No · Apunta · Objetivo». Un
+   crunch no lo lleva. **En % 1RM siempre se apunta** (Apunta · Objetivo); con
+   Objetivo hay % y RPE a la vez. En modo RPE va en las filas.
+6. **% 1RM: 1RM de referencia** Estimado (sube con lo que apunta) o Fijo (lo
+   pone el entrenador; opcionalmente +2,5 / +5 kg cada vez que cumple todas las
+   series, como un training max).
+7. **Ajustar entre series**: interruptor, siempre que haya RPE objetivo. Si una
+   serie sale por encima o por debajo del RPE, la siguiente cambia de peso.
+8. **Escalón de peso**: fila propia en Programación (hoy está dentro de la hoja
+   de Progresión). Lo usan el − / +, el % y el RPE, el −10 % y la subida.
+9. **El editor enseña la próxima sesión del cliente** (programa de un cliente
+   con historial): Última vez, lo recomendado y de dónde sale, Próximo peso y
+   las cajas 1RM · Saldrá. **Cambiar Próximo peso = prepararlo** (el mismo dato
+   que Preparar). No hay un «peso base» guardado aparte.
+10. **Formato de lo hecho, en toda la app**: una pastilla por grupo de series
+    seguidas iguales en reps y peso, con el RPE de cada serie:
+    `3× 5 · 100 kg @7,5/8/8,5`. Si una serie cambia de reps o de peso, va en
+    otra pastilla. Con filas, lo mismo dentro de cada fila.
+11. **El motor sigue sin estado guardado.** Todo se recalcula desde los
+    entrenos. Lo único nuevo que se guarda es lo pedido en cada entreno.
+12. **Migración de una vez, sin compatibilidad hacia atrás** (no hay clientes).
+    Desde el lanzamiento, cada cambio de forma pide compatibilidad, como en
+    `nucleo.md`.
+13. **Preparar varias sesiones, aparcado.** La forma (cola por sesión, §10) lo
+    admite.
+14. **Comprobado en el código (17-dic)**: un ejercicio no puede ir dos veces en
+    una sesión (`addExercise`, `useStore.js` ~1981, y `replaceExercise` ~1681),
+    y los ids de las sesiones son los mismos en los dos móviles (`_send` →
+    `_buildProgramJson` ~3496 los copia tal cual; `importData` los mezcla sin
+    cambiar). Por eso todo se puede seguir indexando por
+    `templateId` + `exerciseId`.
+
+## 3. Lo que no cuadra con la app — decidido el 17-dic
+
+La maqueta se sigue al pie de la letra, salvo en estos puntos, donde chocaba con
+componentes o reglas que ya existen. Decididos con el usuario el 17-dic-2026.
+
+| # | Maqueta | App hoy | Decisión |
+|---|---|---|---|
+| D1 | − / + en **caja `surface2`** de 34 visibles con 44 de área; número suelto, 18, Black | `StepField` (`components/ui/StepField.jsx`): − / + **sin caja**, glifo lima, aro al pulsar; el número va en una **celda `bg`** de 76 de ancho y radio 8; texto `itemTitle` (16) | **Gana la maqueta.** Variante nueva de `StepField` (`boxed`): − / + en caja `surface2` de 34 (radio `sm`) con 44 de área táctil, sin celda detrás del número. **El número sigue siendo pulsable** y abre el teclado, como hoy (`TextInput`). La usan el editor y Preparar; el resto de la app sigue con la de hoy hasta que se decida extenderla |
+| D2 | Cifras de 18 Black; rótulos de las cajas a 11 en versales con tracking 1; pastillas a 12 semibold | La escala de `textStyles` (U06) no tiene 18 Black, 11 en versales ni 12 semibold, y `theme.test.js` falla si se añade un tamaño | **Los roles cercanos**: cifras → `heading` (18, ExtraBold); rótulos de caja → `caps` (12, tracking 1,6); pastillas → `label` (12, Medium) con el `N×` en `labelStrong`. Si en el móvil algo se ve lejos de la maqueta, se revisa con el usuario, sin inventar tamaños |
+| D3 | Dos segmentados distintos: «Programar por» con la opción en lima y «Rango · Reps fijas · Tiempo» con la opción en `surface2`; los dos con radio 10 (fuera) y 8 (opción) | `SegmentedControl` solo tiene una variante: opción en lima, y **redondeo completo** (`radius.full`) en el fondo y en el resalte | **El `SegmentedControl` de la app** para los dos. Y se le **quita el redondeo completo, en toda la app**: fondo `radius.md` (10) y resalte `radius.sm` (6 = 10 − el padding de 4, concéntrico). Es parte de P24-07 |
+| D4 | Selectores pequeños en pastilla («No · Apunta · Objetivo», «Todas · Mayoría», «1 · 2 · 3») | Hay `SegmentedControl` (ancho completo) y `NumberChips` (números) | (Sin respuesta; se queda la propuesta salvo que el usuario diga otra cosa.) RPE y los de la hoja → `SegmentedControl` en su propia fila bajo el título (como «Si fallas» hoy en `ProgressionSheet`); sesiones seguidas → `NumberChips` |
+| D5 | Filas de 52 de alto en grupos con 2 de separación | `OPT_ROW_H` 46 y `GROUPED_ROW_H` 58 (`EditorRows.jsx`) | **Los altos de la app** (diferencia de ±6): las filas con − / + son `StepField boxed` (su alto); las de navegación, `NavRow grouped` (58); los interruptores, `ToggleRow` |
+| D6 | **Preparar v8** pone «recom. 102,5 kg» bajo el nombre del campo cambiado; el **editor v5** usa una fila propia «Progresión · 102,5 kg +2,5» sobre Próximo peso, que pasa a naranja con delta y «↺ Usar» | — | **Como el editor**: Preparar usa la misma fila de lo recomendado y el mismo bloque Próximo peso + cajas |
+| D7 | Preparar v8 escribe la última vez como «Última vez · lun 8 · @8 · 4×6 · 50 kg» | Decisión 10 (pastillas) | **Pastillas también en Preparar** |
+
+## 4. El modelo
+
+### 4.1 Lo que pide un ejercicio (`exConfig`, en la plantilla)
+
+Sigue en `sessionTemplates[tid].exercises[]`. Campos que **cambian** (lo demás
+—`exerciseId`, `variant`, `isKey`, `linkGroup`, `restSec`, `tempo`,
+`trainerNote`, calentamiento, superserie, dropset— se queda como está):
+
+```js
+{
+  measure: 'reps' | 'time',                 // hoy se deduce de 6 maneras: aquí se guarda
+  mode: 'prog' | 'pct' | 'rpe',             // Programar por
+  rows: [                                   // al menos 1
+    { sets: 3, target: 5 },                 // reps fijas (o segundos con measure 'time')
+    { sets: 2, target: [8, 12] },           // rango
+    { sets: 2, target: 5, pct: 80 },        // mode 'pct': % del 1RM
+    { sets: 1, target: 3, rpe: 8.5 },       // RPE objetivo (mode 'rpe', o rpe === 'target')
+  ],
+  rpe: 'off' | 'log' | 'target',            // 'pct' nunca 'off'; 'rpe' siempre 'target'
+  progression: {                            // solo mode 'prog'
+    up: 'weight' | 'reps' | 'time' | 'none',
+    evaluation: { mode, need, maxRpe, times },   // los de hoy (P18, P22)
+    increment, down,                              // los de hoy
+  },
+  oneRm: { kind: 'est' }                    // solo mode 'pct'
+       | { kind: 'fixed', kg, setAt, upOnSuccess: 0 | 2.5 | 5 },
+  betweenSets: false,                       // «Ajustar entre series»; solo con RPE objetivo
+  weightStep: null,                         // null = el de la librería
+}
+```
+
+- **Se van**: `sets`, `minReps`, `maxReps`, `minTime`, `maxTime`, `inputType`,
+  `trackRpe` y `progression.type` / `targetRpe` / `hold` (pasan a `rows`,
+  `measure`, `rpe` y `mode`).
+- **Rango o fijo** es de todo el ejercicio (el segmentado «Rango · Reps fijas ·
+  Tiempo»): con Rango todas las filas llevan `[min, max]`.
+- **Modo RPE exige Reps fijas** (como hoy Por esfuerzo, P23-02). **% y RPE
+  exigen measure 'reps'**: con Tiempo, el segmentado los enseña desactivados.
+
+### 4.2 `resolveRx` — una sola función para leerlo
+
+`src/utils/rx.js` (nuevo):
+
+```js
+resolveRx(exConfig, def, { stageDelta, patch }) → rx   // completo, sin huecos
+```
+
+- Rellena lo que falta con la librería (`def`) y los valores por defecto de hoy
+  (`DEFAULT_TARGET`, `progression.js:74`).
+- Aplica el delta de la etapa (`stageRx.js`) y lo preparado (§10), en ese orden.
+- **Todas** las pantallas y el motor leen por aquí. Las ~20 cadenas `?? def ??`
+  desaparecen (lista en §7).
+
+### 4.3 El estado del atleta (`exerciseState`)
+
+`src/utils/oneRm.js`:
+
+```js
+exerciseState(logs, exerciseId, { variant, at }) → { e1rm, last, best }
+```
+
+§6.
+
+### 4.4 Lo que guarda un entreno
+
+En la entrada del entreno (`workoutLog[]`), además de lo de hoy:
+
+- `stageId`: el id de la etapa en la que se hizo. Hoy se deduce por la sesión,
+  pero si las etapas se reordenan o comparten sesiones, un entreno antiguo dejaría
+  de saber a qué etapa pertenece. Lo necesitan los objetivos de cambio de etapa
+  (§14) y lo que cuente «en esta etapa». Si la etapa no tiene `id`, se le da uno
+  en la migración de P24-03.
+
+Por ejercicio, en `workoutLog[].exercises[]`:
+
+```js
+{
+  exerciseId, variant,
+  rx,                                   // resuelta ese día, con el peso pedido por fila (rows[i].kg)
+  source: 'program' | 'prepared' | 'free',
+  replaces?,                            // exerciseId original si fue un sustituto
+  sets: [{ weight, reps, time, rpe, done, row }],   // row = índice en rx.rows
+  note?,
+}
+```
+
+`rx` sustituye a `totalSets`, `minReps`, `maxReps`, `goal`, `deload` (que pasa
+a `rx.deload`) y a los `prepared` / `noProgression` que proponía C13.
+
+### 4.5 Lo preparado
+
+§10.
+
+## 5. P24-01 — Tres fallos de hoy
+
+Antes que nada, porque no dependen de la forma nueva. Arreglo mínimo cada uno,
+con su test.
+
+1. **Lo preparado ya hecho vuelve.** `_send` (`useStore.js` ~4677-4682)
+   re-sella `createdAt` en **todos** los `nextOverrides` del cliente, y el lado
+   del entrenador nunca borra los gastados. Caso: preparas A y B, el cliente
+   hace A, editas B y envías → al cliente le vuelve la A vieja como pendiente
+   (su filtro `overrideStatus`, ~5374, compara con la fecha nueva).
+   - Arreglo: re-sellar solo lo que ha cambiado desde el último envío
+     (`updatedAt > sentAt`), y al bajar los entrenos del cliente
+     (`downloadClientHistory`, ~4761) borrar del lado del entrenador lo que
+     `overrideStatus` da por `consumed` (es C13 §3.2, que se adelanta aquí).
+2. **Preparar en libras guarda libras como kilos.** `NextSessionScreen.jsx:45`
+   tiene `kg` fijo y no usa `useWeightUnit`. Arreglo: mostrar en la unidad del
+   usuario y guardar siempre en kg, como el Workout.
+3. **El editor de sesión ignora la librería.** `SessionEditorScreen.jsx:75-77`
+   lee `exConfig` sin `def`, así que enseña otros valores por defecto que el
+   Workout (el `sets` por defecto es 0, 3 o `doneSets.length` según el sitio).
+   Arreglo: los mismos valores que el Workout. P24-03 lo reemplaza por
+   `resolveRx`; aquí solo se iguala.
+
+**Probar P24-01**
+
+- [ ] Preparas A y B a un cliente con app y envías. El cliente hace A. Cambias algo de B y envías otra vez: en el móvil del cliente A no vuelve a salir preparada.
+- [ ] Con la app en libras, preparas 225 lb: el cliente ve 225 lb (o 102,1 kg si usa kilos), no 225 kg.
+- [ ] Un ejercicio sin series puestas enseña las mismas series en el editor de la sesión y en el Workout.
+
+## 6. P24-02 — Un solo 1RM
+
+`exerciseState(logs, exerciseId, { variant, at })` en `oneRm.js`:
+
+- **e1rm**: el mejor `epley1RM(weight, reps, rpe)` de las series hechas en las
+  **4 semanas anteriores a `at`** (sin `Date.now()`). `at` por defecto = la fecha
+  del último entreno del ejercicio. Sin RPE apuntado, la serie cuenta como si
+  fuera al fallo (`epley1RM` sin rpe): es la cota baja. Más de 12 reps (o de 12
+  equivalentes) no cuenta, como hoy.
+- **Alcance**: el ejercicio entero con su variante (la identidad de
+  `exerciseIdentity.js`), no la cadena de plantillas de la sesión.
+- **last**: el último entreno del ejercicio, sea de la sesión que sea (`{ date,
+  rx, sets }`).
+- **best**: la mejor serie (para el PR).
+
+La usan, en lugar de lo suyo: `ExerciseDetail.jsx` (`recentE1RM`),
+`improvement.js`, `sessionRecap.js` (Epley sin RPE), `trainingLoad.js` (su
+índice de 1RM; el peso efectivo de las asistidas se pasa igual que hoy) y las
+pantallas nuevas.
+
+- `progression.js` `sessionE1rm` (cota baja para Por esfuerzo) se queda hasta
+  P24-05, que pasa el modo RPE a `exerciseState`.
+- Funciones puras nuevas, en el mismo archivo y con tests, para las cajas del
+  editor y de Preparar:
+  - `repsInReserve(e1rm, kg, reps)` = `floor(30 · (e1rm / kg − 1) + 0,25) − reps`;
+  - `estRpe` = `min(10, 10 − rir)`;
+  - `kgForRpe(e1rm, reps, rpe, step)` = `weightForReps` redondeado **hacia
+    abajo** al escalón (redondear al más cercano se come la recámara).
+
+**Tests**: mismo 1RM en las cinco pantallas para el mismo historial; `at`
+distinto da 1RM distinto sin mirar el reloj; RPE 8 sube el 1RM frente a sin RPE.
+
+**Probar P24-02**
+
+- [ ] El 1RM de un ejercicio sale igual en Progreso, en el detalle del ejercicio, en Carga y en el resumen del entreno.
+- [ ] El entrenador y el cliente ven el mismo 1RM del mismo ejercicio.
+
+## 7. P24-03 — La forma nueva: filas, modo y `resolveRx`
+
+**Sin cambiar ningún comportamiento.** Es la fase grande de fontanería: al
+acabar, la app hace exactamente lo mismo que antes, sobre la forma nueva.
+
+1. `src/utils/rx.js`: `resolveRx` (§4.2) y `migrateExConfig(old, def)`:
+   - `sets` + `minReps`/`maxReps` → `rows: [{ sets, target }]` (fijo si min =
+     max);
+   - `inputType` / tiempo → `measure`;
+   - `progression.type === 'effort'` → `mode: 'rpe'`, `rpe: 'target'`, con
+     `targetRpe` en la fila; si no, `mode: 'prog'`;
+   - `trackRpe` → `rpe: 'log'` (si no, `'off'`).
+2. **Migración de una vez** en la carga del store (el `migrate` de la
+   persistencia, subiendo la versión): `sessionTemplates`, programas de
+   clientes, plantillas de la librería de programas y sesiones libres.
+3. **Lo que llega de fuera** (un programa del entrenador, un fichero de copia,
+   una plantilla del onboarding) pasa por `migrateExConfig` en `importData`: no
+   hay clientes, pero un móvil sin actualizar puede subir la forma vieja.
+4. **Lectores**: cada `exConfig.x ?? def.x ?? DEFAULT` pasa a leer de
+   `resolveRx`. Lista de hoy (comprobar con
+   `grep -rn "?? def" src store`): `ExerciseEditorInline`, `useBuilderProgram`,
+   `proposalData`, `SessionCard`, `LoadTab`, `ProgressTab`, `AdHocTargetSheet`,
+   `ConditioningBlockCard`, `ExerciseCard`, `ClientsScreen`,
+   `NextSessionScreen`, `builder.jsx`, `ProgramDetailScreen`,
+   `SessionRecapScreen`, `WorkoutScreen`, `adaptationDiff`, `freeSessions`,
+   `prescription`, `progression`, `trainingLoad`, `SessionEditorScreen`.
+5. **Escritores**: el editor, `stageRx.applyRx` (las reglas de etapa —±series,
+   ±reps, descarga— operan sobre `rows`: ±series a cada fila, ±reps a cada
+   `target`), el onboarding (`archetypeAdapter`), el constructor y las sesiones
+   libres escriben la forma nueva.
+6. El motor recibe la `rx`. Con una fila y `mode: 'prog'` se comporta igual que
+   hoy.
+
+**Tests**: todos los de hoy en verde, sin tocar sus expectativas
+(`progression*.test.js`, P18, P22, `stageRx`, `prescription`, `freeSessions`,
+onboarding). Tests nuevos de `migrateExConfig` (cada forma vieja → la nueva) y
+de `resolveRx` (librería, etapa, defaults).
+
+Sin casillas de prueba en el móvil más allá de «todo sigue igual»:
+
+**Probar P24-03**
+
+- [ ] Abrir un programa existente: el editor, Programa y el Workout enseñan las mismas series, reps, descanso y progresión que antes de actualizar.
+- [ ] Un ejercicio Por esfuerzo sigue proponiendo el mismo peso que antes.
+
+## 8. P24-04 — El entreno guarda lo pedido; el motor juzga contra eso
+
+1. `saveSession` (`useStore.js` ~2942) guarda por ejercicio la forma de §4.4: la
+   `rx` resuelta de ese día **con el peso pedido por fila** (`rows[i].kg`, lo que
+   proponía el Workout o lo preparado), `source`, y `row` en cada serie; y en la
+   entrada, `stageId` (§4.4).
+2. **Migración de los entrenos**: cada entrada vieja → `rx` con una fila
+   (`{ sets: totalSets, target: [minReps, maxReps] }`, `deload`), `row: 0` en
+   cada serie, `source: 'program'`; `stageId` = la etapa que hoy contiene su
+   `sessionTemplateId` (null si ya no está en el programa). También al mezclar historiales que llegan
+   (`mergeClientLog`, `clientLogs.js`).
+3. **El motor juzga contra la `rx` del entreno**, no contra la de hoy:
+   cumplir, fallar, fallo grande y «veces seguidas» se miden con los objetivos
+   de **ese** entreno. El peso de partida es el de la regla (último peso ± lo
+   que diga). **No se traduce por el 1RM** (decisión 3).
+   - Ej.: 80 × 10 cumplido con objetivo 10; hoy el programa pide 5 → propone
+     82,5 (cumplió → +2,5). Hoy daría lo mismo pero por el motivo equivocado; y
+     en el caso contrario (5 → 8–12) hoy da «fallo grande −10 %» y ya no.
+4. **Lo que lee la `rx` del log** en vez del `exConfig` de hoy: la píldora del
+   historial (`getPillVariant` lee hoy `exConfig.minReps`), el resumen del
+   entreno, el texto de WhatsApp y el lector de lo pegado (C05).
+
+**Tests**: el ejemplo de 5 → 8–12 ya no baja; el de 10 → 5 sube por cumplir; P18
+y P22 en verde.
+
+**Probar P24-04**
+
+- [ ] Ejercicio en 3×5 con 100 kg cumplido. Cambias a 3×8–12 en el editor: el Workout propone 102,5, no 90.
+- [ ] Un entreno de hace un mes sigue saliendo en Historial con su píldora de entonces, aunque hayas cambiado las reps del programa.
+
+## 9. P24-05 — El motor por filas, por % y por RPE
+
+### 9.1 Progresión (`mode: 'prog'`)
+
+- **Cada serie se juzga contra el objetivo de su fila** (`sets[].row` del log,
+  `rx.rows[row].target`). «Todas» / «La mayoría» / freno de RPE / veces
+  seguidas se aplican al conjunto de series del ejercicio.
+- **Si se cumple, suben todas las filas a la vez** un `increment`, cada una
+  desde su propio peso (el mayor peso hecho en esa fila). Si no, se aplican las
+  reglas de bajar de P18 a todas igual.
+- **Fila sin historial** (nueva, o más filas que la última vez): el peso de la
+  fila anterior más cercana que lo tenga. Sin ninguna, sin peso (lo apunta el
+  cliente).
+- `up: 'reps'`: +1 rep en cada serie (regla de P18), por fila.
+
+### 9.2 % 1RM (`mode: 'pct'`)
+
+- Peso de cada fila = `pct × 1RM de referencia`, redondeado **al más cercano**
+  del escalón.
+- 1RM de referencia:
+  - `est`: `exerciseState(…, { at: hoy }).e1rm`;
+  - `fixed`: `kg + upOnSuccess × (entrenos del ejercicio en modo % desde
+    setAt con todas las series cumplidas)`. Sin estado: se cuenta en los logs.
+- Sin 1RM (cliente nuevo, `est`): sin peso; lo apunta el cliente.
+
+### 9.3 RPE (`mode: 'rpe'`)
+
+- Peso de cada fila = `kgForRpe(e1rm, target, rpe, escalón)` con el
+  `exerciseState`. Sustituye a `sessionE1rm` de Por esfuerzo.
+- Desaparecen `effWhen` (beat / reach) y el redondeo exacto: el peso se
+  recalcula para llegar al objetivo, siempre al escalón.
+
+### 9.4 Ajustar entre series (`betweenSets`)
+
+- Solo con RPE objetivo (cualquier modo). Al apuntar una serie con RPE, las
+  series **siguientes de la misma fila** que no estén hechas pasan a
+  `kgForRpe(epley1RM(esa serie), target, rpe objetivo, escalón)`.
+- Es una sugerencia: el peso aparece puesto y el cliente lo cambia si quiere.
+  Cómo se ve, en P24-09.
+
+### 9.5 «¿Cumplió?», una función pura
+
+`sessionMet(logEx) → { met, partial, failedBig, reason }` en `progression.js`,
+exportada: juzga un ejercicio de un entreno contra **su** `rx` (todas / la
+mayoría, freno de RPE, fallo grande de P18). Es la que usa el motor por dentro
+(9.1, «veces seguidas» de P22) y la que usarán los objetivos de cambio de etapa
+(§14) y cualquier otra pantalla que diga «cumplió». Nadie copia el juicio.
+
+### 9.6 Escalón
+
+`weightStep ?? def.step`. Lo usan los cálculos de 9.1–9.4, el −10 % y el − / +
+de Preparar y de Próximo peso.
+
+**Tests**: `sessionMet` con todas / mayoría / freno de RPE / fallo grande, y
+contra la `rx` del log y no la de hoy; filas que suben juntas; fila nueva hereda; % con 1RM estimado y fijo
+(con y sin subida); RPE con y sin entre series; escalón 1,25.
+
+**Probar P24-05**
+
+- [ ] Sentadilla 2×8 · 2×5 · 1×3 cumplida: la siguiente sube 2,5 kg cada fila desde su peso.
+- [ ] Una fila de 3 que falla en 2 de 5 reps: no sube ninguna fila.
+- [ ] En % 1RM con 1RM fijo de 125 y «+2,5 kg al cumplir»: tras cumplir todas, el 80 % pasa de 100 a 102,5 kg.
+- [ ] En RPE 8 con «Ajustar entre series»: apuntas la primera serie a RPE 9 y la segunda aparece con menos peso.
+
+## 10. P24-06 — Lo preparado como parche, en cola
+
+Sustituye a C13 §3.1–3.4.
+
+```js
+client.nextOverrides[templateId] = {
+  templateId,
+  queue: [                         // la primera es la próxima; hoy la UI solo usa una (decisión 13)
+    {
+      id, createdAt, updatedAt, sentAt?,
+      exercises: {
+        [exerciseId]: {
+          rows?: [{ sets?, target?, kg?, pct?, rpe? }],   // por fila; solo lo cambiado
+          replaceWith?,                                    // exerciseId del sustituto
+          note?,
+        },
+      },
+    },
+  ],
+}
+```
+
+- **Misma forma que la `rx`**: `resolveRx` la aplica como el último parche
+  (§4.2). Preparar y el editor escriben lo mismo.
+- **`isPrepared`**: hay algo que no sea solo la nota.
+- **Consumo**: el primer entreno de esa sesión con fecha igual o posterior a
+  `sentAt` (o `createdAt`) gasta la cabeza de la cola, en los dos móviles (C13
+  §3.2, ya adelantado en P24-01). En el log: `source: 'prepared'`.
+- **Se juzga contra lo pedido** (P24-04). Por eso desaparece la regla del
+  rango de C13 («fuera de rango no cuenta»): un 3×5 preparado se cumple o no
+  contra 3×5.
+- **Sustituido**: el sustituto se guarda con su `exerciseId` y `replaces`; el
+  original sigue desde su última vez.
+- **Migración**: los `nextOverrides` / `pendingOverrides` de hoy → una cola de
+  uno, con `weight` → `rows[0].kg` (y lo mismo con reps, rpe).
+- **Cambiar el programa con algo preparado**: el parche gana en lo que fija. Si
+  el número de filas del programa cambia y el parche trae filas, el parche de
+  ese ejercicio se descarta y Preparar lo avisa (P24-08).
+
+**Probar P24-06**
+
+- [ ] Preparas 85 kg en Sentadilla, el cliente entrena: hace 85 y la siguiente sesión vuelve a la progresión desde 85.
+- [ ] Preparas 3×5 en un 3×8–12 y el cliente lo cumple: la siguiente no baja.
+- [ ] Preparas algo, cambias las filas del programa de ese ejercicio: Preparar avisa de que lo preparado de ese ejercicio se ha quitado.
+
+## 11. P24-07 — El editor de ejercicio
+
+Con las decisiones de §3 (D1–D7). Maqueta:
+[`editor-ejercicio-cliente-5.html`](../mockups/editor-ejercicio-cliente-5.html).
+Componente: `ExerciseEditorInline.jsx` (y `ProgressionSheet.jsx`,
+`progressionForm.js`). Textos en `es.json` y `en.json`.
+
+### 11.1 Orden, de arriba abajo
+
+1. **Tarjeta de identidad** (`EditorIdentityCard`, sin cambios): la línea de
+   volumen sale de las filas (`3 × 5 · 120 s`; con filas `2 × 8 / 2 × 5 / 1 × 3`;
+   en % `· 80 %`; con RPE `@8`). La línea de la regla, según el modo:
+   - Progresión: «Sube **2,5 kg** cuando todas las series lleguen a sus reps»;
+   - %: «El peso es **un % del 1RM** de cada día»;
+   - RPE: «El peso se ajusta para llegar al **RPE objetivo**» (+ «, también
+     entre series»).
+2. **PROGRAMAR POR**: segmentado «Progresión · % 1RM · RPE» y debajo una línea
+   gris:
+   - «Sube el peso cuando cumple las reps.»
+   - «El peso sale del 1RM de cada día.»
+   - «El peso recomendado se ajusta al RPE objetivo.»
+   Al pasar a %: cada fila recibe el % de su peso actual / 1RM (redondeado a
+   2,5 %), y RPE pasa a «Apunta» si estaba en «No». Al pasar a RPE: cada fila
+   recibe RPE 8.
+3. **SERIES**: segmentado «Rango · Reps fijas · Tiempo» (el de P23).
+   - **Una fila**: filas − / + Series · Reps (o Reps mín / Reps máx) · % 1RM (en
+     %) · RPE (con RPE objetivo o en modo RPE). Reps cambiadas en naranja con
+     «antes 5» debajo del número.
+   - **Varias filas**: una tabla con cabecera (`Series · Reps · % 1RM · RPE`,
+     solo las columnas del modo) y el número de fila a la izquierda (índice en
+     Barlow, lima en la abierta). Columnas repartidas a partes iguales y
+     centradas; chevrón a la derecha que gira al abrir. La fila abierta enseña
+     debajo sus − / +.
+   - «**+ Añadir fila**» al pie, centrado (copia la última fila). En la fila
+     abierta, «Quitar esta fila» (no en la maqueta del editor; sí en Preparar:
+     mismo texto).
+4. **Descanso** en un grupo aparte (vale para todas las filas).
+5. **PRÓXIMA SESIÓN DE {NOMBRE}** (nombre en azul de cliente). Solo en el
+   programa de un cliente; en una plantilla no sale.
+   - Sin historial en el ejercicio: «Aún no ha hecho este ejercicio: el primer
+     día apunta el peso ella/él.» y Próximo peso «—».
+   - Con historial, de arriba abajo:
+     1. «**Última · lun 15**» + pastillas (§13.2). Con filas, las de la fila
+        abierta normales y las demás atenuadas.
+     2. **Fila de lo recomendado**: a la izquierda de dónde sale («Progresión»,
+        «80 % de 128», «Para RPE 8»), a la derecha el peso («102,5 kg») y, en
+        Progresión, el delta en lima («+2,5» o «= repite»).
+        Si Próximo peso es distinto: la misma fila en **naranja**, con el peso
+        recomendado en gris, el delta («+5 kg») y un botón «**↺ Usar**».
+     3. **Próximo peso** (− / + al escalón; con filas «· fila 2»). Naranja si
+        difiere de lo recomendado. **Nada debajo del número.**
+     4. **Cajas**: a la izquierda, estrecha (92), «1RM 123» y el % RM del
+        próximo peso con su barra; a la derecha, «SALDRÁ» con «RPE ≈ 9» y «1 en
+        recámara» en la misma línea, la escala RPE 5–10 con el punto (lo que
+        sale) y la raya (lo pedido, si hay RPE objetivo); a la derecha del
+        título, «Pides 8» (rojo si no cuadra).
+        - No salen: «RPE +10» y «−2 reps» en rojo, punto al final.
+        - Más de 12 reps: «Sin cálculo con más de 12 reps».
+     5. **Botón ancho** (fondo lima al 14 %, texto lima), solo si no cuadra:
+        «↓ Bajar a 97,5 kg para que salgan» o «↑ Subir a 105 kg para RPE 9,5».
+   - Próximo peso escribe en lo preparado de la próxima sesión (P24-06), la
+     misma entrada que Preparar. «↺ Usar» lo quita.
+6. **PROGRAMACIÓN** (grupo de filas):
+   - Progresión: «Regla de progresión» (`NavRow`, abre la hoja §11.2), con
+     subtítulo «**+2,5 kg** · todas llegan · 2 sesiones».
+   - %: «1RM de referencia», subtítulo «**Estimado** · sube con lo que apunta» o
+     «**Fijo** · 125 kg · +2,5 kg al cumplir».
+   - RPE: sin hoja.
+   - «**Ajustar entre series**» (interruptor), solo con RPE objetivo. Subtítulo:
+     apagado «El peso se recalcula solo de una sesión a la siguiente»; encendido
+     «Si una serie sale por encima o por debajo del RPE, la siguiente cambia de
+     peso».
+   - «**Escalón de peso**» (− / +: 0,5 · 1 · 1,25 · 2 · 2,5 · 5 kg).
+     Subtítulo «El de la librería»; cambiado, en naranja «Librería: 2,5 kg» y la
+     cifra en naranja.
+   - Calentamiento y Variante, como hoy.
+7. **OPCIONES**: Ejercicio clave; **RPE** («No · Apunta · Objetivo»; en %
+   «Apunta · Objetivo» y subtítulo «Siempre en % 1RM: mueve el 1RM»; en modo
+   RPE, sin selector: «Va en las series: programas por RPE»); dropset,
+   superserie, tempo y nota, como hoy. Sustituye al interruptor «Apuntar RPE».
+8. Vinculación, Sustituir y Eliminar, como hoy.
+
+### 11.2 Las hojas
+
+- **Regla de progresión** (`ProgressionSheet`): la de hoy **sin la casilla
+  Esfuerzo** y sin «Escalón» (pasan a Programar por y a Programación). Queda:
+  Qué sube (Peso · Reps · Nada; Tiempo con measure 'time'), la frase de lo que
+  hace, Cuánto sube, Cuándo sube (Todas · La mayoría), Sesiones seguidas, Si
+  fallas (−10 % · No baja), Freno por esfuerzo (solo si se apunta el RPE).
+- **1RM de referencia** (nueva, `DragSheet`):
+  - «El peso de cada fila es **su % de este 1RM**. El peso sube cuando sube el
+    1RM.»
+  - Dos casillas Estimado · Fijo (las de «Qué sube»).
+  - Estimado: «**Sube solo** con lo que apunta: las reps y el RPE de cada
+    serie. Por eso en % el RPE siempre se apunta.»
+  - Fijo: «**Lo pones tú**: un test o un training max. Solo cambia si lo
+    cambias tú, o con la subida de abajo.» + fila 1RM (− / + al escalón) +
+    «Cuando cumple todas las series — El 1RM sube para la próxima: No sube ·
+    +2,5 kg · +5 kg». Cambiar el kg guarda `setAt` = hoy.
+
+**Probar P24-07**
+
+- [ ] Programar por % 1RM: las filas pasan a tener % (el de su peso actual) y RPE se pone en Apunta.
+- [ ] Programar por RPE: las filas tienen RPE 8; Rango se desactiva; la regla desaparece de Programación.
+- [ ] Con varias filas, la tabla enseña solo las columnas del modo, centradas, y la abierta despliega sus − / +.
+- [ ] En el programa de un cliente con historial sale «Próxima sesión de {nombre}»; en una plantilla, no.
+- [ ] Cambiar las reps no cambia Próximo peso; cambian el % RM y Saldrá.
+- [ ] Subir Próximo peso por encima de lo que sale: Saldrá en rojo con «RPE +10» y «−1 rep», y el botón «Bajar a … para que salgan».
+- [ ] Subir Próximo peso: la fila de lo recomendado se pone naranja con el delta y «↺ Usar»; Usar lo devuelve. En Preparar sale el mismo cambio.
+- [ ] Escalón a 1,25: Próximo peso sube de 1,25 en 1,25 y la fila dice «Librería: 2,5 kg».
+- [ ] RPE Objetivo en Progresión: sale la fila RPE en las series y «Ajustar entre series» en Programación.
+- [ ] La hoja de la regla ya no tiene Esfuerzo ni Escalón; la de 1RM de referencia cambia entre Estimado y Fijo.
+
+## 12. P24-08 — Preparar
+
+Maqueta: [`planificador-pesos-8.html`](../mockups/planificador-pesos-8.html),
+con D6 y D7 aplicados (§3). Pantalla: `NextSessionScreen` (la que rehace C13
+§5; aquí solo el contenido de cada ejercicio, C13 §5.1 sigue valiendo para
+entrada, segmentado y pie).
+
+Cada ejercicio, una tarjeta plegable (abierta la primera):
+
+- **Cerrada**: nombre; debajo «3 × 5 · 100 kg · @9,5» o, con filas, una
+  pastilla por fila («2×10 · 82,5 kg»); a la derecha la etiqueta lima «↑ +2,5
+  kg» / gris «= Repite» / naranja «Personalizado»; chevrón que gira al abrir.
+  Lo cambiado, en naranja.
+- **Abierta**:
+  1. «Última vez · lun 8» + pastillas (D7).
+  2. Una fila: Series · Reps · Peso (o % 1RM en modo %) · RPE (solo si el
+     ejercicio tiene RPE). Con filas, la tabla de la maqueta (Series · Reps ·
+     kg · RPE · % RM; RPE solo si alguna fila lo tiene; % RM en rojo si no
+     salen) y la abierta con sus − / +.
+  3. Fila de lo recomendado y cajas, **como en el editor** (D6, §11.1 punto 5).
+  4. El botón ancho solo si no cuadra (§11.1).
+  5. «+ Añadir fila» y, en la abierta, «✕ Quitar esta fila».
+  6. «↺ Volver a la progresión recomendada» si hay algo cambiado.
+  7. «Programado por: progresión / % 1RM» (texto, sin interruptor).
+  8. «⇄ Sustituir» y «✎ Añadir nota» (C13 §5.2).
+- Si un preparado se descartó por cambiar las filas del programa (P24-06):
+  aviso arriba de la tarjeta, «Cambiaste las filas del programa: lo preparado
+  de este ejercicio se ha quitado».
+
+**Probar P24-08**
+
+- [ ] Bajar reps de 6 a 3 en press banca: el peso no cambia y no sale botón; Saldrá baja a RPE ≈ 7.
+- [ ] Subir reps de 5 a 8 en sentadilla con 100 kg: Saldrá en rojo, «−N reps», y «↓ Bajar a … para que salgan»; pulsarlo pone ese peso.
+- [ ] Un ejercicio sin RPE (crunch) no tiene fila RPE.
+- [ ] Un ejercicio en % 1RM enseña el % como cifra y los kg en las cajas.
+- [ ] Lo cambiado aquí sale igual en «Próxima sesión» del editor, y al revés.
+
+## 13. P24-09 — El Workout y el formato de lo hecho
+
+**Necesita una ronda de maqueta del Workout antes de implementar** (filas,
+RPE objetivo por serie, % y el chip de entre series no tienen maqueta). Lo que
+ya está decidido:
+
+### 13.1 El Workout
+
+- Las series salen por filas, con el peso pedido de su fila (Progresión), su %
+  ya convertido a kg (%) o el calculado para su RPE (RPE). Al cliente le llega
+  siempre peso.
+- Con RPE objetivo, cada serie enseña el RPE pedido.
+- Ajustar entre series (§9.4): la serie siguiente aparece con el peso nuevo y un
+  chip pequeño «↓ RPE 9» (o «↑ RPE 7») al lado; el cliente lo puede cambiar.
+
+### 13.2 El formato de lo hecho
+
+Una función, `formatDone(sets, rx)` (en `sessionText.js`, con tests), y en
+todos los sitios que hoy escriben la última vez: Workout (la línea de la última
+vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
+
+- Se agrupan series **seguidas** con las mismas reps y el mismo peso:
+  `3× 5 · 100 kg @7,5/8/8,5` (el `N×` solo si hay más de una; el `@` solo si
+  alguna tiene RPE, con el de cada serie separado por `/`).
+- Si cambian reps o peso, otra pastilla: `2× 5 · 100 kg @8/9` +
+  `4 · 100 kg @10`. Como máximo, una por serie.
+- Con filas, se agrupa dentro de cada fila, nunca entre filas.
+- En pantalla, pastillas (`surface2`, radio 6); en texto plano (WhatsApp),
+  separadas por ` + `.
+
+**Probar P24-09** (se completan con la maqueta del Workout)
+
+- [ ] Tres series de 5 con 100 kg a RPE 7,5, 8 y 8,5 salen como una pastilla «3× 5 · 100 kg @7,5/8/8,5» en el Workout, el editor, Preparar, el resumen y el texto de WhatsApp.
+- [ ] Si la tercera serie baja a 4 reps, sale en una pastilla aparte.
+
+## 14. Fuera de esta spec
+
+- **Preparar varias sesiones** (la cola de §10 ya lo admite) y la escalera de
+  cargas (`programacion.md` §3.5).
+- **Objetivos de cambio de etapa** (17-dic, spec propia después de P24-05,
+  desde [P15](P15-creador-etapas.md)): la etapa **recomienda** pasar a la
+  siguiente cuando se cumplen sus objetivos; pasar sigue siendo una decisión, y
+  con candado (C03) solo del entrenador. Se calculan sin estado, en los dos
+  móviles con la misma función, a una fecha (`at`, nunca `Date.now()`).
+  Tipos, todo lo que hoy sirve para decidir cambiar un programa:
+  - **Tiempo**: semanas mínimas / máximas (lo de hoy).
+  - **Adherencia**: % de las sesiones esperadas hechas.
+  - **Fuerza**: 1RM de un ejercicio ≥ X kg o +X % desde el inicio de la etapa
+    (`exerciseState`, P24-02).
+  - **Rendimiento**: cumplió la regla N sesiones seguidas, o hizo una
+    prescripción concreta (5×5 con 100 kg) (`sessionMet`, 9.5).
+  - **Esfuerzo**: RPE ≤ X a un peso dado.
+  - **Carga acumulada**: volumen o carga interna de la etapa llega a X, o la
+    carga aguda / crónica, la monotonía o el strain pasan de un umbral
+    (`trainingLoad.js`, T11; hoy `dailySeries` usa `Date.now()`: pasarlo a `at`).
+  - **Estancamiento**: el 1RM no sube en N semanas, o N «repite» / fallos
+    seguidos del motor en los ejercicios clave → recomienda pasar (o descargar).
+  - Combinación: todos / cualquiera, con las semanas como suelo y techo.
+- **«Lo que viene»** (17-dic, en maqueta: [`lo-que-viene-1.html`](../mockups/lo-que-viene-1.html)):
+  la pestaña Programa del cliente como cola (lo que viene arriba, lo hecho
+  debajo), filtro por sesión, modo «solo» de un ejercicio, Preparar con
+  «‹ siguiente ›» y «Enviar hasta aquí». Se apoya en la cola de §10. Sustituiría
+  a C13 §7.3 y al segmentado de Preparar. Sesiones libres en la cola: pausado.
+- **Programar por por defecto en todo el programa** (que cada ejercicio herede
+  el modo del programa). Idea del 17-dic, sin decidir.
+- **«Libre» como cuarto modo** (hoy «Qué sube: Nada» dentro de Progresión).
+- Las reglas del planificador de etapas (P15) sobre filas y %: «+5 % de carga»,
+  «quita una fila». P24-03 solo hace que las de hoy funcionen sobre filas.
+- Bloques de acondicionamiento: no cambian.
+
+## 15. Fases
+
+| Fase | Qué | Depende de | Tamaño | Registro |
+|---|---|---|---|---|
+| P24-01 | Tres fallos de hoy | — | S | |
+| P24-02 | Un solo 1RM | — | S | |
+| P24-03 | Forma nueva y `resolveRx`, sin cambiar comportamiento | P24-01 | M–L | |
+| P24-04 | El entreno guarda lo pedido | P24-03 | M | |
+| P24-05 | Motor por filas, % y RPE | P24-02, P24-04 | M | |
+| P24-06 | Lo preparado como parche | P24-04 | M | |
+| P24-07 | Editor de ejercicio (+ `StepField boxed` y radio del segmentado) | P24-05, P24-06 | M–L | |
+| P24-08 | Preparar | P24-07 | M | |
+| P24-09 | Workout y formato de lo hecho | maqueta del Workout, P24-05 | M | |
+
+**Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
+guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
+
+**Cómo se implementa**: una rama corta por fase (`feat/p24-0N`) desde
+`develop`, cada una con un subagente Sonnet con esta spec y la fase concreta. Al
+acabar cada fase: `npx vitest run` desde la raíz entero en verde y `npx eslint`
+de los archivos tocados sin errores nuevos.
