@@ -697,3 +697,27 @@ guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
 `develop`, cada una con un subagente Sonnet con esta spec y la fase concreta. Al
 acabar cada fase: `npx vitest run` desde la raíz entero en verde y `npx eslint`
 de los archivos tocados sin errores nuevos.
+
+## 16. Notas de la revisión contra el código (17-dic)
+
+Desvíos pequeños, hechos al implementar sin preguntar:
+
+1. **Migración**: la persistencia no usa `version` / `migrate` de zustand; todas
+   las migraciones son idempotentes en `onRehydrateStorage`. P24 sigue esa
+   costumbre.
+2. **`inputType` dice dos cosas** (reps o tiempo, y si se apunta peso:
+   `time` vs `weight_time`). `measure` solo se guarda donde había `inputType`;
+   `resolveRx` devuelve además `inputType` derivado con la regla del Workout
+   (`measure` guardado → `weight_<measure>`; si no, `time` con
+   `progressionModel: 'time_progression'` en la librería, y `weight_reps`).
+3. **`migrateExConfig` cubre todas las formas viejas**: `progression.type`
+   `double|weight|reps|time|none|effort` → `up` / `mode`, `progressionModel`
+   suelto, `hold: 'deload'` (→ `deload`), `weightStep: 'exact'`, `effortWhen`
+   (estos dos viven hasta P24-05) y la `progression` guardada en el `def` de
+   los ejercicios propios (P65), que también se migra.
+4. **`goal`** del log (meta total de P18 en Reps/Tiempo) pasa a `rx.goal`.
+5. **Lectores**: son ~30 archivos, no los 21 de §7.4 (faltaban
+   `StagePlannerScreen`, `SetRow`, `setDisplay`, `sessionStats`, `stageStats`,
+   `programDiff`, `exerciseLinks`, `ExerciseDetail`, `CustomExerciseScreen`…).
+6. Todas las fases en una sola rama sobre `entrenador` (lo pidió el usuario), no
+   una por fase desde `develop`.
