@@ -6,6 +6,7 @@
  */
 import { exerciseState } from './oneRm';
 import { effectiveWeight } from './effectiveWeight';
+import { exSets, logExRx } from './rx';
 
 const num = (v) => {
   const n = parseFloat(v);
@@ -47,7 +48,7 @@ export function recapStats(entry, { allExercises = null, fallbackBodyWeight = nu
     };
     const done = doneSets(ex);
     setsDone        += done.length;
-    fallbackPlanned += Math.max(ex.totalSets ?? 0, done.length);
+    fallbackPlanned += Math.max(exSets({ rows: logExRx(ex).rows }), done.length);
     for (const s of done) {
       const w = weightOf(s), r = num(s.reps);
       if (w > 0 && r > 0) volume += w * r;

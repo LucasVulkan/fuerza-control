@@ -452,7 +452,7 @@ function DetailBody({ id, order = [], baseLog = [], allExercises = {}, programTe
                                 </View>
                               ) : null}
                               {group.sets.map((s, si) => {
-                                const variant = getPillVariant(s, exCfg);
+                                const variant = getPillVariant(s, exercise?.rx ?? exCfg);
                                 const { main, rpeNum } = buildSetLabel(s, si, fmtWeight, true);
                                 return (
                                   <View key={si} style={[styles.sesPill, variant === 'done' && styles.sesPillDone, variant === 'partial' && styles.sesPillPartial]}>

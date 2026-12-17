@@ -8,15 +8,26 @@
  * plantilla y cómo se reconoce una entrada libre en el historial.
  */
 
-import { migrateExConfig } from './rx';
+import { logExRx, migrateExConfig } from './rx';
 
 // Lo que un ejercicio ad-hoc puede tener configurado. `sets` no está: es
 // `setsState.length`, y se cuenta aparte.
-const TARGET_KEYS = ['minReps', 'maxReps', 'minTime', 'maxTime', 'restSec'];
-
+// Lo que se tocó a mano en un plan (la forma de `presetFromEntry`).
 const pickTarget = (o) => Object.fromEntries(
-  TARGET_KEYS.filter((k) => o?.[k] != null).map((k) => [k, o[k]]),
+  ['minReps', 'maxReps', 'minTime', 'maxTime', 'restSec'].filter((k) => o?.[k] != null).map((k) => [k, o[k]]),
 );
+
+// El objetivo de un ejercicio del entreno sale de su `rx` (P24-04).
+function pickLogTarget(ex) {
+  const rx = logExRx(ex);
+  const t = rx.rows[0]?.target;
+  const [lo, hi] = Array.isArray(t) ? t : [t, t];
+  const [kMin, kMax] = rx.measure === 'time' ? ['minTime', 'maxTime'] : ['minReps', 'maxReps'];
+  return {
+    ...(lo != null ? { [kMin]: lo, [kMax]: hi } : {}),
+    ...(ex?.restSec != null ? { restSec: ex.restSec } : {}),
+  };
+}
 
 /**
  * ¿Es una sesión libre esta entrada del historial? Las dos clases —sobre la
@@ -61,7 +72,7 @@ export function presetFromEntry(entry) {
       sets:       Math.max(1, ex.sets?.length ?? 1),
       // Solo lo que se tocó a mano: lo demás sale de la biblioteca al
       // convertirlo en plantilla (`freeTemplateFromPreset`).
-      ...pickTarget(ex),
+      ...pickLogTarget(ex),
     })),
     // `blockId` y `result` son de aquella sesión; el resto (formato, cap,
     // intervalo, rondas, movimientos, nombre) es el bloque.

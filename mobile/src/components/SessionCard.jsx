@@ -27,6 +27,7 @@ import { describeBlockScore } from '../utils/conditioningBlocks';
 import { recapStats } from '../utils/sessionRecap';
 import { buildSetLabel, groupSetsByWeight, getPillVariant } from '../utils/setDisplay';
 import { isFreeEntry } from '../utils/freeSessions';
+import { exSets } from '../utils/rx';
 import { variantLabel, displayVariant } from '../utils/variants';
 
 import { showDialog } from './ui/dialog';
@@ -177,7 +178,7 @@ export default function SessionCard({ session, onDelete, volumeDelta = null, sty
                     </View>
                   ) : null}
                   {group.sets.map((s, i) => {
-                    const variant = getPillVariant(s, exCfg);
+                    const variant = getPillVariant(s, ex.rx ?? exCfg);
                     const { main, rpeNum } = buildSetLabel(s, i, fmtWeight, true);
                     return (
                       <View
@@ -218,7 +219,7 @@ export default function SessionCard({ session, onDelete, volumeDelta = null, sty
               ))}
               {/* Planned but not started */}
               {Array.from({
-                length: Math.max(0, (ex.totalSets ?? ex.sets?.length ?? 0) - (ex.sets?.length ?? 0)),
+                length: Math.max(0, (ex.rx ? exSets(ex.rx) : ex.sets?.length ?? 0) - (ex.sets?.length ?? 0)),
               }).map((_, i) => (
                 <View key={`empty-${i}`} style={styles.setPill}>
                   <Text style={styles.setPillText}>—</Text>

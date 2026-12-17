@@ -21,7 +21,7 @@ import * as SecureStore from 'expo-secure-store';
 import { uploadBackup, findOrCreateFolder, pruneOldBackups, deleteAllBackups, refreshAccessToken, listBackups, downloadBackup } from '../src/services/driveService';
 import { GOOGLE_CLIENT_ID } from '../src/config/google';
 import { copyName } from '../src/utils/names';
-import { exSets, resolveRx, adHocLogFields, migrateExConfig, migratePersistedExConfigs, rowsWith } from '../src/utils/rx';
+import { exSets, resolveRx, adHocLogFields, logRx, logExRx, migrateExConfig, migratePersistedExConfigs, migrateLogEntry, withStageIds, rowsWith } from '../src/utils/rx';
 import { RC_PRO_ENTITLEMENT } from '../src/config/revenuecat';
 import { registerBackupTask, unregisterBackupTask } from '../src/tasks/driveBackupTask';
 import {
@@ -1432,14 +1432,14 @@ export const useStore = create(
             set((s) => ({
               clientLogs: {
                 ...s.clientLogs,
-                [clientId]: mergeClientLog(s.clientLogs[clientId], data.workoutLog),
+                [clientId]: mergeClientLog(s.clientLogs[clientId], data.workoutLog, { programs: s.programs }),
               },
             }));
           }
           get().showToast(i18n.t(mode === 'replace_log' ? 'storeToasts.programLogUpdated' : 'storeToasts.programUpdated'));
         } else if (mode === 'merge_log') {
           const existing   = get().clientLogs[clientId] ?? [];
-          const merged     = mergeClientLog(existing, data.workoutLog);
+          const merged     = mergeClientLog(existing, data.workoutLog, { programs: get().programs });
           const newCount   = merged.length - existing.length;
           set((s) => ({
             clientLogs: { ...s.clientLogs, [clientId]: merged },
@@ -1856,15 +1856,16 @@ export const useStore = create(
         const added = (entry.exercises ?? []).filter((ex) => ex.isAdHoc && !have.has(ex.exerciseId));
         added.forEach((ex) => {
           get().addExercise(tplId, ex.exerciseId);
-          // El log guarda minReps/maxReps o minTime/maxTime (P24-04 lo cambia).
-          const timed = ex.minTime != null;
+          const lrx = logExRx(ex);
+          const target = lrx.rows[0]?.target;
+          const [lo, hi] = Array.isArray(target) ? target : [target, target];
           const cur = get().sessionTemplates[tplId]?.exercises?.find((e) => e.exerciseId === ex.exerciseId);
           get().updateExerciseParams(tplId, ex.exerciseId, {
             ...(ex.restSec != null ? { restSec: ex.restSec } : {}),
             ...rowsWith(cur, get().getEffectiveLibrary()[ex.exerciseId], {
               sets: Math.max(1, ex.sets?.length ?? 1),
-              lo: timed ? ex.minTime : ex.minReps ?? undefined,
-              hi: timed ? ex.maxTime : ex.maxReps ?? undefined,
+              lo: lo ?? undefined,
+              hi: hi ?? undefined,
             }),
           });
         });
@@ -2980,6 +2981,9 @@ export const useStore = create(
           return isEmptyVariant(v) ? {} : { variant: v };
         };
 
+        // Cada serie dice de qué fila de la rx salió (hoy siempre la 0, P24-04).
+        const withRow = (sets) => sets.map((s) => ({ ...s, row: s.row ?? 0 }));
+
         // ── Free session — no template, only ad-hoc exercises ─────────────────
         if (activeSession.templateId === '__free__') {
           const adHoc = activeSession.adHocExercises ?? [];
@@ -2997,6 +3001,7 @@ export const useStore = create(
             sessionTemplateId: '__free__',
             sessionName:       activeSession.freeSessionName?.trim() || null,
             free:              true,
+            stageId:           null,
             timestamp:         Date.now(),
             duration:          activeSession.startedAt ? Date.now() - activeSession.startedAt : 0,
             notes:             activeSession.notes ?? '',
@@ -3006,8 +3011,8 @@ export const useStore = create(
             // sin ella, repetir una sesión libre recuperaba los ejercicios pero
             // no el objetivo que les habías puesto.
             exercises:         adHoc.map((a) => ({
-              exerciseId: a.exerciseId, isAdHoc: true, sets: a.setsState,
-              ...adHocLogFields(a.config, get().getEffectiveLibrary()[a.exerciseId]),
+              exerciseId: a.exerciseId, isAdHoc: true, sets: withRow(a.setsState),
+              ...adHocLogFields(a.config, get().getEffectiveLibrary()[a.exerciseId], a.setsState.length),
               ...todayVariant(a.exerciseId, a.config?.variant),
               ...(freeNotes[a.exerciseId]?.trim() ? { note: freeNotes[a.exerciseId].trim() } : {}),
             })),
@@ -3049,15 +3054,13 @@ export const useStore = create(
         const exNote = (exerciseId) =>
           sessionExNotes[exerciseId]?.trim() ? { note: sessionExNotes[exerciseId].trim() } : {};
 
+        // Sesión libre guardada (T06-free-sessions.md §4.2): la entrada lo dice ella misma.
+        const isFreeTpl = !template.programId;
         const ownerProgramForLinks = template?.programId ? programs[template.programId] : null;
         const exercises = template.exercises
           .map((exConfig) => {
             const { exerciseId, restSec, variant } = exConfig;
             const rx = resolveRx(exConfig, library[exerciseId]);
-            const totalSets = exSets(exConfig);
-            // Los de tiempo no llevan reps en el log (como antes).
-            const minReps = rx.measure === 'reps' ? rx.minReps : undefined;
-            const maxReps = rx.measure === 'reps' ? rx.maxReps : undefined;
             const setsData = activeSession.setsState[exerciseId] ?? [];
             // Linked exercises autofill from the group's latest performance
             // (any session of the group), not just this template's. Las tres
@@ -3078,16 +3081,18 @@ export const useStore = create(
             const resolved = setsData.map((s, i) => resolveSet(s, plan(i)));
             const validSets = resolved.filter((s) => s.weight !== '' || s.reps !== '' || s.time !== '' || s.done);
             if (validSets.length === 0) return null;
+            // El peso que proponía el Workout: lo preparado, o la sugerencia del motor.
+            const prepared = sessionOverride?.exercises?.[exerciseId];
+            const kg = parseFloat(prepared?.weight) || chip?.suggestedWeight || null;
             return {
-              exerciseId, sets: validSets, totalSets, minReps, maxReps, restSec, ...exNote(exerciseId),
-              // Lo que la app pedía hoy en Reps y Tiempo (P18 §4.2): la meta se
-              // queda fija hasta alcanzarla y no se puede sacar de una sola sesión.
-              ...(chip?.goal ? { goal: chip.goal } : {}),
+              exerciseId, sets: withRow(validSets), restSec, ...exNote(exerciseId),
+              // Lo que se pidió ese día (§4.4): con eso se juzga el entreno, no con lo de hoy.
+              // Incluye la meta de Reps y Tiempo (P18 §4.2), que se queda fija hasta
+              // alcanzarla, y si era descarga (no cuenta para la media del 1RM, §6.5).
+              rx: logRx(rx, { kg, goal: chip?.goal }),
+              source: isFreeTpl ? 'free' : prepared ? 'prepared' : 'program',
               // Cómo se hizo: solo informa y se filtra (P09-exercise-variants.md §2.4).
               ...todayVariant(exerciseId, variant),
-              // Una sesión de etapa de descarga no cuenta para la media del 1RM
-              // de Por esfuerzo (§6.5): el log la marca.
-              ...(rx.deload ? { deload: true } : {}),
             };
           })
           .filter(Boolean);
@@ -3104,15 +3109,12 @@ export const useStore = create(
         // que apunta un entrenador.
         const wasAdapted = !forClient && !!get().clientSync.pendingOverrides?.[activeSession.templateId];
 
-        // Sesión libre guardada (T06-free-sessions.md §4.2): la entrada lo dice
-        // ella misma, porque en el móvil del entrenador la plantilla no existe.
-        const isFreeTpl = !template.programId;
-
         const logEntry = {
           id: generateId('log'),
           sessionTemplateId: activeSession.templateId,
           sessionName: isFreeTpl ? (template.name?.trim() || null) : template.name,
           ...(isFreeTpl ? { free: true } : {}),
+          stageId: null,   // abajo, si el programa tiene etapas
           timestamp: savedAt,
           // En modo registro el reloj no mide nada: la duración estimada de la
           // sesión, que es la que usa la carga interna. ponytail: estimada, no
@@ -3134,8 +3136,8 @@ export const useStore = create(
           exercises: [
             ...exercises,
             ...(activeSession.adHocExercises ?? []).map((adHoc) => ({
-              exerciseId: adHoc.exerciseId, isAdHoc: true, sets: adHoc.setsState,
-              ...adHocLogFields(adHoc.config, library[adHoc.exerciseId]),
+              exerciseId: adHoc.exerciseId, isAdHoc: true, sets: withRow(adHoc.setsState),
+              ...adHocLogFields(adHoc.config, library[adHoc.exerciseId], adHoc.setsState.length),
               ...todayVariant(adHoc.exerciseId, adHoc.config?.variant),
               ...exNote(adHoc.exerciseId),
             })),
@@ -3163,6 +3165,8 @@ export const useStore = create(
           // Una sesión apuntada tarde arranca la etapa el día que se entrenó.
           const patch = recordSession(progress, { inCurrentStage, today: localDay(savedAt) });
           if (inCurrentStage) stageUpdate = { programId: ownerProgramId, patch };
+          // La etapa en la que se hizo (§4.4); null si no tiene `id`.
+          logEntry.stageId = ownerProgram.stages[progress.currentStageIndex]?.id ?? null;
         }
 
         set((s) => ({
@@ -3781,7 +3785,8 @@ export const useStore = create(
             updates.programs = { ...(updates.programs ?? basePrograms), ...templatePrograms };
           }
           if (sections.log) {
-            const incoming = data.workoutLog ?? [];
+            // Un backup de antes de P24-04 trae los entrenos en la forma vieja.
+            const incoming = (data.workoutLog ?? []).map((e) => migrateLogEntry(e, updates.programs ?? s.programs));
             if (sections.logMode === 'replace') {
               // Reemplazar, no combinar: sin esto no hay forma de corregir un
               // historial ya importado, porque la fusión deduplica por id y da
@@ -3866,7 +3871,7 @@ export const useStore = create(
               cards[id] = { ...card, id, ...NO_SLOT };
               Object.assign(programs, theirs.programs);
               Object.assign(sessions, theirs.sessionTemplates);
-              if (data.clientLogs?.[id]) logs[id] = mergeClientLog(logs[id], data.clientLogs[id]);
+              if (data.clientLogs?.[id]) logs[id] = mergeClientLog(logs[id], data.clientLogs[id], { programs });
             });
             updates.clients = cards;
             updates.programs = programs;
@@ -3908,7 +3913,7 @@ export const useStore = create(
               updates.workoutLog = personalLog;
               const mergedLogs = { ...(updates.clientLogs ?? s.clientLogs) };
               Object.entries(clientEntries).forEach(([cid, entries]) => {
-                mergedLogs[cid] = mergeClientLog(mergedLogs[cid], entries);
+                mergedLogs[cid] = mergeClientLog(mergedLogs[cid], entries, { programs: finalPrograms });
               });
               updates.clientLogs = mergedLogs;
             }
@@ -4818,7 +4823,7 @@ export const useStore = create(
           // deleted them, or reinstalled) are kept — this is the trainer's record.
           // A changed copy of a known entry (RPE added in the recap) replaces it.
           const existing  = get().clientLogs[clientId] ?? [];
-          const merged    = mergeClientLog(existing, history, { update: true, deleted: get().deletedClientLogIds });
+          const merged    = mergeClientLog(existing, history, { update: true, deleted: get().deletedClientLogIds, programs: get().programs });
           const newCount  = merged.length - existing.length;
 
           set((s) => (!s.clients[clientId] ? {} : {
@@ -5105,7 +5110,7 @@ export const useStore = create(
             goalRegistry: card.goalRegistry,
             metrics: card.metrics,
             customExercises: { ...(incoming.customExercises ?? {}), ...progs.customExercises },   // lo del cliente solo rellena huecos
-            clientLogs: { ...s.clientLogs, [clientId]: mergeClientLog(s.clientLogs[clientId], incoming.workoutLog, { update: true, deleted: s.deletedClientLogIds }) },
+            clientLogs: { ...s.clientLogs, [clientId]: mergeClientLog(s.clientLogs[clientId], incoming.workoutLog, { update: true, deleted: s.deletedClientLogIds, programs: progs.programs ?? s.programs }) },
             // El programa que se le asignó aquí mientras tanto manda sobre el de la ficha guardada.
             clients: { ...s.clients, [clientId]: { ...card.client, ...(assigned ? { activeProgramId: cur.activeProgramId } : {}), programMissing: undefined } },
           };
@@ -6221,6 +6226,13 @@ export const useStore = create(
 
           // Lo que pide cada ejercicio pasa a filas (P24-03). Idempotente.
           Object.assign(state, migratePersistedExConfigs(state, EXERCISE_LIBRARY));
+
+          // Cada etapa con su `id`, y los entrenos con la `rx` de lo que se pidió ese día (P24-04).
+          // Idempotente. VA DESPUÉS de las etapas: `stageId` sale de ellas.
+          if (state.programs) Object.entries(state.programs).forEach(([id, p]) => { state.programs[id] = withStageIds(p); });
+          const logMigrated = (log) => (log ? log.map((e) => migrateLogEntry(e, state.programs ?? {})) : log);
+          state.workoutLog = logMigrated(state.workoutLog);
+          if (state.clientLogs) Object.keys(state.clientLogs).forEach((cid) => { state.clientLogs[cid] = logMigrated(state.clientLogs[cid]); });
 
           // Color de identidad a los clientes que no lo tienen, en orden de alta
           // (C08-clientes-dashboard.md §3.3). Idempotente.

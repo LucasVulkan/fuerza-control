@@ -713,9 +713,11 @@ describe('P56 — Por esfuerzo: el 1RM de las tres últimas sesiones (§6.5)', (
   });
   it('progressionHistory: earlier sin las de descarga y lastDeload de la primera', () => {
     const a = { sets: ['a'], deload: true }, b = { sets: ['b'] }, c = { sets: ['c'], deload: true }, d = { sets: ['d'] };
-    expect(progressionHistory([a, b, c, d])).toEqual({ earlier: [['b'], ['d']], lastDeload: true, lastGoal: null });
-    expect(progressionHistory([b])).toEqual({ earlier: [], lastDeload: false, lastGoal: null });
-    expect(progressionHistory([])).toEqual({ earlier: [], lastDeload: false, lastGoal: null });
+    expect(progressionHistory([a, b, c, d])).toMatchObject({ earlier: [['b'], ['d']], lastDeload: true, lastGoal: null });
+    expect(progressionHistory([b])).toMatchObject({ earlier: [], lastDeload: false, lastGoal: null });
+    expect(progressionHistory([])).toMatchObject({ earlier: [], lastDeload: false, lastGoal: null });
+    // P24-04: lo mismo con la forma nueva (`rx.deload`)
+    expect(progressionHistory([{ sets: ['a'], rx: { deload: true, rows: [] } }, b])).toMatchObject({ lastDeload: true, earlier: [['b']] });
     // P18 §4.2: el goal guardado en la última sesión viaja como lastGoal
     expect(progressionHistory([{ sets: ['a'], goal: { total: 34, misses: 1 } }, b]).lastGoal).toEqual({ total: 34, misses: 1 });
   });
@@ -1039,5 +1041,31 @@ describe('T12-01 — motor de progresión', () => {
     it('si la última sola también mantiene, sigue «Clavaste el objetivo»', () => {
       expect(progressionChip(cfg, BB, [{ sets: rowsOf('100', [5, 5, 5], '8') }], tk).why).toBe('progression.why_effortOnTarget');
     });
+  });
+});
+
+// ── P24-04 — el motor juzga contra lo que pedía ese entreno ───────────────────
+describe('P24-04 — se juzga contra la rx del entreno, no la de hoy', () => {
+  const tk = () => '';
+  const sets = (w, r) => [1, 2, 3].map(() => ({ weight: String(w), reps: String(r), done: true, row: 0 }));
+  const logOf = (w, r, target) => ({ sets: sets(w, r), rx: { rows: [{ sets: 3, target }] } });
+  const chipFor = (today, last) => progressionChip(
+    { sets: 3, ...today, progression: { type: 'double' } }, BB, [last], tk);
+
+  it('80 x 10 cumplido con objetivo 10; hoy pide 5: propone 82,5', () => {
+    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'up', suggestedWeight: 82.5 });
+  });
+  it('100 x 5 cumplido con objetivo 5; hoy pide 8-12: no baja, propone 102,5', () => {
+    expect(chipFor({ minReps: 8, maxReps: 12 }, logOf(100, 5, 5))).toMatchObject({ type: 'up', suggestedWeight: 102.5 });
+  });
+  it('sin rx en el log (y sin totales), se juzga con lo de hoy', () => {
+    const c = chipFor({ minReps: 8, maxReps: 12 }, { sets: sets(100, 5) });
+    expect(c.type).toBe('down');
+  });
+  it('veces seguidas (P22): cada sesión previa con su objetivo', () => {
+    const cfg = { sets: 3, minReps: 8, maxReps: 12, progression: { type: 'double', evaluation: { times: 2 } } };
+    const recent = [logOf(100, 5, 5), logOf(100, 5, 5)];
+    expect(progressionChip(cfg, BB, recent, tk)).toMatchObject({ type: 'up', suggestedWeight: 102.5 });
+    expect(progressionChip(cfg, BB, [recent[0]], tk)).toMatchObject({ type: 'hold', reason: 'streak' });
   });
 });

@@ -57,7 +57,7 @@
 
 import { e1rmAtLeast, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
-import { inputTypeOf, legacyProg, legacyView, resolveRx, setsGiven } from './rx';
+import { inputTypeOf, legacyProg, legacyView, logExRx, resolveRx, setsGiven } from './rx';
 
 // ── Public constants ──────────────────────────────────────────────────────────
 
@@ -336,7 +336,8 @@ export function stepDown(w, step, assist = false) {
  * hizo). Una de las `n` que no se hizo impide subir, pero no es un fallo:
  * saltarse una serie no baja el peso.
  */
-function judgeDouble(prog, sets, n, floor, goal, key) {
+function judgeDouble(prog, sets, { n, floor, goal, timed }) {
+  const key = timed ? 'time' : 'reps';
   const logged = loggedSets(sets);
   const vals = logged.slice(0, n).map((s) => {
     const v = parseFloat(s[key]) || 0;
@@ -377,10 +378,14 @@ const failed = (cur, prev) => cur.missing > 0 && !improved(cur, prev);
  * fallos y la mejora. Solo cuentan con el mismo peso: tras subir o bajar, la
  * racha empieza de cero (§3.4).
  */
-function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist = false, earlier = [] } = {}) {
-  const judge = (sets) => judgeDouble(prog, sets, n, floor, goal, timed ? 'time' : 'reps');
-  const cur = judge(doneSets);
-  const [prev, prev2] = earlier.slice(0, 2).map(judge);
+function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist = false, earlier = [], judges = null } = {}) {
+  // Cada sesión se juzga contra lo que ella pedía (`judges`, P24-04); sin eso, contra lo de hoy.
+  const today = { n, floor, goal, timed };
+  const jLast = judges?.last ?? today;
+  const jEarlier = judges?.earlier ?? [];
+  const judge = (sets, j = today) => judgeDouble(prog, sets, j);
+  const cur = judge(doneSets, jLast);
+  const [prev, prev2] = earlier.slice(0, 2).map((s, i) => judge(s, jEarlier[i] ?? today));
   const w = cur.w;
   const ev = prog.evaluation;
 
@@ -409,7 +414,9 @@ function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist =
   let rec = null;
   let prevFailed = false;
   if (times > 1 && earlier.length) {
-    const before = chipDouble(prog, earlier[0], n, floor, goal, t, { timed, assist, earlier: earlier.slice(1) });
+    const before = chipDouble(prog, earlier[0], n, floor, goal, t, {
+      timed, assist, earlier: earlier.slice(1), judges: { last: jEarlier[0], earlier: jEarlier.slice(1) },
+    });
     rec = before.suggestedWeight;
     prevFailed = ['lowerWeight', 'fail', 'bigFail', 'secondFail'].includes(before.reason);
   }
@@ -424,8 +431,8 @@ function chipDouble(prog, doneSets, n, floor, goal, t, { timed = false, assist =
     if (times > 1) {
       // La cuenta incluye la última sesión y sigue con las anteriores que cumplieron con el mismo peso.
       let count = 1;
-      for (const s of earlier) {
-        const j = judge(s);
+      for (const [i, s] of earlier.entries()) {
+        const j = judge(s, jEarlier[i] ?? today);
         if (!j.up || j.w !== w) break;
         count++;
       }
@@ -556,12 +563,32 @@ function chipEffort(prog, doneSets, n, targetReps, t, { earlier = [], lastDeload
  */
 export function progressionHistory(recent) {
   const [last, ...rest] = recent ?? [];
+  const kept = rest.filter((ex) => !logExRx(ex).deload);
+  const lastRx = last ? logExRx(last) : null;
   return {
-    earlier: rest.filter((ex) => !ex.deload).map((ex) => ex.sets),
-    lastDeload: !!last?.deload,
+    earlier: kept.map((ex) => ex.sets),
+    lastDeload: !!lastRx?.deload,
     // Lo que la app pedía el día de la última sesión en Reps y Tiempo (P18 §4.2).
-    lastGoal: last?.goal ?? null,
+    lastGoal: lastRx?.goal ?? null,
+    // Lo que pedía cada sesión (P24-04): con eso se juzga, no con lo de hoy.
+    lastRx,
+    earlierRx: kept.map(logExRx),
   };
+}
+
+/**
+ * Lo que pedía un entreno (su `rx` guardada), para juzgarlo: series, suelo y
+ * meta de su primera fila (hoy hay una). Lo que su rx no dice —un entreno sin
+ * objetivo guardado— sale de hoy (`today`).
+ */
+function judgedBy(lrx, today) {
+  const rows = lrx?.rows ?? [];
+  const n = rows.length && rows.every((r) => r.sets > 0) ? rows.reduce((a, r) => a + r.sets, 0) : today.n;
+  const timed = lrx?.measure ? lrx.measure === 'time' : today.timed;
+  const tgt = rows[0]?.target;
+  if (tgt == null) return { ...today, n, timed };
+  const [lo, hi] = Array.isArray(tgt) ? tgt : [tgt, tgt];
+  return { n, timed, floor: lo, goal: lrx.goalFloor ? lo : hi };
 }
 
 /**
@@ -571,11 +598,11 @@ export function progressionHistory(recent) {
  * @param {object}   def        Library / custom exercise definition (fallback defaults)
  * @param {array}    lastSets   Sets logged in the last session for this exercise
  * @param {function} t          i18next translate function
- * @param {object}   [opts]     `earlier`, `lastDeload` (§6.5) y `lastGoal` (P18 §4.2):
- *                              ver `progressionHistory`.
+ * @param {object}   [opts]     `earlier`, `lastDeload` (§6.5), `lastGoal` (P18 §4.2) y
+ *                              `lastRx` / `earlierRx` (P24-04): ver `progressionHistory`.
  * @returns chip object | null
  */
-export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastDeload = false, lastGoal = null } = {}) {
+export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastDeload = false, lastGoal = null, lastRx = null, earlierRx = [] } = {}) {
   if (!lastSets?.length) return null;
 
   const doneSets = lastSets.filter((s) => s.done || s.weight || s.reps || s.time);
@@ -620,7 +647,10 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastD
 
   // `assist`: el número es la AYUDA; la tarjeta no puede decir «Subir a 17,5»
   // cuando lo que toca es quitar ayuda (QA P52).
-  return chipDouble(prog, doneSets, totalSets, floor, goal, t, { timed, assist: prog.direction === 'decrease', earlier });
+  const judges = lastRx || earlierRx.length
+    ? { last: judgedBy(lastRx, { n: totalSets, floor, goal, timed }), earlier: earlierRx.map((r) => judgedBy(r, { n: totalSets, floor, goal, timed })) }
+    : null;
+  return chipDouble(prog, doneSets, totalSets, floor, goal, t, { timed, assist: prog.direction === 'decrease', earlier, judges });
 }
 
 /**
@@ -636,7 +666,7 @@ export function progressionChip(exConfig, def, recent, t) {
   recent = (recent ?? []).filter(Boolean);
   const prog = resolveProgressionConfig(exConfig, def);
   if ((prog.type === 'reps' || prog.type === 'time') && prog.hold !== 'deload') {
-    const kept = recent.filter((ex) => !ex.deload);
+    const kept = recent.filter((ex) => !logExRx(ex).deload);
     if (kept.length) recent = kept;
   }
   const last = recent?.[0]?.sets;

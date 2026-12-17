@@ -8,6 +8,7 @@
 
 import { generateId } from './formatters';
 import { isFreeEntry } from './freeSessions';
+import { migrateLogEntry } from './rx';
 
 /** Collects every sessionTemplateId referenced by a program (staged or flat). */
 export function programTemplateIds(program) {
@@ -138,13 +139,15 @@ export function scopeFilterForUpload({
  *
  * Returns `existing` itself when nothing is added or replaced (no re-render).
  */
-export function mergeClientLog(existing, incoming, { update = false, deleted = {} } = {}) {
+export function mergeClientLog(existing, incoming, { update = false, deleted = {}, programs } = {}) {
   const base = existing ?? [];
   const byId = new Map(base.map((e) => [e.id, e]));
   const fresh = [];
   const replaced = new Map();
-  for (const e of incoming ?? []) {
-    if (!e.id || e.deletedAt || deleted[e.id]) continue;
+  for (const raw of incoming ?? []) {
+    if (!raw.id || raw.deletedAt || deleted[raw.id]) continue;
+    // Lo que llega puede ser de antes de P24-04 (de un móvil sin actualizar): a la forma nueva.
+    const e = migrateLogEntry(raw, programs);
     const old = byId.get(e.id);
     if (!old) fresh.push(e);
     else if (update && (e.updatedAt ?? 0) >= (old.updatedAt ?? 0) && JSON.stringify(old) !== JSON.stringify(e)) replaced.set(e.id, e);

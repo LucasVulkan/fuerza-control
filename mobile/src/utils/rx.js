@@ -13,6 +13,7 @@
  * Importa de `progression.js` y éste de aquí (ciclo): solo se llaman en tiempo
  * de ejecución, nunca al cargar el módulo.
  */
+import { generateId } from './formatters';
 import { DEFAULT_TARGET, LEGACY_REVERSE_MAP, resolveProgressionConfig } from './progression';
 
 const DEFAULT_REST_SEC = 90;
@@ -86,14 +87,13 @@ export function rowsWith(exConfig, def, { sets, lo, hi }) {
 }
 
 /**
- * La config de un ad hoc (forma nueva) como la guarda el log de hoy:
- * `minReps/maxReps` o `minTime/maxTime` (el log cambia en P24-04).
+ * La config de un ad hoc (forma nueva) como la guarda el log: lo que no es de
+ * las filas, y su `rx` compacta (`logRx`). Sin filas, solo las series hechas.
  */
-export function adHocLogFields(config, def) {
-  if (!config?.rows) return config ?? {};
-  const { rows, ...rest } = config;
-  const rx = resolveRx({ rows }, def);
-  return { ...rest, ...(rx.measure === 'time' ? { minTime: rx.minTime, maxTime: rx.maxTime } : { minReps: rx.minReps, maxReps: rx.maxReps }) };
+export function adHocLogFields(config, def, nSets = 1) {
+  const { rows, ...rest } = config ?? {};
+  const rx = rows ? logRx(resolveRx({ rows }, def)) : { rows: [{ sets: nSets }] };
+  return { ...rest, rx, source: 'free' };
 }
 
 /** ¿Dice el ejercicio o la librería cuántas series? Si no, `resolveRx` pone 3 y algún lector prefiere otra cosa. */
@@ -231,3 +231,95 @@ export function resolveRx(exConfig, def, { stageDelta } = {}) {
 
 // El objetivo de la otra medida: librería o por defecto.
 const libVal = (d, k) => d[k] ?? DEFAULT_TARGET[k];
+
+// ── Lo que guarda un entreno (P24-04, §4.4) ──────────────────────────────────
+
+const UP_OF_TYPE = { reps: 'reps', time: 'time', none: 'none' };
+
+/**
+ * La `rx` de un ejercicio resuelta ese día, COMPACTA (el historial se sube a
+ * Supabase): solo lo que hace falta para juzgar y pintar. `kg` = el peso que
+ * proponía el Workout (o lo preparado) para la primera fila; `goal` = la meta
+ * total de P18 en Reps/Tiempo.
+ */
+export function logRx(rx, { kg, goal } = {}) {
+  return {
+    measure: rx.measure, mode: rx.mode, rpe: rx.rpe,
+    rows: rx.rows.map((r, i) => ({
+      sets: r.sets, target: r.target,
+      ...(i === 0 && kg > 0 ? { kg } : {}),
+      ...(r.pct != null ? { pct: r.pct } : {}),
+      ...(r.rpe != null ? { rpe: r.rpe } : {}),
+    })),
+    evaluation: rx.progression.evaluation,
+    up: UP_OF_TYPE[rx.progression.type] ?? 'weight',
+    ...(rx.deload ? { deload: true } : {}),
+    ...(goal ? { goal } : {}),
+    ...(rx.goalFloor ? { goalFloor: true } : {}),
+  };
+}
+
+const LEGACY_LOG_KEYS = ['totalSets', 'minReps', 'maxReps', 'minTime', 'maxTime', 'goal', 'deload'];
+
+/** La rx de un ejercicio de un entreno viejo: una fila con lo que guardaba, `deload` y `goal`. */
+function legacyLogRx(ex, fillSets = false) {
+  const timed = ex.minTime != null;
+  const lo = timed ? ex.minTime : ex.minReps;
+  const hi = (timed ? ex.maxTime : ex.maxReps) ?? lo;
+  const sets = ex.totalSets ?? (fillSets ? ex.sets?.length : undefined);
+  return {
+    ...(timed ? { measure: 'time' } : {}),
+    mode: 'prog',
+    rows: [{ ...(sets ? { sets } : {}), ...(lo != null ? { target: lo === hi ? lo : [lo, hi] } : {}) }],
+    ...(ex.deload ? { deload: true } : {}),
+    ...(ex.goal ? { goal: ex.goal } : {}),
+  };
+}
+
+/** La rx de un ejercicio del log: la guardada o, si es de antes, la derivada de sus campos viejos. */
+export const logExRx = (ex) => ex?.rx ?? legacyLogRx(ex ?? {});
+
+/** Ejercicio de un entreno viejo → forma nueva (`rx`, `source`, `row`). Idempotente. */
+export function migrateLogExercise(ex, free = false) {
+  if (!ex || ex.rx) return ex;
+  const rest = { ...ex };
+  for (const k of LEGACY_LOG_KEYS) delete rest[k];
+  return {
+    ...rest,
+    rx: legacyLogRx(ex, true),
+    source: ex.isAdHoc || free ? 'free' : 'program',
+    sets: (ex.sets ?? []).map((s) => (s.row == null ? { ...s, row: 0 } : s)),
+  };
+}
+
+/** La etapa del programa que contiene esa sesión (null si ya no está). */
+function stageIdOf(templateId, programs) {
+  for (const p of Object.values(programs ?? {})) {
+    const st = (p?.stages ?? []).find((s) => (s.days ?? []).some((d) => d.sessionTemplateId === templateId));
+    if (st) return st.id ?? null;
+  }
+  return null;
+}
+
+/**
+ * Entrada vieja del historial → forma nueva (§8.2). Idempotente: devuelve la
+ * misma referencia si no cambia nada. Sin `programs` no toca `stageId`.
+ */
+export function migrateLogEntry(entry, programs) {
+  if (!entry) return entry;
+  const free = entry.free === true || entry.sessionTemplateId === '__free__';
+  const stale = (entry.exercises ?? []).some((e) => !e.rx);
+  const needStage = programs && !('stageId' in entry);
+  if (!stale && !needStage) return entry;
+  return {
+    ...entry,
+    ...(stale ? { exercises: entry.exercises.map((e) => migrateLogExercise(e, free)) } : {}),
+    ...(needStage ? { stageId: free ? null : stageIdOf(entry.sessionTemplateId, programs) } : {}),
+  };
+}
+
+/** Las etapas sin `id` reciben uno (§4.4). Idempotente; misma referencia si todas lo tienen. */
+export function withStageIds(program) {
+  if (!program?.stages?.some((s) => !s.id)) return program;
+  return { ...program, stages: program.stages.map((s) => (s.id ? s : { ...s, id: generateId('stage') })) };
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { migrateExConfig, migrateDefProgression, migratePersistedExConfigs, rowsWith, setSets, adHocLogFields, resolveRx } from './rx';
+import { migrateExConfig, migrateDefProgression, migratePersistedExConfigs, rowsWith, setSets, adHocLogFields, resolveRx, logRx, migrateLogEntry, withStageIds } from './rx';
 import { resolveProgressionConfig, DEFAULT_TARGET } from './progression';
 
 const bench = { sets: 3, minReps: 8, maxReps: 12, restSec: 120, tempo: '3010' };
@@ -203,9 +203,52 @@ describe('escritores sencillos sobre filas', () => {
     expect(setSets({ sets: 4 }, 2)).toEqual({ sets: 2 });
   });
 
-  it('adHocLogFields devuelve minReps/maxReps o minTime/maxTime para el log', () => {
-    expect(adHocLogFields({ restSec: 60, rows: [{ sets: 3, target: [6, 8] }] }, {})).toEqual({ restSec: 60, minReps: 6, maxReps: 8 });
-    expect(adHocLogFields({ rows: [{ sets: 1, target: 40 }] }, { inputType: 'time' })).toEqual({ minTime: 40, maxTime: 40 });
-    expect(adHocLogFields(undefined, {})).toEqual({});
+  it('adHocLogFields devuelve la rx compacta para el log (P24-04)', () => {
+    const a = adHocLogFields({ restSec: 60, rows: [{ sets: 3, target: [6, 8] }] }, {});
+    expect(a).toMatchObject({ restSec: 60, source: 'free', rx: { measure: 'reps', rows: [{ sets: 3, target: [6, 8] }] } });
+    expect(adHocLogFields({ rows: [{ sets: 1, target: 40 }] }, { inputType: 'time' }).rx).toMatchObject({ measure: 'time', rows: [{ sets: 1, target: 40 }] });
+    expect(adHocLogFields(undefined, {}, 2)).toEqual({ rx: { rows: [{ sets: 2 }] }, source: 'free' });
+  });
+});
+
+describe('P24-04 — el entreno guarda lo pedido', () => {
+  const programs = { p1: { stages: [{ id: 'e1', days: [{ sessionTemplateId: 'tA' }] }, { id: 'e2', days: [{ sessionTemplateId: 'tB' }] }] } };
+  const old = {
+    id: 'l1', sessionTemplateId: 'tB',
+    exercises: [
+      { exerciseId: 'bench', totalSets: 3, minReps: 8, maxReps: 12, goal: { total: 30, misses: 0 }, sets: [{ weight: '60', reps: '10' }] },
+      { exerciseId: 'plank', totalSets: 2, deload: true, sets: [{ time: '30' }] },
+      { exerciseId: 'curl', isAdHoc: true, minReps: 10, maxReps: 10, sets: [{ weight: '10', reps: '10' }] },
+    ],
+  };
+
+  it('migra una entrada vieja a una fila, con stageId, row y source', () => {
+    const e = migrateLogEntry(old, programs);
+    expect(e.stageId).toBe('e2');
+    const [a, b, c] = e.exercises;
+    expect(a).toMatchObject({ source: 'program', rx: { mode: 'prog', goal: { total: 30, misses: 0 }, rows: [{ sets: 3, target: [8, 12] }] } });
+    expect(a).not.toHaveProperty('totalSets');
+    expect(a).not.toHaveProperty('minReps');
+    expect(a.sets[0].row).toBe(0);
+    expect(b.rx).toMatchObject({ deload: true, rows: [{ sets: 2 }] });
+    expect(c).toMatchObject({ source: 'free', rx: { rows: [{ sets: 1, target: 10 }] } });
+  });
+  it('es idempotente y deja stageId null si la sesión ya no está', () => {
+    const e = migrateLogEntry(old, programs);
+    expect(migrateLogEntry(e, programs)).toBe(e);
+    expect(migrateLogEntry({ ...old, sessionTemplateId: 'zz' }, programs).stageId).toBeNull();
+  });
+  it('withStageIds da id a las etapas que no lo tienen, y es idempotente', () => {
+    const p = withStageIds({ stages: [{ days: [] }, { id: 'x', days: [] }] });
+    expect(p.stages[0].id).toBeTruthy();
+    expect(p.stages[1].id).toBe('x');
+    expect(withStageIds(p)).toBe(p);
+  });
+  it('logRx guarda lo necesario para juzgar y pintar, con el peso pedido', () => {
+    const rx = resolveRx({ rows: [{ sets: 3, target: [8, 12] }], progression: { up: 'weight' } }, {});
+    expect(logRx(rx, { kg: 60 })).toMatchObject({
+      measure: 'reps', mode: 'prog', rows: [{ sets: 3, target: [8, 12], kg: 60 }], up: 'weight',
+      evaluation: { mode: 'all_complete' },
+    });
   });
 });

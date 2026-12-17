@@ -3155,10 +3155,10 @@ describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => 
     const normal = withProgression(DOUBLE);
     const a = train(normal, (i) => { f(i, 'weight', '60'); f(i, 'reps', '12'); }, 1_700_000_000_000);
     expect(a).toHaveLength(2);
-    expect(S().workoutLog.at(-1).exercises[0]).not.toHaveProperty('deload');
+    expect(S().workoutLog.at(-1).exercises[0].rx).not.toHaveProperty('deload');
     const dl = withProgression({ ...DOUBLE, hold: 'deload' });
     train(dl, (i) => { f(i, 'weight', '60'); f(i, 'reps', '8'); }, 1_700_100_000_000);
-    expect(S().workoutLog.at(-1).exercises[0].deload).toBe(true);
+    expect(S().workoutLog.at(-1).exercises[0].rx.deload).toBe(true);
   });
 });
 
@@ -3193,7 +3193,7 @@ describe('saveSession guarda el goal de Reps — P18-motor-progresion.md §4.2',
         [id, { ...tpl, exercises: [{ exerciseId: 'squat', sets: 3, minReps: 8, maxReps: 12, progression: { type: 'reps' } }] }])),
     }));
     const tid = useStore.getState().programs[pid].stages[0].days[0].sessionTemplateId;
-    const goalOf = () => useStore.getState().workoutLog.at(-1).exercises[0].goal;
+    const goalOf = () => useStore.getState().workoutLog.at(-1).exercises[0].rx.goal;
 
     // La primera vez no había nada que pedir: sin goal
     expect(entrenarReps(tid, [12, 12, 7]).ok).toBe(true);        // 31
