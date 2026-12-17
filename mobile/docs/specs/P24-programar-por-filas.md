@@ -4,7 +4,7 @@
 > En corto: Rehace cómo se guarda y se calcula lo que pide cada ejercicio. Pasa a guardarse por filas de series (2×10 + 2×5 + 2×3), y se programa por progresión, por % del 1RM o por RPE. El 1RM se calcula de una sola manera, el entreno guarda lo que se pidió ese día, y lo que prepara el entrenador tiene la misma forma que el programa. Incluye el editor de ejercicio y Preparar nuevos.
 > Inicio: 2026-12-17
 > Fase P24-01 · hecho · Tres fallos de hoy · §5
-> Fase P24-02 · pendiente · Un solo 1RM · §6
+> Fase P24-02 · hecho · Un solo 1RM · §6
 > Fase P24-03 · pendiente · La forma nueva: filas, modo y resolveRx · §7
 > Fase P24-04 · pendiente · El entreno guarda lo pedido; el motor juzga contra eso · §8
 > Fase P24-05 · pendiente · El motor por filas, por % y por RPE · §9
@@ -13,7 +13,7 @@
 > Fase P24-08 · pendiente · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01. Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01, P24-02. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -726,3 +726,7 @@ Desvíos pequeños, hechos al implementar sin preguntar:
    `programDiff`, `exerciseLinks`, `ExerciseDetail`, `CustomExerciseScreen`…).
 6. Todas las fases en una sola rama sobre `entrenador` (lo pidió el usuario), no
    una por fase desde `develop`.
+7. **P24-02**: `best` (el récord) se mide sin RPE, como decidió T12 §4.3 (lo
+   mismo más fácil no es récord); `e1rm` sí usa el RPE. Carga sigue con su
+   ventana de 6 semanas (`REF_WEEKS`, T11) sobre `exerciseState({ weeks: 6 })`:
+   es la referencia de intensidad de cada sesión, no el 1RM que se enseña.

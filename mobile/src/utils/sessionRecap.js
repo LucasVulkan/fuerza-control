@@ -4,7 +4,7 @@
  * All weights are in kg (the storage unit); callers convert for display.
  * PRs are computed on the fly from the workout log — no extra storage.
  */
-import { epley1RM } from './oneRm';
+import { exerciseState } from './oneRm';
 import { effectiveWeight } from './effectiveWeight';
 
 const num = (v) => {
@@ -61,14 +61,8 @@ export function recapStats(entry, { allExercises = null, fallbackBodyWeight = nu
   return { volume: Math.round(volume), setsDone, setsPlanned };
 }
 
-function bestE1RM(sets) {
-  let best = null;
-  for (const s of sets) {
-    const v = epley1RM(s.weight, s.reps);
-    if (v != null && (best == null || v > best)) best = v;
-  }
-  return best;
-}
+/** Mejor 1RM (con RPE) de todo el historial dado, vía el 1RM único (P24-02). */
+const bestE1RM = (logs, exerciseId) => exerciseState(logs, exerciseId).best?.e1rm ?? null;
 
 /** Best reps among bodyweight sets (no weight recorded). */
 function bestReps(sets) {
@@ -113,7 +107,7 @@ export function detectPRs(entry, workoutLog) {
     );
     if (!prevSets.length) continue;
 
-    const nowE = bestE1RM(done), prevE = bestE1RM(prevSets);
+    const nowE = bestE1RM([entry], ex.exerciseId), prevE = bestE1RM(prior, ex.exerciseId);
     if (nowE != null && prevE != null && nowE > prevE + 1e-9) {
       prs.push({ exerciseId: ex.exerciseId, kind: 'e1rm', value: nowE, prev: prevE });
       continue;

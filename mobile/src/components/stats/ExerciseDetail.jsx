@@ -41,7 +41,7 @@ import { useSiblingSwipe } from '../../hooks/useSiblingSwipe';
 import { spacing, textStyles, borders, withOpacity, getCardRadii } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import { formatDate } from '../../utils/formatters';
-import { recentE1RM } from '../../utils/oneRm';
+import { exerciseState } from '../../utils/oneRm';
 import {
   getExerciseLogsFrom, seriesMetric, metricValue, linearRegressionPct,
   computeExPR, computeExSessionDeltas, lastSessionDelta,
@@ -231,7 +231,10 @@ function DetailBody({ id, order = [], baseLog = [], allExercises = {}, programTe
   const sessionDeltas = useMemo(() => computeExSessionDeltas(filteredLogs, def, activeMetric), [filteredLogs, def, activeMetric]);
   // Lo que puedes hoy: el mejor e1RM de las últimas 4 semanas (del alcance, no
   // del periodo, para que un periodo corto no deje la tarjeta vacía).
-  const e1rmData = useMemo(() => recentE1RM(effectiveLogs), [effectiveLogs]);
+  const e1rm = useMemo(() => exerciseState(
+    effectiveLogs.map(({ timestamp, exercise }) => ({ timestamp, exercises: [{ ...exercise, exerciseId: id }] })),
+    id, { at: now },
+  ).e1rm, [effectiveLogs, id, now]);
 
   const points = useMemo(() => filteredLogs
     .map(({ timestamp, exercise }) => {
@@ -319,11 +322,11 @@ function DetailBody({ id, order = [], baseLog = [], allExercises = {}, programTe
             {/* Las tres tarjetas */}
             <View style={styles.statsRow}>
               <TouchableOpacity style={styles.statTile} onPress={() => setInfo({ ids: ['e1rm', 'pr'] })} activeOpacity={0.75}>
-                {e1rmData ? (
+                {e1rm != null ? (
                   <>
                     <View style={styles.statValueBlock}>
                       <Text style={[styles.statValue, { color: th.colors.accent }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                        {fmtWeight(Math.round(e1rmData.value * 10) / 10)}
+                        {fmtWeight(Math.round(e1rm * 10) / 10)}
                       </Text>
                       <Text style={[styles.statLabel, styles.statLabelAsIs]} numberOfLines={1}>e1RM</Text>
                     </View>

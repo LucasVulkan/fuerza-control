@@ -8,6 +8,8 @@
  * callers convert for display via useWeightUnit.
  */
 
+import { sameVariant } from './variants';
+
 // Exportada para que la ficha de la métrica interpole el valor real en vez de
 // tenerlo tecleado en el JSON de i18n (ver docs/specs/T02-metric-transparency.md §2.1).
 export const MAX_RELIABLE_REPS = 12;
@@ -71,25 +73,73 @@ export function bestSetE1RM(sets) {
   return best;
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const E1RM_WEEKS = 4; // I01 §13.5: igual que performanceWeekly
+
 /**
- * Current-ability estimate: best e1RM over the last `weeks` weeks.
- * Using a window (not just the last session) so a light/deload day doesn't
- * sink the number, and not all-time so it reflects what you can do NOW.
+ * El estado del atleta en un ejercicio (P24 §4.3, §6): el ÚNICO 1RM de la app.
  *
- * @param {Array<{timestamp: number, exercise: object}>} logs
- * @returns {{ value: number, timestamp: number } | null}
+ * @param {Array<{timestamp:number, date?:string, exercises:Array}>} logs  workoutLog
+ * @param {string} exerciseId
+ * @param {{ variant?: object, at?: number }} [opts]
+ *   - `variant`: solo los entrenos hechos con esa variante (`sameVariant`).
+ *     Sin `variant`, todos: una variante no separa historial (P09 §2.4); lo que
+ *     lo separa es el id (ejercicio «aparte», exerciseIdentity).
+ *   - `weeks`: ventana del 1RM (4). Solo Carga pasa 6 (`REF_WEEKS`), pendiente de unificar.
+ *   - `at`: «hoy» (timestamp). Por defecto, el último entreno del ejercicio. La
+ *     utilidad no lee el reloj: quien necesite «ahora» pasa `Date.now()`.
+ * @returns {{ e1rm: number|null, last: object|null, best: object|null }}
+ *   - e1rm: mejor Epley (con RPE) de las 4 semanas hasta `at`, incluida;
+ *   - last: último entreno hasta `at`: `{ timestamp, date, rx, sets }`;
+ *   - best: mejor serie hasta `at`: `{ weight, reps, rpe, e1rm, timestamp }`.
  */
-export function recentE1RM(logs, weeks = 4) { // I01 §13.5: igual que performanceWeekly
-  const cutoff = Date.now() - weeks * 7 * 24 * 60 * 60 * 1000;
-  let best = null;
-  let ts   = null;
-  for (const { timestamp, exercise } of logs ?? []) {
-    if (timestamp < cutoff) continue;
-    const v = bestSetE1RM(exercise?.sets);
-    if (v !== null && (best === null || v >= best)) {
-      best = v;
-      ts   = timestamp;
+export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEKS } = {}) {
+  const hist = [];
+  for (const entry of logs ?? []) {
+    for (const ex of entry.exercises ?? []) {
+      if (ex.exerciseId !== exerciseId) continue;
+      if (variant !== undefined && !sameVariant(variant, ex.variant)) continue;
+      const sets = (ex.sets ?? []).filter((s) => s.done || s.weight || s.reps);
+      if (sets.length) hist.push({ entry, ex, sets });
     }
   }
-  return best !== null ? { value: best, timestamp: ts } : null;
+  if (!hist.length) return { e1rm: null, last: null, best: null };
+  hist.sort((a, b) => a.entry.timestamp - b.entry.timestamp);
+  const today = at ?? hist[hist.length - 1].entry.timestamp;
+  const upto  = hist.filter((h) => h.entry.timestamp <= today);
+  if (!upto.length) return { e1rm: null, last: null, best: null };
+
+  const from = today - weeks * WEEK_MS;
+  let e1rm = null;
+  let best = null;
+  for (const { entry, sets } of upto) {
+    for (const s of sets) {
+      const v = epley1RM(s.weight, s.reps, s.rpe);
+      if (v !== null && entry.timestamp > from && (e1rm === null || v > e1rm)) e1rm = v;
+      // El récord es lo levantado, sin RPE: lo mismo más fácil no es récord (T12 §4.3).
+      const pr = epley1RM(s.weight, s.reps);
+      if (pr !== null && (best === null || pr > best.e1rm)) {
+        best = { weight: parseFloat(s.weight), reps: parseInt(s.reps, 10), rpe: s.rpe ?? null, e1rm: pr, timestamp: entry.timestamp };
+      }
+    }
+  }
+  const l = upto[upto.length - 1];
+  return { e1rm, best, last: { timestamp: l.entry.timestamp, date: l.entry.date, rx: l.ex.rx, sets: l.sets } };
+}
+
+/** Reps que quedaban en recámara con `kg` × `reps`, dado un 1RM (inversa de Epley). */
+export function repsInReserve(e1rm, kg, reps) {
+  return Math.floor(30 * (e1rm / kg - 1) + 0.25) - reps;
+}
+
+/** RPE estimado de `kg` × `reps` con ese 1RM. */
+export function estRpe(e1rm, kg, reps) {
+  return Math.min(10, 10 - repsInReserve(e1rm, kg, reps));
+}
+
+/** `weightForReps` redondeado HACIA ABAJO al escalón (al más cercano se come la recámara). */
+export function kgForRpe(e1rm, reps, rpe, step) {
+  const w = weightForReps(e1rm, reps, rpe);
+  if (w === null) return null;
+  return step > 0 ? Math.floor(w / step + 1e-9) * step : w;
 }

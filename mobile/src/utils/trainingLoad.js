@@ -15,7 +15,7 @@
  *
  * Todo en kg (unidad de almacenamiento). Nada aquí toca el store.
  */
-import { epley1RM, MAX_RELIABLE_REPS } from './oneRm';
+import { bestSetE1RM, exerciseState, MAX_RELIABLE_REPS } from './oneRm';
 import { blockEstimatedSec } from './conditioningBlocks';
 import { doneSets, recapStats } from './sessionRecap';
 import { isBodyweight, effectiveWeight } from './effectiveWeight';
@@ -138,10 +138,9 @@ const bodyWeightOf = (entry, fallback) => entry?.bodyWeight ?? fallback ?? null;
  * Se construye una vez por pasada en vez de rescanear el log por ejercicio y
  * sesión (eso era O(sesiones² × ejercicios)).
  *
- * No reutiliza `recentE1RM`/`bestSetE1RM` de `oneRm.js` a propósito: aquellas
- * leen `set.weight` en crudo, y aquí la referencia tiene que salir del peso
- * EFECTIVO o los ejercicios de peso corporal no tendrían ninguna. Sí se
- * reutiliza `epley1RM`, que es la fórmula y el límite de 12 reps.
+ * Las series llevan el peso EFECTIVO (los ejercicios de peso corporal no tendrían
+ * referencia con `set.weight` en crudo) y de ahí sale el 1RM único de `oneRm.js`
+ * (`exerciseState`, P24-02): la fórmula, el RPE y el límite de 12 reps son los suyos.
  */
 function buildIndex(sortedLog, allExercises, fallbackBodyWeight) {
   const idx = new Map();
@@ -149,18 +148,20 @@ function buildIndex(sortedLog, allExercises, fallbackBodyWeight) {
     const bw = bodyWeightOf(entry, fallbackBodyWeight);
     for (const ex of entry.exercises ?? []) {
       const def = allExercises?.[ex.exerciseId];
-      let e1rm = null;
       let maxW = null;
+      const sets = [];
       for (const s of ex.sets ?? []) {
         const w = effectiveWeight(s, def, bw);
         if (w == null || w <= 0) continue;
         if (maxW == null || w > maxW) maxW = w;
-        const v = epley1RM(w, s.reps, s.rpe);
-        if (v != null && (e1rm == null || v > e1rm)) e1rm = v;
+        sets.push({ ...s, weight: w });
       }
-      if (e1rm == null && maxW == null) continue;
+      if (!sets.length) continue;
       if (!idx.has(ex.exerciseId)) idx.set(ex.exerciseId, []);
-      idx.get(ex.exerciseId).push({ id: entry.id, ts: entry.timestamp, e1rm, maxW });
+      idx.get(ex.exerciseId).push({
+        id: entry.id, ts: entry.timestamp, e1rm: bestSetE1RM(sets), maxW,
+        log: { timestamp: entry.timestamp, exercises: [{ exerciseId: ex.exerciseId, sets }] },
+      });
     }
   }
   return idx;
@@ -178,26 +179,23 @@ function buildIndex(sortedLog, allExercises, fallbackBodyWeight) {
  * un PR de esta semana no puede reescribir la carga de hace tres meses.
  */
 function makeRefResolver(idx, weeks) {
-  const windowMs = weeks * 7 * 86400000;
   return function refFor(exerciseId, entry) {
     const records = idx.get(exerciseId);
     if (!records) return null;
-    const from = entry.timestamp - windowMs;
-    let windowE1rm = null;
-    let ownE1rm    = null;
-    let maxW       = null;
+    const past = [];
+    let ownE1rm = null;
+    let maxW    = null;
     for (const r of records) {
       const isOwn  = r.id === entry.id;
       const isPast = r.ts < entry.timestamp && !isOwn;
       if (!isOwn && !isPast) continue;               // sesiones posteriores: invisibles
       if (r.maxW != null && (maxW == null || r.maxW > maxW)) maxW = r.maxW;
-      if (r.e1rm == null) continue;
       if (isOwn) {
-        if (ownE1rm == null || r.e1rm > ownE1rm) ownE1rm = r.e1rm;
-      } else if (r.ts >= from && (windowE1rm == null || r.e1rm > windowE1rm)) {
-        windowE1rm = r.e1rm;
-      }
+        if (r.e1rm != null && (ownE1rm == null || r.e1rm > ownE1rm)) ownE1rm = r.e1rm;
+      } else past.push(r.log);
     }
+    // Las `weeks` semanas ANTERIORES a la sesión: `at` es el último ms antes de ella.
+    const windowE1rm = exerciseState(past, exerciseId, { at: entry.timestamp - 1, weeks }).e1rm;
     // Sin 1RM (siempre a más de 12 reps): al menos una 12RM del peso máximo, no el
     // máximo mismo, que contaba cada rep como un máximo (T12 §4.2).
     return windowE1rm ?? ownE1rm ?? (maxW != null ? maxW * (1 + MAX_RELIABLE_REPS / 30) : null);

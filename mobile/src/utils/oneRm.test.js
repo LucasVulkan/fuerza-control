@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { epley1RM, bestSetE1RM, recentE1RM, weightForReps, e1rmAtLeast } from './oneRm';
+import { epley1RM, bestSetE1RM, weightForReps, e1rmAtLeast } from './oneRm';
 
 describe('epley1RM', () => {
   test('1 rep = the weight itself', () => {
@@ -62,34 +62,6 @@ describe('bestSetE1RM', () => {
   test('null on empty / undefined', () => {
     expect(bestSetE1RM([])).toBeNull();
     expect(bestSetE1RM(undefined)).toBeNull();
-  });
-});
-
-describe('recentE1RM', () => {
-  const day = 24 * 60 * 60 * 1000;
-
-  test('I01 §13.5: la ventana por defecto son 4 semanas (una sesión de hace 5 no cuenta)', () => {
-    const now = Date.now();
-    const logs = [
-      { timestamp: now - 35 * day, exercise: { sets: [{ weight: 120, reps: 3, done: true }] } },
-      { timestamp: now - 2  * day, exercise: { sets: [{ weight: 90,  reps: 8, done: true }] } }, // 114
-    ];
-    expect(recentE1RM(logs).value).toBeCloseTo(114, 1);
-  });
-
-  test('best e1RM within the window, ignoring older sessions', () => {
-    const now = Date.now();
-    const logs = [
-      { timestamp: now - 100 * day, exercise: { sets: [{ weight: 120, reps: 3, done: true }] } }, // out of window
-      { timestamp: now - 10  * day, exercise: { sets: [{ weight: 100, reps: 5, done: true }] } }, // 116.7
-      { timestamp: now - 2   * day, exercise: { sets: [{ weight: 90,  reps: 8, done: true }] } }, // 114
-    ];
-    const r = recentE1RM(logs);
-    expect(r.value).toBeCloseTo(116.7, 1);
-  });
-
-  test('null when no sessions in window', () => {
-    expect(recentE1RM([])).toBeNull();
   });
 });
 
@@ -194,20 +166,103 @@ describe('I01-01 — huecos de mutación', () => {
     ];
     expect(bestSetE1RM(sets)).toBeCloseTo(123.33, 2);
   });
+});
 
-  // T02: docstring «best e1RM over the last weeks» (el mejor de la ventana, no el primero ni el más reciente)
-  // mata oneRm.js:88:24 (`best === null || v >= best` → `&&` / `false`: gana el primero)
-  //  y oneRm.js:88 (→ true: gana el último)
-  test('recentE1RM: el mejor de la ventana, con el timestamp de su sesión', () => {
-    const now = Date.now();
-    const day = 24 * 60 * 60 * 1000;
-    const logs = [
-      { timestamp: now - 20 * day, exercise: { sets: [{ weight: '80',  reps: '5', rpe: '8', done: true }] } },
-      { timestamp: now - 10 * day, exercise: { sets: [{ weight: '100', reps: '5', rpe: '8', done: true }] } },
-      { timestamp: now - 2 * day,  exercise: { sets: [{ weight: '60',  reps: '5', rpe: '8', done: true }] } },
-    ];
-    const r = recentE1RM(logs);
-    expect(r.value).toBeCloseTo(123.33, 2);
-    expect(r.timestamp).toBe(now - 10 * day);
+// ── P24-02: un solo 1RM ──────────────────────────────────────────────────────
+import { exerciseState, repsInReserve, estRpe, kgForRpe } from './oneRm';
+import { detectPRs } from './sessionRecap';
+import { sessionLoads } from './trainingLoad';
+import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
+import { metricValue } from './improvement';
+
+const DAY = 86400000;
+const T0 = 1_700_000_000_000;
+const ent = (id, ts, sets, exerciseId = 'bench') => ({
+  id, timestamp: ts, sessionTemplateId: 't', exercises: [{ exerciseId, sets }],
+});
+const set = (weight, reps, rpe) => ({ weight: String(weight), reps: String(reps), rpe, done: true });
+
+describe('exerciseState', () => {
+  const log = [ent('a', T0, [set(100, 5)]), ent('b', T0 + 7 * DAY, [set(110, 5)])];
+
+  test('sin datos', () => {
+    expect(exerciseState([], 'bench')).toEqual({ e1rm: null, last: null, best: null });
+    expect(exerciseState(log, 'squat').e1rm).toBeNull();
+  });
+
+  test('at por defecto = último entreno; best y last', () => {
+    const s = exerciseState(log, 'bench');
+    expect(s.e1rm).toBeCloseTo(110 * (1 + 5 / 30), 5);
+    expect(s.best).toMatchObject({ weight: 110, reps: 5, timestamp: T0 + 7 * DAY });
+    expect(s.last.timestamp).toBe(T0 + 7 * DAY);
+    expect(s.last.sets).toHaveLength(1);
+  });
+
+  test('at distinto da 1RM distinto, sin reloj', () => {
+    expect(exerciseState(log, 'bench', { at: T0 + DAY }).e1rm).toBeCloseTo(100 * (1 + 5 / 30), 5);
+    // fuera de las 4 semanas
+    expect(exerciseState(log, 'bench', { at: T0 + 7 * DAY + 5 * 7 * DAY }).e1rm).toBeNull();
+  });
+
+  test('RPE 8 sube el 1RM frente a sin RPE', () => {
+    const sin = exerciseState([ent('a', T0, [set(100, 5)])], 'bench').e1rm;
+    const con = exerciseState([ent('a', T0, [set(100, 5, '8')])], 'bench').e1rm;
+    expect(con).toBeGreaterThan(sin);
+  });
+
+  test('más de 12 reps no cuenta', () => {
+    expect(exerciseState([ent('a', T0, [set(50, 15)])], 'bench').e1rm).toBeNull();
+  });
+
+  test('variante: filtra solo si se pide', () => {
+    const l = [{ id: 'a', timestamp: T0, exercises: [{ exerciseId: 'bench', variant: { grip: 'wide' }, sets: [set(100, 5)] }] }];
+    expect(exerciseState(l, 'bench').e1rm).not.toBeNull();
+    expect(exerciseState(l, 'bench', { variant: { grip: 'narrow' } }).e1rm).toBeNull();
+  });
+});
+
+describe('mismo 1RM desde todos los sitios', () => {
+  const log = [
+    ent('a', T0, [set(100, 5, '8')]),
+    ent('b', T0 + 7 * DAY, [set(105, 5, '8')]),
+  ];
+  const ref = exerciseState([log[0]], 'bench').e1rm;
+
+  test('improvement (métrica e1rm de una sesión)', () => {
+    expect(metricValue(log[0].exercises[0].sets, 'e1rm', {})).toBeCloseTo(Math.round(ref * 10) / 10, 5);
+  });
+
+  test('sessionRecap (PR de e1RM): el récord es lo levantado, sin RPE (T12 §4.3)', () => {
+    const prs = detectPRs(log[1], log);
+    expect(prs[0]).toMatchObject({ kind: 'e1rm' });
+    expect(prs[0].prev).toBeCloseTo(exerciseState([log[0]], 'bench').best.e1rm, 5);
+    expect(prs[0].value).toBeCloseTo(105 * (1 + 5 / 30), 5);
+  });
+
+  test('trainingLoad: la carga de b se mide contra el 1RM de a', () => {
+    const l = [ent('a', T0, [set(100, 5, '8')], 'squat_barbell'), ent('b', T0 + 7 * DAY, [set(105, 5, '8')], 'squat_barbell')];
+    const loads = sessionLoads(l, EXERCISE_LIBRARY);
+    expect(loads[1].external).toBeCloseTo(5 * (105 / ref), 6);
+  });
+});
+
+describe('repsInReserve / estRpe / kgForRpe', () => {
+  test('RIR con 1RM 100: 80 kg × 5', () => {
+    // floor(30 · 0,25 + 0,25) − 5 = 7 − 5 = 2
+    expect(repsInReserve(100, 80, 5)).toBe(2);
+    expect(estRpe(100, 80, 5)).toBe(8);
+  });
+  test('estRpe tope 10', () => {
+    expect(estRpe(100, 100, 5)).toBe(10);
+  });
+  test('kgForRpe redondea hacia abajo al escalón', () => {
+    // weightForReps(100, 5, 8) = 100 / (1 + 7/30) ≈ 81,08
+    expect(kgForRpe(100, 5, 8, 1.25)).toBe(80);
+    expect(kgForRpe(100, 5, 8, 2.5)).toBe(80);
+    expect(kgForRpe(100, 5, 7, 2.5)).toBe(77.5);   // 100/(1+8/30) = 78,95
+    expect(kgForRpe(100, 5, 7, 1.25)).toBe(78.75);
+  });
+  test('kgForRpe null si no hay peso', () => {
+    expect(kgForRpe(100, 12, 5, 2.5)).toBeNull();
   });
 });
