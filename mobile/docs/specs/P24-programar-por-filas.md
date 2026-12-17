@@ -2,7 +2,8 @@
 
 > Tema: programas
 > En corto: Rehace cómo se guarda y se calcula lo que pide cada ejercicio. Pasa a guardarse por filas de series (2×10 + 2×5 + 2×3), y se programa por progresión, por % del 1RM o por RPE. El 1RM se calcula de una sola manera, el entreno guarda lo que se pidió ese día, y lo que prepara el entrenador tiene la misma forma que el programa. Incluye el editor de ejercicio y Preparar nuevos.
-> Fase P24-01 · pendiente · Tres fallos de hoy · §5
+> Inicio: 2026-12-17
+> Fase P24-01 · hecho · Tres fallos de hoy · §5
 > Fase P24-02 · pendiente · Un solo 1RM · §6
 > Fase P24-03 · pendiente · La forma nueva: filas, modo y resolveRx · §7
 > Fase P24-04 · pendiente · El entreno guarda lo pedido; el motor juzga contra eso · §8
@@ -12,7 +13,7 @@
 > Fase P24-08 · pendiente · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 >
-> Estado: **escrita, sin implementar** (17-dic-2026). Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -706,10 +707,14 @@ Desvíos pequeños, hechos al implementar sin preguntar:
    las migraciones son idempotentes en `onRehydrateStorage`. P24 sigue esa
    costumbre.
 2. **`inputType` dice dos cosas** (reps o tiempo, y si se apunta peso:
-   `time` vs `weight_time`). `measure` solo se guarda donde había `inputType`;
-   `resolveRx` devuelve además `inputType` derivado con la regla del Workout
-   (`measure` guardado → `weight_<measure>`; si no, `time` con
-   `progressionModel: 'time_progression'` en la librería, y `weight_reps`).
+   `time` vs `weight_time`; las plantillas de semilla guardan `time` y `reps`
+   sin peso). Se guarda `measure` y, solo cuando no se apunta peso,
+   `weighted: false`. `resolveRx` devuelve además `inputType` derivado
+   (`weighted === false ? measure : 'weight_' + measure`; sin `measure`
+   guardado, la cadena de hoy: `def.inputType` → `time` con
+   `progressionModel: 'time_progression'` → `weight_reps`). El Workout se
+   saltaba `def.inputType` (solo lo tienen los ejercicios propios): pasa a
+   leerlo como el editor y Preparar.
 3. **`migrateExConfig` cubre todas las formas viejas**: `progression.type`
    `double|weight|reps|time|none|effort` → `up` / `mode`, `progressionModel`
    suelto, `hold: 'deload'` (→ `deload`), `weightStep: 'exact'`, `effortWhen`

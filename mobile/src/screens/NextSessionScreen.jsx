@@ -28,6 +28,7 @@ import SegmentedControl from '../components/ui/SegmentedControl';
 import { GRID } from '../components/workout/grid';
 import { spacing, textStyles, lh } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
+import { useWeightUnit } from '../hooks/useWeightUnit';
 
 import { showDialog } from '../components/ui/dialog';
 // Radio de la tarjeta de ejercicio del Workout (`ExerciseCard`: R_CARD).
@@ -39,10 +40,10 @@ function inputTypeFor(exConfig, def) {
 }
 
 /** Editable target fields for an exercise: [key, column label] pairs. */
-function fieldsFor(inputType, trackRpe, t) {
+function fieldsFor(inputType, trackRpe, t, weightLabel) {
   const reps = ['reps', t('workout.reps')];
   const time = ['time', t('workout.timeSec')];
-  const kg   = ['weight', 'kg'];
+  const kg   = ['weight', weightLabel];
   const base = inputType === 'reps'        ? [reps]
              : inputType === 'time'        ? [time]
              : inputType === 'weight_time' ? [kg, time]
@@ -51,7 +52,8 @@ function fieldsFor(inputType, trackRpe, t) {
   return base;
 }
 
-function lastSummary(lastExData, inputType) {
+// Los pesos del historial están en kg; se muestran en la unidad del usuario.
+function lastSummary(lastExData, inputType, toDisplay, label) {
   const sets = lastExData?.sets ?? [];
   if (!sets.length) return null;
   const clean = (vals) => vals.filter((v) => v !== '' && v != null);
@@ -63,8 +65,8 @@ function lastSummary(lastExData, inputType) {
 
   const weights = [...new Set(clean(sets.map((s) => s.weight)))];
   const wPart = weights.length === 0 ? ''
-    : weights.length === 1 ? `${weights[0]} kg`
-    : `${Math.min(...weights.map(Number))}–${Math.max(...weights.map(Number))} kg`;
+    : weights.length === 1 ? `${toDisplay(weights[0])} ${label}`
+    : `${toDisplay(Math.min(...weights.map(Number)))}–${toDisplay(Math.max(...weights.map(Number)))} ${label}`;
   const secondVals = inputType === 'weight_time'
     ? clean(sets.map((s) => s.time))
     : clean(sets.map((s) => s.reps));
@@ -80,6 +82,7 @@ export default function NextSessionScreen({ navigation, route }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const { label: weightLabel, toDisplay, toKg } = useWeightUnit();
   const clientId = route.params?.clientId;
 
   const clients          = useStore((s) => s.clients);
@@ -140,7 +143,7 @@ export default function NextSessionScreen({ navigation, route }) {
     (template?.exercises ?? []).forEach(({ exerciseId }) => {
       const o = ex[exerciseId] ?? {};
       seed[exerciseId] = {
-        weight: o.weight != null ? String(o.weight) : '',
+        weight: o.weight != null ? String(toDisplay(o.weight)) : '',
         reps:   o.reps   != null ? String(o.reps)   : '',
         time:   o.time   != null ? String(o.time)   : '',
         rpe:    o.rpe    != null ? String(o.rpe)    : '',
@@ -162,7 +165,9 @@ export default function NextSessionScreen({ navigation, route }) {
     setDraft((d) => ({ ...d, [exerciseId]: { ...d[exerciseId], [field]: value } }));
   }
   function commitField(exerciseId, field) {
-    setOverrideTarget(clientId, selectedId, exerciseId, { [field]: draft[exerciseId]?.[field]?.trim() ?? '' });
+    const v = draft[exerciseId]?.[field]?.trim() ?? '';
+    // Se guarda SIEMPRE en kg; en pantalla va en la unidad del usuario.
+    setOverrideTarget(clientId, selectedId, exerciseId, { [field]: field === 'weight' ? String(toKg(v)) : v });
   }
 
   const hasTargets = Object.values(override?.exercises ?? {}).length > 0;
@@ -233,9 +238,9 @@ export default function NextSessionScreen({ navigation, route }) {
               const exerciseId = exConfig.exerciseId;
               const def       = allExercises[exerciseId];
               const inputType = inputTypeFor(exConfig, def);
-              const fields    = fieldsFor(inputType, !!exConfig.trackRpe, t);
+              const fields    = fieldsFor(inputType, !!exConfig.trackRpe, t, weightLabel);
               const last      = lastLog?.exercises?.find((e) => e.exerciseId === exerciseId);
-              const summary   = lastSummary(last, inputType);
+              const summary   = lastSummary(last, inputType, toDisplay, weightLabel);
               const target    = targetLabel(def, exConfig, t);
               const d = draft[exerciseId] ?? {};
               return (

@@ -70,16 +70,18 @@ const SS_GAP   = 2;
 // Todo lo que antes eran badges (progresión, vinculación) pasa a metadato del
 // subtítulo separado por puntos medios; la única pill que queda es la del
 // formato de bloque.
-function rowMeta(exConfig, t) {
-  const timed = exConfig.inputType === 'time' || exConfig.inputType === 'weight_time';
-  const minReps = exConfig.minReps ?? DEFAULT_TARGET.minReps;
-  const maxReps = exConfig.maxReps ?? DEFAULT_TARGET.maxReps;
+function rowMeta(exConfig, def, t) {
+  // Mismos valores por defecto que el Workout: exConfig ?? biblioteca ?? DEFAULT_TARGET.
+  const inputType = exConfig.inputType ?? def?.inputType ?? (def?.progressionModel === 'time_progression' ? 'time' : 'weight_reps');
+  const timed = inputType === 'time' || inputType === 'weight_time';
+  const minReps = exConfig.minReps ?? def?.minReps ?? DEFAULT_TARGET.minReps;
+  const maxReps = exConfig.maxReps ?? def?.maxReps ?? DEFAULT_TARGET.maxReps;
   const range = timed
-    ? `${exConfig.minTime ?? 20}–${exConfig.maxTime ?? 40} s`
+    ? `${exConfig.minTime ?? def?.minTime ?? DEFAULT_TARGET.minTime}–${exConfig.maxTime ?? def?.maxTime ?? DEFAULT_TARGET.maxTime} s`
     : exConfig.progression?.type === 'effort'
       ? `${minReps} @RPE ${exConfig.progression.targetRpe ?? 8}`
       : minReps === maxReps ? `${minReps}` : `${minReps}–${maxReps}`;
-  const parts = [`${exConfig.sets} × ${range}`, `${exConfig.restSec}s`];
+  const parts = [`${exConfig.sets ?? 3} × ${range}`, `${exConfig.restSec ?? def?.restSec ?? 90}s`];
   if (exConfig.isKey) parts.unshift(t('common.keyExercise'));
   return parts.join(' · ');
 }
@@ -276,7 +278,7 @@ export default function SessionEditorScreen({ navigation, route }) {
   function metaFor(exConfig) {
     // Sin "prog. auto.": ocupaba un tercio de la línea para decir lo que es el
     // caso por defecto. Se sigue viendo al abrir el ejercicio.
-    const parts = [rowMeta(exConfig, t)];
+    const parts = [rowMeta(exConfig, allExercises[exConfig.exerciseId], t)];
     const linked = linkedSessions(exConfig);
     if (linked) parts.push(t('editor.metaLinked', { sessions: linked }));
     return parts.join(' · ');

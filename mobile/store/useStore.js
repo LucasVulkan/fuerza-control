@@ -60,7 +60,7 @@ import {
 } from '../src/utils/stageProgress';
 import { applyRx } from '../src/utils/stageRx';
 import { isStageLocked } from '../src/utils/stageLocks';
-import { consumeOverride, overrideStatus } from '../src/utils/sessionOverride';
+import { consumeOverride, overrideStatus, stampForSend, dropConsumed } from '../src/utils/sessionOverride';
 import { buildBackupJson, BACKUP_STORAGE_KEY } from '../src/utils/backupPayload';
 import { migrateLegacySession } from '../src/config/supabase';
 import {
@@ -4674,12 +4674,11 @@ export const useStore = create(
                 programUploadedSig: uploadedSig,
               }));
             } else {
-              // Re-sella createdAt a «ahora»: la base para consumirla es el momento del envío
-              // (una sesión hecha antes de enviar no la consume).
+              // Re-sella createdAt a «ahora» solo lo que cambió desde el último envío: la base
+              // para consumirla es el momento del envío (una sesión hecha antes no la consume),
+              // y lo ya enviado y hecho no revive (P24-01).
               const now = new Date().toISOString();
-              const stamped = Object.fromEntries(
-                Object.entries(client.nextOverrides ?? {}).map(([tid, ov]) => [tid, { ...ov, createdAt: now }]),
-              );
+              const stamped = stampForSend(client.nextOverrides, now);
               await uploadOverrides(client.slotId, stamped).catch((err) => { throw get()._slotError(clientId, err); });
               // Si se editó mientras viajaba el envío, no se toca lo editado ni su marca (E55).
               set((s) => patchClient(s, clientId, (c) => ({
@@ -4729,7 +4728,7 @@ export const useStore = create(
           else exMap[exerciseId] = merged;
 
           if (Object.keys(exMap).length === 0) delete overrides[templateId];
-          else overrides[templateId] = { ...ov, exercises: exMap };
+          else overrides[templateId] = { ...ov, exercises: exMap, updatedAt: new Date().toISOString() };
 
           // overridesDirty mirrors programDirty: unsent changes to deliver.
           return { clients: { ...s.clients, [clientId]: { ...client, nextOverrides: overrides, overridesDirty: true } } };
@@ -4807,10 +4806,15 @@ export const useStore = create(
 
           set((s) => (!s.clients[clientId] ? {} : {
             clientLogs: { ...s.clientLogs, [clientId]: merged },
-            ...patchClient(s, clientId, {
-              lastHistorySync: updatedAt,
-              syncErrorAt:     null,
-              ...(newCount > 0 ? { historyHasNew: true } : {}),
+            ...patchClient(s, clientId, (c) => {
+              // Lo preparado que el cliente ya hizo se va (ya lo consumió: no hace falta reenviar).
+              const left = dropConsumed(c.nextOverrides, merged);
+              return {
+                lastHistorySync: updatedAt,
+                syncErrorAt:     null,
+                ...(newCount > 0 ? { historyHasNew: true } : {}),
+                ...(left !== c.nextOverrides ? { nextOverrides: left } : {}),
+              };
             }),
           }));
 

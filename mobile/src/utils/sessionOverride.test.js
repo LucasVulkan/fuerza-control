@@ -3,6 +3,8 @@ import {
   isEmptyOverride,
   overrideStatus,
   consumeOverride,
+  stampForSend,
+  dropConsumed,
 } from './sessionOverride';
 
 const DAY = 86400000;
@@ -61,5 +63,47 @@ describe('consumeOverride', () => {
   });
   test('undefined map → empty object', () => {
     expect(consumeOverride(undefined, 'push')).toEqual({});
+  });
+});
+
+describe('stampForSend / dropConsumed (P24-01)', () => {
+  const mk = (tid, extra) => ({ templateId: tid, createdAt: '2026-02-01T10:00:00.000Z', exercises: { e: { reps: 5 } }, ...extra });
+  const NOW = '2026-02-03T10:00:00.000Z';
+
+  test('sin sentAt → se re-sella', () => {
+    const out = stampForSend({ A: mk('A') }, NOW);
+    expect(out.A.createdAt).toBe(NOW);
+    expect(out.A.sentAt).toBe(NOW);
+  });
+
+  test('ya enviado y sin cambios → tal cual', () => {
+    const ov = mk('A', { sentAt: '2026-02-02T10:00:00.000Z', updatedAt: '2026-02-01T09:00:00.000Z' });
+    expect(stampForSend({ A: ov }, NOW).A).toBe(ov);
+  });
+
+  test('editado tras el envío → se re-sella', () => {
+    const ov = mk('B', { sentAt: '2026-02-02T10:00:00.000Z', updatedAt: '2026-02-02T11:00:00.000Z' });
+    expect(stampForSend({ B: ov }, NOW).B.createdAt).toBe(NOW);
+  });
+
+  test('caso spec: A hecha, se edita B y se envía → A no se re-sella', () => {
+    const A = mk('A', { createdAt: '2026-02-02T10:00:00.000Z', sentAt: '2026-02-02T10:00:00.000Z' });
+    const B = mk('B', { createdAt: '2026-02-02T10:00:00.000Z', sentAt: '2026-02-02T10:00:00.000Z', updatedAt: '2026-02-02T12:00:00.000Z' });
+    const out = stampForSend({ A, B }, NOW);
+    expect(out.A.createdAt).toBe('2026-02-02T10:00:00.000Z');
+    expect(out.B.createdAt).toBe(NOW);
+  });
+
+  test('dropConsumed quita las consumidas y deja las pendientes', () => {
+    const A = mk('A', { createdAt: '2026-02-02T10:00:00.000Z', sentAt: '2026-02-02T10:00:00.000Z' });
+    const B = mk('B', { createdAt: '2026-02-02T10:00:00.000Z', sentAt: '2026-02-02T10:00:00.000Z' });
+    const log = [{ sessionTemplateId: 'A', timestamp: Date.parse('2026-02-02T18:00:00Z') }];
+    expect(Object.keys(dropConsumed({ A, B }, log))).toEqual(['B']);
+  });
+
+  test('dropConsumed no quita lo que aún no se ha enviado', () => {
+    const A = mk('A', { createdAt: '2026-02-02T10:00:00.000Z' });
+    const log = [{ sessionTemplateId: 'A', timestamp: Date.parse('2026-02-02T18:00:00Z') }];
+    expect(Object.keys(dropConsumed({ A }, log))).toEqual(['A']);
   });
 });

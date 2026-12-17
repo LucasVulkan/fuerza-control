@@ -48,3 +48,26 @@ export function consumeOverride(overrides, templateId) {
   const { [templateId]: _drop, ...rest } = overrides;
   return rest;
 }
+
+/**
+ * Lo que se sube al enviar: re-sella (`createdAt` y `sentAt` = now) solo lo que
+ * cambió desde el último envío (sin `sentAt`, o `updatedAt > sentAt`); el resto
+ * va tal cual, para que una sesión ya hecha no «reviva» lo que consumió. Pure.
+ */
+export function stampForSend(overrides, now) {
+  return Object.fromEntries(Object.entries(overrides ?? {}).map(([tid, ov]) => {
+    const changed = !ov.sentAt || (ov.updatedAt ?? '') > ov.sentAt;
+    return [tid, changed ? { ...ov, createdAt: now, sentAt: now } : ov];
+  }));
+}
+
+/**
+ * Quita las prescripciones que el historial del cliente ya consumió. Solo las
+ * enviadas: una sin `sentAt` no le ha llegado, así que nada la ha gastado. Pure.
+ */
+export function dropConsumed(overrides, sessions) {
+  return Object.keys(overrides ?? {}).reduce(
+    (acc, tid) => (overrides[tid].sentAt && overrideStatus(overrides[tid], sessions) === 'consumed' ? consumeOverride(acc, tid) : acc),
+    overrides ?? {},
+  );
+}
