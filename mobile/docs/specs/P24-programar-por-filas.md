@@ -5,7 +5,7 @@
 > Inicio: 2026-12-17
 > Fase P24-01 · hecho · Tres fallos de hoy · §5
 > Fase P24-02 · hecho · Un solo 1RM · §6
-> Fase P24-03 · pendiente · La forma nueva: filas, modo y resolveRx · §7
+> Fase P24-03 · hecho · La forma nueva: filas, modo y resolveRx · §7
 > Fase P24-04 · pendiente · El entreno guarda lo pedido; el motor juzga contra eso · §8
 > Fase P24-05 · pendiente · El motor por filas, por % y por RPE · §9
 > Fase P24-06 · pendiente · Lo preparado como parche, en cola · §10
@@ -13,7 +13,7 @@
 > Fase P24-08 · pendiente · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01, P24-02. Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01, P24-02, P24-03. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -730,3 +730,12 @@ Desvíos pequeños, hechos al implementar sin preguntar:
    mismo más fácil no es récord); `e1rm` sí usa el RPE. Carga sigue con su
    ventana de 6 semanas (`REF_WEEKS`, T11) sobre `exerciseState({ weeks: 6 })`:
    es la referencia de intensidad de cada sesión, no el 1RM que se enseña.
+8. **P24-03**: el `type: 'weight'` antiguo (la meta es el mínimo del rango)
+   se guarda como `progression.goalFloor: true`. Una progresión
+   `double_progression` suelta no se guarda, para que siga valiendo «lo típico
+   del ejercicio» (los de peso corporal suben reps). Los ejercicios Por esfuerzo
+   pasan a `rpe: 'target'`, así que el Workout pide siempre su RPE (antes
+   dependía de `trackRpe`). Los datos de semilla siguen en la forma vieja y se
+   migran al entrar (`migratePersistedExConfigs`, también en `importData`). El
+   editor guarda la forma nueva pero no cambia hasta P24-07. `rx.js` y
+   `progression.js` se importan entre sí: solo se usan en tiempo de ejecución.

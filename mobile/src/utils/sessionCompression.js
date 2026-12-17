@@ -22,6 +22,7 @@
  * copias divergen seguro.
  */
 
+import { exSets, setSets } from './rx';
 import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
 
 // Transición/montaje por ejercicio: buscar máquina, montar peso, ajustar.
@@ -101,7 +102,7 @@ export function estimateSessionSec(exercises, allExercises = EXERCISE_LIBRARY, {
   let seconds = 0;
   for (const ex of exercises) {
     const def = allExercises[ex.exerciseId];
-    const n = ex.sets ?? 0;
+    const n = exSets(ex);
     const isTimed = def?.progressionModel === 'time_progression';
     const work = isTimed ? ((def?.minTime ?? 20) + (def?.maxTime ?? 40)) / 2 : 35;
     // Superserie: los eslabones no finales comparten el descanso del último, así
@@ -180,7 +181,7 @@ export const MAX_ACCESSORIES_AT_FLOOR = 2;
 
 /** Accesorios de la sesión que ya están en su suelo de series. */
 export function accessoriesAtFloor(exercises) {
-  return exercises.filter((ex) => isAccessory(ex) && (ex.sets ?? 0) <= MIN_SETS_ACCESSORY).length;
+  return exercises.filter((ex) => isAccessory(ex) && exSets(ex) <= MIN_SETS_ACCESSORY).length;
 }
 
 export function tierOfExercise(ex) {
@@ -217,15 +218,15 @@ function reduceSets(exercises, tier, floor) {
   let best = -1;
   exercises.forEach((ex, i) => {
     if (tierOfExercise(ex) !== tier) return;
-    if ((ex.sets ?? 0) <= floor) return;
-    if (best === -1 || ex.sets > exercises[best].sets) best = i;
+    if (exSets(ex) <= floor) return;
+    if (best === -1 || exSets(ex) > exSets(exercises[best])) best = i;
   });
   if (best === -1) return null;
 
-  const dejaOtroEnElSuelo = tier !== 1 && exercises[best].sets - 1 <= MIN_SETS_ACCESSORY;
+  const dejaOtroEnElSuelo = tier !== 1 && exSets(exercises[best]) - 1 <= MIN_SETS_ACCESSORY;
   if (dejaOtroEnElSuelo && accessoriesAtFloor(exercises) >= MAX_ACCESSORIES_AT_FLOOR) return null;
 
-  return exercises.map((ex, i) => (i === best ? { ...ex, sets: ex.sets - 1 } : ex));
+  return exercises.map((ex, i) => (i === best ? setSets(ex, exSets(ex) - 1) : ex));
 }
 
 /**

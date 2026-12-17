@@ -7,6 +7,8 @@
  * whichever session it came from). linkGroup absent/null = independent.
  */
 
+import { migrateExConfig } from './rx';
+
 /** Config fields that travel with a link group (identity/order excluded). */
 export const LINKED_CONFIG_KEYS = [
   // `isKey` viaja con el grupo: estar vinculado significa compartir la
@@ -15,10 +17,9 @@ export const LINKED_CONFIG_KEYS = [
   // el mismo grupo — la salida es desvincular, no una excepción que el usuario
   // no puede adivinar.
   'isKey',
-  'sets', 'restSec', 'inputType',
-  'minReps', 'maxReps', 'minTime', 'maxTime',
-  'tempo', 'trainerNote', 'trackRpe', 'variant',
-  'progressionModel', 'progression',
+  'measure', 'weighted', 'mode', 'rows', 'rpe', 'restSec',
+  'tempo', 'trainerNote', 'variant',
+  'progression', 'deload', 'oneRm', 'betweenSets',
   // El escalón de peso viaja con el grupo, como el resto de la configuración.
   'weightStep',
 ];
@@ -210,7 +211,7 @@ export function autoLinkRepeated(templates, makeId) {
     (tpl.exercises ?? []).forEach((ex, ei) => {
       if (ex.linkGroup) return; // ya vinculado a mano: no se toca
       const perEx = byExercise.get(ex.exerciseId) ?? new Map();
-      const key = JSON.stringify(pickLinkedConfig(ex));
+      const key = JSON.stringify(pickLinkedConfig(migrateExConfig(ex)));
       perEx.set(key, [...(perEx.get(key) ?? []), { ti, ei }]);
       byExercise.set(ex.exerciseId, perEx);
     });

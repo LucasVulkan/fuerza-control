@@ -685,12 +685,10 @@ export default function WorkoutScreen() {
             // no se guarda: es `setsState.length` y punto.
             const adHocConfig = {
               exerciseId: adHoc.exerciseId,
-              sets:       adHoc.setsState.length,
-              minReps:    def?.minReps ?? 8,
-              maxReps:    def?.maxReps ?? 12,
               restSec:    def?.restSec ?? 90,
               isKey:      false,
               ...(adHoc.config ?? {}),
+              rows:       [{ sets: adHoc.setsState.length, ...(adHoc.config?.rows ? { target: adHoc.config.rows[0].target } : {}) }],
             };
             return (
               <ExerciseCard

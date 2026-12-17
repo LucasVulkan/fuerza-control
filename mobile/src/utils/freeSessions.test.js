@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { resolveRx } from './rx';
 import { presetFromEntry, freeTemplateFromPreset, isFreeEntry, programTemplateOf, countsForProgram } from './freeSessions';
 
 const ENTRY = {
@@ -70,16 +71,18 @@ describe('freeTemplateFromPreset', () => {
 
   it('mismos ejercicios y series; lo que el plan no dice sale de la biblioteca', () => {
     const [bench, row] = build(presetFromEntry(ENTRY)).exercises;
-    expect(bench).toMatchObject({
-      exerciseId: 'bench', sets: 2, restSec: 150, minReps: 5, maxReps: 8, isKey: false, order: 1,
-    });
+    // Sale en filas (P24-03); resolveRx devuelve lo de siempre.
+    expect(bench).toMatchObject({ exerciseId: 'bench', restSec: 150, isKey: false, order: 1 });
+    expect(resolveRx(bench, LIB.bench)).toMatchObject({ sets: 2, minReps: 5, maxReps: 8 });
     // El objetivo puesto a mano pisa al de la biblioteca.
-    expect(row).toMatchObject({ exerciseId: 'row', sets: 1, restSec: 120, minReps: 6, maxReps: 8, order: 2 });
+    expect(row).toMatchObject({ exerciseId: 'row', restSec: 120, order: 2 });
+    expect(resolveRx(row, LIB.row)).toMatchObject({ sets: 1, minReps: 6, maxReps: 8 });
   });
 
   it('un ejercicio que no está en la biblioteca no rompe: defaults de addExercise', () => {
     const [ex] = build({ exercises: [{ exerciseId: 'raro', sets: 2 }] }).exercises;
-    expect(ex).toMatchObject({ sets: 2, restSec: 90, minReps: null, maxReps: null });
+    expect(ex).toMatchObject({ restSec: 90 });
+    expect(resolveRx(ex, undefined).sets).toBe(2);
   });
 
   it('los bloques entran con id nuevo y sin resultado', () => {

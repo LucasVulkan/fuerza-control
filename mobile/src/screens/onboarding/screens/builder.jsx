@@ -37,7 +37,7 @@ import { spacing, borders, textStyles, withOpacity, getCardRadii } from '../../.
 import ClientRow from '../../../components/ClientRow';
 import { useTheme, useThemedStyles } from '../../../useTheme';
 import { equipmentOf } from '../../../utils/exerciseTaxonomy';
-import { resolveRx } from '../../../utils/rx';
+import { resolveRx, rowsWith } from '../../../utils/rx';
 import {
   SESSION_CHOICES, isDeep, VOLUME_LIMITS, withReps, volumeLabel,
 } from '../../../utils/onboardingBuilder';
@@ -237,7 +237,13 @@ function Volume({ goTo }) {
   // Cada cambio va al ejercicio real: «Saltar» y «Lo termino después» se llevan lo que haya.
   function write(patch) {
     setV((p) => ({ ...p, ...patch }));
-    if (tplId && exId) useStore.getState().updateExerciseParams(tplId, exId, patch);
+    if (!tplId || !exId) return;
+    const { sets, minReps, maxReps, ...rest } = patch;
+    const cur = useStore.getState().sessionTemplates[tplId]?.exercises?.find((e) => e.exerciseId === exId);
+    useStore.getState().updateExerciseParams(tplId, exId, {
+      ...rest,
+      ...(sets != null || minReps != null ? rowsWith(cur, def, { sets, lo: minReps, hi: maxReps }) : {}),
+    });
   }
   const setReps = (change) => write(withReps(v.minReps, v.maxReps, change));
 

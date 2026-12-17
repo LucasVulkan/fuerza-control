@@ -64,7 +64,7 @@ describe('buildCustomExercise', () => {
       id: 'custom_x', name: 'Mi curl', isCustom: true, primaryGroup: 'custom',
       sets: 3, minReps: 8, maxReps: 12, restSec: 90, inputType: 'weight_reps', progressionModel: 'double_progression',
     });
-    expect(def.progression.type).toBe('double');
+    expect(def.progression.up).toBe('weight');
   });
 });
 

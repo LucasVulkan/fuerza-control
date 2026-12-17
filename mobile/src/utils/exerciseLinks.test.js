@@ -85,12 +85,12 @@ describe('pickLinkedConfig', () => {
   it('copies only shared-config fields', () => {
     const cfg = pickLinkedConfig({
       exerciseId: 'squat', order: 2, linkGroup: 'g1',
-      sets: 3, restSec: 90, minReps: 8, maxReps: 12, trackRpe: true,
-      progression: { type: 'double' },
+      rows: [{ sets: 3, target: [8, 12] }], restSec: 90, rpe: 'log',
+      progression: { up: 'weight' },
     });
     expect(cfg).toEqual({
-      sets: 3, restSec: 90, minReps: 8, maxReps: 12, trackRpe: true,
-      progression: { type: 'double' },
+      rows: [{ sets: 3, target: [8, 12] }], restSec: 90, rpe: 'log',
+      progression: { up: 'weight' },
     });
     expect(cfg.exerciseId).toBeUndefined();
     expect(cfg.linkGroup).toBeUndefined();
@@ -100,13 +100,13 @@ describe('pickLinkedConfig', () => {
     // Si una sentadilla es la principal de un día y accesoria de otro, su
     // programación ya difiere y no deberían compartir grupo. La salida es
     // desvincular, no una excepción que el usuario no puede adivinar.
-    expect(pickLinkedConfig({ exerciseId: 'squat', isKey: true, sets: 4 })).toEqual({ isKey: true, sets: 4 });
+    expect(pickLinkedConfig({ exerciseId: 'squat', isKey: true, rows: [{ sets: 4, target: 5 }] })).toEqual({ isKey: true, rows: [{ sets: 4, target: 5 }] });
     expect(LINKED_CONFIG_KEYS).toContain('isKey');
   });
 
   it('carries weightStep — el escalón viaja con el grupo', () => {
     expect(LINKED_CONFIG_KEYS).toContain('weightStep');
-    expect(pickLinkedConfig({ exerciseId: 'squat', weightStep: 5, sets: 4 })).toEqual({ weightStep: 5, sets: 4 });
+    expect(pickLinkedConfig({ exerciseId: 'squat', weightStep: 5, rows: [{ sets: 4, target: 5 }] })).toEqual({ weightStep: 5, rows: [{ sets: 4, target: 5 }] });
   });
 });
 

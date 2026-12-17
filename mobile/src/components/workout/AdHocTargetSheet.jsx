@@ -25,7 +25,7 @@ import { spacing, textStyles } from '../../theme';
 import { useThemedStyles } from '../../useTheme';
 import DragSheet from '../DragSheet';
 import StepField from '../ui/StepField';
-import { resolveRx } from '../../utils/rx';
+import { resolveRx, rowsWith } from '../../utils/rx';
 
 export default function AdHocTargetSheet({ def, name, sets, config, onSets, onConfig, onClose }) {
   const { t }  = useTranslation();
@@ -63,13 +63,13 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
             <StepField
               label={t('exerciseEditor.fieldMinTime')}
               value={rx.minTime}
-              onChange={(v) => onConfig({ minTime: v, maxTime: Math.max(v, rx.maxTime) })}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: v, hi: Math.max(v, rx.maxTime) }))}
               min={5} max={300} step={5} unit="s"
             />
             <StepField
               label={t('exerciseEditor.fieldMaxTime')}
               value={rx.maxTime}
-              onChange={(v) => onConfig({ maxTime: v, minTime: Math.min(v, rx.minTime) })}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: Math.min(v, rx.minTime), hi: v }))}
               min={5} max={300} step={5} unit="s"
             />
           </View>
@@ -80,13 +80,13 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
             <StepField
               label={t('exerciseEditor.fieldMinReps')}
               value={rx.minReps}
-              onChange={(v) => onConfig({ minReps: v, maxReps: Math.max(v, rx.maxReps) })}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: v, hi: Math.max(v, rx.maxReps) }))}
               min={1} max={50}
             />
             <StepField
               label={t('exerciseEditor.fieldMaxReps')}
               value={rx.maxReps}
-              onChange={(v) => onConfig({ maxReps: v, minReps: Math.min(v, rx.minReps) })}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: Math.min(v, rx.minReps), hi: v }))}
               min={1} max={50}
             />
           </View>

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { resolveRx } from './rx';
 import { stageDays } from './stageProgress';
 import { adaptArchetype, GOAL_PARAMS } from './archetypeAdapter';
 import { rankArchetypes } from '../data/archetypes';
@@ -400,8 +401,8 @@ describe('regresión — casos con nombre propio', () => {
       tpl.exercises.filter((e) => e.isKey).forEach((e) => {
         const def = EXERCISE_LIBRARY[e.exerciseId];
         if (def.minReps === null) return; // tiempo/submáx — no se tocan
-        expect(e.minReps).toBe(strengthParams.minReps);
-        expect(e.maxReps).toBe(strengthParams.maxReps);
+        expect(resolveRx(e, def).minReps).toBe(strengthParams.minReps);
+        expect(resolveRx(e, def).maxReps).toBe(strengthParams.maxReps);
       });
     });
   });

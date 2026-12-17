@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { migrateExConfig, migrateDefProgression, resolveRx } from './rx';
+import { migrateExConfig, migrateDefProgression, migratePersistedExConfigs, rowsWith, setSets, adHocLogFields, resolveRx } from './rx';
 import { resolveProgressionConfig, DEFAULT_TARGET } from './progression';
 
 const bench = { sets: 3, minReps: 8, maxReps: 12, restSec: 120, tempo: '3010' };
@@ -157,5 +157,55 @@ describe('resolveRx', () => {
     const rx = resolveRx({ rows: [{ sets: 2, target: 5 }, { sets: 3, target: [8, 10] }], mode: 'prog', rpe: 'off' }, def);
     expect(rx.sets).toBe(5);
     expect(rx.range).toBe(true);
+  });
+});
+
+describe('migratePersistedExConfigs (carga del store e importData)', () => {
+  const old = { exerciseId: 'plank', sets: 2, inputType: 'weight_time', minTime: 30, maxTime: 60 };
+  const state = {
+    sessionTemplates: { a: { id: 'a', exercises: [old, { exerciseId: 'bench', sets: 3, minReps: 8, maxReps: 8, trackRpe: true }] } },
+    freeSessions: { f: { id: 'f', exercises: [{ exerciseId: 'bench', sets: 1 }] } },
+    customExercises: { c: { id: 'c', progression: { type: 'effort', targetRpe: 8 } } },
+  };
+
+  it('lleva plantillas, sesiones libres y ejercicios propios a la forma nueva', () => {
+    const out = migratePersistedExConfigs(state, { bench: { minReps: 5, maxReps: 5 } });
+    const [plank, bench] = out.sessionTemplates.a.exercises;
+    expect(plank).toMatchObject({ measure: 'time', rows: [{ sets: 2, target: [30, 60] }] });
+    expect(bench).toMatchObject({ rows: [{ sets: 3, target: 8 }], rpe: 'log' });
+    expect(out.freeSessions.f.exercises[0].rows).toEqual([{ sets: 1, target: 5 }]);
+    expect(out.customExercises.c.progression).toMatchObject({ up: 'weight', mode: 'rpe', targetRpe: 8 });
+  });
+
+  it('es idempotente y conserva las referencias de lo ya migrado', () => {
+    const once = migratePersistedExConfigs(state, {});
+    const twice = migratePersistedExConfigs({ ...state, ...once }, {});
+    expect(twice).toEqual(once);
+    expect(twice.sessionTemplates.a).toBe(once.sessionTemplates.a);
+  });
+
+  it('solo devuelve las claves que hay', () => {
+    expect(migratePersistedExConfigs({ sessionTemplates: {} }, {})).toEqual({ sessionTemplates: {} });
+  });
+});
+
+describe('escritores sencillos sobre filas', () => {
+  const ex = { exerciseId: 'bench', rows: [{ sets: 3, target: [8, 12] }, { sets: 1, target: 5 }], mode: 'prog', rpe: 'off' };
+
+  it('rowsWith cambia la primera fila: series y/o objetivo', () => {
+    expect(rowsWith(ex, {}, { sets: 4 }).rows).toEqual([{ sets: 4, target: [8, 12] }, { sets: 1, target: 5 }]);
+    expect(rowsWith(ex, {}, { lo: 6, hi: 6 }).rows[0]).toEqual({ sets: 3, target: 6 });
+    expect(rowsWith(undefined, { sets: 2 }, { lo: 5, hi: 8 }).rows).toEqual([{ sets: 2, target: [5, 8] }]);
+  });
+
+  it('setSets reparte la diferencia en la primera fila y respeta la forma vieja', () => {
+    expect(setSets(ex, 3).rows.map((r) => r.sets)).toEqual([2, 1]);
+    expect(setSets({ sets: 4 }, 2)).toEqual({ sets: 2 });
+  });
+
+  it('adHocLogFields devuelve minReps/maxReps o minTime/maxTime para el log', () => {
+    expect(adHocLogFields({ restSec: 60, rows: [{ sets: 3, target: [6, 8] }] }, {})).toEqual({ restSec: 60, minReps: 6, maxReps: 8 });
+    expect(adHocLogFields({ rows: [{ sets: 1, target: 40 }] }, { inputType: 'time' })).toEqual({ minTime: 40, maxTime: 40 });
+    expect(adHocLogFields(undefined, {})).toEqual({});
   });
 });

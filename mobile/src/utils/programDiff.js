@@ -26,7 +26,7 @@
  * pregunta, otro contrato.
  */
 
-import { exSets } from './rx';
+import { exSets, resolveRx } from './rx';
 
 const MAX_HOPS = 10;
 
@@ -78,10 +78,11 @@ const blockCount = (templates) => (templates ?? []).reduce(
  * @param {Array} fromTemplates plantillas de la etapa de referencia (la 1)
  * @param {Array} toTemplates   plantillas de la etapa que se mira
  * @param {Object} allTemplates mapa id → plantilla, para subir por `derivedFrom`
+ * @param {Object} allExercises  librería, para saber qué ejercicios son de tiempo
  * @returns {{ setsDelta, added, removed, replaced, blocksDelta, reps }}
  *          `reps` es `{ delta, count }` o `null`. Todo a cero = sin cambios.
  */
-export function stageDiff(fromTemplates, toTemplates, allTemplates) {
+export function stageDiff(fromTemplates, toTemplates, allTemplates, allExercises = {}) {
   const pairs = pairSessions(fromTemplates ?? [], toTemplates ?? [], allTemplates);
 
   let added = 0;
@@ -109,8 +110,12 @@ export function stageDiff(fromTemplates, toTemplates, allTemplates) {
     const oldByExId = new Map(oldEx.map((e) => [e.exerciseId, e]));
     for (const ex of newEx) {
       const prev = oldByExId.get(ex.exerciseId);
-      if (!prev || prev.minReps == null || ex.minReps == null) continue;
-      const d = ex.minReps - prev.minReps;
+      if (!prev) continue;
+      // Los de tiempo no llevan reps.
+      const a = resolveRx(prev, allExercises[ex.exerciseId]);
+      const b = resolveRx(ex, allExercises[ex.exerciseId]);
+      if (a.measure !== 'reps' || b.measure !== 'reps') continue;
+      const d = b.minReps - a.minReps;
       if (d !== 0) repsDeltas.set(d, (repsDeltas.get(d) ?? 0) + 1);
     }
   }

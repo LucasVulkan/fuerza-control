@@ -27,7 +27,7 @@ export function inputTypeOf(ec, d) {
 const UP_OF = { double: 'weight', weight: 'weight', effort: 'weight', reps: 'reps', time: 'time', none: 'none' };
 
 /** Progresión vieja `{ type, … }` → nueva `{ up, … }`. En un `def` lleva además `mode` y `targetRpe`. */
-function newProg(p, { forDef = false } = {}) {
+export function newProg(p, { forDef = false } = {}) {
   const rest = { ...p };
   for (const k of ['type', 'hold', 'targetRpe']) delete rest[k];
   return {
@@ -67,6 +67,35 @@ const sumSets = (rows) => rows.reduce((n, r) => n + (r.sets ?? 0), 0);
 /** Las series que pide un ejercicio de plantilla; 0 si no dice (sin librería, para listas y totales). */
 export const exSets = (ex) => (ex?.rows ? sumSets(ex.rows) : ex?.sets ?? 0);
 
+/** Cambia las series totales (forma vieja o filas; con filas, la diferencia va a la primera). */
+export function setSets(ex, n) {
+  if (!ex.rows) return { ...ex, sets: n };
+  const [first, ...rest] = ex.rows;
+  return { ...ex, rows: [{ ...first, sets: Math.max(1, first.sets + n - sumSets(ex.rows)) }, ...rest] };
+}
+
+/**
+ * Cambia la primera fila de un ejercicio de una fila: sus series y/o su
+ * objetivo (`lo`/`hi`; igual = fijo). Devuelve `{ rows }`, listo para
+ * `updateExerciseParams`. Para los editores sencillos (constructor, ad hoc).
+ */
+export function rowsWith(exConfig, def, { sets, lo, hi }) {
+  const [first, ...rest] = resolveRx(exConfig, def).rows;
+  const target = lo == null ? first.target : (hi == null || hi === lo ? lo : [lo, hi]);
+  return { rows: [{ ...first, sets: sets ?? first.sets, target }, ...rest] };
+}
+
+/**
+ * La config de un ad hoc (forma nueva) como la guarda el log de hoy:
+ * `minReps/maxReps` o `minTime/maxTime` (el log cambia en P24-04).
+ */
+export function adHocLogFields(config, def) {
+  if (!config?.rows) return config ?? {};
+  const { rows, ...rest } = config;
+  const rx = resolveRx({ rows }, def);
+  return { ...rest, ...(rx.measure === 'time' ? { minTime: rx.minTime, maxTime: rx.maxTime } : { minReps: rx.minReps, maxReps: rx.maxReps }) };
+}
+
 /** ¿Dice el ejercicio o la librería cuántas series? Si no, `resolveRx` pone 3 y algún lector prefiere otra cosa. */
 export const setsGiven = (ex, def) => !!(ex?.rows || ex?.sets != null || def?.sets != null);
 
@@ -86,14 +115,16 @@ export function migrateExConfig(old, def) {
   const d = def ?? {};
   const { sets, minReps, maxReps, minTime, maxTime, inputType, trackRpe, progressionModel, progression: p, weightStep, ...rest } = old;
 
-  const timed = /time/.test(inputTypeOf(old, d));
+  // `minReps: null` con `minTime` es la marca de las plantillas de tiempo sin `inputType`.
+  const nullReps = !inputType && minReps === null && minTime != null;
+  const timed = nullReps || /time/.test(inputTypeOf(old, d));
   const lo = timed ? minTime ?? d.minTime ?? DEFAULT_TARGET.minTime : minReps ?? d.minReps ?? DEFAULT_TARGET.minReps;
   const hi = timed ? maxTime ?? d.maxTime ?? DEFAULT_TARGET.maxTime : maxReps ?? d.maxReps ?? DEFAULT_TARGET.maxReps;
   const effort = p?.type === 'effort';
   const row = { sets: sets ?? d.sets ?? 3, target: lo === hi ? lo : [lo, hi], ...(effort ? { rpe: p.targetRpe ?? 8 } : {}) };
 
   const measure = inputType ? (/time/.test(inputType) ? 'time' : 'reps')
-    : progressionModel === 'time_progression' ? 'time' : undefined;
+    : nullReps || progressionModel === 'time_progression' ? 'time' : undefined;
 
   let progression;
   if (p?.type) progression = newProg(p);
@@ -118,10 +149,34 @@ export function migrateExConfig(old, def) {
   };
 }
 
+const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+
+/**
+ * Lleva a la forma nueva todo lo que guarda o recibe el store: las plantillas
+ * (`sessionTemplates`, `userPrograms` y `freeSessions` de un fichero) y los
+ * ejercicios propios (`customExercises`, su `progression`). Idempotente; solo
+ * devuelve las claves que hay, y deja la misma referencia donde nada cambia.
+ * `lib` = librería base (los ejercicios propios del propio `state` se añaden).
+ */
+export function migratePersistedExConfigs(state, lib = {}) {
+  const out = {};
+  const custom = state.customExercises;
+  if (custom) out.customExercises = mapValues(custom, migrateDefProgression);
+  const defs = { ...lib, ...(out.customExercises ?? {}) };
+  const tpl = (t) => {
+    if (!t?.exercises?.some((e) => e && !e.rows)) return t;
+    return { ...t, exercises: t.exercises.map((e) => migrateExConfig(e, defs[e?.exerciseId])) };
+  };
+  for (const k of ['sessionTemplates', 'userPrograms', 'freeSessions']) {
+    if (state[k]) out[k] = mapValues(state[k], tpl);
+  }
+  return out;
+}
+
 const bounds = (target) => (Array.isArray(target) ? target : [target, target]);
 
 // Mismo desplazamiento que `applyRx` (stageRx.js) sobre un objetivo.
-function shiftTarget(target, s) {
+export function shiftTarget(target, s) {
   const [a, b] = bounds(target);
   const lo = Math.max(1, a + s);
   const hi = Math.max(lo, b + s);

@@ -12,6 +12,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from './useStore.js';
 import { ARCHETYPES, DEFAULT_PHASES } from '../src/data/archetypes.js';
+import { EXERCISE_LIBRARY } from '../src/data/exerciseLibrary.js';
+import { resolveRx } from '../src/utils/rx.js';
+
+// Las plantillas van en filas (P24-03); resolveRx da sets/minReps de siempre.
+const rx = (ex) => resolveRx(ex, EXERCISE_LIBRARY[ex.exerciseId]);
 
 const ANSWERS = {
   level: 'intermediate',
@@ -80,11 +85,11 @@ describe('fases de plantilla → etapas', () => {
     base.exercises.forEach((ex, i) => {
       const after = hard.exercises[i];
       expect(after.exerciseId).toBe(ex.exerciseId);
-      if (ex.isKey && ex.minReps != null) {
-        expect(after.minReps).toBe(Math.max(1, ex.minReps - 3));
+      if (ex.isKey && rx(ex).measure === 'reps') {
+        expect(rx(after).minReps).toBe(Math.max(1, rx(ex).minReps - 3));
         expect(after.restSec).toBeGreaterThan(ex.restSec);
       } else if (!ex.isKey) {
-        expect(after.minReps).toBe(ex.minReps);
+        expect(rx(after).minReps).toBe(rx(ex).minReps);
       }
     });
   });
@@ -97,8 +102,8 @@ describe('fases de plantilla → etapas', () => {
     const deload = sessionTemplates[program.stages[2].days[0].sessionTemplateId];
 
     deload.exercises.forEach((ex, i) => {
-      expect(ex.sets).toBe(Math.max(1, base.exercises[i].sets - 1));
-      expect(ex.progression?.hold ?? ex.progressionHold).toBeTruthy();
+      expect(rx(ex).sets).toBe(Math.max(1, rx(base.exercises[i]).sets - 1));
+      expect(ex.deload).toBeTruthy();
     });
   });
 
@@ -112,7 +117,7 @@ describe('fases de plantilla → etapas', () => {
     // La descarga deriva de la BASE: si acumulase sobre la intensificación,
     // arrastraría también su repsShift.
     deload.exercises.forEach((ex, i) => {
-      expect(ex.minReps).toBe(base.exercises[i].minReps);
+      expect(rx(ex).minReps).toBe(rx(base.exercises[i]).minReps);
     });
   });
 

@@ -21,7 +21,7 @@ import * as SecureStore from 'expo-secure-store';
 import { uploadBackup, findOrCreateFolder, pruneOldBackups, deleteAllBackups, refreshAccessToken, listBackups, downloadBackup } from '../src/services/driveService';
 import { GOOGLE_CLIENT_ID } from '../src/config/google';
 import { copyName } from '../src/utils/names';
-import { exSets, resolveRx } from '../src/utils/rx';
+import { exSets, resolveRx, adHocLogFields, migrateExConfig, migratePersistedExConfigs, rowsWith } from '../src/utils/rx';
 import { RC_PRO_ENTITLEMENT } from '../src/config/revenuecat';
 import { registerBackupTask, unregisterBackupTask } from '../src/tasks/driveBackupTask';
 import {
@@ -1391,6 +1391,8 @@ export const useStore = create(
         // Un fichero de una versión anterior trae los ids de antes de juntar
         // los ejercicios repetidos (P09-exercise-variants.md §3.3).
         migrateExerciseRefs(data, get().getEffectiveLibrary());
+        // Y lo que pide cada ejercicio, en filas (P24-03): un móvil sin actualizar sube la forma vieja.
+        data = { ...data, ...migratePersistedExConfigs(data, get().getEffectiveLibrary()) };
         const client = get().clients[clientId];
         if (!client) return;
 
@@ -1854,11 +1856,17 @@ export const useStore = create(
         const added = (entry.exercises ?? []).filter((ex) => ex.isAdHoc && !have.has(ex.exerciseId));
         added.forEach((ex) => {
           get().addExercise(tplId, ex.exerciseId);
-          const target = Object.fromEntries(
-            ['minReps', 'maxReps', 'minTime', 'maxTime', 'restSec']
-              .filter((k) => ex[k] != null).map((k) => [k, ex[k]]),
-          );
-          get().updateExerciseParams(tplId, ex.exerciseId, { sets: Math.max(1, ex.sets?.length ?? 1), ...target });
+          // El log guarda minReps/maxReps o minTime/maxTime (P24-04 lo cambia).
+          const timed = ex.minTime != null;
+          const cur = get().sessionTemplates[tplId]?.exercises?.find((e) => e.exerciseId === ex.exerciseId);
+          get().updateExerciseParams(tplId, ex.exerciseId, {
+            ...(ex.restSec != null ? { restSec: ex.restSec } : {}),
+            ...rowsWith(cur, get().getEffectiveLibrary()[ex.exerciseId], {
+              sets: Math.max(1, ex.sets?.length ?? 1),
+              lo: timed ? ex.minTime : ex.minReps ?? undefined,
+              hi: timed ? ex.maxTime : ex.maxReps ?? undefined,
+            }),
+          });
         });
         return added.length;
       },
@@ -1980,13 +1988,12 @@ export const useStore = create(
         // ofrece; esto es la invariante donde se escribe. Si algún día hacen
         // falta (circuitos), la salida es `instanceId`, no relajar esto.
         if (template.exercises.some((ex) => ex.exerciseId === exerciseId)) return;
-        const newExConfig = {
+        const newExConfig = migrateExConfig({
           exerciseId, isKey: false, sets: exDef.sets ?? 3,
           restSec: exDef.restSec ?? 90,
-          minReps: exDef.minReps ?? null, maxReps: exDef.maxReps ?? null,
           progressionOverride: null, limitationNote: null,
           order: template.exercises.length + 1,
-        };
+        }, exDef);
         set((s) => ({
           sessionTemplates: {
             ...s.sessionTemplates,
@@ -3000,7 +3007,7 @@ export const useStore = create(
             // no el objetivo que les habías puesto.
             exercises:         adHoc.map((a) => ({
               exerciseId: a.exerciseId, isAdHoc: true, sets: a.setsState,
-              ...(a.config ?? {}),
+              ...adHocLogFields(a.config, get().getEffectiveLibrary()[a.exerciseId]),
               ...todayVariant(a.exerciseId, a.config?.variant),
               ...(freeNotes[a.exerciseId]?.trim() ? { note: freeNotes[a.exerciseId].trim() } : {}),
             })),
@@ -3128,7 +3135,7 @@ export const useStore = create(
             ...exercises,
             ...(activeSession.adHocExercises ?? []).map((adHoc) => ({
               exerciseId: adHoc.exerciseId, isAdHoc: true, sets: adHoc.setsState,
-              ...(adHoc.config ?? {}),
+              ...adHocLogFields(adHoc.config, library[adHoc.exerciseId]),
               ...todayVariant(adHoc.exerciseId, adHoc.config?.variant),
               ...exNote(adHoc.exerciseId),
             })),
@@ -3633,6 +3640,7 @@ export const useStore = create(
         // Ids de antes de juntar los ejercicios repetidos (P09-exercise-variants.md
         // §3.3): un backup viejo, o el programa de un entrenador sin actualizar.
         migrateExerciseRefs(data, get().getEffectiveLibrary());
+        data = { ...data, ...migratePersistedExConfigs(data, get().getEffectiveLibrary()) };   // P24-03, como arriba
         // Sin cuenta, la parte de clientes reemplaza a los del móvil (C10-06): sus congelados se van con ellos.
         const replacingClients = !!sections.clients && !get().trainerSync.userId;
         const summary = { added: 0, kept: 0, replaced: 0, account: false };
@@ -6210,6 +6218,9 @@ export const useStore = create(
           // variante (P09-exercise-variants.md §3.3): plantillas, historial, alias
           // y prescripciones pasan al id nuevo. Idempotente.
           migrateExerciseRefs(state, EXERCISE_LIBRARY);
+
+          // Lo que pide cada ejercicio pasa a filas (P24-03). Idempotente.
+          Object.assign(state, migratePersistedExConfigs(state, EXERCISE_LIBRARY));
 
           // Color de identidad a los clientes que no lo tienen, en orden de alta
           // (C08-clientes-dashboard.md §3.3). Idempotente.

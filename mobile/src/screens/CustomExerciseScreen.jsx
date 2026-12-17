@@ -26,6 +26,7 @@ import { Text, TextInput } from '../components/ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
+import { migrateExConfig, migrateDefProgression } from '../utils/rx';
 import { LEGACY_TYPE_MAP, progressionRule, DEFAULT_TARGET } from '../utils/progression';
 import {
   initProgForm, patchProgForm, buildProgression, isEffort as isEffortForm, needsRpe,
@@ -161,11 +162,11 @@ export default function CustomExerciseScreen({ navigation, route }) {
 
   // La frase de la regla sale del mismo motor que decide: el Resumen y la ficha
   // dicen lo mismo que el editor (§5.2).
-  const ruleCfg = {
+  const ruleCfg = migrateExConfig({
     sets, minReps, maxReps, minTime, maxTime,
     inputType: isTime ? 'weight_time' : 'weight_reps',
     ...buildProgression(prog, ctx),
-  };
+  }, draftDef);
   const ruleTxt   = progressionRule(ruleCfg, draftDef, t, weightLabel);
   const ruleShort = progressionRule(ruleCfg, draftDef, t, weightLabel, { short: true });
   const progTitle = prog.up === 'none'
@@ -227,7 +228,7 @@ export default function CustomExerciseScreen({ navigation, route }) {
         },
       }),
       progressionModel,
-      progression,
+      progression: migrateDefProgression({ progression }).progression,
       progressionDirection: 'increase',
       sets,
       ...target,

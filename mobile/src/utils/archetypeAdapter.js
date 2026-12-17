@@ -18,6 +18,7 @@
 import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
 import { generateId } from './formatters';
 import { autoLinkRepeated } from './exerciseLinks';
+import { migrateExConfig } from './rx';
 import { compressSession } from './sessionCompression';
 import { resolveSlot, fitsEquipment, fitsLevel } from './slotResolver';
 import { withStages } from './stageProgress';
@@ -87,7 +88,8 @@ function buildExConfig(archetypeEx, resolvedExId, isLimited, limitations, applyG
   // Si el resolvedor cayó en otro ejercicio, la variante que no aplica se cae.
   const variant = cleanVariant(archetypeEx.variant, EXERCISE_LIBRARY[resolvedExId]);
 
-  return {
+  // Se arma con los campos de la semilla y sale en filas (P24-03).
+  return migrateExConfig({
     exerciseId: resolvedExId,
     ...(variant ? { variant } : {}),
     isKey,
@@ -101,7 +103,7 @@ function buildExConfig(archetypeEx, resolvedExId, isLimited, limitations, applyG
     maxReps: isLimited ? 15 : baseMaxReps,
     progressionOverride: null,
     limitationNote,
-  };
+  }, EXERCISE_LIBRARY[resolvedExId]);
 }
 
 /** El `tier` no cruza la frontera del adaptador (spec §3.3). */
@@ -172,7 +174,7 @@ function reduceForBeginner(exercises, userEquipment) {
       .find((ex) => ex && fitsEquipment(ex, userEquipment));
 
     if (coreEx) {
-      result.push({
+      result.push(migrateExConfig({
         exerciseId: coreEx.id,
         isKey: false,
         tier: 3,
@@ -182,7 +184,7 @@ function reduceForBeginner(exercises, userEquipment) {
         maxReps: coreEx.maxTime ? null : 20,
         progressionOverride: null,
         limitationNote: null,
-      });
+      }, coreEx));
       added = coreEx.id;
     }
   }

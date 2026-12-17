@@ -390,11 +390,12 @@ export default function ProgramDetailScreen() {
         baseSessions.map((s) => s.template),
         sessions.map((s) => s.template),
         sessionTemplates,
+        allExercises,
       ),
       stageName(stages[0], 0, t),
       t,
     )
-  ), [idx, baseSessions, sessions, sessionTemplates, stages, t]);
+  ), [idx, baseSessions, sessions, sessionTemplates, allExercises, stages, t]);
 
   const totalWeeks = useMemo(() => (
     stages.some((s) => s.durationWeeks == null)

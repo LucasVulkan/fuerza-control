@@ -4,6 +4,7 @@
  * formato del ejercicio propio. Sin React ni store; el test está al lado.
  */
 import { LEGACY_TYPE_MAP, DEFAULT_TARGET } from './progression';
+import { migrateDefProgression } from './rx';
 import { initProgForm, buildProgression } from './progressionForm';
 
 /** Las sesiones que se pueden elegir (las mismas letras A-F que `createEmptyProgram`). */
@@ -78,7 +79,7 @@ export function buildCustomExercise(name, id = newCustomId()) {
     isKeyCandidate:       true,
     isUnilateral:         false,
     progressionModel:     LEGACY_TYPE_MAP[progression.type] ?? 'double_progression',
-    progression,
+    progression: migrateDefProgression({ progression }).progression,
     progressionDirection: 'increase',
     sets,
     minReps:              DEFAULT_TARGET.minReps,

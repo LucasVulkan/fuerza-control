@@ -8,6 +8,7 @@
  * vuelta a sus sesiones.
  */
 
+import { resolveRx } from './rx';
 import { sessionStats } from './sessionStats';
 import { plannedSetsByGroup } from './trainingLoad';
 
@@ -63,12 +64,14 @@ export function stageVolume(stage, sessionTemplates, allExercises) {
  * media de los `minReps` y de los `maxReps`, redondeadas. Los de tiempo
  * (`minReps` null) no cuentan. `null` si la etapa no tiene principales.
  */
-export function stageKeyReps(stage, sessionTemplates) {
+export function stageKeyReps(stage, sessionTemplates, allExercises = {}) {
   const keys = stageTemplates(stage, sessionTemplates)
     .flatMap((tpl) => tpl?.exercises ?? [])
-    .filter((ex) => ex.isKey && ex.minReps != null);
+    .filter((ex) => ex.isKey)
+    .map((ex) => resolveRx(ex, allExercises[ex.exerciseId]))
+    .filter((rx) => rx.measure === 'reps');
   if (!keys.length) return null;
-  const mean = (k) => Math.round(keys.reduce((a, ex) => a + (ex[k] ?? ex.minReps), 0) / keys.length);
+  const mean = (k) => Math.round(keys.reduce((a, rx) => a + rx[k], 0) / keys.length);
   return { lo: mean('minReps'), hi: mean('maxReps') };
 }
 

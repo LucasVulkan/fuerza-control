@@ -25,6 +25,7 @@
  */
 
 import { resolveProgressionConfig } from './progression';
+import { migrateExConfig, inputTypeOf, newProg, shiftTarget } from './rx';
 
 /** Regla identidad: "igual que la etapa anterior", el comportamiento de siempre. */
 export const DEFAULT_RX = {
@@ -158,7 +159,6 @@ export function describeRx(rx, t) {
 // Suelos duros. Ninguna regla puede producir una serie de 0 repeticiones ni un
 // descanso de 3 segundos por mucho que se acumulen los deltas.
 const MIN_SETS = 1;
-const MIN_REPS = 1;
 const MIN_REST = 15;
 
 /** True si la regla no cambia nada (identidad). Evita clonar por gusto. */
@@ -193,20 +193,21 @@ export function applyRx(exercises, rx, allExercises = {}) {
   if (!exercises?.length || isNoopRx(rx)) return exercises;
   const r = { ...DEFAULT_RX, ...rx };
 
-  return exercises.map((ex) => {
-    if (!inScope(ex, r.scope)) return ex;
+  return exercises.map((ex0) => {
+    if (!inScope(ex0, r.scope)) return ex0;
+    // Las reglas operan sobre filas (P24-03): una forma vieja se migra antes.
+    const def = allExercises[ex0.exerciseId];
+    const ex = migrateExConfig(ex0, def);
     const next = { ...ex };
 
-    if (r.setsDelta !== 0 && next.sets != null) {
-      next.sets = Math.max(MIN_SETS, next.sets + r.setsDelta);
+    if (r.setsDelta !== 0) {
+      next.rows = next.rows.map((row) => ({ ...row, sets: Math.max(MIN_SETS, row.sets + r.setsDelta) }));
     }
 
-    // Los ejercicios de tiempo (`time_progression`) no llevan
-    // minReps/maxReps — `buildExConfig` los deja fuera a propósito — así que
-    // el desplazamiento de repeticiones no les aplica. El resto de la regla sí.
-    if (r.repsShift !== 0 && next.minReps != null && next.maxReps != null) {
-      next.minReps = Math.max(MIN_REPS, next.minReps + r.repsShift);
-      next.maxReps = Math.max(next.minReps, next.maxReps + r.repsShift);
+    // Los ejercicios de tiempo no llevan reps: el desplazamiento no les aplica.
+    // El resto de la regla sí.
+    if (r.repsShift !== 0 && !/time/.test(inputTypeOf(ex, def))) {
+      next.rows = next.rows.map((row) => ({ ...row, target: shiftTarget(row.target, r.repsShift) }));
     }
 
     if (r.restPct !== 0 && next.restSec != null) {
@@ -218,22 +219,27 @@ export function applyRx(exercises, rx, allExercises = {}) {
     // `incrementScale` guardado de antes se ignora).
     if (r.progressionHold !== null) {
       // Materializar la progresión resuelta: un ejercicio sin `progression`
-      // explícita hereda la del `def`, y si escribiéramos solo `hold` encima
-      // perderíamos el resto al no existir el objeto. `step`, `direction` y `exact` son
-      // del ejercicio y se resuelven siempre: no se escriben. `down` solo si
-      // venía guardado — su defecto depende de las series de la sesión (§4.1).
-      const { down, ...prog } = resolveProgressionConfig(ex, allExercises[ex.exerciseId]);
+      // explícita hereda la del `def`, y si escribiéramos solo la descarga
+      // perderíamos el resto al no existir el objeto. `step`, `direction` y `exact`
+      // son del ejercicio y se resuelven siempre: no se escriben (`exact` se
+      // conserva tal cual). `down` solo si venía guardado — su defecto depende de
+      // las series de la sesión (§4.1).
+      const { down, ...prog } = resolveProgressionConfig(ex, def);
+      delete prog.hold;
       delete prog.step;
       delete prog.direction;
       delete prog.exact;
       next.progression = {
-        ...prog,
-        // 'weight' se lee como 'double' pero con meta = minReps: reescribirlo
-        // cambiaría cuándo sube (P12-progresion-clara.md §4.1).
-        ...(ex.progression?.type === 'weight' ? { type: 'weight' } : {}),
-        ...(down != null ? { down } : {}),
-        hold: r.progressionHold,
+        ...newProg({
+          ...prog,
+          // 'weight' se lee como 'double' pero con meta = minReps: reescribirlo
+          // cambiaría cuándo sube (P12-progresion-clara.md §4.1).
+          ...(ex.progression?.goalFloor ? { type: 'weight' } : {}),
+          ...(down != null ? { down } : {}),
+        }),
+        ...(ex.progression?.exact ? { exact: true } : {}),
       };
+      next.deload = r.progressionHold === 'deload' || undefined;
     }
 
     return next;

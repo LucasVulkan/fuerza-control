@@ -13,6 +13,7 @@
  * inventados — el mínimo lo decide quien escribió la plantilla.
  */
 
+import { exSets, setSets } from './rx';
 import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
 import {
   disciplineRules, tierOfExercise, accessoriesAtFloor,
@@ -97,7 +98,7 @@ export function weeklySetsByGroup(sessions, daysPerWeek, allExercises = EXERCISE
       // El grupo se lee de la biblioteca: el exConfig no lo lleva. Leerlo del
       // exConfig fue el bug de `reduceForBeginner` corregido en 746840c.
       const g = groupOf(ex, allExercises);
-      if (g) weekly[g] = (weekly[g] ?? 0) + (ex.sets ?? 0) * mult;
+      if (g) weekly[g] = (weekly[g] ?? 0) + exSets(ex) * mult;
     }
   }
   return weekly;
@@ -131,7 +132,7 @@ export function ceilingFor(group, { level = 'intermediate', discipline = 'standa
  */
 function candidatesFor(sessions, group, allExercises, includeTier1 = false) {
   const contribution = sessions.map((session) => session.reduce(
-    (sum, ex) => sum + (groupOf(ex, allExercises) === group ? (ex.sets ?? 0) : 0), 0,
+    (sum, ex) => sum + (groupOf(ex, allExercises) === group ? exSets(ex) : 0), 0,
   ));
 
   const out = [];
@@ -141,7 +142,7 @@ function candidatesFor(sessions, group, allExercises, includeTier1 = false) {
       const tier = tierOfExercise(ex);
       if (tier === 1 && !includeTier1) return;
       if (tier !== 1 && includeTier1) return;
-      out.push({ si, ei, tier, sets: ex.sets ?? 0, contribution: contribution[si] });
+      out.push({ si, ei, tier, sets: exSets(ex), contribution: contribution[si] });
     });
   });
 
@@ -207,12 +208,12 @@ export function normalizeWeeklyVolume(sessions, {
       // Mismo tope que la escalera de compresión: no se deja un tercer accesorio
       // en el suelo de series; antes se quita uno. Media sesión a dos series es
       // volumen repartido demasiado fino.
-      const dejariaOtroEnElSuelo = ex.sets - 1 <= MIN_SETS_ACCESSORY
+      const dejariaOtroEnElSuelo = exSets(ex) - 1 <= MIN_SETS_ACCESSORY
         && accessoriesAtFloor(session) >= MAX_ACCESSORIES_AT_FLOOR;
 
       let newSession = null;
-      if (ex.sets > MIN_SETS_ACCESSORY && !dejariaOtroEnElSuelo) {
-        newSession = session.map((e, i) => (i === cand.ei ? { ...e, sets: e.sets - 1 } : e));
+      if (exSets(ex) > MIN_SETS_ACCESSORY && !dejariaOtroEnElSuelo) {
+        newSession = session.map((e, i) => (i === cand.ei ? setSets(e, exSets(e) - 1) : e));
       } else if (canDrop(session, cand.ei, excess.group, allExercises)) {
         newSession = session.filter((_, i) => i !== cand.ei);
       }
@@ -233,10 +234,10 @@ export function normalizeWeeklyVolume(sessions, {
       for (const cand of candidatesFor(result, excess.group, allExercises, true)) {
         const session = result[cand.si];
         const ex = session[cand.ei];
-        if ((ex.sets ?? 0) <= MIN_SETS_TIER1) continue;
+        if (exSets(ex) <= MIN_SETS_TIER1) continue;
 
         result = result.map((s, i) => (i === cand.si
-          ? s.map((e, j) => (j === cand.ei ? { ...e, sets: e.sets - 1 } : e))
+          ? s.map((e, j) => (j === cand.ei ? setSets(e, exSets(e) - 1) : e))
           : s));
         acted = true;
         break;

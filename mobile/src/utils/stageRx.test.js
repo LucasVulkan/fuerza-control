@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { resolveRx } from './rx';
 import { applyRx, isNoopRx, DEFAULT_RX, LADDER_IDS, RX_FIELDS, SCOPES, buildRungs, newRung, describeRx, fieldLabelKey } from './stageRx';
 
 // Ejercicios como los escribe `buildExConfig` / el editor.
@@ -13,6 +14,8 @@ const LIB = {
   plank:         { id: 'plank', progressionModel: 'time_progression' },
 };
 const SESSION = [squat, curl, plank];
+// La salida de applyRx va en filas (P24-03): se lee con resolveRx, que da los mismos valores de siempre.
+const v = (ex) => resolveRx(ex, LIB[ex.exerciseId]);
 
 describe('isNoopRx', () => {
   it('treats absent / default / all-zero rules as identity', () => {
@@ -43,32 +46,30 @@ describe('applyRx — identidad', () => {
 describe('applyRx — series, repeticiones y descanso', () => {
   it('adds sets', () => {
     const [s, c] = applyRx(SESSION, { setsDelta: 1 }, LIB);
-    expect(s.sets).toBe(5);
-    expect(c.sets).toBe(3 + 1);
+    expect(v(s).sets).toBe(5);
+    expect(v(c).sets).toBe(3 + 1);
   });
 
   it('never goes below one set, however negative the delta', () => {
     const [s] = applyRx([{ ...squat, sets: 1 }], { setsDelta: -2 }, LIB);
-    expect(s.sets).toBe(1);
+    expect(v(s).sets).toBe(1);
   });
 
   it('SHIFTS the rep range instead of replacing it', () => {
     const [s, c] = applyRx(SESSION, { repsShift: -3 }, LIB);
-    expect([s.minReps, s.maxReps]).toEqual([2, 5]);    // 5-8  → 2-5
-    expect([c.minReps, c.maxReps]).toEqual([5, 9]);    // 8-12 → 5-9
+    expect([v(s).minReps, v(s).maxReps]).toEqual([2, 5]);    // 5-8  → 2-5
+    expect([v(c).minReps, v(c).maxReps]).toEqual([5, 9]);    // 8-12 → 5-9
   });
 
   it('keeps min ≤ max and never drops below one rep', () => {
     const [s] = applyRx([{ ...squat, minReps: 2, maxReps: 3 }], { repsShift: -4 }, LIB);
-    expect(s.minReps).toBe(1);
-    expect(s.maxReps).toBeGreaterThanOrEqual(s.minReps);
+    expect(v(s).minReps).toBe(1);
+    expect(v(s).maxReps).toBeGreaterThanOrEqual(v(s).minReps);
   });
 
   it('leaves timed exercises out of the rep shift but still adjusts the rest', () => {
     const [, , p] = applyRx(SESSION, { repsShift: -3, restPct: 100 }, LIB);
-    expect(p.minReps).toBeUndefined();
-    expect(p.maxReps).toBeUndefined();
-    expect(p.minTime).toBe(30);         // intacto
+    expect(p.rows[0].target).toEqual([30, 60]);   // segundos intactos, sin desplazar
     expect(p.restSec).toBe(90);
   });
 
@@ -80,17 +81,34 @@ describe('applyRx — series, repeticiones y descanso', () => {
   });
 });
 
+describe('applyRx — filas', () => {
+  const two = { exerciseId: 'squat_barbell', isKey: true, restSec: 120, measure: 'reps', mode: 'prog', rpe: 'off',
+    rows: [{ sets: 2, target: [5, 8] }, { sets: 1, target: 3 }], weightStep: null };
+
+  it('adds the sets to every row and shifts every target', () => {
+    const [e] = applyRx([two], { setsDelta: 1, repsShift: -2 }, LIB);
+    expect(e.rows).toEqual([{ sets: 3, target: [3, 6] }, { sets: 2, target: 1 }]);
+    expect(two.rows[0].sets).toBe(2);   // el original no se muta
+  });
+
+  it('writes the deload in the new form', () => {
+    const [e] = applyRx([two], { progressionHold: 'deload' }, LIB);
+    expect(e.deload).toBe(true);
+    expect(e.progression.hold).toBeUndefined();
+  });
+});
+
 describe('applyRx — alcance', () => {
   it('touches only the keys', () => {
     const [s, c] = applyRx(SESSION, { scope: 'keys', setsDelta: 1 }, LIB);
-    expect(s.sets).toBe(5);
+    expect(v(s).sets).toBe(5);
     expect(c).toBe(curl);               // sin tocar, misma referencia
   });
 
   it('touches only the accessories', () => {
     const [s, c] = applyRx(SESSION, { scope: 'accessories', setsDelta: -1 }, LIB);
     expect(s).toBe(squat);
-    expect(c.sets).toBe(2);
+    expect(v(c).sets).toBe(2);
   });
 });
 
@@ -115,13 +133,13 @@ describe('applyRx — progresión', () => {
 
   it("keeps a saved 'weight' type: its goal is minReps, 'double' would move it to maxReps", () => {
     const w = { ...squat, progression: { type: 'weight' } };
-    expect(applyRx([w], { progressionHold: 'deload' }, LIB)[0].progression.type).toBe('weight');
+    expect(applyRx([w], { progressionHold: 'deload' }, LIB)[0].progression.goalFloor).toBe(true);
   });
 
   it('marks a deload without losing the rest of the progression config', () => {
     const [s] = applyRx(SESSION, { progressionHold: 'deload' }, LIB);
-    expect(s.progression.hold).toBe('deload');
-    expect(s.progression.type).toBe('double');          // resuelta, no vacía
+    expect(s.deload).toBe(true);
+    expect(s.progression.up).toBe('weight');          // resuelta, no vacía
     expect(s.progression.increment.value).toBe(5);      // el incremento no se toca
   });
 
@@ -159,8 +177,8 @@ describe('applyRx — los peldaños derivan de la BASE, no del anterior', () => 
   it('two rungs from the same base give absolute deltas', () => {
     const rung2 = applyRx(SESSION, { setsDelta: 1 }, LIB);
     const rung3 = applyRx(SESSION, { setsDelta: 2 }, LIB);
-    expect(rung2[0].sets).toBe(5);
-    expect(rung3[0].sets).toBe(6);
+    expect(v(rung2[0]).sets).toBe(5);
+    expect(v(rung3[0]).sets).toBe(6);
   });
 });
 
@@ -218,8 +236,8 @@ describe('buildRungs', () => {
     for (const id of LADDER_IDS) {
       for (const r of buildRungs(id)) {
         for (const ex of applyRx(SESSION, r.rx, LIB)) {
-          expect(ex.sets, id).toBeGreaterThanOrEqual(1);
-          if (ex.minReps != null) expect(ex.minReps, id).toBeGreaterThanOrEqual(1);
+          expect(v(ex).sets, id).toBeGreaterThanOrEqual(1);
+          expect(v(ex).minReps, id).toBeGreaterThanOrEqual(1);
           expect(ex.restSec, id).toBeGreaterThanOrEqual(15);
         }
       }

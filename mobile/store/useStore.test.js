@@ -2173,8 +2173,14 @@ describe('sesiones libres — T06-free-sessions.md T19', () => {
     const libres = Object.values(useStore.getState().sessionTemplates).filter((t) => !t.programId);
     expect(libres).toHaveLength(1);
     expect(libres[0]).toMatchObject({ name: 'Corta', owner: 'me', onHome: true });
-    expect(libres[0].exercises[0]).toMatchObject({ exerciseId: 'squat', sets: 2 });
+    expect(libres[0].exercises[0]).toMatchObject({ exerciseId: 'squat', rows: [{ sets: 2 }] });
     expect(useStore.getState().freeSessionPresets).toBeUndefined();
+  });
+
+  it('importData lleva a filas lo que llega con la forma vieja (P24-03)', () => {
+    const tpl = { id: 'tpl_old', programId: null, owner: 'me', name: 'Vieja', exercises: [{ exerciseId: 'squat', sets: 4, minReps: 5, maxReps: 5, trackRpe: true }] };
+    useStore.getState().importData({ sessionTemplates: { tpl_old: tpl } }, { templates: true }, { silent: true });
+    expect(useStore.getState().sessionTemplates.tpl_old.exercises[0]).toMatchObject({ rows: [{ sets: 4, target: 5 }], rpe: 'log' });
   });
 
   it('al arrancar, las plantillas viejas se migran y la clave desaparece', () => {
@@ -2238,7 +2244,7 @@ describe('sesiones libres en el recap — T06-free-sessions.md T22', () => {
 
   it('los ejercicios añadidos en el entreno pasan a la sesión libre, sin tocar los que ya tenía', () => {
     const id = useStore.getState().createFreeTemplate({ exercises: [{ exerciseId: 'squat', sets: 3 }] });
-    useStore.getState().updateExerciseParams(id, 'squat', { progressionModel: 'fixed' });
+    useStore.getState().updateExerciseParams(id, 'squat', { progression: { up: 'none' } });
     useStore.setState({ workoutLog: [{
       id: 'log_t', sessionTemplateId: id, free: true, timestamp: 1,
       exercises: [
@@ -2250,8 +2256,8 @@ describe('sesiones libres en el recap — T06-free-sessions.md T22', () => {
     expect(useStore.getState().addEntryExercisesToTemplate('log_t')).toBe(1);
     const exs = useStore.getState().sessionTemplates[id].exercises;
     expect(exs.map((e) => e.exerciseId)).toEqual(['squat', 'bench_press_barbell']);
-    expect(exs[0]).toMatchObject({ sets: 3, progressionModel: 'fixed' });
-    expect(exs[1]).toMatchObject({ sets: 2, minReps: 6, maxReps: 8 });
+    expect(exs[0]).toMatchObject({ rows: [{ sets: 3 }], progression: { up: 'none' } });
+    expect(exs[1]).toMatchObject({ rows: [{ sets: 2, target: [6, 8] }] });
     // Repetirlo no los duplica.
     expect(useStore.getState().addEntryExercisesToTemplate('log_t')).toBe(0);
   });
@@ -3060,7 +3066,8 @@ describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => 
     const id = S().createFreeTemplate({ exercises: [{ exerciseId: 'squat_barbell', sets: 2 }] });
     useStore.setState((st) => ({ sessionTemplates: { ...st.sessionTemplates, [id]: {
       ...st.sessionTemplates[id],
-      exercises: st.sessionTemplates[id].exercises.map((e) => ({ ...e, progression: { type: 'none' }, ...extra })),
+      // Los datos de prueba van en la forma vieja (sin filas): resolveRx la migra.
+      exercises: st.sessionTemplates[id].exercises.map(({ rows, ...e }) => ({ ...e, sets: rows[0].sets, progression: { type: 'none' }, ...extra })),
     } } }));
     return id;
   };

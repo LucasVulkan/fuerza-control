@@ -5,6 +5,7 @@
  *
  * Extracted from HistoryScreen.jsx so the two screens don't drift.
  */
+import { inputTypeOf } from './rx';
 
 // ── buildSetLabel ──────────────────────────────────────────────────────────────
 // omitWeight: true when the weight is already shown by the group's own weight
@@ -60,10 +61,11 @@ export function getPillVariant(s, exConfig) {
 
   // Compare to target range when available
   if (exConfig) {
-    const inputType   = exConfig.inputType ?? 'weight_reps';
-    const isTimeBased = inputType === 'time' || inputType === 'weight_time';
-    if (isTimeBased && exConfig.minTime && Number(s.time) < Number(exConfig.minTime)) return 'partial';
-    if (!isTimeBased && exConfig.minReps && Number(s.reps) < Number(exConfig.minReps)) return 'partial';
+    const isTimeBased = /time/.test(inputTypeOf(exConfig));
+    // Solo el objetivo que el ejercicio dice: lo de la librería no cuenta aquí.
+    const target = exConfig.rows ? exConfig.rows[0]?.target : isTimeBased ? exConfig.minTime : exConfig.minReps;
+    const min = Array.isArray(target) ? target[0] : target;
+    if (min && Number(isTimeBased ? s.time : s.reps) < Number(min)) return 'partial';
   }
 
   return 'done';

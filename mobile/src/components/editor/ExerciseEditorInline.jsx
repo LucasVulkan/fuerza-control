@@ -28,7 +28,7 @@ import { Text, TextInput } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../store/useStore';
 import { progressionRule } from '../../utils/progression';
-import { resolveRx } from '../../utils/rx';
+import { resolveRx, migrateExConfig } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, isEffort as isEffortForm, needsRpe,
 } from '../../utils/progressionForm';
@@ -151,6 +151,51 @@ function computeInitial(exConfig, def) {
   };
 }
 
+// Lo que el editor pide, con los campos de siempre (se guarda migrado a filas).
+function buildLegacy(s, hold, def) {
+  const isTimeMode = s.metric === 'time';
+  const inputType  = s.metric === 'time' ? 'weight_time' : 'weight_reps';
+  const pctx = { def, sets: s.sets, metric: s.metric, range: s.repsMode === 'range' };
+  const { progression, weightStep, progressionModel } = buildProgression(s.prog, pctx);
+  const warmup = s.warmupMode === 'auto'
+    ? { mode: 'auto', sets: s.warmupSets, restSec: s.warmupRestSec }
+    : s.warmupMode === 'custom'
+      ? { mode: 'custom', steps: s.warmupCustomSteps, restSec: s.warmupRestSec }
+      : null;
+
+  const updates = {
+    sets: s.sets, restSec: s.restSec, inputType,
+    isKey:        s.isKey,
+    // Solo informa (P09-exercise-variants.md §2.3); vacía se guarda null. Un
+    // ejercicio aparte conserva su variante fija: es lo que permite deshacerlo.
+    variant:      def?.derived?.variant ?? cleanVariant(s.variant, def) ?? null,
+    tempo:        s.tempo.trim() || null,
+    trainerNote:  s.trainerNote.trim() || null,
+    // Lo que pide la progresión (Por esfuerzo, RPE máx.) se guarda encendido (§5.4).
+    trackRpe:     s.trackRpe || needsRpe(s.prog, pctx),
+    dropset:      s.dropset || null,
+    supersetWithNext: s.supersetWithNext || null,
+    warmup,
+    progressionModel,
+    // `hold` lo escribe la etapa (applyRx), no la hoja: sin él, tocar un
+    // ejercicio de una etapa de descarga cancelaba la descarga.
+    progression: hold ? { ...progression, hold } : progression,
+    // Solo si difiere del escalón de la librería (§5.5); null lo deja a ella.
+    weightStep,
+  };
+
+  // Reps y Tiempo piden un solo valor de inicio, y Por esfuerzo reps fijas
+  // (§5.1): min = max.
+  const oneReps = s.repsMode === 'fixed' || progression.type === 'reps' || progression.type === 'effort';
+  if (isTimeMode) {
+    updates.minTime = s.minTime; updates.maxTime = progression.type === 'time' ? s.minTime : s.maxTime;
+    updates.minReps = null;      updates.maxReps = null;
+  } else {
+    updates.minReps = s.minReps; updates.maxReps = oneReps ? s.minReps : s.maxReps;
+  }
+  return updates;
+}
+
 // `eyebrow`, `corner` y `onCardLayout` son de la tarjeta de identidad (P16-03):
 // la ceja que arma la pantalla, el hueco de la esquina para el botón de lista
 // de P16-04 y la medida que pliega la cabecera.
@@ -208,58 +253,21 @@ export default function ExerciseEditorInline({
   const updateRef = useRef(updateExerciseParams);
   useEffect(() => { updateRef.current = updateExerciseParams; }, [updateExerciseParams]);
 
-  stateRef.current = {
+  const cur = {
     sets, restSec, minReps, maxReps, minTime, maxTime, metric, repsMode, isKey, variant, tempo, trainerNote,
     trackRpe, prog,
     dropset, supersetWithNext,
     warmupMode, warmupSets, warmupCustomSteps, warmupRestSec,
   };
+  stateRef.current = cur;
 
   const stageHold = resolveRx(exConfig, def).deload ? 'deload' : null;
   // Lo que se escribe en el store a partir del estado del editor: la
   // configuración entera y normalizada (`hold`: el de la etapa, ver abajo).
   const buildUpdates = useCallback((s, hold) => {
-    const isTimeMode = s.metric === 'time';
-    const inputType  = s.metric === 'time' ? 'weight_time' : 'weight_reps';
-    const pctx = { def, sets: s.sets, metric: s.metric, range: s.repsMode === 'range' };
-    const { progression, weightStep, progressionModel } = buildProgression(s.prog, pctx);
-    const warmup = s.warmupMode === 'auto'
-      ? { mode: 'auto', sets: s.warmupSets, restSec: s.warmupRestSec }
-      : s.warmupMode === 'custom'
-        ? { mode: 'custom', steps: s.warmupCustomSteps, restSec: s.warmupRestSec }
-        : null;
-
-    const updates = {
-      sets: s.sets, restSec: s.restSec, inputType,
-      isKey:        s.isKey,
-      // Solo informa (P09-exercise-variants.md §2.3); vacía se guarda null. Un
-      // ejercicio aparte conserva su variante fija: es lo que permite deshacerlo.
-      variant:      def?.derived?.variant ?? cleanVariant(s.variant, def) ?? null,
-      tempo:        s.tempo.trim() || null,
-      trainerNote:  s.trainerNote.trim() || null,
-      // Lo que pide la progresión (Por esfuerzo, RPE máx.) se guarda encendido (§5.4).
-      trackRpe:     s.trackRpe || needsRpe(s.prog, pctx),
-      dropset:      s.dropset || null,
-      supersetWithNext: s.supersetWithNext || null,
-      warmup,
-      progressionModel,
-      // `hold` lo escribe la etapa (applyRx), no la hoja: sin él, tocar un
-      // ejercicio de una etapa de descarga cancelaba la descarga.
-      progression: hold ? { ...progression, hold } : progression,
-      // Solo si difiere del escalón de la librería (§5.5); null lo deja a ella.
-      weightStep,
-    };
-
-    // Reps y Tiempo piden un solo valor de inicio, y Por esfuerzo reps fijas
-    // (§5.1): min = max.
-    const oneReps = s.repsMode === 'fixed' || progression.type === 'reps' || progression.type === 'effort';
-    if (isTimeMode) {
-      updates.minTime = s.minTime; updates.maxTime = progression.type === 'time' ? s.minTime : s.maxTime;
-      updates.minReps = null;      updates.maxReps = null;
-    } else {
-      updates.minReps = s.minReps; updates.maxReps = oneReps ? s.minReps : s.maxReps;
-    }
-    return updates;
+    // Se guarda en filas (P24-03; una fila). `weighted` y `deload` se vacían: el
+    // editor siempre apunta peso y `hold` es de la etapa.
+    return { weighted: undefined, deload: undefined, ...migrateExConfig(buildLegacy(s, hold, def), def) };
   }, [def]);
 
   const commitValues = useCallback((s) => {
@@ -413,7 +421,7 @@ export default function ExerciseEditorInline({
   // fila y la hoja dicen lo mismo.
   // `inputType` de ahora: con otra medida elegida y sin guardar, la frase
   // seguiría hablando de reps (P61).
-  const ruleCfg = { ...exConfig, sets, minReps, maxReps, minTime, maxTime, inputType: isTime ? 'weight_time' : 'weight_reps', ...buildProgression(prog, ctx) };
+  const ruleCfg = { ...exConfig, ...buildUpdates(cur, null) };
   // La tarjeta dice solo cuándo sube (P16-03, D10): `parts` ya no trae la cola «baja si…».
   const rulePieces = progressionRule(ruleCfg, def, t, weightLabel, { parts: true });
   const ruleSep    = rulePieces.when && rulePieces.when[0] === rulePieces.when[0].toUpperCase() ? ' · ' : ' ';

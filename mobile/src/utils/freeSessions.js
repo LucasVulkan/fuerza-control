@@ -8,6 +8,8 @@
  * plantilla y cómo se reconoce una entrada libre en el historial.
  */
 
+import { migrateExConfig } from './rx';
+
 // Lo que un ejercicio ad-hoc puede tener configurado. `sets` no está: es
 // `setsState.length`, y se cuenta aparte.
 const TARGET_KEYS = ['minReps', 'maxReps', 'minTime', 'maxTime', 'restSec'];
@@ -92,18 +94,17 @@ export function freeTemplateFromPreset(preset, { id, owner = 'me', newBlockId, l
     color:     null,
     exercises: (preset?.exercises ?? []).map((ex, i) => {
       const def = lib[ex.exerciseId] ?? {};
-      return {
+      // Forma vieja con lo que se tocó a mano encima, migrada a filas (P24-03).
+      return migrateExConfig({
         exerciseId: ex.exerciseId,
         isKey:      false,
         sets:       Math.max(1, ex.sets ?? def.sets ?? 3),
         restSec:    def.restSec ?? 90,
-        minReps:    def.minReps ?? null,
-        maxReps:    def.maxReps ?? null,
         progressionOverride: null,
         limitationNote:      null,
         order:      i + 1,
         ...pickTarget(ex),
-      };
+      }, def);
     }),
     blocks: (preset?.blocks ?? []).map((block) => ({ ...block, id: newBlockId() })),
   };
