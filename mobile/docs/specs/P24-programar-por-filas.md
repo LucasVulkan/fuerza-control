@@ -15,7 +15,7 @@
 > Fase P24-10 · hecho · El motor solo mira las sesiones con el objetivo de hoy · §17.1
 > Fase P24-11 · hecho · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
 > Fase P24-12 · hecho · % 1RM: la referencia no decae; 1RM fijo · §17.3
-> Fase P24-13 · pendiente · Lo preparado guarda filas enteras · §17.4
+> Fase P24-13 · hecho · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5
 > Fase P24-15 · pendiente · «Próxima sesión» del editor es una vista previa · §18
 >
@@ -700,7 +700,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-10 | El motor solo mira las sesiones con el objetivo de hoy | P24-05 | S | |
 | P24-11 | El entreno guarda el peso de cada fila y el 1RM usado | P24-05 | S | |
 | P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |
-| P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | |
+| P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | ✅ 7107a802 — `prepared` se deriva en `resolveRx`: el Workout no se tocó |
 | P24-14 | El motor lee la forma nueva | P24-12 | M | |
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | |
 
