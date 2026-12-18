@@ -17,6 +17,7 @@
 > Fase P24-12 · hecho · % 1RM: la referencia no decae; 1RM fijo · §17.3
 > Fase P24-13 · pendiente · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5
+> Fase P24-15 · pendiente · «Próxima sesión» del editor es una vista previa · §18
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -569,12 +570,12 @@ Componente: `ExerciseEditorInline.jsx` (y `ProgressionSheet.jsx`,
 - [ ] Programar por RPE: las filas tienen RPE 8; Rango se desactiva; la regla desaparece de Programación.
 - [ ] Con varias filas, la tabla enseña solo las columnas del modo, centradas, y la abierta despliega sus − / +.
 - [ ] En el programa de un cliente con historial sale «Próxima sesión de {nombre}»; en una plantilla, no.
-- [ ] Cambiar las reps no cambia Próximo peso; cambian el % RM y Saldrá.
-- [ ] Subir Próximo peso por encima de lo que sale: Saldrá en rojo con «RPE +10» y «−1 rep», y el botón «Bajar a … para que salgan».
-- [ ] Subir Próximo peso: la fila de lo recomendado se pone naranja con el delta y «↺ Usar»; Usar lo devuelve. En Preparar sale el mismo cambio.
-- [ ] Escalón a 1,25: Próximo peso sube de 1,25 en 1,25 y la fila dice «Librería: 2,5 kg».
+- [ ] Escalón a 1,25: la fila dice «Librería: 2,5 kg» y en Preparar Próximo peso sube de 1,25 en 1,25.
 - [ ] RPE Objetivo en Progresión: sale la fila RPE en las series y «Ajustar entre series» en Programación.
 - [ ] La hoja de la regla ya no tiene Esfuerzo ni Escalón; la de 1RM de referencia cambia entre Estimado y Fijo.
+
+Las casillas de Próximo peso, «↺ Usar» y las cajas del editor se quitaron el
+18-dic: ese bloque pasa a ser una vista previa (P24-15, §18) y se prueban allí.
 
 ## 12. P24-08 — Preparar
 
@@ -611,7 +612,7 @@ Cada ejercicio, una tarjeta plegable (abierta la primera):
 - [ ] Subir reps de 5 a 8 en sentadilla con 100 kg: Saldrá en rojo, «−N reps», y «↓ Bajar a … para que salgan»; pulsarlo pone ese peso.
 - [ ] Un ejercicio sin RPE (crunch) no tiene fila RPE.
 - [ ] Un ejercicio en % 1RM enseña el % como cifra y los kg en las cajas.
-- [ ] Lo cambiado aquí sale igual en «Próxima sesión» del editor, y al revés.
+- [ ] Lo preparado aquí sale en el editor del ejercicio como «Preparado: …» (P24-15).
 
 ## 13. P24-09 — El Workout y el formato de lo hecho
 
@@ -699,8 +700,9 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-10 | El motor solo mira las sesiones con el objetivo de hoy | P24-05 | S | |
 | P24-11 | El entreno guarda el peso de cada fila y el 1RM usado | P24-05 | S | |
 | P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |
-| P24-13 | Lo preparado guarda filas enteras | rediseño de Próxima sesión | S–M | |
+| P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | |
 | P24-14 | El motor lee la forma nueva | P24-12 | M | |
+| P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
@@ -876,24 +878,112 @@ Sin casillas en el móvil salvo:
 
 ### 17.4 P24-13 — Lo preparado guarda filas enteras
 
-Espera a que se cierre el rediseño del bloque «Próxima sesión» del editor
-(vista previa) y de Preparar, que tocan los mismos archivos.
+Va **antes** que P24-15 (§18): tocan los mismos archivos y la vista previa lee
+lo preparado por aquí. Solo cambia el dato y quién lo lee; **Preparar se ve
+igual** que hoy.
+
+**Fallo de hoy**: lo preparado guarda por fila «solo lo cambiado» y solo se
+descarta cuando el programa cambia el **número** de filas. Si preparas 110 kg
+para 3×5 y luego el programa pasa a 3×8, los 110 se aplican a 8 reps sin avisar.
+
+**La forma** (la entrada de un ejercicio en la cabeza de la cola, §10):
 
 ```js
 exercises: {
   [exerciseId]: {
-    rows: [{ sets: 3, target: 5, kg: 110 }],     // lo que hará ese día, completo
+    rows: [{ sets: 3, target: 5, kg: 110 }],     // lo que hará ese día, COMPLETO
     base: [{ sets: 3, target: [8, 12] }],         // las filas del programa al prepararlo
     note?, replaceWith?,
   },
 }
 ```
 
-- Se descarta (con el aviso de hoy) cuando `base` ya no coincide con las filas
-  del programa, sea cual sea el cambio; hoy solo al cambiar el **número** de
-  filas, así que un peso fijado para 5 reps se aplicaba a 8 sin avisar.
-- Se van `programRows`, las diferencias por fila de `patchRows` y la copia de
-  la regla que tiene el editor.
+- `rows`: todas las filas de ese día, cada una con `sets`, `target` y, si los
+  tiene, `pct`, `rpe` y `kg` (peso fijado).
+- `base`: las filas del programa **en el momento de preparar**, sin lo
+  preparado: por fila `sets`, `target`, `pct`, `rpe` (nunca `kg`). Son las que
+  da `resolveRx(exConfig, def)` sin `patch` (con la regla de etapa ya aplicada
+  si el llamador la pasa).
+- Sin nada cambiado (filas iguales a `base` y ningún `kg`) no se guardan ni
+  `rows` ni `base`.
+
+**Qué es «cambiar el programa»** (decidido el 18-dic: se descarta con aviso).
+Lo preparado de un ejercicio se descarta cuando sus filas de hoy ya no son
+`base`. Las filas de hoy son las que salen del programa para ese ejercicio en
+esa sesión, así que cuenta:
+
+| Cuenta (se descarta) | No cuenta (lo preparado sigue) |
+|---|---|
+| Añadir o quitar una fila | Descanso, tempo, nota, calentamiento |
+| Cambiar las series de una fila | La regla de progresión (cuánto sube, cuándo, si baja) |
+| Cambiar las reps o el tiempo (también Rango ↔ Reps fijas ↔ Tiempo) | El escalón de peso |
+| Cambiar el % o el RPE objetivo de una fila | El 1RM de referencia (Estimado · Fijo, sus kg) |
+| Cambiar «Programar por» (las filas ganan o pierden % o RPE) | Ajustar entre series, ejercicio clave, superserie, dropset |
+| RPE «Objetivo» ↔ «No / Apunta» (las filas ganan o pierden RPE) | Reordenar los ejercicios de la sesión |
+| Una etapa nueva que cambia series o reps del ejercicio | Cambios en otros ejercicios |
+
+Quitar el ejercicio de la sesión o sustituirlo en el programa deja lo preparado
+sin dueño: no se aplica (como hoy).
+
+Lo descartado **no se borra**: se queda guardado sin aplicarse, Preparar lo
+avisa en su tarjeta y «Borrar» lo quita (como hoy). Si el programa vuelve a ser
+`base`, vuelve a valer.
+
+**Cambios en el código**
+
+1. `src/utils/rx.js`, `resolveRx(exConfig, def, { stageDelta, patch })`:
+   - `patchDropped = !!patch?.rows?.length && !sameRows(patch.base, rows)`,
+     donde `rows` son las filas antes del parche y `sameRows` compara número de
+     filas y, por fila, `sets`, `target`, `pct ?? null` y `rpe ?? null`. Un
+     parche con `rows` y sin `base` (los de antes de esta fase) cuenta como
+     descartado: no hay clientes, no se migra.
+   - Si vale: `rows = patch.rows` tal cual. **Se quita** la fusión por índice
+     (`{ ...(base[i] ?? base[last]), ...o }`) y `programRows`.
+   - `prepared` (lo que es «del entrenador», lo leen el Workout y `setPlan`)
+     pasa a **derivarse**: por fila, solo los campos de `patch.rows[i]` que
+     difieren de `patch.base[i]` (todos si la fila no existe en `base`), más
+     `kg` si lo hay. Así `ExerciseCard`, `setPlan.js`, `warmup.js` y
+     `saveSession` no cambian: siguen leyendo `rx.prepared?.[i]?.kg` y pintando
+     en azul solo lo cambiado. `null` si no hay parche o se descartó.
+2. `src/utils/prepare.js`: `patchRows(rows, base)` devuelve
+   `{ rows, base }` con las filas enteras (`sets, target, pct, rpe, kg`, sin
+   claves vacías) y `base` limpia; o `{ rows: null, base: null }` si no hay nada
+   cambiado. Se quita `programRows`. `summaryRows` y `prepTag` no cambian;
+   `hasSendable` tampoco (sigue leyendo `patchDropped`).
+3. `src/components/PrepareExerciseCard.jsx`: `write` y `reset` escriben
+   `base` en vez de `programRows` (`reset`: `{ rows: null, base: null,
+   replaceWith: null }`). Nada más: la tarjeta se ve igual.
+4. `src/utils/sessionOverride.js`: solo el comentario de la forma.
+   `setOverrideTarget` (`store/useStore.js` ~4744) ya deja pasar `base` y borra
+   las claves a `null`: comprobarlo con un test, sin cambiar la acción.
+5. Texto del aviso (`nextSession.dropped`, `es.json` y `en.json`): «El programa
+   ha cambiado en este ejercicio: lo preparado se ha quitado».
+6. `ExerciseEditorInline.jsx`: **no se toca en esta fase** (su copia de la
+   regla y `pinKg` se van en P24-15). Mientras tanto, su `pinKg` debe escribir
+   también `base` para no dejar parches sin ella: `{ rows: <filas enteras con
+   el kg>, base: <filas del programa> }` con `patchRows`.
+
+**Tests** (`rx.test.js`, `prepare.test.js`, `sessionOverride.test.js`):
+
+- preparado 3×5 con 110 sobre 3×8–12: `rows` = lo preparado, `prepared[0]` =
+  `{ target: 5, kg: 110 }` (sin `sets`, que no cambió);
+- el programa pasa a 3×10: `patchDropped`, `rows` = las del programa,
+  `prepared` null;
+- solo `kg` preparado y el programa cambia reps (5 → 8): descartado (el fallo
+  de hoy);
+- cambia el descanso o la regla de progresión: sigue valiendo;
+- fila añadida en Preparar (2 filas sobre 1 de `base`): vale, y `prepared[1]`
+  trae todos sus campos;
+- parche sin `base`: descartado;
+- `patchRows` con filas iguales a `base` y sin `kg` → `{ rows: null, base:
+  null }`.
+
+**Probar P24-13** (junto con P24-15)
+
+- [ ] Preparas 110 kg en un 3×5 y luego cambias el programa a 3×8: en Preparar sale el aviso de que lo preparado se ha quitado y el Workout propone el peso del programa, no 110.
+- [ ] Preparas algo y cambias solo el descanso o la regla de progresión del ejercicio: lo preparado sigue.
+- [ ] Preparas algo, cambias las reps del programa y las vuelves a dejar como estaban: lo preparado vuelve a salir.
+- [ ] En Preparar añades una fila y cambias un peso: el Workout del cliente enseña en azul solo lo cambiado.
 
 ### 17.5 P24-14 — El motor lee la forma nueva
 
@@ -918,3 +1008,177 @@ migración de datos.
   (cada sesión cumplida · cada semana · cada N semanas). Hoy es fijo: una vez
   cada 7 días (P24-12). Pedido por el usuario el 18-dic.
 
+## 18. P24-15 — «Próxima sesión» del editor es una vista previa
+
+Decidido el 17 y 18-dic con las maquetas `proxima-sesion-1..6`. **Vale la v6**:
+[`proxima-sesion-6.html`](../mockups/proxima-sesion-6.html), que se sigue al pie
+de la letra (con los roles de texto y radios de la app, como D2 y D5). Depende
+de P24-13.
+
+### 18.1 La idea
+
+El editor de ejercicio escribe **la regla** (el programa). El bloque «Próxima
+sesión de {nombre}» deja de ser un sitio donde se fija un peso: es una tarjeta
+que **no se toca** y que enseña lo que le saldrá al cliente con la regla que
+estás escribiendo, en vivo. Lo de una sola sesión se hace en **Preparar**.
+
+Arregla de paso dos fallos de la revisión: 1.5 (el editor leía lo preparado con
+su propia regla y recomendaba distinto que Preparar) y 1.6 (cliente nuevo con
+1RM fijo: el editor enseñaba «—»).
+
+**Preparar no cambia**: sigue con Próximo peso, la fila de lo recomendado,
+«↺ Usar», las cajas y el botón ancho (§12). `NextSessionBlock.jsx` se queda
+solo para Preparar.
+
+### 18.2 El bloque, de arriba abajo
+
+Sale donde hoy (entre Descanso y Programación), solo en el programa de un
+cliente. Componente nuevo `src/components/editor/NextPreview.jsx` (solo pinta),
+con los estilos de grupo de `NextSessionBlock` (`group`, `panel`, `sec`,
+`client`, `lastRow`).
+
+1. **Título**: «PRÓXIMA SESIÓN DE {NOMBRE}» (igual que hoy).
+2. **Última vez**: «Última · lun 15» + pastillas (`DonePills`, igual que hoy).
+   Sin historial no sale.
+3. **La tarjeta** (no se pulsa). Con varias filas enseña la fila abierta en la
+   tabla de Series (`sel`), y el rótulo dice «Saldrá · fila 2».
+   - Tres columnas fijas, alineadas abajo: **Saldrá** (ancho libre) · **RPE**
+     (52) · **Recámara** (70). Rótulos en `caps`, color `muted`.
+   - Saldrá: «**102,5** kg × 5» (peso en `heading`; «kg × 5» en `label`,
+     `mutedLight`). Las reps son el mínimo del objetivo de la fila; con Tiempo,
+     «× 30 s». Sin peso: «—».
+   - RPE y Recámara: lo que costará ese peso con el 1RM (`nextCheck`, §11.1).
+
+     | Caso | RPE | Recámara | Color |
+     |---|---|---|---|
+     | Normal | `8` | `2 reps` (`1 rep` en singular) | texto |
+     | Muy fácil (5 o más en recámara) | `≤5` | `5+ reps` | texto |
+     | No salen | `10+` | `−2 reps` | rojo (`redText`) |
+     | Más de 12 reps, Tiempo, sin 1RM o sin peso | `—` | `—` | `muted` |
+
+   - **Última línea**, separada por una raya (`surface2`): a la izquierda la
+     cápsula «1RM **123 kg**» (fondo `surface2`, radio `sm`; no sale sin 1RM) y
+     a su derecha de dónde sale el peso (`label`, `mutedLight`), §18.3.
+4. **Botón ancho**, solo en % 1RM cuando no salen las reps: «↓ Bajar a 72,5 %
+   para que salgan» (el estilo del botón ancho de hoy: lima al 14 %). Al
+   pulsarlo **cambia el % de esa fila** en el editor (la regla), no fija kilos.
+   En Progresión y en RPE no hay botón.
+5. **Fila de Preparar** (48 de alto, dentro del grupo):
+   - sin nada preparado en este ejercicio: «Ajustar solo la próxima sesión» y a
+     la derecha «Preparar ›» (`muted`). Abre Preparar de ese cliente en esa
+     sesión (`navigation.navigate('NextSession', { clientId, templateId })`;
+     `NextSessionScreen` abre esa sesión si recibe `templateId`);
+   - con algo preparado que vale: «**Preparado: 3 × 5 · 110 kg** solo la
+     próxima» (lo preparado en naranja, con `summaryRows` de `prepare.js`; las
+     filas, unidas con « + »; si solo hay sustituto, «Preparado: sustituido por
+     {ejercicio}») y a la derecha el botón «Quitar» (cápsula `surface2`), que
+     borra lo preparado de este ejercicio (`setOverrideTarget(…, { rows: null,
+     base: null, replaceWith: null })`). Pulsar el resto de la fila abre
+     Preparar.
+   - Lo preparado **no cambia la tarjeta**: la tarjeta enseña siempre la regla.
+   - Al cambiar las filas en el editor, lo preparado deja de valer (P24-13) y
+     la fila vuelve a «Ajustar solo la próxima sesión». El editor no borra nada.
+
+**Sin historial**:
+
+- Progresión y RPE: como hoy, el texto «Aún no ha hecho este ejercicio: el
+  primer día {nombre} apunta el peso.», sin tarjeta; debajo, la fila de
+  Preparar.
+- % con 1RM **fijo**: la tarjeta sale con su peso (el % del 1RM fijo) y la
+  última línea «1RM fijo». % con 1RM estimado y sin historial: como Progresión.
+
+### 18.3 De dónde sale el peso (la última línea)
+
+El peso es el que da el motor para el borrador del editor, **sin lo
+preparado**: `progressionChip(exNow, def, refs, t, { logs, at })` →
+`chip.rows[fila].kg` (y, si no lo da, el de la última vez en esa fila:
+`nextKgs`). Se llama cuando hay historial **o** el modo es % (como Preparar).
+
+| Modo | Caso | Texto |
+|---|---|---|
+| Progresión | sube (`kg` > última vez) | «**Progresión: +2,5 kg**» en lima + « · cumplió 2×5 con 100» |
+| Progresión | cambió el objetivo (`chip.reason === 'changed'`) | «**Mismo peso**» + « · la última vez, 2×5 con 100» |
+| Progresión | repite por otra razón | «**Repite**» + « · la última vez, 2×5 con 100» |
+| Progresión | baja | «**Progresión: −10 kg**» + « · la última vez, 2×5 con 100» |
+| % 1RM | 1RM estimado | «1RM estimado» |
+| % 1RM | 1RM fijo | «1RM fijo» |
+| RPE | con peso | «1RM estimado» |
+| RPE | sin peso (reps + recámara pasan de 12) | «Sin cálculo: 10 reps y 3 en recámara pasan de 12 · lo apunta {nombre}» |
+
+Delante, cuando toca, en rojo: «**No salen las 8 reps** · »; y con más de 12
+reps, en `text`: «Sin cálculo con más de 12 reps · ».
+
+«2×5 con 100» = las series hechas de esa fila la última vez × las reps mínimas
+que pedía aquel día, con el mayor peso de la fila (`lastKgs`).
+
+El 1RM de la cápsula y de la cuenta de RPE y Recámara: en % el de referencia
+que usó el motor (`chip.oneRm`); en los demás, `workingE1rm` (el de hoy).
+
+La maqueta escribe «estimado con 100 × 5 del lun 15»: decir de qué serie sale
+el 1RM pide que `exerciseState` devuelva esa serie. **Queda fuera**: aquí,
+«1RM estimado».
+
+### 18.4 RPE objetivo en enteros
+
+El cliente apunta el RPE en enteros, así que se pide en enteros.
+`RowsEditor.jsx`: el − / + del RPE pasa de 0,5 a **1** (6–10) y el valor se
+enseña redondeado (`Math.round`). Vale para el editor y para Preparar. Los
+valores con medio punto guardados se redondean al tocarlos; sin migración.
+
+### 18.5 Cambios en el código
+
+1. `src/utils/editorRows.js`:
+   - `pctForReps({ e1rm, reps, step, from })`: el mayor %, de 2,5 en 2,5 hacia
+     abajo desde `from`, cuyo peso (`e1rm × %`, redondeado al más cercano del
+     escalón, como el motor) deja salir las reps (`repsInReserve ≥ 0`). Mínimo
+     30.
+   - `previewLine({ mode, chip, lastKg, kg, oneRmKind })` → `{ kind:
+     'up' | 'down' | 'changed' | 'repeat' | 'est' | 'fixed' | 'none', delta }`:
+     la tabla de §18.3 sin textos (los pone el componente). Con tests.
+2. `src/components/editor/NextPreview.jsx` (nuevo): props `clientName`, `last`
+   (`{ date, sets, rx }` o null), `row`, `multi`, `kg`, `reps`, `timed`,
+   `check` (`nextCheck` o null), `oneRm`, `line` (`previewLine`), `lastText`
+   («2×5 con 100»), `fixPct` (o null), `onFixPct`, `preparedText` (o null),
+   `onPrepare`, `onUnprepare`. Sin lógica.
+3. `src/components/editor/ExerciseEditorInline.jsx`:
+   - se quitan `prepRows`, `prepared`, `pin`, `curKg`, `pinKg`, `nextSrc`,
+     `check` con el peso fijado y el uso de `NextSessionBlock`;
+   - `chip` se calcula con `refs.length || mode === 'pct'`;
+   - lo preparado se lee **solo** por `resolveRx(exNow, def, { patch:
+     headOf(ovRaw)?.exercises?.[exerciseId] })`: vale si `!patchDropped` e
+     `isPrepared(entry)`;
+   - el botón del % llama a `commitRows` con el `pct` nuevo en la fila abierta.
+4. `src/screens/NextSessionScreen.jsx`: si llega `route.params.templateId`,
+   esa es la sesión seleccionada al abrir.
+5. `src/components/editor/RowsEditor.jsx`: §18.4.
+6. Textos nuevos en `exerciseEditor.next` (`es.json` y `en.json`, añadiendo
+   líneas): `willBeRow` («Saldrá · fila {{n}}»), `colRpe` («RPE»), `colReserve`
+   («Recámara»), `reps_one` / `reps_other`, `easyRpe` («≤5»), `easyReserve`
+   («5+ reps»), `overRpe` («10+»), `rmChip` («1RM»), `fromUp` («Progresión:
+   +{{kg}}»), `fromDown` («Progresión: −{{kg}}»), `fromSame` («Mismo peso»),
+   `fromRepeat` («Repite»), `fromMet` («cumplió {{done}}»), `fromLast` («la
+   última vez, {{done}}»), `doneWith` («{{sets}}×{{reps}} con {{kg}}»),
+   `fromEst` («1RM estimado»), `fromFixed` («1RM fijo»), `noReps` («No salen
+   las {{reps}} reps»), `noCalcRpe` («Sin cálculo: {{reps}} reps y {{rir}} en
+   recámara pasan de 12»), `clientLogs` («lo apunta {{name}}»), `fixPct` («↓
+   Bajar a {{pct}} % para que salgan»), `adjust` («Ajustar solo la próxima
+   sesión»), `prepare` («Preparar ›»), `prepared` («Preparado: {{what}}»),
+   `onlyNext` («solo la próxima»), `preparedSub` («sustituido por {{name}}»),
+   `remove` («Quitar»). Las claves que solo usaba el bloque viejo se quedan:
+   las usa Preparar.
+
+**Tests**: `pctForReps` (baja hasta que salen; no baja de 30; ya salen → el
+mismo %), `previewLine` (los ocho casos de §18.3) y los de hoy en verde.
+
+**Probar P24-15**
+
+- [ ] En el editor de un ejercicio de un cliente con historial, «Próxima sesión» es una tarjeta que no se puede tocar: «Saldrá 102,5 kg × 5», RPE, Recámara y la cápsula del 1RM.
+- [ ] En Progresión, con las mismas reps que la última vez cumplida: «Progresión: +2,5 kg · cumplió …». Cambias las reps: el peso se queda, dice «Mismo peso» y cambian RPE y Recámara.
+- [ ] Subes las reps hasta que no salen: RPE «10+», Recámara «−N reps» en rojo y «No salen las N reps», sin botón.
+- [ ] En % 1RM, subes el % hasta que no salen: sale «↓ Bajar a … % para que salgan» y al pulsarlo baja el % de la fila.
+- [ ] Más de 12 reps: «—» y «Sin cálculo con más de 12 reps».
+- [ ] Cliente nuevo con % y 1RM fijo: la tarjeta enseña el peso del primer día y «1RM fijo».
+- [ ] «Ajustar solo la próxima sesión · Preparar ›» abre Preparar en esa sesión.
+- [ ] Preparas 110 kg en Preparar y vuelves al editor: la fila dice «Preparado: … solo la próxima» y la tarjeta sigue enseñando lo de la regla. «Quitar» lo borra, también en Preparar.
+- [ ] Con algo preparado, cambias las reps en el editor: la fila vuelve a «Ajustar solo la próxima sesión».
+- [ ] El RPE objetivo de una fila sube y baja de 1 en 1, en el editor y en Preparar.

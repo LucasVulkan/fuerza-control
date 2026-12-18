@@ -36,22 +36,16 @@ cierre, se apunta en la spec y se quita de aquí.
 | P24-11 | El log guarda el peso pedido de cada fila y el 1RM usado (`rx.ref`); píldoras del historial por fila | hecho, por probar |
 | P24-12 | En % la referencia no decae; 1RM fijo: una subida cada 7 días; descarga en % | hecho, por probar |
 
-## 3. Decidido y aún sin pasar a la spec ni al código
+## 3. Decidido y ya en la spec, sin implementar
 
-Del 17 y 18-dic, con las maquetas `proxima-sesion-*`:
-
-1. **El bloque «Próxima sesión» del editor es solo una vista previa** (v6): una
-   tarjeta que no se toca, «Saldrá peso × reps», columnas fijas RPE y Recámara,
-   el 1RM en una cápsula, y debajo de dónde sale el peso. Se quitan Próximo
-   peso editable, la fila de «recomendado», «↺ Usar» y las dos cajas.
-2. **Lo de una sola sesión va a Preparar**: fila «Ajustar solo la próxima
-   sesión · Preparar ›». Cambiar la regla quita lo preparado.
-3. **RPE objetivo en enteros** (6–10): el cliente solo apunta enteros.
-4. En %, el botón de ajuste baja el %, no fija kilos.
-5. Al cambiar reps en Progresión la tarjeta solo avisa («No salen las N
-   reps»), sin botón. Más de 12 reps: «—» y «Sin cálculo». Muy fácil: «RPE ≤5 · 5+».
-6. **1RM fijo, cada cuánto sube**: hoy una vez cada 7 días; el usuario quiere
-   poder elegirlo en los ajustes (spec §17.6).
+- **P24-13** (spec §17.4): lo preparado guarda filas enteras + `base`. Se
+  descarta con aviso cuando las filas del programa cambian (tabla de qué cuenta
+  en §17.4). Preparar se ve igual.
+- **P24-15** (spec §18): «Próxima sesión» del editor es una vista previa
+  (maqueta v6), con la fila «Ajustar solo la próxima sesión · Preparar ›», el
+  botón que baja el % y el RPE objetivo en enteros.
+- Sin pasar aún a ninguna fase: **1RM fijo, cada cuánto sube** (hoy una vez
+  cada 7 días; el usuario quiere elegirlo, spec §17.6).
 
 ## 4. Fallos conocidos sin arreglar
 
@@ -70,12 +64,10 @@ De `revision-p24-fable.md` §1 (el número es el de allí):
 
 ## 5. Lo que sigue, en orden
 
-1. **Spec del rediseño de Próxima sesión** (§3, puntos 1–5) como fase nueva de
-   P24, y **P24-13** (lo preparado con filas enteras, §17.4) en la misma tanda:
-   tocan los mismos archivos (`ExerciseEditorInline`, `NextSessionBlock`,
-   `PrepareExerciseCard`, `prepare.js`, `rx.js`).
-2. **P24-09, el Workout por filas**: elegir maqueta con el usuario
-   (`workout-filas-*`, `workout-apuntar-*`), completar §13 e implementar: gris
+1. **Implementar P24-13 y después P24-15** (specs escritas el 18-dic), una
+   cada vez: tocan los mismos archivos.
+2. **P24-09, el Workout por filas**: ninguna maqueta convence al usuario
+   todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
    por fila, RPE pedido por serie, peso por fila del motor, `formatDone` en
    todos los sitios.
 3. **P24-14**, el motor lee la forma nueva (§17.5). Sin migración de datos.
