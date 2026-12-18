@@ -3163,6 +3163,30 @@ describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => 
 });
 
 // P18 §4.2: lo que la app pedía ese día viaja en el log para calcular la siguiente meta.
+describe('saveSession — cada serie guarda su fila (P24 §4.4)', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const S = () => useStore.getState();
+
+  it('2×8 + 2×5: las series 3 y 4 son de la fila 2, también si una se queda vacía', () => {
+    const id = S().createFreeTemplate({ exercises: [{ exerciseId: 'squat_barbell', sets: 4 }] });
+    useStore.setState((st) => ({ sessionTemplates: { ...st.sessionTemplates, [id]: {
+      ...st.sessionTemplates[id],
+      exercises: st.sessionTemplates[id].exercises.map((e) => ({ ...e, rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5 }], progression: { up: 'none' } })),
+    } } }));
+    vi.setSystemTime(1_700_000_000_000);
+    S().startSession(id);
+    // La serie 2 sin tocar: al filtrarla no se pueden correr las filas de las demás.
+    [[0, '80', '8'], [2, '100', '5'], [3, '100', '5']].forEach(([i, w, r]) => {
+      S().updateSetField('squat_barbell', i, 'weight', w);
+      S().updateSetField('squat_barbell', i, 'reps', r);
+    });
+    const { entryId } = S().saveSession();
+    const sets = S().workoutLog.find((e) => e.id === entryId).exercises[0].sets;
+    expect(sets.map((x) => x.row)).toEqual([0, 1, 1]);
+  });
+});
+
 describe('saveSession guarda el goal de Reps — P18-motor-progresion.md §4.2', () => {
   // Un día distinto por sesión: el log se ordena por fecha y en el mismo ms habría empate.
   let dia = 0;

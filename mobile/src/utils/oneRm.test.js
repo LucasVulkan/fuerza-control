@@ -170,7 +170,7 @@ describe('I01-01 — huecos de mutación', () => {
 });
 
 // ── P24-02: un solo 1RM ──────────────────────────────────────────────────────
-import { exerciseState, repsInReserve, estRpe, kgForRpe } from './oneRm';
+import { exerciseState, repsInReserve, estRpe, kgForRpe, workingE1rm } from './oneRm';
 import { detectPRs } from './sessionRecap';
 import { sessionLoads } from './trainingLoad';
 import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
@@ -265,5 +265,21 @@ describe('repsInReserve / estRpe / kgForRpe', () => {
   });
   test('kgForRpe null si no hay peso', () => {
     expect(kgForRpe(100, 12, 5, 2.5)).toBeNull();
+  });
+});
+
+describe('workingE1rm — el 1RM con el que se calcula un peso', () => {
+  const DAY = 864e5;
+  const log = (daysAgo, now) => [{ timestamp: now - daysAgo * DAY, exercises: [{ exerciseId: 'sq', sets: [{ weight: '100', reps: '5', done: true }] }] }];
+  const now = 1_800_000_000_000;
+  test('dentro de las 4 semanas: el de exerciseState', () => {
+    expect(workingE1rm(log(3, now), 'sq', now)).toBeCloseTo(116.67, 1);
+  });
+  test('vuelve tras 5 semanas: el de su último entreno, no null', () => {
+    expect(exerciseState(log(35, now), 'sq', { at: now }).e1rm).toBeNull();
+    expect(workingE1rm(log(35, now), 'sq', now)).toBeCloseTo(116.67, 1);
+  });
+  test('sin historial: null', () => {
+    expect(workingE1rm([], 'sq', now)).toBeNull();
   });
 });

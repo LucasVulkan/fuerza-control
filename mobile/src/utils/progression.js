@@ -53,7 +53,7 @@
  * `progressionModel` antiguo de la plantilla o de la librería.
  */
 
-import { epley1RM, exerciseState, kgForRpe, weightForReps } from './oneRm';
+import { epley1RM, workingE1rm, kgForRpe, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
 import { inputTypeOf, legacyProg, legacyView, logExRx, resolveRx, setsGiven } from './rx';
 
@@ -557,7 +557,7 @@ function chipEffort(prog, rows, doneSets, t, { exerciseId, earlier, logs, at }) 
     rows: maxes.map((kg) => ({ kg: kg || null })), ...extra,
   });
   const e1rm = doneSets.some((s) => parseFloat(s.rpe) > 0)
-    ? exerciseState(logsFor(exerciseId, doneSets, earlier, logs), exerciseId, { at }).e1rm : null;
+    ? workingE1rm(logsFor(exerciseId, doneSets, earlier, logs), exerciseId, at) : null;
   if (e1rm == null) return hold('progression.why_effortNoRpe');
 
   const reps = (r) => (Array.isArray(r.target) ? r.target[0] : r.target);
@@ -596,7 +596,7 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
       .filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct' && sessionMet(ex, { evaluation: { mode: 'all_complete' } }).met).length : 0;
     ref = o.kg > 0 ? o.kg + (o.upOnSuccess || 0) * hits : null;
   } else {
-    ref = exerciseState(all, exerciseId, { at }).e1rm;
+    ref = workingE1rm(all, exerciseId, at);
   }
   const step = rx.progression.step;
   const rows = rx.rows.map((r) => ({

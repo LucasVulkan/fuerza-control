@@ -128,6 +128,16 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
   return { e1rm, best, last: { timestamp: l.entry.timestamp, date: l.entry.date, rx: l.ex.rx, sets: l.sets } };
 }
 
+/**
+ * El 1RM con el que se calcula un peso (% y RPE): el de las 4 semanas hasta
+ * `at` y, si en ellas no hay nada (vuelve tras un parón), el de las 4 semanas
+ * que acaban en su último entreno. Sin esto, el cliente que vuelve se quedaba
+ * sin peso. Progreso y Carga siguen con `exerciseState` tal cual.
+ */
+export function workingE1rm(logs, exerciseId, at) {
+  return exerciseState(logs, exerciseId, { at }).e1rm ?? exerciseState(logs, exerciseId).e1rm;
+}
+
 /** Reps que quedaban en recámara con `kg` × `reps`, dado un 1RM (inversa de Epley). */
 export function repsInReserve(e1rm, kg, reps) {
   return Math.floor(30 * (e1rm / kg - 1) + 0.25) - reps;

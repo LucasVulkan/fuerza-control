@@ -32,7 +32,7 @@ import { resolveRx, newProg } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
 } from '../../utils/progressionForm';
-import { exerciseState } from '../../utils/oneRm';
+import { workingE1rm } from '../../utils/oneRm';
 import {
   STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, loOf, hiOf,
 } from '../../utils/editorRows';
@@ -392,12 +392,15 @@ export default function ExerciseEditorInline({
   }
 
   // ── La próxima sesión del cliente: su historial, lo recomendado y lo preparado ─
-  const log     = isClient ? (clientLogs[ownerId] ?? EMPTY_LOG) : workoutLog;
+  // Solo los entrenos con este ejercicio, filtrados una vez: cada toque repinta el
+  // editor y recorrer el historial entero varias veces por toque lo hacía lento.
+  const fullLog = isClient ? (clientLogs[ownerId] ?? EMPTY_LOG) : workoutLog;
+  const log     = useMemo(() => fullLog.filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [fullLog, exConfig.exerciseId]);
   const refs    = recentExerciseRefs({ workoutLog: log, program: ownerProgram, templateId, exConfig, getTemplate: getTpl }, 3);
   const lastEx  = refs[0]?.exercise ?? null;
   const exNow   = { ...exConfig, ...buildUpdates(cur, def) };
   const chip    = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
-  const e1rm    = exerciseState(log, exConfig.exerciseId, { at: now }).e1rm;
+  const e1rm    = useMemo(() => workingE1rm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
   const prepRows = headOf(ovRaw)?.exercises?.[exConfig.exerciseId]?.rows;
   const prepared = prepRows?.length === rows.length ? prepRows : null;   // otro número de filas: se descartó (P24-06)

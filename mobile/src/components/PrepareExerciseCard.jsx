@@ -8,7 +8,7 @@
  * `setOverrideTarget`): por fila, solo lo cambiado respecto al programa. El
  * editor de ejercicio lee la misma entrada.
  */
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Reanimated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ import NextSessionBlock from './editor/NextSessionBlock';
 import { collapseOut, FOLD_MS } from './ui/collapseOut';
 import { resolveRx } from '../utils/rx';
 import { progressionChip } from '../utils/progression';
-import { exerciseState } from '../utils/oneRm';
+import { workingE1rm } from '../utils/oneRm';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isPrepared } from '../utils/sessionOverride';
 import { nextCheck, nextKgs, cleanRows, loOf } from '../utils/editorRows';
@@ -53,11 +53,13 @@ export default function PrepareExerciseCard({
   const live = rx.patchDropped ? { ...entry, rows: undefined } : entry;   // lo descartado no cuenta
 
   // Última vez, lo recomendado (con las filas ya cambiadas: cambiar reps no mueve el peso) y 1RM.
-  const refs = recentExerciseRefs({ workoutLog: log, program, templateId, exConfig, getTemplate }, 3);
+  // Solo los entrenos con este ejercicio, una vez (cada toque repinta todas las tarjetas).
+  const exLog = useMemo(() => (log ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [log, exConfig.exerciseId]);
+  const refs = recentExerciseRefs({ workoutLog: exLog, program, templateId, exConfig, getTemplate }, 3);
   const lastEx = refs[0]?.exercise ?? null;
   const exNow = { ...exConfig, rows: cleanRows(rows, { mode, rpe: rx.rpe }) };
-  const chip = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
-  const e1rm = exerciseState(log, exConfig.exerciseId, { at: now }).e1rm;
+  const chip = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
+  const e1rm = useMemo(() => workingE1rm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
   const pins = rows.map((_, k) => rx.prepared?.[k]?.kg ?? null);
   const kgs = rows.map((_, k) => pins[k] ?? recKgs[k] ?? lastKgs[k]);

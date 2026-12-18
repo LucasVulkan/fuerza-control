@@ -28,7 +28,7 @@ import { View, TouchableOpacity, Pressable, StyleSheet, Animated, Easing } from 
 import { Text, MAX_FONT_SCALE } from '../ui/Text';
 import Svg, { Path, Rect } from 'react-native-svg';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing as REasing } from 'react-native-reanimated';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import SetRow from './SetRow';
 import SetPills from './SetPills';
@@ -161,10 +161,13 @@ export default function ExerciseCard({
   // El log de quien entrena (el del cliente si es su sesión), como el Workout;
   // «hoy» se fija al montar: la utilidad no lee el reloj (P24-05).
   const workoutLog = useStore((s) => ownerLogOf(s));
+  // Solo los entrenos con este ejercicio: el chip se rehace en cada tecla y el % y
+  // el RPE recorren el log para el 1RM. Filtrado una vez, solo cuando cambia el log.
+  const exLog = useMemo(() => (workoutLog ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [workoutLog, exConfig.exerciseId]);
   const [now] = useState(() => Date.now());
   const progression = progressionChip(exConfig, def,
     recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
-    { logs: workoutLog, at: now });
+    { logs: exLog, at: now });
 
   // ── Warmup (spec §4.3/§4.4) ───────────────────────────────────────────────
   // Informational only — NOT part of setsState, nothing is persisted. Purely

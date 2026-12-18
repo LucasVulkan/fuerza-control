@@ -21,7 +21,7 @@ import * as SecureStore from 'expo-secure-store';
 import { uploadBackup, findOrCreateFolder, pruneOldBackups, deleteAllBackups, refreshAccessToken, listBackups, downloadBackup } from '../src/services/driveService';
 import { GOOGLE_CLIENT_ID } from '../src/config/google';
 import { copyName } from '../src/utils/names';
-import { exSets, resolveRx, adHocLogFields, logRx, logExRx, migrateExConfig, migratePersistedExConfigs, migrateLogEntry, withStageIds, rowsWith } from '../src/utils/rx';
+import { exSets, resolveRx, adHocLogFields, logRx, logExRx, migrateExConfig, migratePersistedExConfigs, migrateLogEntry, withStageIds, rowsWith, rowOfSet } from '../src/utils/rx';
 import { RC_PRO_ENTITLEMENT } from '../src/config/revenuecat';
 import { registerBackupTask, unregisterBackupTask } from '../src/tasks/driveBackupTask';
 import {
@@ -2982,7 +2982,9 @@ export const useStore = create(
         };
 
         // Cada serie dice de qué fila de la rx salió (hoy siempre la 0, P24-04).
-        const withRow = (sets) => sets.map((s) => ({ ...s, row: s.row ?? 0 }));
+        // La fila de cada serie sale de su posición en lo pedido (P24 §4.4); el Workout
+        // no la guarda en la serie. Antes de filtrar las vacías, o se corren los índices.
+        const withRow = (sets, rows) => sets.map((s, i) => ({ ...s, row: s.row ?? (rows?.length ? rowOfSet(rows, i) : 0) }));
 
         // ── Free session — no template, only ad-hoc exercises ─────────────────
         if (activeSession.templateId === '__free__') {
@@ -3011,7 +3013,7 @@ export const useStore = create(
             // sin ella, repetir una sesión libre recuperaba los ejercicios pero
             // no el objetivo que les habías puesto.
             exercises:         adHoc.map((a) => ({
-              exerciseId: a.exerciseId, isAdHoc: true, sets: withRow(a.setsState),
+              exerciseId: a.exerciseId, isAdHoc: true, sets: withRow(a.setsState, a.config?.rows),
               ...adHocLogFields(a.config, get().getEffectiveLibrary()[a.exerciseId], a.setsState.length),
               ...todayVariant(a.exerciseId, a.config?.variant),
               ...(freeNotes[a.exerciseId]?.trim() ? { note: freeNotes[a.exerciseId].trim() } : {}),
@@ -3082,14 +3084,14 @@ export const useStore = create(
             const plan = (i) => planSet({
               lastSets, rx, index: i,
             });
-            const resolved = setsData.map((s, i) => resolveSet(s, plan(i)));
+            const resolved = withRow(setsData.map((s, i) => resolveSet(s, plan(i))), rx.rows);
             const validSets = resolved.filter((s) => s.weight !== '' || s.reps !== '' || s.time !== '' || s.done);
             if (validSets.length === 0) return null;
             // El peso que proponía el Workout: lo preparado, o la sugerencia del motor.
             const prepared = rx.prepared && isPrepared(sessionOverride?.exercises?.[exerciseId]);
             const kg = rx.prepared?.[0]?.kg || chip?.suggestedWeight || null;
             return {
-              exerciseId, sets: withRow(validSets), restSec, ...exNote(exerciseId),
+              exerciseId, sets: validSets, restSec, ...exNote(exerciseId),
               // Lo que se pidió ese día (§4.4): con eso se juzga el entreno, no con lo de hoy.
               // Incluye la meta de Reps y Tiempo (P18 §4.2), que se queda fija hasta
               // alcanzarla, y si era descarga (no cuenta para la media del 1RM, §6.5).
@@ -3140,7 +3142,7 @@ export const useStore = create(
           exercises: [
             ...exercises,
             ...(activeSession.adHocExercises ?? []).map((adHoc) => ({
-              exerciseId: adHoc.exerciseId, isAdHoc: true, sets: withRow(adHoc.setsState),
+              exerciseId: adHoc.exerciseId, isAdHoc: true, sets: withRow(adHoc.setsState, adHoc.config?.rows),
               ...adHocLogFields(adHoc.config, library[adHoc.exerciseId], adHoc.setsState.length),
               ...todayVariant(adHoc.exerciseId, adHoc.config?.variant),
               ...exNote(adHoc.exerciseId),

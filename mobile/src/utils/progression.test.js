@@ -643,8 +643,9 @@ describe('P56 — Por esfuerzo: el 1RM sale de exerciseState (P24-05; antes la m
     const logs = [log(1 * W, 100), log(10 * W, 63), log(11 * W, 60)];
     // a las 11 semanas, la de 100 kg (semana 1) queda fuera de la ventana
     expect(getProgression(cfg, lib, ses(60), tk, { logs, at: 11 * W }).e1rm).toBeCloseTo(63 * ONE_RM, 5);
-    // sin `at` pasado de ventana, el 1RM de 63 caduca: sin 1RM, pide el RPE
-    expect(getProgression(cfg, lib, ses(60), tk, { logs, at: 20 * W })).toMatchObject({ e1rm: null, noRpe: true });
+    // vuelve tras un parón (sin nada en las 4 semanas hasta `at`): el 1RM de su
+    // último entreno (`workingE1rm`), no sin peso
+    expect(getProgression(cfg, lib, ses(60), tk, { logs, at: 20 * W }).e1rm).toBeCloseTo(63 * ONE_RM, 5);
   });
   it('con una sola sesión, la de hoy', () => {
     const c = getProgression(cfg, lib, ses(60), tk);
