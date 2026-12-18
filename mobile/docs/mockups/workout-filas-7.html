@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout por filas · P24-09 · v7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* v2: la tarjeta se rehace. Solo las casillas (SetRow) se copian tal cual.
+   Tema formaFit (themes.js) y roles de textStyles (theme.js). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --btnFill:#3a3a3a; --border:#3a3a3a;
+  --text:#e6e6e6; --mutedLight:#949494; --muted:#585858; --muted2:#4d4d4d;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --a10:rgba(184,255,0,.1); --a50:rgba(184,255,0,.5); --o15:rgba(251,146,60,.15);
+  --page:#080808; --ink-dim:#8a8a8a; --inter:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:1100px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 340px; max-width:540px; display:grid; gap:12px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0; letter-spacing:-.5px}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:8px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.notes b{color:var(--text)}
+.ctlrow{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.ctlrow > span{width:100%; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-top:4px}
+.ctl{font:800 11px var(--inter); letter-spacing:.6px; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.desc{font:500 12.5px/1.5 var(--inter); color:var(--ink-dim); margin-top:-2px}
+
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column; position:sticky; top:20px}
+.top{height:56px; margin-top:30px; display:flex; align-items:center; padding:0 15px; flex:none; font:900 22px var(--inter); letter-spacing:-.5px}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 15px 40px; display:flex; flex-direction:column; gap:10px; position:relative}
+.scroll::-webkit-scrollbar{display:none}
+.scroll > *{flex:none}
+
+/* ── Tarjeta ──────────────────────────────────────────────── */
+.card{background:var(--surface); border-radius:16px; overflow:hidden; border:1px solid transparent; transition:box-shadow .3s}
+.card.flash{box-shadow:0 0 0 2px var(--a50)}
+/* Cabecera: solo número + nombre (itemTitleQuiet) + nota. Sin banda de progresión. */
+.hd{display:flex; align-items:center; gap:10px; background:var(--surface2); padding:14px 12px 14px 16px}
+.numslot{min-width:22px; font:900 16px/22px var(--inter); letter-spacing:-.2px; color:var(--accent)}
+.name{flex:1; min-width:0; font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.notebtn{width:32px; height:32px; margin:-5px 0; display:grid; place-items:center; flex:none}
+.body{padding:12px 16px 14px}
+
+/* Bloque de una fila: OBJETIVO (lo que importa) + ÚLTIMA (debajo, apagada) */
+.goal{display:flex; align-items:center; gap:8px; min-height:24px}
+.goal .g{font:700 14px/20px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.goal .g .x{color:var(--mutedLight); font-weight:700}
+.goal .g .kg{color:var(--accent)}
+.goal .g .kg.chg{color:var(--orange)}
+.goal .g s{color:var(--muted); font-weight:700; margin-right:4px}
+.goal .g .at{color:var(--mutedLight)}
+.why{margin-left:auto; border-radius:6px; padding:3px 7px; font:800 12px var(--inter); white-space:nowrap; font-variant-numeric:tabular-nums; background:var(--surface2); color:var(--mutedLight)}
+.why.up{background:var(--a10); color:var(--accent)}
+.why.down{background:var(--o15); color:var(--orange)}
+.was{display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:6px}
+.was .lt{font:500 12px var(--inter); color:var(--mutedLight); margin-right:2px}
+.pill{background:var(--surface3); border-radius:6px; padding:4px 6px; font:500 12px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+
+.grp{display:flex; flex-direction:column; gap:8px}
+.grp > .sets{display:flex; flex-direction:column; gap:8px; margin-top:4px}
+.grps{display:flex; flex-direction:column; gap:18px}
+.colh{display:flex; align-items:center; gap:10px; margin:0 0 -2px}
+.colh .lw{width:26px; flex:none}
+.colh .bw{width:42px; flex:none}
+.colh .cl{flex:1; text-align:center; font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+
+/* Variante B: plan arriba, en tabla */
+.plan{display:grid; grid-template-columns:auto 1fr auto; column-gap:10px; row-gap:6px; align-items:baseline; background:var(--bg); border-radius:10px; padding:10px 12px; margin-bottom:14px}
+.plan .h{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+.plan .g{font:700 14px var(--inter); color:var(--text); white-space:nowrap; font-variant-numeric:tabular-nums}
+.plan .w{display:flex; flex-wrap:wrap; gap:4px}
+.plan .pill{background:var(--surface)}
+.plan .why{margin-left:0; justify-self:end}
+.gap{height:10px}
+
+/* ── Casillas: SetRow tal cual ─────────────────────────────── */
+.srow{display:flex; align-items:center; gap:10px; position:relative}
+.sn{width:26px; flex:none; font:800 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums}
+.sn.on{color:var(--accent)}
+.cell{flex:1; min-width:0; height:44px; border-radius:11px; background:var(--bg); display:flex; align-items:center; justify-content:center; position:relative; font:800 16px var(--inter); letter-spacing:-.2px; color:var(--text); font-variant-numeric:tabular-nums; cursor:pointer}
+.cell.ghost{font-weight:700; color:var(--muted2)}
+.cell.ph0{font:700 16px var(--inter); color:var(--muted)}
+.cell.done{background:var(--a10); color:var(--accent)}
+.cell.cur{box-shadow:inset 0 0 0 .5px var(--a50)}
+.cell.cur::before,.cell.cur::after{content:''; position:absolute; top:50%; width:5px; height:9px; margin-top:-4.5px; background:var(--a50);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat}
+.cell.cur::before{left:5px; transform:scaleX(-1)}
+.cell.cur::after{right:5px}
+.cell.adj, .cell.adj.ghost{color:var(--orange)}
+.chk{width:42px; height:44px; flex:none; border-radius:11px; background:var(--btnFill); display:grid; place-items:center; font:900 16px var(--inter); color:var(--mutedLight)}
+.chk.next{color:var(--a50)}
+.chk.done{background:var(--accent); color:var(--onAccent)}
+/* Ajustar entre series: la única pieza nueva junto a las casillas */
+.chip{position:absolute; top:-9px; left:50%; transform:translateX(-50%); z-index:2; background:#3a2a1d; color:var(--orange); border-radius:6px; padding:1px 6px; font:800 12px var(--inter); white-space:nowrap; cursor:pointer}
+.add{display:flex; justify-content:center; align-items:center; gap:6px; padding:6px 0 2px; margin-top:12px; font:900 14px var(--inter); color:var(--mutedLight)}
+.add b{color:var(--accent)}
+
+/* ── Ficha al tocar la etiqueta (DragSheet) ────────────────── */
+.sheetbg{position:absolute; inset:0; background:rgba(0,0,0,.55); display:none; z-index:10}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--bg); border-radius:18px 18px 0 0; padding:10px 15px 28px; display:none; z-index:11}
+.phone.open .sheetbg, .phone.open .sheet{display:block}
+.sheet .grab{width:36px; height:4px; border-radius:2px; background:var(--btnFill); margin:0 auto 14px}
+.sheet .t{font:900 22px var(--inter); letter-spacing:-.5px; margin-bottom:12px}
+.sheet .box{background:var(--surface); border-radius:10px; padding:14px; display:grid; gap:6px; margin-bottom:6px}
+.sheet .cap{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--mutedLight); text-transform:uppercase}
+.sheet .big{font:800 18px var(--inter); letter-spacing:-.2px}
+.sheet .big span{color:var(--mutedLight)}
+.sheet .p{font:500 14px/21px var(--inter); color:var(--mutedLight)}
+.phone{position:sticky}
+.phone .inner{position:relative; flex:1; display:flex; flex-direction:column; min-height:0}
+/* Ajustar entre series: aviso a lo ancho bajo la serie que lo provoca (44 de alto, como una casilla) */
+.adjbar{display:flex; align-items:center; gap:10px; min-height:44px; border-radius:11px; background:var(--o15); padding:0 6px 0 12px}
+.adjbar .tx{flex:1; min-width:0; font:500 12px/16px var(--inter); color:var(--text)}
+.adjbar .tx b{font-weight:800; color:var(--orange)}
+.adjbar .bt{height:34px; padding:0 12px; border-radius:8px; display:grid; place-items:center; font:900 14px var(--inter); white-space:nowrap; background:var(--orange); color:var(--onAccent)}
+.adjbar .bt.ghost{background:transparent; color:var(--mutedLight)}
+.lastu{display:flex; gap:10px; margin-top:-5px}
+.lastu .lw{width:26px; flex:none}
+.lastu .bw{width:42px; flex:none}
+.lastu .lc{flex:1; text-align:center; font:500 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums}
+.holdbt{height:24px; padding:0 8px; margin-right:2px; border-radius:6px; background:var(--btnFill); display:grid; place-items:center; font:800 12px var(--inter); color:var(--text); user-select:none; -webkit-user-select:none; touch-action:none}
+.holdbt.on{background:var(--text); color:var(--onAccent)}
+.cell.ghost.held{color:var(--mutedLight)}
+.cell.ghost.held::after,.cell.ghost.held::before{display:none}
+
+/* ── v7: franja de arriba = qué toca (nombre, notas del entrenador, Hoy | Última). Cuerpo = apuntar. ── */
+.band{background:var(--surface2)}
+.band .hd{background:none}
+.cn{display:flex; gap:8px; padding:0 16px 10px; align-items:flex-start}
+.cn .av{width:20px; height:20px; border-radius:10px; flex:none; background:var(--a10); color:var(--accent); display:grid; place-items:center; font:800 11px var(--inter)}
+.cn .ct{flex:1; min-width:0; font:500 14px/20px var(--inter); color:var(--text)}
+.cn .ct b{font-weight:700; color:var(--accent)}
+.cn.once .av{background:rgba(76,133,255,.15); color:var(--blue)}
+.cn.once .ct b{color:var(--blue)}
+.cn .tag{font:800 12px var(--inter); color:var(--blue); margin-left:4px; white-space:nowrap}
+.plan{display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:14px; row-gap:6px; align-items:center; padding:2px 16px 14px; background:none; border-radius:0; margin:0}
+.plan .ph{display:flex; align-items:center; gap:6px; min-height:22px; font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.plan .ph.l{color:var(--muted)}
+.plan .why{margin-left:0; letter-spacing:0; text-transform:none; background:var(--btnFill); color:var(--text)}
+.plan .why.up{background:var(--a10); color:var(--accent)}
+.plan .why.coach{background:rgba(76,133,255,.15); color:var(--blue)}
+.plan .g{font:700 14px/24px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.plan .g .x,.plan .g .at{color:var(--mutedLight)}
+.plan .g .kg{color:var(--accent)}
+.plan .g .kg.co{color:var(--blue)}
+.plan .g .kg.chg{color:var(--orange)}
+.plan .g s{color:var(--muted); margin-right:4px}
+.plan .g .sub{font:800 12px var(--inter); color:var(--mutedLight); margin-left:6px}
+.plan .g.dn, .plan .g.dn .kg{color:var(--muted)}
+.plan .w{display:flex; flex-wrap:wrap; gap:4px}
+.plan .pill{background:var(--btnFill)}
+.sets7{display:flex; flex-direction:column; gap:8px}
+.sets7 .newrow{margin-top:8px}
+.cell.ghost.co{color:var(--blue)}
+.mynote{display:flex; gap:8px; align-items:flex-start; margin-top:12px; font:500 14px/20px var(--inter); color:var(--mutedLight); width:100%}
+.mynote svg{flex:none; margin-top:1px}
+.notebtn{position:relative}
+.notebtn i{position:absolute; top:3px; right:3px; width:6px; height:6px; border-radius:3px; background:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" id="phone">
+    <div class="top">Sesión A</div>
+    <div class="inner">
+      <div class="scroll" id="scroll"></div>
+      <div class="sheetbg" id="sheetbg"></div>
+      <div class="sheet" id="sheet"></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h1>Workout por filas · v7</h1>
+    <div>Anteriores: <a href="workout-filas-4.html" style="color:var(--accent)">v4</a> · <a href="workout-filas-5.html" style="color:var(--accent)">v5</a> · <a href="workout-filas-6.html" style="color:var(--accent)">v6</a>.</div>
+    <div class="ctlrow" id="c-state"><span>Ir a</span></div>
+    <h2>La tarjeta tiene dos zonas</h2>
+    <ul>
+      <li><b>Franja de arriba: qué toca.</b> Nombre, lo que dice el entrenador y una tabla de dos columnas: <b>Hoy</b> y <b>Última</b>, una línea por fila.</li>
+      <li><b>Cuerpo: apuntar.</b> Solo las casillas. El gris es lo que toca.</li>
+    </ul>
+    <h2>De dónde sale el objetivo</h2>
+    <ul>
+      <li>Una etiqueta pegada a la palabra <b>Hoy</b>: «↑ +2,5 kg», «% 1RM», «Por RPE» o «Ana» (azul, lo ha preparado el entrenador). Al tocarla, la hoja con los números.</li>
+    </ul>
+    <h2>Notas</h2>
+    <ul>
+      <li><b>Del entrenador:</b> arriba, antes del objetivo, con su inicial. La de «Solo hoy» va en azul.</li>
+      <li><b>La mía:</b> al final de la tarjeta, y un punto en el icono de la cabecera.</li>
+    </ul>
+    <h2>Otros detalles</h2>
+    <ul>
+      <li>Una fila con todas sus series hechas se apaga en la tabla.</li>
+      <li>Ajustar entre series, como en la v4: el aviso bajo la serie y el objetivo de la fila tachado.</li>
+      <li>Sin botón «Última» mantenido: la tabla ya pone cada fila al lado de su última vez.</li>
+    </ul>
+  </div>
+</div>
+<script>
+const OPTS = {
+  adj: [
+    ['ask', 'Propone (pulsas)', 'El aviso sale con «↓ Bajar a 95 kg». Hasta que lo pulsas, las series siguen en 100. Pulsado, cambia el objetivo de la fila.'],
+    ['auto', 'Cambia solo (deshaces)', 'El objetivo de la fila pasa a 95 kg al apuntar el RPE de S1 (como dice §9.4: «aparece puesto»). El aviso explica por qué y lleva «Deshacer».'],
+  ],
+  last: [
+    ['hold', 'Pastillas + «Última» mantenido', 'Las pastillas de la fila bajo el objetivo. Mantén pulsado «Última»: el gris de las casillas pasa a la última vez, serie a serie. Al soltar, lo que toca.'],
+    ['set', 'Debajo de cada serie', 'Bajo cada casilla, lo que hiciste en esa misma serie la última vez: peso, reps y RPE, alineados. Sin pastillas arriba. Si la serie no existía (fila nueva), nada.'],
+    ['pills', 'Pastillas arriba', 'Como en la v4: «Última» y las pastillas de la fila bajo el objetivo.'],
+  ],
+  ghost: [
+    ['rx', 'Lo que toca', 'El gris es el objetivo de hoy de su fila (peso, reps y RPE pedido). ✓ sin tocar guarda eso. La última vez, en las pastillas.'],
+    ['last', 'La última vez', 'Como hoy (P18 §5): el gris es lo que hiciste en esa serie la última vez. El objetivo solo está en la línea de arriba. ✓ sin tocar guarda la última vez.'],
+  ],
+};
+const V = { adj: 'ask', ghost: 'rx', last: 'none' };
+let HOLD = null;   // id del ejercicio con «Última» pulsado
+
+const epley = (w, r, rpe) => w * (1 + (r + (rpe > 0 ? 10 - Math.max(5, rpe) : 0)) / 30);
+const kgForRpe = (e1rm, reps, rpe, step) => Math.floor(e1rm / (1 + (reps + 10 - rpe) / 30) / step) * step;
+const n = (v) => String(Math.round(v * 100) / 100);
+const c = (v) => n(v).replace('.', ',');
+
+const S = (row, extra = {}) => ({ row, w: '', r: '', rpe: '', done: false, ...extra });
+const L = (arr) => arr.map(([w, r, rpe, row = 0]) => ({ w, r, rpe, row }));
+function make() {
+  return [
+    { id: 'prog1', tag: 'Progresión', name: 'Sentadilla', coach: [['Ana', 'Baja en 3 segundos y pausa abajo.']], type: 'wr', rpeMode: 'log',
+      rows: [{ sets: 3, reps: 5, kg: 102.5, why: { k: 'up', t: '↑ +2,5 kg' } }],
+      sheet: { title: 'Sube 2,5 kg', lines: [['La última vez', 'Las 3 series a 5 reps con 100 kg.'], ['Hoy', '<b>102,5 kg</b> <span>= 100 + 2,5</span>'], ['La regla', 'Cuando todas las series llegan a sus reps, sube 2,5 kg.']] },
+      last: L([[100, 5, 7.5], [100, 5, 8], [100, 5, 8.5]]), sets: [S(0), S(0), S(0)] },
+
+    { id: 'rows3', tag: 'Tres filas', name: 'Peso muerto', note: 'Con cinturón desde la fila de 5.', type: 'wr', rpeMode: 'target',
+      rows: [{ sets: 2, reps: 8, kg: 95, rpe: 7, why: { k: 'up', t: '↑ +2,5 kg' } },
+             { sets: 2, reps: 5, kg: 102.5, rpe: 8, why: { k: 'up', t: '↑ +2,5 kg' } },
+             { sets: 1, reps: 3, kg: 110, rpe: 9, why: { k: 'up', t: '↑ +2,5 kg' } }],
+      sheet: { title: 'Sube 2,5 kg cada fila', lines: [['La última vez', 'Cumpliste las tres filas.'], ['Hoy', '<b>95 · 102,5 · 110 kg</b> <span>cada una +2,5</span>'], ['La regla', 'Cuando todas las series llegan a sus reps, suben todas las filas.']] },
+      last: L([[92.5, 8, 6.5, 0], [92.5, 8, 7, 0], [100, 5, 7.5, 1], [100, 5, 8, 1], [107.5, 3, 8.5, 2]]),
+      sets: [S(0, { w: 95, r: 8, rpe: 7, done: true }), S(0, { w: 95, r: 8, rpe: 7.5, done: true }), S(1), S(1), S(2)] },
+
+    { id: 'pct', tag: '% 1RM', name: 'Press banca', type: 'wr', rpeMode: 'log',
+      rows: [{ sets: 3, reps: 5, kg: 90, pct: 75, why: { k: 'pct', t: '% 1RM' } },
+             { sets: 2, reps: 3, kg: 102.5, pct: 85, why: { k: 'pct', t: '% 1RM' } }],
+      sheet: { title: 'Un % de tu 1RM', lines: [['Tu 1RM', '<b>120 kg</b> <span>· sale de lo que apuntas</span>'], ['Hoy', '<b>75 %</b> <span>de 120 =</span> <b>90 kg</b><br><b>85 %</b> <span>de 120 =</span> <b>102,5 kg</b>'], ['Por qué apuntar el RPE', 'Con las reps y el RPE de cada serie, el 1RM se actualiza.']] },
+      last: L([[87.5, 5, 7, 0], [87.5, 5, 7.5, 0], [87.5, 5, 8, 0], [100, 3, 8, 1], [100, 2, 9.5, 1]]),
+      sets: [S(0), S(0), S(0), S(1), S(1)] },
+
+    { id: 'rpe', tag: 'RPE', name: 'Press militar', type: 'wr', rpeMode: 'target', between: true, step: 2.5,
+      rows: [{ sets: 3, reps: 5, kg: 100, rpe: 8, why: { k: 'rpe', t: 'Por RPE' } }],
+      sheet: { title: 'El peso para RPE 8', lines: [['Tu 1RM', '<b>125 kg</b>'], ['Hoy', '<b>5 reps a RPE 8</b> <span>(2 en recámara) ≈</span> <b>100 kg</b>'], ['Entre series', 'Si una serie sale más dura o más fácil, te proponemos otro peso para las siguientes.']] },
+      last: L([[100, 5, 8], [100, 5, 8], [100, 4, 9]]),
+      sets: [S(0, { w: 100, r: 5, rpe: 9, done: true }), S(0), S(0)] },
+
+    { id: 'coach', tag: 'Entrenador', name: 'Remo con barra', type: 'wr', rpeMode: 'target', prepared: true,
+      coach: [['Ana', 'Agarre supino.'], ['Ana', 'Hoy más ligero: vienes de competir.', true]],
+      rows: [{ sets: 3, reps: 8, kg: 60, rpe: 7, why: { k: 'coach', t: 'Ana' } }],
+      sheet: { title: 'Lo ha preparado Ana', lines: [['Solo para hoy', 'Ana ha cambiado el objetivo de esta sesión.'], ['Hoy', '<b>3 × 8 · 60 kg</b> <span>@7</span>'], ['Después', 'La siguiente sesión vuelve a seguir la progresión.']] },
+      last: L([[70, 8, 8], [70, 8, 8.5], [70, 7, 9]]), sets: [S(0), S(0), S(0)] },
+
+    { id: 'crunch', tag: 'Sin RPE', name: 'Crunch', type: 'r', rpeMode: 'off',
+      rows: [{ sets: 3, reps: 16, why: { k: 'up', t: '↑ +1 rep' } }],
+      sheet: { title: 'Sube 1 rep', lines: [['La última vez', 'Las 3 series a 15 reps.'], ['Hoy', '<b>16 reps</b> <span>por serie</span>'], ['La regla', 'Cuando todas llegan, +1 rep.']] },
+      last: L([[0, 15], [0, 15], [0, 15]]), sets: [S(0), S(0), S(0)] },
+  ];
+}
+let EX = make();
+
+// Ajustar entre series (§9.4, betweenSetsKg): por fila, la última serie hecha con
+// RPE que deja series sin hacer detrás. ex.adj[row] = { from, kg, rpe, up, applied }
+function recompute(ex) {
+  if (!ex.between) return;
+  const prev = ex.adj ?? {};
+  ex.adj = {};
+  ex.sets.forEach((s, i) => {
+    if (!s.done || !(+s.rpe > 0) || !(+s.w > 0)) return;
+    const row = ex.rows[s.row];
+    if (!ex.sets.some((t, j) => j > i && t.row === s.row && !t.done)) return;
+    const kg = kgForRpe(epley(+s.w, +s.r, +s.rpe), row.reps, row.rpe, ex.step);
+    if (kg === row.kg) { delete ex.adj[s.row]; return; }
+    const old = prev[s.row];
+    const same = old && old.from === i && old.kg === kg;
+    ex.adj[s.row] = { from: i, kg, rpe: +s.rpe, up: kg > row.kg, applied: same ? old.applied : V.adj === 'auto' };
+  });
+}
+EX.forEach(recompute);
+const rowKg = (ex, ri) => (ex.adj?.[ri]?.applied ? ex.adj[ri].kg : ex.rows[ri].kg);
+
+const NOTE_ICON = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#949494" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>';
+
+// formatDone: una pastilla por grupo de series seguidas iguales dentro de la fila.
+function donePills(ex, ri) {
+  const groups = [];
+  ex.last.filter((s) => s.row === ri).forEach((s) => {
+    const g = groups[groups.length - 1];
+    if (g && g.w === s.w && g.r === s.r) g.rpe.push(s.rpe);
+    else groups.push({ w: s.w, r: s.r, rpe: [s.rpe] });
+  });
+  return groups.map((g) => {
+    const lab = [String(g.r), g.w > 0 ? `${c(g.w)} kg` : null].filter(Boolean).join(' · ')
+      + (g.rpe.some((r) => r != null) ? ` @${g.rpe.map((r) => (r == null ? '–' : c(r))).join('/')}` : '');
+    return `<span class="pill">${g.rpe.length > 1 ? `${g.rpe.length}× ` : ''}${lab}</span>`;
+  }).join('');
+}
+function goalText(ex, ri) {
+  const row = ex.rows[ri], kg = rowKg(ex, ri), chg = kg !== row.kg;
+  return `${row.sets}<span class="x"> × </span>${row.reps}`
+    + (row.kg ? `<span class="x"> · </span>${chg ? `<s>${c(row.kg)}</s>` : ''}<span class="kg${chg ? ' chg' : ex.prepared ? ' co' : ''}">${c(kg)} kg</span>` : ' reps')
+    + (row.rpe ? ` <span class="at">@${c(row.rpe)}</span>` : '')
+    + (row.pct ? `<span class="sub">${row.pct} %</span>` : '');
+}
+const whyChip = (ex, row) => `<button class="why ${row.why.k}" data-sheet="${ex.id}">${row.why.t}</button>`;
+const activeIndex = (ex) => ex.sets.findIndex((s) => !s.done);
+
+// El gris: lo que toca hoy, o lo de la última vez en esa serie de la fila.
+function ghostOf(ex, i, field) {
+  const s = ex.sets[i], row = ex.rows[s.row];
+  if (V.ghost === 'last' || HOLD === ex.id) {
+    const k = ex.sets.slice(0, i).filter((t) => t.row === s.row).length;
+    const l = ex.last.filter((x) => x.row === s.row)[k];
+    return l ? { w: l.w || '', r: l.r, rpe: l.rpe ?? '' }[field] : '';
+  }
+  const a = ex.adj?.[s.row];
+  const kg = a?.applied && i > a.from ? a.kg : row.kg;
+  return { w: kg ?? '', r: row.reps, rpe: row.rpe ?? '' }[field];
+}
+
+function cellHtml(ex, i, field) {
+  const s = ex.sets[i], cur = i === activeIndex(ex);
+  let val = s[field], ghost = false, cls = '';
+  if (val === '' || val == null) { ghost = true; val = ghostOf(ex, i, field); }
+  const a = ex.adj?.[s.row];
+  if (field === 'w' && ghost && V.ghost === 'rx' && a?.applied && i > a.from && !s.done) cls += ' adj';
+  if (s.done) cls += ' done';
+  if (cur) cls += ' cur';
+  if (val === '' || val == null) cls += ' ph0'; else if (ghost) cls += ' ghost';
+  if (ghost && ex.prepared) cls += ' co';
+  return `<div class="cell${cls}" data-edit="${ex.id}:${i}:${field}">${val === '' || val == null ? '–' : n(val)}</div>`;
+}
+function adjBar(ex, ri) {
+  const a = ex.adj[ri], row = ex.rows[ri];
+  const why = `<b>S${a.from + 1} salió a RPE ${c(a.rpe)}</b>, pedías ${c(row.rpe)}`;
+  return a.applied
+    ? `<div class="adjbar"><div class="tx">${why}: el resto a <b>${c(a.kg)} kg</b></div><button class="bt ghost" data-adj="${ex.id}:${ri}">Deshacer</button></div>`
+    : `<div class="adjbar"><div class="tx">${why}</div><button class="bt" data-adj="${ex.id}:${ri}">${a.up ? '↑ Subir' : '↓ Bajar'} a ${c(a.kg)} kg</button></div>`;
+}
+function setRowHtml(ex, i) {
+  const s = ex.sets[i], cur = i === activeIndex(ex);
+  const newrow = i > 0 && ex.sets[i - 1].row !== s.row;
+  let h = `<div class="srow${newrow ? ' newrow' : ''}"><div class="sn${s.done || cur ? ' on' : ''}">S${i + 1}</div>`;
+  if (ex.type === 'wr') h += cellHtml(ex, i, 'w');
+  h += cellHtml(ex, i, 'r');
+  if (ex.rpeMode !== 'off') h += cellHtml(ex, i, 'rpe');
+  h += `<button class="chk${s.done ? ' done' : cur ? ' next' : ''}" data-done="${ex.id}:${i}">✓</button></div>`;
+  if (V.last === 'set') h += lastUnder(ex, i);
+  if (ex.adj?.[s.row]?.from === i) h += adjBar(ex, s.row);
+  return h;
+}
+// La última vez de ESTA serie (misma posición dentro de su fila), bajo cada casilla.
+function lastUnder(ex, i) {
+  const s = ex.sets[i];
+  const k = ex.sets.slice(0, i).filter((t) => t.row === s.row).length;
+  const l = ex.last.filter((x) => x.row === s.row)[k];
+  if (!l) return '';
+  const cells = (ex.type === 'wr' ? [l.w ? `${c(l.w)}` : '–'] : []).concat([String(l.r)]).concat(ex.rpeMode !== 'off' ? [l.rpe != null ? `@${c(l.rpe)}` : '–'] : []);
+  return `<div class="lastu"><div class="lw"></div>${cells.map((x) => `<div class="lc">${x}</div>`).join('')}<div class="bw"></div></div>`;
+}
+const colHead = (ex) => `<div class="colh"><div class="lw"></div>${((ex.type === 'wr' ? ['Kg', 'Reps'] : ['Reps']).concat(ex.rpeMode !== 'off' ? ['RPE'] : [])).map((x) => `<div class="cl">${x}</div>`).join('')}<div class="bw"></div></div>`;
+
+function cardHtml(ex, k) {
+  const coach = (ex.coach ?? []).map(([who, tx, once]) =>
+    `<div class="cn${once ? ' once' : ''}"><span class="av">${who[0]}</span><div class="ct"><b>${who}</b> ${tx}${once ? '<span class="tag">Solo hoy</span>' : ''}</div></div>`).join('');
+  const plan = ex.rows.map((row, ri) => {
+    const dn = ex.sets.filter((s) => s.row === ri).every((s) => s.done);
+    return `<div class="g${dn ? ' dn' : ''}">${goalText(ex, ri)}</div><div class="w">${donePills(ex, ri)}</div>`;
+  }).join('');
+  return `<div class="card" id="card-${ex.id}">
+    <div class="band">
+      <div class="hd"><div class="numslot">${k + 1}</div><div class="name">${ex.name}</div><div class="notebtn">${NOTE_ICON}${ex.note ? '<i></i>' : ''}</div></div>
+      ${coach}
+      <div class="plan"><div class="ph">Hoy ${whyChip(ex, ex.rows[0])}</div><div class="ph l">Última</div>${plan}</div>
+    </div>
+    <div class="body">${colHead(ex)}<div class="sets7" style="margin-top:8px">${ex.sets.map((_, i) => setRowHtml(ex, i)).join('')}</div>
+      <div class="add"><b>+</b> Añadir serie</div>
+      ${ex.note ? `<button class="mynote">${NOTE_ICON.replace(/21/g, '18')}<span>${ex.note}</span></button>` : ''}
+    </div>
+  </div>`;
+}
+
+function render() {
+  document.getElementById('scroll').innerHTML = EX.map(cardHtml).join('');
+}
+
+const sbox = document.getElementById('c-state');
+EX.forEach((ex) => {
+  const b = document.createElement('button');
+  b.className = 'ctl'; b.textContent = ex.tag;
+  b.onclick = () => {
+    const el = document.getElementById('card-' + ex.id);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900);
+  };
+  sbox.appendChild(b);
+});
+const reset = document.createElement('button');
+reset.className = 'ctl'; reset.textContent = '↺ Reiniciar';
+reset.onclick = () => { EX = make(); EX.forEach(recompute); render(); };
+sbox.appendChild(reset);
+
+const phone = document.getElementById('phone');
+// «Última» mantenido: mientras el dedo está abajo.
+document.getElementById('scroll').addEventListener('pointerdown', (e) => {
+  const h = e.target.closest('[data-hold]');
+  if (!h) return;
+  e.preventDefault(); HOLD = h.dataset.hold; render();
+});
+['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, () => { if (HOLD) { HOLD = null; render(); } }));
+document.getElementById('sheetbg').onclick = () => phone.classList.remove('open');
+document.getElementById('scroll').addEventListener('click', (e) => {
+  const find = (id) => EX.find((x) => x.id === id);
+  const sh = e.target.closest('[data-sheet]');
+  if (sh) {
+    const ex = find(sh.dataset.sheet);
+    document.getElementById('sheet').innerHTML = `<div class="grab"></div><div class="t">${ex.sheet.title}</div>`
+      + ex.sheet.lines.map(([cap, p], i) => `<div class="box"><div class="cap">${cap}</div><div class="${i === 1 ? 'big' : 'p'}">${p}</div></div>`).join('');
+    phone.classList.add('open'); return;
+  }
+  const adj = e.target.closest('[data-adj]');
+  if (adj) { const [id, ri] = adj.dataset.adj.split(':'); const a = find(id).adj[ri]; a.applied = !a.applied; render(); return; }
+  const done = e.target.closest('[data-done]');
+  if (done) {
+    const [id, i] = done.dataset.done.split(':'); const ex = find(id); const s = ex.sets[i];
+    if (!s.done) ['w', 'r', 'rpe'].forEach((f) => { if (s[f] === '' && (f !== 'w' || ex.type === 'wr')) s[f] = ghostOf(ex, +i, f); });
+    s.done = !s.done; recompute(ex); render(); return;
+  }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) {
+    const [id, i, f] = ed.dataset.edit.split(':'); const ex = find(id); const s = ex.sets[i];
+    const v = prompt({ w: 'Peso (kg)', r: 'Reps', rpe: 'RPE' }[f], s[f] === '' ? '' : String(s[f]));
+    if (v == null) return;
+    s[f] = v.trim() === '' ? '' : parseFloat(v.replace(',', '.'));
+    recompute(ex); render();
+  }
+});
+render();
+</script>
+</body>
+</html>
