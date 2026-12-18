@@ -742,10 +742,30 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastG
 
   // `assist`: el número es la AYUDA; la tarjeta no puede decir «Subir a 17,5»
   // cuando lo que toca es quitar ayuda (QA P52).
+  const assist = prog.direction === 'decrease';
+  // P24-10: solo cuentan los entrenos con el objetivo de hoy (mismas filas, mismo
+  // mínimo y meta; las series no cuentan). Sin rx o sin objetivo guardado, igual.
+  const sameGoal = (lrx) => {
+    if (!lrx?.rows?.some((r) => r.target != null)) return true;
+    const j = rowsOfRx(lrx, today);
+    return j.timed === timed && j.rows.length === todayRows.length
+      && j.rows.every((r, i) => r.floor === todayRows[i].floor && r.goal === todayRows[i].goal);
+  };
+  const kept = [{ sets: doneSets, rx: lastRx }, ...earlier.map((sets, i) => ({ sets, rx: earlierRx[i] }))]
+    .filter((s) => sameGoal(s.rx));
+  if (!kept.length) {
+    // Han cambiado las reps: repite el peso de la última vez, por fila (la que no lo tiene, el de la anterior).
+    const maxes = maxByRow(doneSets, todayRows.length);
+    let prev = null;
+    const rows = maxes.map((kg) => { if (kg > 0) prev = kg; return { kg: prev }; });
+    return { type: 'hold', icon: '→', reason: 'changed', why: t('progression.next.changed'),
+      suggestedWeight: rows[0].kg, suggestedTime: null, rows, ...(assist ? { assist: true } : {}) };
+  }
+  const [first, ...rest] = kept;
   const judges = lastRx || earlierRx.length
-    ? { last: rowsOfRx(lastRx, today), earlier: earlierRx.map((r) => rowsOfRx(r, today)) }
+    ? { last: rowsOfRx(first.rx, today), earlier: rest.map((s) => rowsOfRx(s.rx, today)) }
     : null;
-  return chipDouble(prog, doneSets, today, t, { assist: prog.direction === 'decrease', earlier, judges });
+  return chipDouble(prog, loggedSets(first.sets), today, t, { assist, earlier: rest.map((s) => s.sets), judges });
 }
 
 /**

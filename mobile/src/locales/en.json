@@ -3119,6 +3119,7 @@
       "missing_one": "You were {{amount}} short of the minimum ({{min}})",
       "missing_other": "You were {{amount}} short of the minimum ({{min}})",
       "secondFail": "Second day in a row below the minimum",
+      "changed": "The target has changed: repeat the weight. Progression counts from today.",
       "improving": "You're improving ({{total}}); {{next}}",
       "rpeOver": "You hit the top, but one set was at RPE {{rpe}} (max {{max}})",
       "vol_first": "Last time you did {{total}}",

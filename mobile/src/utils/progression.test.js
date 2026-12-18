@@ -993,18 +993,19 @@ describe('P24-04 — se juzga contra la rx del entreno, no la de hoy', () => {
   const chipFor = (today, last) => progressionChip(
     { sets: 3, ...today, progression: { type: 'double' } }, BB, [last], tk);
 
-  it('80 x 10 cumplido con objetivo 10; hoy pide 5: propone 82,5', () => {
-    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'up', suggestedWeight: 82.5 });
+  // P24-10: con otro objetivo que el de hoy no se suma: mantiene el peso («han cambiado las reps»).
+  it('80 x 10 cumplido con objetivo 10; hoy pide 5: mantiene 80', () => {
+    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'hold', reason: 'changed', suggestedWeight: 80 });
   });
-  it('100 x 5 cumplido con objetivo 5; hoy pide 8-12: no baja, propone 102,5', () => {
-    expect(chipFor({ minReps: 8, maxReps: 12 }, logOf(100, 5, 5))).toMatchObject({ type: 'up', suggestedWeight: 102.5 });
+  it('100 x 5 cumplido con objetivo 5; hoy pide 8-12: no baja, mantiene 100', () => {
+    expect(chipFor({ minReps: 8, maxReps: 12 }, logOf(100, 5, 5))).toMatchObject({ type: 'hold', reason: 'changed', suggestedWeight: 100 });
   });
   it('sin rx en el log (y sin totales), se juzga con lo de hoy', () => {
     const c = chipFor({ minReps: 8, maxReps: 12 }, { sets: sets(100, 5) });
     expect(c.type).toBe('down');
   });
   it('veces seguidas (P22): cada sesión previa con su objetivo', () => {
-    const cfg = { sets: 3, minReps: 8, maxReps: 12, progression: { type: 'double', evaluation: { times: 2 } } };
+    const cfg = { sets: 3, minReps: 5, maxReps: 5, progression: { type: 'double', evaluation: { times: 2 } } };
     const recent = [logOf(100, 5, 5), logOf(100, 5, 5)];
     expect(progressionChip(cfg, BB, recent, tk)).toMatchObject({ type: 'up', suggestedWeight: 102.5 });
     expect(progressionChip(cfg, BB, [recent[0]], tk)).toMatchObject({ type: 'hold', reason: 'streak' });

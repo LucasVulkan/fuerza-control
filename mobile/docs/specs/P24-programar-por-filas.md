@@ -12,7 +12,7 @@
 > Fase P24-07 · hecho · El editor de ejercicio · §11
 > Fase P24-08 · hecho · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
-> Fase P24-10 · pendiente · El motor solo mira las sesiones con el objetivo de hoy · §17.1
+> Fase P24-10 · hecho · El motor solo mira las sesiones con el objetivo de hoy · §17.1
 > Fase P24-11 · pendiente · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
 > Fase P24-12 · pendiente · % 1RM: la referencia no decae; 1RM fijo · §17.3
 > Fase P24-13 · pendiente · Lo preparado guarda filas enteras · §17.4
@@ -817,7 +817,7 @@ por 90 proponía 112,5 y, tras fallar, 110.
   su orden. Los demás se saltan (un preparado suelto no mueve la progresión).
 - Si **ninguno** de los recientes lo tiene (acabas de cambiar las reps o de
   etapa): **mantiene** el peso de la última vez, por fila, con `reason:
-  'changed'` y el texto «Han cambiado las reps: repite el peso. La progresión
+  'changed'` y el texto «Ha cambiado el objetivo: repite el peso. La progresión
   cuenta desde hoy.» La regla empieza a contar en el siguiente entreno.
 - Preparar solo un peso (mismas reps) sigue contando: la progresión continúa
   desde ese peso (casilla 1 de P24-06).
@@ -827,7 +827,7 @@ con la lista «Pesos de la nueva etapa» (fuera, §14).
 
 **Probar P24-10**
 
-- [ ] 3×5 con 100 kg cumplido; cambias a 3×8–12: el Workout propone 100 y dice que han cambiado las reps. Tras hacer 3×8–12, la siguiente ya sigue la regla.
+- [ ] 3×5 con 100 kg cumplido; cambias a 3×8–12: el Workout propone 100 y dice que ha cambiado el objetivo. Tras hacer 3×8–12, la siguiente ya sigue la regla.
 - [ ] Programa 3×8–12 por 90 kg; preparas un día 3×5 con 110 y se cumple: la siguiente propone lo que tocaba desde los 90, no 112,5.
 - [ ] Preparas solo 95 kg (mismas reps) y se cumple: la siguiente sube desde 95.
 

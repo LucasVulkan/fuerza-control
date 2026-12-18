@@ -3119,6 +3119,7 @@
       "missing_one": "Te faltó {{amount}} para el mínimo ({{min}})",
       "missing_other": "Te faltaron {{amount}} para el mínimo ({{min}})",
       "secondFail": "Segundo día seguido sin llegar al mínimo",
+      "changed": "Ha cambiado el objetivo: repite el peso. La progresión cuenta desde hoy.",
       "improving": "Vas mejorando ({{total}}); {{next}}",
       "rpeOver": "Llegaste arriba, pero una serie fue a RPE {{rpe}} (máx. {{max}})",
       "vol_first": "La última vez hiciste {{total}}",
