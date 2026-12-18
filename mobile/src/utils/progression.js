@@ -591,12 +591,20 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   let ref;
   if (o.kind === 'fixed') {
     const from = typeof o.setAt === 'string' ? Date.parse(o.setAt) : o.setAt;
-    const hits = o.upOnSuccess > 0 ? all.filter((e) => (from == null || e.timestamp >= from) && (at == null || e.timestamp <= at))
-      .flatMap((e) => e.exercises ?? [])
-      .filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct' && sessionMet(ex, { evaluation: { mode: 'all_complete' } }).met).length : 0;
+    // P24-12: como mucho una subida por periodo de 7 días con algún entreno cumplido.
+    const weeks = o.upOnSuccess > 0 ? all.filter((e) => (from == null || e.timestamp >= from) && (at == null || e.timestamp <= at))
+      .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct'
+        && sessionMet(ex, { evaluation: { mode: 'all_complete' } }).met).map(() => e.timestamp)) : [];
+    const hits = new Set(weeks.map((ts) => Math.floor((ts - (from ?? 0)) / (7 * 864e5)))).size;
     ref = o.kg > 0 ? o.kg + (o.upOnSuccess || 0) * hits : null;
   } else {
-    ref = workingE1rm(all, exerciseId, at);
+    // P24-12: la referencia solo baja si el último entreno en % falló (no por antigüedad).
+    const last = all.filter((e) => at == null || e.timestamp <= at)
+      .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct').map((ex) => ({ ex, ts: e.timestamp })))
+      .sort((a, b) => b.ts - a.ts)[0];
+    const res = last && sessionMet(last.ex, { evaluation: { mode: 'all_complete' } });
+    const held = res && res.reason !== 'missing' && res.reason !== 'bigFail' ? logExRx(last.ex).ref : null;
+    ref = Math.max(workingE1rm(all, exerciseId, at) ?? 0, held ?? 0) || null;
   }
   const step = rx.progression.step;
   const rows = rx.rows.map((r) => ({
@@ -605,11 +613,13 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   const lastW = Math.max(0, ...(lastSets ?? []).map((s) => parseFloat(s.weight) || 0));
   const next = rows[0].kg;
   const type = !next || !lastW ? 'hold' : next > lastW ? 'up' : next < lastW ? 'down' : 'hold';
-  return {
+  const chip = {
     pct: true, type, icon: { up: '⬆', down: '⬇', hold: '→' }[type],
     why: t(ref > 0 ? 'progression.why_pct' : 'progression.why_pctNoRm'),
     suggestedWeight: next, suggestedTime: null, oneRm: ref > 0 ? ref : null, rows,
   };
+  // P24-12: en descarga el chip lo dice, con el peso de su %.
+  return rx.deload ? { ...chip, type: 'hold', icon: '→', reason: 'deload', why: t('progression.why_deload') } : chip;
 }
 
 /**

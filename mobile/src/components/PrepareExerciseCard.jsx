@@ -58,7 +58,7 @@ export default function PrepareExerciseCard({
   const refs = recentExerciseRefs({ workoutLog: exLog, program, templateId, exConfig, getTemplate }, 3);
   const lastEx = refs[0]?.exercise ?? null;
   const exNow = { ...exConfig, rows: cleanRows(rows, { mode, rpe: rx.rpe }) };
-  const chip = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
+  const chip = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
   const e1rm = useMemo(() => workingE1rm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
   const pins = rows.map((_, k) => rx.prepared?.[k]?.kg ?? null);

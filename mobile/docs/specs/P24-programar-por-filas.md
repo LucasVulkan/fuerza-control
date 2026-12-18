@@ -14,7 +14,7 @@
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 > Fase P24-10 · hecho · El motor solo mira las sesiones con el objetivo de hoy · §17.1
 > Fase P24-11 · hecho · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
-> Fase P24-12 · pendiente · % 1RM: la referencia no decae; 1RM fijo · §17.3
+> Fase P24-12 · hecho · % 1RM: la referencia no decae; 1RM fijo · §17.3
 > Fase P24-13 · pendiente · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5
 >
@@ -852,15 +852,18 @@ Sin casillas en el móvil salvo:
 
 - **Estimado**: el 1RM de referencia es el mayor entre el de las últimas 4
   semanas y el `rx.ref` del último entreno del ejercicio en modo % **si ese
-  entreno cumplió todas las series**. Solo baja cuando falla. (Antes, con 3×5
+  entreno no falló** (ninguna serie por debajo de sus reps; saltarse una serie
+  no es fallar). Solo baja cuando falla. (Antes, con 3×5
   al 80 % cumplido cada semana, el peso bajaba de 97,5 a 70 kg en 16 semanas
   sin RPE.) Progreso sigue enseñando el 1RM de 4 semanas.
 - **Fijo, subida**: como mucho **una subida cada 7 días** desde `setAt`, haya
   una o varias sesiones con el ejercicio (antes, con dos sesiones por semana,
   125 → 135 en dos semanas).
 - **Fijo, cliente nuevo**: Preparar calcula el peso aunque no haya historial
-  (el Workout ya lo hacía). El editor, cuando se rehaga su bloque de próxima
-  sesión.
+  (el Workout ya lo hacía), pero el bloque de próxima sesión
+  (`NextSessionBlock`) sigue diciendo «Aún no ha hecho este ejercicio» y
+  Próximo peso «—»: enseñarlo ahí, y en el editor, queda para el rediseño de
+  ese bloque.
 - **Descarga en %**: el chip dice que es descarga (`reason: 'deload'`), con el
   peso de su %.
 
@@ -868,7 +871,7 @@ Sin casillas en el móvil salvo:
 
 - [ ] En % con 1RM estimado, cumpliendo todas las series varias semanas sin apuntar RPE: el peso no baja.
 - [ ] En % con 1RM fijo de 125 y «+2,5 kg al cumplir», con el ejercicio en dos sesiones por semana: tras una semana cumplida el 1RM es 127,5, no 130.
-- [ ] Cliente nuevo con 1RM fijo: Preparar enseña el peso del primer día.
+- [ ] Cliente nuevo con 1RM fijo: el Workout propone el peso del primer día.
 
 ### 17.4 P24-13 — Lo preparado guarda filas enteras
 
