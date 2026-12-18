@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout por filas · P24-09 · v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* v2: la tarjeta se rehace. Solo las casillas (SetRow) se copian tal cual.
+   Tema formaFit (themes.js) y roles de textStyles (theme.js). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --btnFill:#3a3a3a; --border:#3a3a3a;
+  --text:#e6e6e6; --mutedLight:#949494; --muted:#585858; --muted2:#4d4d4d;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --a10:rgba(184,255,0,.1); --a50:rgba(184,255,0,.5); --o15:rgba(251,146,60,.15);
+  --page:#080808; --ink-dim:#8a8a8a; --inter:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:1100px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 340px; max-width:540px; display:grid; gap:12px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0; letter-spacing:-.5px}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:8px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.notes b{color:var(--text)}
+.ctlrow{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.ctlrow > span{width:100%; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-top:4px}
+.ctl{font:800 11px var(--inter); letter-spacing:.6px; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.desc{font:500 12.5px/1.5 var(--inter); color:var(--ink-dim); margin-top:-2px}
+
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column; position:sticky; top:20px}
+.top{height:56px; margin-top:30px; display:flex; align-items:center; padding:0 15px; flex:none; font:900 22px var(--inter); letter-spacing:-.5px}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 15px 40px; display:flex; flex-direction:column; gap:10px; position:relative}
+.scroll::-webkit-scrollbar{display:none}
+.scroll > *{flex:none}
+
+/* ── Tarjeta ──────────────────────────────────────────────── */
+.card{background:var(--surface); border-radius:16px; overflow:hidden; border:1px solid transparent; transition:box-shadow .3s}
+.card.flash{box-shadow:0 0 0 2px var(--a50)}
+/* Cabecera: solo número + nombre (itemTitleQuiet) + nota. Sin banda de progresión. */
+.hd{display:flex; align-items:center; gap:10px; background:var(--surface2); padding:14px 12px 14px 16px}
+.numslot{min-width:22px; font:900 16px/22px var(--inter); letter-spacing:-.2px; color:var(--accent)}
+.name{flex:1; min-width:0; font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.notebtn{width:32px; height:32px; margin:-5px 0; display:grid; place-items:center; flex:none}
+.body{padding:12px 16px 14px}
+
+/* Bloque de una fila: OBJETIVO (lo que importa) + ÚLTIMA (debajo, apagada) */
+.goal{display:flex; align-items:center; gap:8px; min-height:24px}
+.goal .g{font:700 14px/20px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.goal .g .x{color:var(--mutedLight); font-weight:700}
+.goal .g .at{color:var(--mutedLight)}
+.why{margin-left:auto; border-radius:6px; padding:3px 7px; font:800 12px var(--inter); white-space:nowrap; font-variant-numeric:tabular-nums; background:var(--surface2); color:var(--mutedLight)}
+.why.up{background:var(--a10); color:var(--accent)}
+.why.down{background:var(--o15); color:var(--orange)}
+.was{display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:6px}
+.was .lt{font:500 12px var(--inter); color:var(--mutedLight); margin-right:2px}
+.pill{background:var(--surface2); border-radius:6px; padding:4px 6px; font:500 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums; white-space:nowrap}
+.pill b{font-weight:800; color:var(--text)}
+.grp{display:flex; flex-direction:column; gap:8px}
+.grp > .sets{display:flex; flex-direction:column; gap:8px; margin-top:4px}
+.grps{display:flex; flex-direction:column; gap:18px}
+.colh{display:flex; align-items:center; gap:10px; margin:0 0 -2px}
+.colh .lw{width:26px; flex:none}
+.colh .bw{width:42px; flex:none}
+.colh .cl{flex:1; text-align:center; font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+
+/* Variante B: plan arriba, en tabla */
+.plan{display:grid; grid-template-columns:auto 1fr auto; column-gap:10px; row-gap:6px; align-items:baseline; background:var(--bg); border-radius:10px; padding:10px 12px; margin-bottom:14px}
+.plan .h{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+.plan .g{font:700 14px var(--inter); color:var(--text); white-space:nowrap; font-variant-numeric:tabular-nums}
+.plan .w{display:flex; flex-wrap:wrap; gap:4px}
+.plan .pill{background:var(--surface)}
+.plan .why{margin-left:0; justify-self:end}
+.gap{height:10px}
+
+/* ── Casillas: SetRow tal cual ─────────────────────────────── */
+.srow{display:flex; align-items:center; gap:10px; position:relative}
+.sn{width:26px; flex:none; font:800 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums}
+.sn.on{color:var(--accent)}
+.cell{flex:1; min-width:0; height:44px; border-radius:11px; background:var(--bg); display:flex; align-items:center; justify-content:center; position:relative; font:800 16px var(--inter); letter-spacing:-.2px; color:var(--text); font-variant-numeric:tabular-nums; cursor:pointer}
+.cell.ghost{font-weight:700; color:var(--muted2)}
+.cell.ph0{font:700 16px var(--inter); color:var(--muted)}
+.cell.done{background:var(--a10); color:var(--accent)}
+.cell.cur{box-shadow:inset 0 0 0 .5px var(--a50)}
+.cell.cur::before,.cell.cur::after{content:''; position:absolute; top:50%; width:5px; height:9px; margin-top:-4.5px; background:var(--a50);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat}
+.cell.cur::before{left:5px; transform:scaleX(-1)}
+.cell.cur::after{right:5px}
+.cell.adj, .cell.adj.ghost{color:var(--orange)}
+.chk{width:42px; height:44px; flex:none; border-radius:11px; background:var(--btnFill); display:grid; place-items:center; font:900 16px var(--inter); color:var(--mutedLight)}
+.chk.next{color:var(--a50)}
+.chk.done{background:var(--accent); color:var(--onAccent)}
+/* Ajustar entre series: la única pieza nueva junto a las casillas */
+.chip{position:absolute; top:-9px; left:50%; transform:translateX(-50%); z-index:2; background:#3a2a1d; color:var(--orange); border-radius:6px; padding:1px 6px; font:800 12px var(--inter); white-space:nowrap; cursor:pointer}
+.add{display:flex; justify-content:center; align-items:center; gap:6px; padding:6px 0 2px; margin-top:12px; font:900 14px var(--inter); color:var(--mutedLight)}
+.add b{color:var(--accent)}
+
+/* ── Ficha al tocar la etiqueta (DragSheet) ────────────────── */
+.sheetbg{position:absolute; inset:0; background:rgba(0,0,0,.55); display:none; z-index:10}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--bg); border-radius:18px 18px 0 0; padding:10px 15px 28px; display:none; z-index:11}
+.phone.open .sheetbg, .phone.open .sheet{display:block}
+.sheet .grab{width:36px; height:4px; border-radius:2px; background:var(--btnFill); margin:0 auto 14px}
+.sheet .t{font:900 22px var(--inter); letter-spacing:-.5px; margin-bottom:12px}
+.sheet .box{background:var(--surface); border-radius:10px; padding:14px; display:grid; gap:6px; margin-bottom:6px}
+.sheet .cap{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--mutedLight); text-transform:uppercase}
+.sheet .big{font:800 18px var(--inter); letter-spacing:-.2px}
+.sheet .big span{color:var(--mutedLight)}
+.sheet .p{font:500 14px/21px var(--inter); color:var(--mutedLight)}
+.phone{position:sticky}
+.phone .inner{position:relative; flex:1; display:flex; flex-direction:column; min-height:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" id="phone">
+    <div class="top">Sesión A</div>
+    <div class="inner">
+      <div class="scroll" id="scroll"></div>
+      <div class="sheetbg" id="sheetbg"></div>
+      <div class="sheet" id="sheet"></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h1>Workout por filas · v3</h1>
+    <div>Tarjeta rehecha para que se lean <b>dos cosas</b>: qué toca hoy y qué hiciste la última vez. Las casillas son las de hoy, sin cambios. Para comparar: <a href="workout-filas-1.html" style="color:var(--accent)">v1</a> · <a href="workout-filas-2.html" style="color:var(--accent)">v2</a>.</div>
+    <div><b>v3:</b> vuelve la cabecera gris de la tarjeta de hoy (número + nombre), así el nombre manda y el objetivo es lo primero del cuerpo, un paso por debajo. La última vez va en pastillas (<code>DonePills</code>: una por grupo de series seguidas iguales), sin día y sin colores dentro.</div>
+
+    <div class="ctlrow" id="c-state"><span>Ir a</span></div>
+
+    <div class="ctlrow" id="c-lay"><span>Dónde va el objetivo</span></div>
+    <div class="desc" id="d-lay"></div>
+
+    <h2>Qué cambia frente a hoy</h2>
+    <ul>
+      <li><b>Fuera la banda de progresión</b> («↑ SUBE A 102.5 kg +2.5 / Llegaste a 5 reps…») y la línea «3 × 5 reps · 120 s» bajo el nombre. Decían lo mismo que el objetivo, en tres sitios.</li>
+      <li><b>Objetivo</b>: una línea por fila, en grande: <b>3 × 5 · 102,5 kg</b> (con <b>@8</b> si hay RPE objetivo). Siempre en kg: el % y el RPE ya vienen convertidos.</li>
+      <li><b>Por qué</b>: una etiqueta de dos palabras a la derecha. <b>↑ +2,5</b> (sube), <b>= Repite</b>, <b>↓ −10 %</b>, <b>75 % 1RM</b>, <b>Por RPE</b>. Tócala y la ficha lo explica con números, no con frases: «75 % de 120 kg = 90 kg».</li>
+      <li><b>Última vez</b>: justo debajo, «Última» + pastillas de §13.2 (<b>3×</b> 5 · 100 kg @7,5/8/8,5), solo las de su fila. Cada pastilla es un dato: empieza y acaba en su caja.</li>
+      <li>Con varias filas, cada una es un bloque: objetivo, última y sus series. Sin «FILA 1», sin rayas: el hueco separa.</li>
+      <li>Las casillas enseñan en gris lo pedido (peso, reps y RPE objetivo): ✓ sin tocar guarda eso.</li>
+      <li>Ajustar entre series: la serie siguiente en <b>naranja</b> con <b>↓ RPE 9</b> encima. Tocar el chip devuelve el peso pedido.</li>
+    </ul>
+
+    <h2>Para probar</h2>
+    <ul>
+      <li>Toca las etiquetas (↑ +2,5, 75 % 1RM, Por RPE): sale la ficha.</li>
+      <li>En el press militar, toca el RPE de S1 y pon 7: S2 y S3 suben a 102.5 con <b>↑ RPE 7</b>.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const OPTS = {
+  lay: [
+    ['A', 'A · Encima de cada fila', 'Objetivo y última encima de las series de su fila. Una fila = un bloque. Lo que haces queda debajo de lo que te piden.'],
+    ['B', 'B · Plan arriba', 'Una tabla arriba (Hoy · Por qué · Última) y debajo todas las series, con hueco entre filas. Todo el plan de un vistazo, pero lejos de su serie.'],
+  ],
+};
+const V = { lay: 'A' };
+
+const epley = (w, r, rpe) => w * (1 + (r + (rpe > 0 ? 10 - Math.max(5, rpe) : 0)) / 30);
+const kgForRpe = (e1rm, reps, rpe, step) => Math.floor(e1rm / (1 + (reps + 10 - rpe) / 30) / step) * step;
+const n = (v) => String(Math.round(v * 100) / 100);
+const c = (v) => n(v).replace('.', ',');
+
+// why: { k: 'up'|'hold'|'down'|'pct'|'rpe', t: texto de la etiqueta }
+const S = (row, extra = {}) => ({ row, w: '', r: '', rpe: '', done: false, ...extra });
+const L = (arr) => arr.map(([w, r, rpe, row = 0]) => ({ w, r, rpe, row }));
+function make() {
+  return [
+    { id: 'prog1', tag: 'Progresión', name: 'Sentadilla', type: 'wr', rpeMode: 'log', date: 'lun 15',
+      rows: [{ sets: 3, reps: 5, kg: 102.5, why: { k: 'up', t: '↑ +2,5' } }],
+      sheet: { title: 'Sube 2,5 kg', lines: [['La última vez', 'Las 3 series a 5 reps con 100 kg.'], ['Hoy', '<b>102,5 kg</b> <span>= 100 + 2,5</span>'], ['La regla', 'Cuando todas las series llegan a sus reps, sube 2,5 kg.']] },
+      last: L([[100, 5, 7.5], [100, 5, 8], [100, 5, 8.5]]), sets: [S(0), S(0), S(0)] },
+
+    { id: 'rows3', tag: 'Tres filas', name: 'Peso muerto', type: 'wr', rpeMode: 'target', date: 'jue 11',
+      rows: [{ sets: 2, reps: 8, kg: 95, rpe: 7, why: { k: 'up', t: '↑ +2,5' } },
+             { sets: 2, reps: 5, kg: 102.5, rpe: 8, why: { k: 'up', t: '↑ +2,5' } },
+             { sets: 1, reps: 3, kg: 110, rpe: 9, why: { k: 'up', t: '↑ +2,5' } }],
+      sheet: { title: 'Sube 2,5 kg cada fila', lines: [['La última vez', 'Cumpliste las tres filas.'], ['Hoy', '<b>95 · 102,5 · 110 kg</b> <span>cada una +2,5</span>'], ['La regla', 'Cuando todas las series llegan a sus reps, suben todas las filas.']] },
+      last: L([[92.5, 8, 6.5, 0], [92.5, 8, 7, 0], [100, 5, 7.5, 1], [100, 5, 8, 1], [107.5, 3, 8.5, 2]]),
+      sets: [S(0, { w: 95, r: 8, rpe: 7, done: true }), S(0, { w: 95, r: 8, rpe: 7.5, done: true }), S(1), S(1), S(2)] },
+
+    { id: 'pct', tag: '% 1RM', name: 'Press banca', type: 'wr', rpeMode: 'log', date: 'mar 16',
+      rows: [{ sets: 3, reps: 5, kg: 90, pct: 75, why: { k: 'pct', t: '75 % 1RM' } },
+             { sets: 2, reps: 3, kg: 102.5, pct: 85, why: { k: 'pct', t: '85 % 1RM' } }],
+      sheet: { title: 'Un % de tu 1RM', lines: [['Tu 1RM', '<b>120 kg</b> <span>· sale de lo que apuntas</span>'], ['Hoy', '<b>75 %</b> <span>de 120 =</span> <b>90 kg</b><br><b>85 %</b> <span>de 120 =</span> <b>102,5 kg</b>'], ['Por qué apuntar el RPE', 'Con las reps y el RPE de cada serie, el 1RM se actualiza.']] },
+      last: L([[87.5, 5, 7, 0], [87.5, 5, 7.5, 0], [87.5, 5, 8, 0], [100, 3, 8, 1], [100, 2, 9.5, 1]]),
+      sets: [S(0), S(0), S(0), S(1), S(1)] },
+
+    { id: 'rpe', tag: 'RPE', name: 'Press militar', type: 'wr', rpeMode: 'target', between: true, step: 2.5, date: 'vie 12',
+      rows: [{ sets: 3, reps: 5, kg: 100, rpe: 8, why: { k: 'rpe', t: 'Por RPE' } }],
+      sheet: { title: 'El peso para RPE 8', lines: [['Tu 1RM', '<b>125 kg</b>'], ['Hoy', '<b>5 reps a RPE 8</b> <span>(2 en recámara) ≈</span> <b>100 kg</b>'], ['Entre series', 'Si una serie sale más dura o más fácil, la siguiente cambia de peso.']] },
+      last: L([[100, 5, 8], [100, 5, 8], [100, 4, 9]]),
+      sets: [S(0, { w: 100, r: 5, rpe: 9, done: true }), S(0), S(0)] },
+
+    { id: 'crunch', tag: 'Sin RPE', name: 'Crunch', type: 'r', rpeMode: 'off', date: 'lun 15',
+      rows: [{ sets: 3, reps: 16, why: { k: 'up', t: '↑ +1 rep' } }],
+      sheet: { title: 'Sube 1 rep', lines: [['La última vez', 'Las 3 series a 15 reps.'], ['Hoy', '<b>16 reps</b> <span>por serie</span>'], ['La regla', 'Cuando todas llegan, +1 rep.']] },
+      last: L([[0, 15], [0, 15], [0, 15]]), sets: [S(0), S(0), S(0)] },
+  ];
+}
+let EX = make();
+EX.forEach(recompute);
+
+function recompute(ex) {
+  if (!ex.between) return;
+  ex.sets.forEach((s) => { if (!s.done) delete s.adj; });
+  ex.sets.forEach((s, i) => {
+    if (!s.done || !(+s.rpe > 0) || !(+s.w > 0)) return;
+    const row = ex.rows[s.row];
+    const kg = kgForRpe(epley(+s.w, +s.r, +s.rpe), row.reps, row.rpe, ex.step);
+    ex.sets.forEach((t, j) => {
+      if (j > i && t.row === s.row && !t.done && !t.kept) t.adj = kg !== row.kg ? { kg, rpe: +s.rpe, up: kg > row.kg } : null;
+    });
+  });
+}
+
+const NOTE_ICON = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#949494" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>';
+
+// formatDone, en texto: grupos de series seguidas iguales dentro de la fila.
+function doneText(ex, ri) {
+  const groups = [];
+  ex.last.filter((s) => s.row === ri).forEach((s) => {
+    const g = groups[groups.length - 1];
+    if (g && g.w === s.w && g.r === s.r) g.rpe.push(s.rpe);
+    else groups.push({ w: s.w, r: s.r, rpe: [s.rpe] });
+  });
+  return groups.map((g) => {
+    const lab = [String(g.r), g.w > 0 ? `${c(g.w)} kg` : null].filter(Boolean).join(' · ')
+      + (g.rpe.some((r) => r != null) ? ` @${g.rpe.map((r) => (r == null ? '–' : c(r))).join('/')}` : '');
+    return `<span class="pill">${g.rpe.length > 1 ? `<b>${g.rpe.length}× </b>` : ''}${lab}</span>`;
+  }).join('');
+}
+const goalText = (row) => `${row.sets}<span class="x"> × </span>${row.reps}`
+  + (row.kg ? `<span class="x"> · </span>${c(row.kg)} kg` : ' reps')
+  + (row.rpe ? ` <span class="at">@${c(row.rpe)}</span>` : '');
+const whyChip = (ex, row) => `<button class="why ${row.why.k}" data-sheet="${ex.id}">${row.why.t}</button>`;
+
+const activeIndex = (ex) => ex.sets.findIndex((s) => !s.done);
+
+function cellHtml(ex, i, field) {
+  const s = ex.sets[i], row = ex.rows[s.row], cur = i === activeIndex(ex);
+  let val = s[field], ghost = false, cls = '';
+  if (val === '' || val == null) {
+    ghost = true;
+    val = field === 'w' ? (s.adj ? s.adj.kg : row.kg) : field === 'r' ? row.reps : (row.rpe ?? '');
+  }
+  const adj = field === 'w' && s.adj && !s.done;
+  if (adj) cls += ' adj';
+  if (s.done) cls += ' done';
+  if (cur) cls += ' cur';
+  if (val === '' || val == null) cls += ' ph0'; else if (ghost) cls += ' ghost';
+  const chip = adj ? `<span class="chip" data-undo="${ex.id}:${i}">${s.adj.up ? '↑' : '↓'} RPE ${c(s.adj.rpe)}</span>` : '';
+  return `<div class="cell${cls}" data-edit="${ex.id}:${i}:${field}">${val === '' || val == null ? '–' : n(val)}${chip}</div>`;
+}
+function setRowHtml(ex, i) {
+  const s = ex.sets[i], cur = i === activeIndex(ex);
+  let h = `<div class="srow"><div class="sn${s.done || cur ? ' on' : ''}">S${i + 1}</div>`;
+  if (ex.type === 'wr') h += cellHtml(ex, i, 'w');
+  h += cellHtml(ex, i, 'r');
+  if (ex.rpeMode !== 'off') h += cellHtml(ex, i, 'rpe');
+  return h + `<button class="chk${s.done ? ' done' : cur ? ' next' : ''}" data-done="${ex.id}:${i}">✓</button></div>`;
+}
+const colHead = (ex) => `<div class="colh"><div class="lw"></div>${((ex.type === 'wr' ? ['Kg', 'Reps'] : ['Reps']).concat(ex.rpeMode !== 'off' ? ['RPE'] : [])).map((x) => `<div class="cl">${x}</div>`).join('')}<div class="bw"></div></div>`;
+
+function bodyA(ex) {
+  const idx = ex.sets.map((_, i) => i);
+  const groups = ex.rows.map((row, ri) => `
+    <div class="grp">
+      <div>
+        <div class="goal"><span class="g">${goalText(row)}</span>${whyChip(ex, row)}</div>
+        <div class="was"><span class="lt">Última</span>${doneText(ex, ri)}</div>
+      </div>
+      ${ri === 0 ? colHead(ex) : ''}
+      <div class="sets">${idx.filter((i) => ex.sets[i].row === ri).map((i) => setRowHtml(ex, i)).join('')}</div>
+    </div>`);
+  return `<div class="grps">${groups.join('')}</div>`;
+}
+function bodyB(ex) {
+  const plan = `<div class="plan"><span class="h">Hoy</span><span></span><span class="h">Última</span>
+    ${ex.rows.map((row, ri) => `<span class="g">${goalText(row)}</span>${whyChip(ex, row)}<span class="w">${doneText(ex, ri)}</span>`).join('')}</div>`;
+  const idx = ex.sets.map((_, i) => i);
+  const sets = idx.map((i) => (i > 0 && ex.sets[i].row !== ex.sets[i - 1].row ? '<div class="gap"></div>' : '') + setRowHtml(ex, i)).join('');
+  return plan + colHead(ex) + `<div class="grp" style="margin-top:8px">${sets.replace(/<div class="gap"><\/div>/g, '<div style="height:2px"></div>')}</div>`;
+}
+
+function cardHtml(ex, k) {
+  return `<div class="card" id="card-${ex.id}">
+    <div class="hd"><div class="numslot">${k + 1}</div><div class="name">${ex.name}</div><div class="notebtn">${NOTE_ICON}</div></div>
+    <div class="body">${V.lay === 'A' ? bodyA(ex) : bodyB(ex)}<div class="add"><b>+</b> Añadir serie</div></div>
+  </div>`;
+}
+
+function render() {
+  document.getElementById('scroll').innerHTML = EX.map(cardHtml).join('');
+  for (const key of Object.keys(OPTS)) {
+    document.getElementById('d-' + key).textContent = OPTS[key].find((o) => o[0] === V[key])[2];
+    document.querySelectorAll(`#c-${key} .ctl`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === V[key]));
+  }
+}
+
+for (const key of Object.keys(OPTS)) {
+  const box = document.getElementById('c-' + key);
+  OPTS[key].forEach(([v, label]) => {
+    const b = document.createElement('button');
+    b.className = 'ctl'; b.dataset.v = v; b.textContent = label;
+    b.onclick = () => { V[key] = v; render(); };
+    box.appendChild(b);
+  });
+}
+const sbox = document.getElementById('c-state');
+EX.forEach((ex) => {
+  const b = document.createElement('button');
+  b.className = 'ctl'; b.textContent = ex.tag;
+  b.onclick = () => {
+    const el = document.getElementById('card-' + ex.id);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900);
+  };
+  sbox.appendChild(b);
+});
+const reset = document.createElement('button');
+reset.className = 'ctl'; reset.textContent = '↺ Reiniciar';
+reset.onclick = () => { EX = make(); EX.forEach(recompute); render(); };
+sbox.appendChild(reset);
+
+const phone = document.getElementById('phone');
+document.getElementById('sheetbg').onclick = () => phone.classList.remove('open');
+document.getElementById('scroll').addEventListener('click', (e) => {
+  const find = (id) => EX.find((x) => x.id === id);
+  const sh = e.target.closest('[data-sheet]');
+  if (sh) {
+    const ex = find(sh.dataset.sheet);
+    document.getElementById('sheet').innerHTML = `<div class="grab"></div><div class="t">${ex.sheet.title}</div>`
+      + ex.sheet.lines.map(([cap, p], i) => `<div class="box"><div class="cap">${cap}</div><div class="${i === 1 ? 'big' : 'p'}">${p}</div></div>`).join('');
+    phone.classList.add('open'); return;
+  }
+  const undo = e.target.closest('[data-undo]');
+  if (undo) { const [id, i] = undo.dataset.undo.split(':'); const s = find(id).sets[i]; s.adj = null; s.kept = true; render(); return; }
+  const done = e.target.closest('[data-done]');
+  if (done) {
+    const [id, i] = done.dataset.done.split(':'); const ex = find(id); const s = ex.sets[i]; const row = ex.rows[s.row];
+    if (!s.done) {
+      if (s.w === '' && ex.type === 'wr') s.w = s.adj ? s.adj.kg : row.kg;
+      if (s.r === '') s.r = row.reps;
+      if (s.rpe === '' && row.rpe) s.rpe = row.rpe;
+    }
+    s.done = !s.done; recompute(ex); render(); return;
+  }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) {
+    const [id, i, f] = ed.dataset.edit.split(':'); const ex = find(id); const s = ex.sets[i];
+    const v = prompt({ w: 'Peso (kg)', r: 'Reps', rpe: 'RPE' }[f], s[f] === '' ? '' : String(s[f]));
+    if (v == null) return;
+    s[f] = v.trim() === '' ? '' : parseFloat(v.replace(',', '.'));
+    if (f === 'w') { s.adj = null; s.kept = true; }
+    recompute(ex); render();
+  }
+});
+render();
+</script>
+</body>
+</html>

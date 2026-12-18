@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout por filas · P24-09 · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Base: ExerciseCard.jsx + SetRow.jsx + grid.js de hoy, tema formaFit (themes.js),
+   roles de textStyles (theme.js). Nada de tamaños propios: cada clase dice su rol. */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --btnFill:#3a3a3a; --border:#3a3a3a;
+  --text:#e6e6e6; --mutedLight:#949494; --muted:#585858; --muted2:#4d4d4d;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff; --redText:#ff5e58;
+  --a10:rgba(184,255,0,.1); --a50:rgba(184,255,0,.5); --o15:rgba(251,146,60,.15);
+  --page:#080808; --ink-dim:#8a8a8a; --inter:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:1100px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 340px; max-width:560px; display:grid; gap:12px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0; letter-spacing:-.5px}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:8px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.notes b{color:var(--text)}
+.ctlrow{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.ctlrow > span{width:100%; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-top:4px}
+.ctl{font:800 11px var(--inter); letter-spacing:.6px; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.desc{font:500 12.5px/1.5 var(--inter); color:var(--ink-dim); margin-top:-2px}
+
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column; position:sticky; top:20px}
+.top{height:56px; margin-top:30px; display:flex; align-items:center; padding:0 15px; flex:none; font:900 22px var(--inter); letter-spacing:-.5px}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 15px 40px; display:flex; flex-direction:column; gap:10px}
+.scroll::-webkit-scrollbar{display:none}
+.scroll > *{flex:none}
+.tag{font:800 12px/16px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase; padding:8px 2px 0}
+
+/* ── ExerciseCard ─────────────────────────────────────────── */
+.card{background:var(--surface); border-radius:16px; overflow:hidden; border:1px solid transparent}
+.card.flash{box-shadow:0 0 0 2px var(--a50)}
+.hd{display:flex; align-items:flex-start; gap:10px; background:var(--surface2); padding:14px 12px 14px 16px}
+.numslot{min-width:22px; font:900 16px/22px var(--inter); letter-spacing:-.2px; color:var(--accent); font-variant-numeric:tabular-nums}
+.nmb{flex:1; min-width:0}
+.name{font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.tgt{font:700 14px var(--inter); color:var(--mutedLight); margin-top:3px; font-variant-numeric:tabular-nums}
+.tgt .key{color:var(--accent)}
+.notebtn{width:32px; height:32px; margin-top:-5px; display:grid; place-items:center; flex:none}
+.ph{background:var(--surface2)}
+.phin{margin:0 12px 0 16px; padding:10px 0 14px; border-top:1px solid var(--border)}
+.pl{display:flex; align-items:baseline; gap:8px; padding-top:2px; flex-wrap:wrap}
+.dir{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent); margin-left:-2px}
+.dir .arr{font-size:14px}
+.dir.hold{color:var(--mutedLight)}
+.det{font:800 12px var(--inter); color:var(--text); font-variant-numeric:tabular-nums}
+.dp{background:var(--btnFill); border-radius:999px; padding:2px 8px; font:800 12px var(--inter); color:var(--text)}
+.why{font:500 14px var(--inter); color:var(--mutedLight); margin-top:4px}
+.body{padding:12px 16px 14px}
+
+/* La última vez (NextSessionBlock lastRow + DonePills) */
+.last{display:flex; flex-wrap:wrap; align-items:center; gap:4px}
+.last .lt{font:700 14px var(--inter); color:var(--mutedLight)}
+.last .lt i{font-style:normal; color:var(--text)}
+.pill{background:var(--surface2); border-radius:6px; padding:4px 6px; font:500 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums; white-space:nowrap}
+.pill b{font-weight:800; color:var(--text)}
+.ph .pill{background:var(--btnFill)}
+.body > .last{margin-bottom:12px}
+.ph .last{margin-top:8px}
+
+/* SetsGrid */
+.colh{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+.colh .lw{width:26px; flex:none}
+.colh .bw{width:42px; flex:none}
+.colh .cl{flex:1; text-align:center; font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+.setlist{display:flex; flex-direction:column; gap:8px}
+.srow{display:flex; align-items:center; gap:10px; position:relative}
+.sn{width:26px; flex:none; font:800 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums; position:relative; white-space:nowrap}
+.sn.on{color:var(--accent)}
+.sn .rq{display:block; font:500 11px var(--inter); color:var(--mutedLight); margin-top:1px}
+.cell{flex:1; min-width:0; height:44px; border-radius:11px; background:var(--bg); display:flex; align-items:center; justify-content:center; position:relative; font:800 16px var(--inter); letter-spacing:-.2px; color:var(--text); font-variant-numeric:tabular-nums; cursor:pointer}
+.cell.ghost{font-weight:700; color:var(--muted2)}
+.cell.ghost.coach{color:var(--blue)}
+.cell.ph0{font:700 16px var(--inter); color:var(--muted)}
+.cell.done{background:var(--a10); color:var(--accent)}
+.cell.cur{box-shadow:inset 0 0 0 .5px var(--a50)}
+.cell.cur::before,.cell.cur::after{content:''; position:absolute; top:50%; width:5px; height:9px; margin-top:-4.5px; background:var(--a50);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat}
+.cell.cur::before{left:5px; transform:scaleX(-1)}
+.cell.cur::after{right:5px}
+.cell.adj{color:var(--orange)}
+.cell.adj.ghost{color:var(--orange); font-weight:700}
+.chk{width:42px; height:44px; flex:none; border-radius:11px; background:var(--btnFill); display:grid; place-items:center; font:900 16px var(--inter); color:var(--mutedLight)}
+.chk.next{color:var(--a50)}
+.chk.done{background:var(--accent); color:var(--onAccent)}
+
+/* Chip de entre series: pastilla naranja (lo cambiado), label 12 */
+.chip{background:var(--o15); color:var(--orange); border-radius:6px; padding:2px 6px; font:800 12px var(--inter); white-space:nowrap; cursor:pointer}
+.chip.j1{position:absolute; top:-9px; left:50%; transform:translateX(-50%); background:#3a2a1d; z-index:2; padding:1px 6px}
+.cell.j3{justify-content:flex-start; padding-left:8px; gap:6px}
+.cell.j3 .chip{padding:1px 4px}
+.adjline{display:flex; align-items:center; gap:6px; margin:-2px 0 0 36px; font:500 12px var(--inter); color:var(--mutedLight)}
+
+/* Separación de filas */
+.grp{display:flex; flex-direction:column; gap:8px}
+.grps{display:flex; flex-direction:column; gap:14px}
+.grps.c{gap:0}
+.grps.c > .grp + .grp{border-top:1px solid var(--border); margin-top:12px; padding-top:12px}
+.rl{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-height:22px}
+.rl .rn{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--accent); text-transform:uppercase}
+.rl .rt{font:800 12px var(--inter); color:var(--text); font-variant-numeric:tabular-nums}
+.rl .rt span{font-weight:500; color:var(--mutedLight)}
+.rl .pills{display:flex; gap:4px; margin-left:auto; flex-wrap:wrap}
+.rl.sub{margin:-2px 0 -2px 36px}
+.rl.sub .pills{margin-left:0}
+.pill.dim{opacity:.45}
+.add{display:flex; justify-content:center; align-items:center; gap:6px; padding:6px 0 2px; margin-top:12px; font:900 14px var(--inter); color:var(--mutedLight)}
+.add b{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone">
+    <div class="top">Sesión A</div>
+    <div class="scroll" id="scroll"></div>
+  </div>
+
+  <div class="notes">
+    <h1>Workout por filas · v1</h1>
+    <div>P24-09 (§13). La tarjeta y las series son las de hoy (<b>ExerciseCard</b>, <b>SetRow</b>, tema Budi). Toca las casillas para escribir, el <b>✓</b> para marcar, y el chip naranja para volver al peso pedido.</div>
+
+    <div class="ctlrow" id="c-state"><span>Ir a</span></div>
+
+    <div class="ctlrow" id="c-sep"><span>1 · Cómo se separan las filas (y dónde va su número)</span></div>
+    <div class="desc" id="d-sep"></div>
+
+    <div class="ctlrow" id="c-rpe"><span>2 · Dónde va el RPE pedido</span></div>
+    <div class="desc" id="d-rpe"></div>
+
+    <div class="ctlrow" id="c-adj"><span>3 · Chip de Ajustar entre series</span></div>
+    <div class="desc" id="d-adj"></div>
+
+    <div class="ctlrow" id="c-last"><span>4 · Dónde va la última vez</span></div>
+    <div class="desc" id="d-last"></div>
+
+    <div class="ctlrow" id="c-ghost"><span>5 · Qué es el gris de las casillas</span></div>
+    <div class="desc" id="d-ghost"></div>
+
+    <h2>Qué es fijo (spec §13)</h2>
+    <ul>
+      <li>Al cliente siempre le llega <b>peso</b>: en % 1RM el % ya está convertido a kg; en RPE, el peso calculado para su RPE.</li>
+      <li>Con RPE objetivo cada serie enseña el RPE pedido (control 2).</li>
+      <li>Ajustar entre series: al apuntar el RPE de una serie, las siguientes de su fila cambian de peso (naranja) con el chip <b>↓ RPE 9</b> / <b>↑ RPE 7</b>. Es una sugerencia: la casilla se puede cambiar, y el chip devuelve el peso pedido.</li>
+      <li>La última vez, en pastillas de <code>formatDone</code>: una por grupo de series seguidas iguales, nunca entre filas.</li>
+    </ul>
+
+    <h2>Para probar</h2>
+    <ul>
+      <li>En <b>RPE + entre series</b>, toca el RPE de S1 y pon 7: S2 y S3 suben a 102.5 con <b>↑ RPE 7</b>. Pon 8: vuelven a 100 sin chip.</li>
+      <li>En <b>Tres filas</b>, marca S3: S4 pasa a activa; la fila 3 tiene su propio peso.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+// ── Variantes ────────────────────────────────────────────────────────────────
+const OPTS = {
+  sep: [
+    ['A', 'A · Rótulo encima', 'Cada fila empieza con «FILA 1 · 2 × 8 · 95 kg». Las series siguen S1…S5.'],
+    ['B', 'B · Número en S', 'Sin rótulo: la etiqueta de la serie dice su fila (1.1, 1.2, 2.1…) y las filas se separan con más hueco. Lo pedido de cada fila va en la línea bajo el nombre.'],
+    ['C', 'C · Raya', 'Sin rótulo ni número: una raya fina entre filas (la de la banda de progresión). S1…S5 seguidas. Lo pedido va en la línea bajo el nombre.'],
+  ],
+  rpe: [
+    ['1', '1 · En la casilla', 'El RPE pedido sale en gris en la casilla RPE, como el peso y las reps: es lo que se guarda si marcas ✓ sin tocarla.'],
+    ['2', '2 · En el rótulo', 'Junto a lo pedido de la fila («2 × 8 · 95 kg @7»; en B y C, en la línea bajo el nombre). La casilla RPE queda vacía hasta que el cliente apunta.'],
+    ['3', '3 · Bajo S', 'Debajo de la etiqueta de cada serie, pequeño («S1 / @8»). La casilla queda vacía.'],
+  ],
+  adj: [
+    ['1', '1 · Sobre la casilla', 'El chip asoma por el borde de arriba de la casilla de peso, que se pone en naranja.'],
+    ['2', '2 · Línea debajo', 'Una línea bajo la serie: «↓ RPE 9 · la anterior salió más dura». El peso, en naranja.'],
+    ['3', '3 · Dentro de la casilla', 'Peso y chip dentro de la casilla, en la misma línea («95 ↓9»).'],
+  ],
+  last: [
+    ['body', 'Arriba de las series', 'Una línea «Última · lun 15» + pastillas, arriba del cuerpo, antes de las columnas (como en el editor).'],
+    ['band', 'En la banda', 'Tercera línea de la banda gris de la progresión, bajo el porqué.'],
+    ['row', 'Por fila', 'Las pastillas de cada fila, en su rótulo (A) o encima de su grupo (B, C). Con una fila, arriba de las series.'],
+  ],
+  ghost: [
+    ['rx', 'Lo pedido (P24)', 'El gris es lo que pide la fila hoy: el peso de la progresión, del % o del RPE, y sus reps. Es lo que guarda ✓ sin tocar nada.'],
+    ['last', 'La última vez (hoy)', 'Como hoy (P18 §5): el gris es lo que hiciste en esa serie la última vez, y lo pedido lo dice la línea de progresión. Con filas nuevas o pesos por % no cuadra.'],
+  ],
+};
+const V = { sep: 'A', rpe: '1', adj: '1', last: 'body', ghost: 'rx' };
+
+// ── Cálculos (oneRm.js) ──────────────────────────────────────────────────────
+const epley = (w, r, rpe) => w * (1 + (r + (rpe > 0 ? 10 - Math.max(5, rpe) : 0)) / 30);
+const kgForRpe = (e1rm, reps, rpe, step) => Math.floor(e1rm / (1 + (reps + 10 - rpe) / 30) / step) * step;
+const n = (v) => String(Math.round(v * 100) / 100);           // casillas: String(toDisplay(...)), con punto
+const c = (v) => n(v).replace('.', ',');                         // formatDone: coma
+
+// ── Datos ────────────────────────────────────────────────────────────────────
+// rows: { sets, reps, kg, rpe?, pct? } · last: series de la última vez { w, r, rpe, row }
+const S = (row, extra = {}) => ({ row, w: '', r: '', rpe: '', done: false, ...extra });
+function make() {
+  return [
+    { id: 'prog1', tag: 'Progresión · 1 fila (como hoy)', name: 'Sentadilla', type: 'wr', rpeMode: 'log',
+      rows: [{ sets: 3, reps: 5, kg: 102.5 }],
+      head: { dir: 'Sube a', arr: '↑', det: '102.5 kg', dp: '+2.5', why: 'Llegaste a 5 reps en las 3 series' },
+      date: 'lun 15', last: [[100, 5, 7.5], [100, 5, 8], [100, 5, 8.5]].map(([w, r, rpe]) => ({ w, r, rpe, row: 0 })),
+      sets: [S(0), S(0), S(0)] },
+
+    { id: 'rows3', tag: 'Tres filas · Progresión con RPE objetivo', name: 'Peso muerto', type: 'wr', rpeMode: 'target',
+      rows: [{ sets: 2, reps: 8, kg: 95, rpe: 7 }, { sets: 2, reps: 5, kg: 102.5, rpe: 8 }, { sets: 1, reps: 3, kg: 110, rpe: 9 }],
+      head: { dir: 'Sube a', arr: '↑', det: '95 · 102.5 · 110 kg', dp: '+2.5', why: 'Cumpliste todas las filas' },
+      date: 'jue 11', last: [[92.5, 8, 6.5, 0], [92.5, 8, 7, 0], [100, 5, 7.5, 1], [100, 5, 8, 1], [107.5, 3, 8.5, 2]].map(([w, r, rpe, row]) => ({ w, r, rpe, row })),
+      sets: [S(0, { w: 95, r: 8, rpe: 7, done: true }), S(0, { w: 95, r: 8, rpe: 7.5, done: true }), S(1), S(1), S(2)] },
+
+    { id: 'pct', tag: '% 1RM · dos filas', name: 'Press banca', type: 'wr', rpeMode: 'log',
+      rows: [{ sets: 3, reps: 5, kg: 90, pct: 75 }, { sets: 2, reps: 3, kg: 102.5, pct: 85 }],
+      head: { dir: 'Sube a', arr: '↑', det: '90 · 102.5 kg', dp: '+2.5', why: 'Es el porcentaje de tu 1RM de referencia · 1RM 120 kg' },
+      date: 'mar 16', last: [[87.5, 5, 7, 0], [87.5, 5, 7.5, 0], [87.5, 5, 8, 0], [100, 3, 8, 1], [100, 2, 9.5, 1]].map(([w, r, rpe, row]) => ({ w, r, rpe, row })),
+      sets: [S(0), S(0), S(0), S(1), S(1)] },
+
+    { id: 'rpe', tag: 'RPE · Ajustar entre series', name: 'Press militar', type: 'wr', rpeMode: 'target', between: true, e1rm: 125, step: 2.5,
+      rows: [{ sets: 3, reps: 5, kg: 100, rpe: 8 }],
+      head: { dir: 'Peso objetivo', arr: '→', hold: true, det: '100 kg', why: 'Clavaste el objetivo · 1RM 125 kg' },
+      date: 'vie 12', last: [[100, 5, 8], [100, 5, 8], [100, 4, 9]].map(([w, r, rpe]) => ({ w, r, rpe, row: 0 })),
+      sets: [S(0, { w: 100, r: 5, rpe: 9, done: true }), S(0), S(0)] },
+
+    { id: 'crunch', tag: 'Sin RPE · Reps', name: 'Crunch', type: 'r', rpeMode: 'off',
+      rows: [{ sets: 3, reps: 15 }],
+      head: { dir: 'Sube a', arr: '↑', det: '16 · 16 · 15 reps', why: '47 reps en total' },
+      date: 'lun 15', last: [[0, 15], [0, 15], [0, 15]].map(([w, r]) => ({ w, r, rpe: null, row: 0 })),
+      sets: [S(0), S(0), S(0)] },
+  ];
+}
+let EX = make();
+EX.forEach(recompute);
+
+// Ajustar entre series (§9.4, betweenSetsKg): tras la última serie hecha con RPE
+// de cada fila, las siguientes sin hacer de esa fila pasan al peso para su RPE.
+function recompute(ex) {
+  if (!ex.between) return;
+  ex.sets.forEach((s) => { if (!s.done) delete s.adj; });
+  ex.sets.forEach((s, i) => {
+    if (!s.done || !(+s.rpe > 0) || !(+s.w > 0)) return;
+    const row = ex.rows[s.row];
+    const kg = kgForRpe(epley(+s.w, +s.r, +s.rpe), row.reps, row.rpe, ex.step);
+    ex.sets.forEach((t, j) => {
+      if (j > i && t.row === s.row && !t.done && !t.kept) {
+        t.adj = kg !== row.kg ? { kg, rpe: +s.rpe, up: kg > row.kg } : null;
+      }
+    });
+  });
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+const NOTE_ICON = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#949494" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="rgba(170,226,22,.65)"/></svg>';
+
+function pillsHtml(ex, rowFilter = null, dim = false) {
+  // formatDone: agrupa series seguidas con mismas reps y peso, dentro de cada fila.
+  const groups = [];
+  ex.last.forEach((s) => {
+    const g = groups[groups.length - 1];
+    if (g && g.row === s.row && g.w === s.w && g.r === s.r) g.rpe.push(s.rpe);
+    else groups.push({ row: s.row, w: s.w, r: s.r, rpe: [s.rpe] });
+  });
+  return groups.filter((g) => rowFilter == null || g.row === rowFilter).map((g) => {
+    const lab = [String(g.r), g.w > 0 ? `${c(g.w)} kg` : null].filter(Boolean).join(' · ')
+      + (g.rpe.some((r) => r != null) ? ` @${g.rpe.map((r) => (r == null ? '–' : c(r))).join('/')}` : '');
+    return `<span class="pill${dim ? ' dim' : ''}">${g.rpe.length > 1 ? `<b>${g.rpe.length}× </b>` : ''}${lab}</span>`;
+  }).join('');
+}
+const lastLine = (ex) => `<div class="last"><span class="lt">Última · <i>${ex.date}</i></span>${pillsHtml(ex)}</div>`;
+
+function rowText(ex, row, withKg = true) {
+  const parts = [`${row.sets} × ${row.reps}`];
+  if (withKg && row.kg) parts.push(`${n(row.kg)} kg`);
+  let s = parts.join(' · ');
+  if (row.pct) s += ` <span>(${row.pct} %)</span>`;
+  if (row.rpe && V.rpe === '2') s += ` @${c(row.rpe)}`;
+  return s;
+}
+
+function targetLine(ex) {
+  const multi = ex.rows.length > 1;
+  const showRows = !multi || V.sep !== 'A';
+  let t;
+  if (!multi) {
+    const r = ex.rows[0];
+    t = `${r.sets} × ${r.reps} reps` + (r.pct ? ` · ${r.pct} %` : '') + (r.rpe ? (V.rpe === '2' ? ` @${c(r.rpe)}` : ` · RPE ${c(r.rpe)}`) : '');
+  } else if (showRows) {
+    t = ex.rows.map((r) => `${r.sets} × ${r.reps}` + (r.pct ? ` · ${r.pct} %` : '') + (r.rpe && V.rpe === '2' ? ` @${c(r.rpe)}` : '')).join(' / ');
+  } else {
+    t = ex.rows.map((r) => `${r.sets} × ${r.reps}`).join(' / ');
+  }
+  return t + ' · 120 s';
+}
+
+function activeIndex(ex) { const i = ex.sets.findIndex((s) => !s.done); return i; }
+
+function setLabel(ex, i) {
+  const s = ex.sets[i];
+  if (V.sep === 'B' && ex.rows.length > 1) {
+    const k = ex.sets.slice(0, i + 1).filter((t) => t.row === s.row).length;
+    return `${s.row + 1}.${k}`;
+  }
+  return `S${i + 1}`;
+}
+
+function cellHtml(ex, i, field) {
+  const s = ex.sets[i], row = ex.rows[s.row];
+  const cur = i === activeIndex(ex);
+  const lastS = ex.last.filter((l) => l.row === s.row)[ex.sets.slice(0, i).filter((t) => t.row === s.row).length] ?? ex.last[i];
+  let val = s[field], ghost = false, cls = '';
+  if (val === '' || val == null) {
+    ghost = true;
+    if (field === 'w') val = s.adj ? s.adj.kg : (V.ghost === 'rx' ? row.kg : lastS?.w);
+    if (field === 'r') val = V.ghost === 'rx' ? row.reps : lastS?.r;
+    if (field === 'rpe') val = row.rpe && V.rpe === '1' ? row.rpe : '';
+  }
+  const adj = field === 'w' && s.adj && !s.done;
+  if (adj) cls += ' adj';
+  if (s.done) cls += ' done';
+  if (cur) cls += ' cur';
+  let inner = val === '' || val == null ? '–' : n(val);
+  if (val === '' || val == null) cls += ' ph0';
+  else if (ghost) cls += ' ghost';
+  let chip = '';
+  if (adj) {
+    const label = `${s.adj.up ? '↑' : '↓'} RPE ${c(s.adj.rpe)}`;
+    if (V.adj === '1') chip = `<span class="chip j1" data-undo="${ex.id}:${i}">${label}</span>`;
+    if (V.adj === '3') { cls += ' j3'; inner = `${inner}<span class="chip" data-undo="${ex.id}:${i}">${s.adj.up ? '↑' : '↓'}${c(s.adj.rpe)}</span>`; }
+  }
+  return `<div class="cell${cls}" data-edit="${ex.id}:${i}:${field}">${inner}${chip}</div>`;
+}
+
+function setRowHtml(ex, i) {
+  const s = ex.sets[i], row = ex.rows[s.row];
+  const cur = i === activeIndex(ex);
+  const rq = row.rpe && V.rpe === '3' ? `<span class="rq">@${c(row.rpe)}</span>` : '';
+  let h = `<div class="srow"><div class="sn${s.done || cur ? ' on' : ''}">${setLabel(ex, i)}${rq}</div>`;
+  if (ex.type === 'wr') h += cellHtml(ex, i, 'w');
+  h += cellHtml(ex, i, 'r');
+  if (ex.rpeMode !== 'off') h += cellHtml(ex, i, 'rpe');
+  h += `<button class="chk${s.done ? ' done' : cur ? ' next' : ''}" data-done="${ex.id}:${i}">✓</button></div>`;
+  if (V.adj === '2' && s.adj && !s.done) {
+    h += `<div class="adjline"><span class="chip" data-undo="${ex.id}:${i}">${s.adj.up ? '↑' : '↓'} RPE ${c(s.adj.rpe)}</span>${s.adj.up ? 'la anterior salió más fácil' : 'la anterior salió más dura'}</div>`;
+  }
+  return h;
+}
+
+function setsHtml(ex) {
+  const multi = ex.rows.length > 1;
+  const idx = ex.sets.map((_, i) => i);
+  if (!multi) {
+    return `<div class="setlist">${idx.map((i) => setRowHtml(ex, i)).join('')}</div>`;
+  }
+  const groups = ex.rows.map((row, ri) => {
+    const mine = idx.filter((i) => ex.sets[i].row === ri);
+    let head = '';
+    const pills = V.last === 'row' ? `<span class="pills">${pillsHtml(ex, ri)}</span>` : '';
+    if (V.sep === 'A') {
+      head = `<div class="rl"><span class="rn">Fila ${ri + 1}</span><span class="rt">${rowText(ex, row)}</span>${pills}</div>`;
+    } else if (pills) {
+      head = `<div class="rl sub">${pills}</div>`;
+    }
+    return `<div class="grp">${head}${mine.map((i) => setRowHtml(ex, i)).join('')}</div>`;
+  });
+  return `<div class="grps ${V.sep.toLowerCase()}">${groups.join('')}</div>`;
+}
+
+function cardHtml(ex, k) {
+  const h = ex.head;
+  const lastInBand = V.last === 'band';
+  const lastInBody = V.last === 'body' || (V.last === 'row' && ex.rows.length === 1);
+  const cols = (ex.type === 'wr' ? ['Kg', 'Reps'] : ['Reps']).concat(ex.rpeMode !== 'off' ? ['RPE'] : []);
+  return `
+  <div class="tag">${ex.tag}</div>
+  <div class="card" id="card-${ex.id}">
+    <div class="hd"><div class="numslot">${k + 1}</div>
+      <div class="nmb"><div class="name">${ex.name}</div><div class="tgt">${targetLine(ex)}</div></div>
+      <div class="notebtn">${NOTE_ICON}</div></div>
+    <div class="ph"><div class="phin">
+      <div class="pl"><span class="dir${h.hold ? ' hold' : ''}"><span class="arr">${h.arr}</span> ${h.dir}</span><span class="det">${h.det}</span>${h.dp ? `<span class="dp">${h.dp}</span>` : ''}</div>
+      <div class="why">${h.why}</div>
+      ${lastInBand ? lastLine(ex) : ''}
+    </div></div>
+    <div class="body">
+      ${lastInBody ? lastLine(ex) : ''}
+      <div class="colh"><div class="lw"></div>${cols.map((x) => `<div class="cl">${x}</div>`).join('')}<div class="bw"></div></div>
+      ${setsHtml(ex)}
+      <div class="add"><b>+</b> Añadir serie</div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  document.getElementById('scroll').innerHTML = EX.map(cardHtml).join('');
+  for (const key of Object.keys(OPTS)) {
+    const cur = OPTS[key].find((o) => o[0] === V[key]);
+    document.getElementById('d-' + key).textContent = cur[2];
+    document.querySelectorAll(`#c-${key} .ctl`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === V[key]));
+  }
+}
+
+// ── Controles ────────────────────────────────────────────────────────────────
+for (const key of Object.keys(OPTS)) {
+  const box = document.getElementById('c-' + key);
+  OPTS[key].forEach(([v, label]) => {
+    const b = document.createElement('button');
+    b.className = 'ctl'; b.dataset.v = v; b.textContent = label;
+    b.onclick = () => { V[key] = v; render(); };
+    box.appendChild(b);
+  });
+}
+const sbox = document.getElementById('c-state');
+EX.forEach((ex) => {
+  const b = document.createElement('button');
+  b.className = 'ctl'; b.textContent = ex.tag.split(' · ')[0] === 'Progresión' ? 'Progresión' : ex.tag.split(' · ')[0];
+  b.onclick = () => {
+    const el = document.getElementById('card-' + ex.id);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900);
+  };
+  sbox.appendChild(b);
+});
+const reset = document.createElement('button');
+reset.className = 'ctl'; reset.textContent = '↺ Reiniciar';
+reset.onclick = () => { EX = make(); EX.forEach(recompute); render(); };
+sbox.appendChild(reset);
+
+document.getElementById('scroll').addEventListener('click', (e) => {
+  const find = (id) => EX.find((x) => x.id === id);
+  const undo = e.target.closest('[data-undo]');
+  if (undo) {
+    const [id, i] = undo.dataset.undo.split(':'); const ex = find(id);
+    ex.sets[i].adj = null; ex.sets[i].kept = true; render(); return;
+  }
+  const done = e.target.closest('[data-done]');
+  if (done) {
+    const [id, i] = done.dataset.done.split(':'); const ex = find(id); const s = ex.sets[i]; const row = ex.rows[s.row];
+    if (!s.done) {
+      if (s.w === '' && ex.type === 'wr') s.w = s.adj ? s.adj.kg : row.kg;
+      if (s.r === '') s.r = row.reps;
+      if (s.rpe === '' && row.rpe && V.rpe === '1') s.rpe = row.rpe;
+    }
+    s.done = !s.done; recompute(ex); render(); return;
+  }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) {
+    const [id, i, f] = ed.dataset.edit.split(':'); const ex = find(id); const s = ex.sets[i];
+    const v = prompt({ w: 'Peso (kg)', r: 'Reps', rpe: 'RPE' }[f], s[f] === '' ? '' : String(s[f]));
+    if (v == null) return;
+    s[f] = v.trim() === '' ? '' : parseFloat(v.replace(',', '.'));
+    if (f === 'w') { s.adj = null; s.kept = true; }
+    recompute(ex); render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
