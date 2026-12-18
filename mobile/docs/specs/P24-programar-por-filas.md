@@ -12,6 +12,11 @@
 > Fase P24-07 · hecho · El editor de ejercicio · §11
 > Fase P24-08 · hecho · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
+> Fase P24-10 · pendiente · El motor solo mira las sesiones con el objetivo de hoy · §17.1
+> Fase P24-11 · pendiente · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
+> Fase P24-12 · pendiente · % 1RM: la referencia no decae; 1RM fijo · §17.3
+> Fase P24-13 · pendiente · Lo preparado guarda filas enteras · §17.4
+> Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -64,7 +69,8 @@ Con el usuario, 16 y 17-dic-2026:
    vez cuando se cumple la regla, cada una desde su propio peso.
 3. **Cambiar reps no cambia el peso**, ni en el editor ni en Preparar. **El
    motor nunca baja solo**, tampoco si las reps nuevas no salen: lo enseña («RPE
-   +10», «−2 reps») y ofrece un botón para bajar.
+   +10», «−2 reps») y ofrece un botón para bajar. **Tampoco sube** (18-dic,
+   §17.1): cumplir con unas reps no da +2,5 para otras.
 4. **Sin RPE objetivo no se recomienda subir ni bajar**, salvo que no salgan.
    Con RPE objetivo, si lo que sale se aleja más de 1 punto.
 5. **RPE por ejercicio, opcional**: Opciones «RPE: No · Apunta · Objetivo». Un
@@ -331,11 +337,11 @@ Sin casillas de prueba en el móvil más allá de «todo sigue igual»:
    (`mergeClientLog`, `clientLogs.js`).
 3. **El motor juzga contra la `rx` del entreno**, no contra la de hoy:
    cumplir, fallar, fallo grande y «veces seguidas» se miden con los objetivos
-   de **ese** entreno. El peso de partida es el de la regla (último peso ± lo
-   que diga). **No se traduce por el 1RM** (decisión 3).
-   - Ej.: 80 × 10 cumplido con objetivo 10; hoy el programa pide 5 → propone
-     82,5 (cumplió → +2,5). Hoy daría lo mismo pero por el motivo equivocado; y
-     en el caso contrario (5 → 8–12) hoy da «fallo grande −10 %» y ya no.
+   de **ese** entreno. **No se traduce por el 1RM** (decisión 3).
+   - **Corregido el 18-dic (§17.1)**: un entreno con otro objetivo que el de
+     hoy no cuenta para la regla. Ej.: 80 × 10 cumplido con objetivo 10; hoy el
+     programa pide 5 → propone **80** (mantiene), no 82,5; y en el caso
+     contrario (5 → 8–12) tampoco baja el −10 %.
 4. **Lo que lee la `rx` del log** en vez del `exConfig` de hoy: la píldora del
    historial (`getPillVariant` lee hoy `exConfig.minReps`), el resumen del
    entreno, el texto de WhatsApp y el lector de lo pegado (C05).
@@ -345,7 +351,7 @@ y P22 en verde.
 
 **Probar P24-04**
 
-- [ ] Ejercicio en 3×5 con 100 kg cumplido. Cambias a 3×8–12 en el editor: el Workout propone 102,5, no 90.
+- [ ] Ejercicio en 3×5 con 100 kg cumplido. Cambias a 3×8–12 en el editor: el Workout propone 100 (mantiene), ni 102,5 ni 90.
 - [ ] Un entreno de hace un mes sigue saliendo en Historial con su píldora de entonces, aunque hayas cambiado las reps del programa.
 
 ## 9. P24-05 — El motor por filas, por % y por RPE
@@ -454,7 +460,7 @@ client.nextOverrides[templateId] = {
 **Probar P24-06**
 
 - [ ] Preparas 85 kg en Sentadilla, el cliente entrena: hace 85 y la siguiente sesión vuelve a la progresión desde 85.
-- [ ] Preparas 3×5 en un 3×8–12 y el cliente lo cumple: la siguiente no baja.
+- [ ] Preparas 3×5 en un 3×8–12 y el cliente lo cumple: la siguiente no baja ni sube; sigue desde la última vez que hizo 3×8–12.
 - [ ] Preparas algo, cambias las filas del programa de ese ejercicio: Preparar avisa de que lo preparado de ese ejercicio se ha quitado.
 
 ## 11. P24-07 — El editor de ejercicio
@@ -690,6 +696,11 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-07 | Editor de ejercicio (+ `StepField boxed` y radio del segmentado) | P24-05, P24-06 | M–L | |
 | P24-08 | Preparar | P24-07 | M | |
 | P24-09 | Workout y formato de lo hecho | maqueta del Workout, P24-05 | M | |
+| P24-10 | El motor solo mira las sesiones con el objetivo de hoy | P24-05 | S | |
+| P24-11 | El entreno guarda el peso de cada fila y el 1RM usado | P24-05 | S | |
+| P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |
+| P24-13 | Lo preparado guarda filas enteras | rediseño de Próxima sesión | S–M | |
+| P24-14 | El motor lee la forma nueva | P24-12 | M | |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
@@ -782,3 +793,121 @@ Desvíos pequeños, hechos al implementar sin preguntar:
     selector de ejercicios de los bloques; el Workout aún no sustituye.
     «Enviar» cuenta solo lo que le llegaría al cliente (`hasSendable`): con
     solo un parche descartado se desactiva; «Borrar» sigue para quitarlo.
+
+## 17. Revisión del 18-dic: correcciones
+
+Salen de la revisión crítica del 18-dic (fallos comprobados con tests). Cada
+fase es corta y va con sus tests. P24-10 a P24-12 cambian lo que se calcula o
+se guarda: antes de la publicidad a entrenadores.
+
+### 17.1 P24-10 — El motor solo mira las sesiones con el objetivo de hoy
+
+**Fallo**: tras cambiar reps (editor, etapa o un preparado suelto) el motor
+sumaba +2,5 a un peso de otras reps. 3×5 con 100 kg cumplido → 3×8–12 proponía
+102,5 (no salen: −4 reps). Un preparado suelto 3×5 con 110 en un 3×8–12 que iba
+por 90 proponía 112,5 y, tras fallar, 110.
+
+**Regla** (solo «Peso · por reglas», `mode: 'prog'` con `up: 'weight'`):
+
+- Un entreno tiene **el objetivo de hoy** si su `rx` tiene las mismas filas
+  que hoy con el mismo objetivo cada una (mínimo y meta). El número de series
+  no cuenta. Un entreno sin objetivo guardado (anterior a P24-04) cuenta como
+  igual.
+- El motor decide **solo con los entrenos que tienen el objetivo de hoy**, en
+  su orden. Los demás se saltan (un preparado suelto no mueve la progresión).
+- Si **ninguno** de los recientes lo tiene (acabas de cambiar las reps o de
+  etapa): **mantiene** el peso de la última vez, por fila, con `reason:
+  'changed'` y el texto «Han cambiado las reps: repite el peso. La progresión
+  cuenta desde hoy.» La regla empieza a contar en el siguiente entreno.
+- Preparar solo un peso (mismas reps) sigue contando: la progresión continúa
+  desde ese peso (casilla 1 de P24-06).
+
+Reps, Tiempo, % y RPE no cambian. El peso al cambiar de etapa se resolverá
+con la lista «Pesos de la nueva etapa» (fuera, §14).
+
+**Probar P24-10**
+
+- [ ] 3×5 con 100 kg cumplido; cambias a 3×8–12: el Workout propone 100 y dice que han cambiado las reps. Tras hacer 3×8–12, la siguiente ya sigue la regla.
+- [ ] Programa 3×8–12 por 90 kg; preparas un día 3×5 con 110 y se cumple: la siguiente propone lo que tocaba desde los 90, no 112,5.
+- [ ] Preparas solo 95 kg (mismas reps) y se cumple: la siguiente sube desde 95.
+
+### 17.2 P24-11 — El entreno guarda el peso de cada fila y el 1RM usado
+
+- `rx.rows[i].kg` del log: el peso pedido de **cada** fila (lo preparado o lo
+  que proponía el motor para esa fila). Antes solo la primera (§4.4 lo pedía
+  en todas).
+- `rx.ref`: el 1RM con el que se calcularon los pesos, solo en % y RPE.
+- El chip que se guarda (y el del Workout) se calcula con las filas de ese
+  día, incluido lo preparado.
+- Las píldoras del historial (`getPillVariant`) juzgan cada serie contra **su**
+  fila (`s.row`), no contra la primera.
+
+Sin casillas en el móvil salvo:
+
+**Probar P24-11**
+
+- [ ] Un entreno 2×8 + 2×5 cumplido sale en Historial con todas las píldoras como hechas (antes las de 5 salían a medias).
+
+### 17.3 P24-12 — % 1RM: la referencia no decae; 1RM fijo
+
+- **Estimado**: el 1RM de referencia es el mayor entre el de las últimas 4
+  semanas y el `rx.ref` del último entreno del ejercicio en modo % **si ese
+  entreno cumplió todas las series**. Solo baja cuando falla. (Antes, con 3×5
+  al 80 % cumplido cada semana, el peso bajaba de 97,5 a 70 kg en 16 semanas
+  sin RPE.) Progreso sigue enseñando el 1RM de 4 semanas.
+- **Fijo, subida**: como mucho **una subida cada 7 días** desde `setAt`, haya
+  una o varias sesiones con el ejercicio (antes, con dos sesiones por semana,
+  125 → 135 en dos semanas).
+- **Fijo, cliente nuevo**: Preparar calcula el peso aunque no haya historial
+  (el Workout ya lo hacía). El editor, cuando se rehaga su bloque de próxima
+  sesión.
+- **Descarga en %**: el chip dice que es descarga (`reason: 'deload'`), con el
+  peso de su %.
+
+**Probar P24-12**
+
+- [ ] En % con 1RM estimado, cumpliendo todas las series varias semanas sin apuntar RPE: el peso no baja.
+- [ ] En % con 1RM fijo de 125 y «+2,5 kg al cumplir», con el ejercicio en dos sesiones por semana: tras una semana cumplida el 1RM es 127,5, no 130.
+- [ ] Cliente nuevo con 1RM fijo: Preparar enseña el peso del primer día.
+
+### 17.4 P24-13 — Lo preparado guarda filas enteras
+
+Espera a que se cierre el rediseño del bloque «Próxima sesión» del editor
+(vista previa) y de Preparar, que tocan los mismos archivos.
+
+```js
+exercises: {
+  [exerciseId]: {
+    rows: [{ sets: 3, target: 5, kg: 110 }],     // lo que hará ese día, completo
+    base: [{ sets: 3, target: [8, 12] }],         // las filas del programa al prepararlo
+    note?, replaceWith?,
+  },
+}
+```
+
+- Se descarta (con el aviso de hoy) cuando `base` ya no coincide con las filas
+  del programa, sea cual sea el cambio; hoy solo al cambiar el **número** de
+  filas, así que un peso fijado para 5 reps se aplicaba a 8 sin avisar.
+- Se van `programRows`, las diferencias por fila de `patchRows` y la copia de
+  la regla que tiene el editor.
+
+### 17.5 P24-14 — El motor lee la forma nueva
+
+Deuda: el motor sigue decidiendo con `type: 'double' | 'effort'…` y hay cuatro
+traductores entre lo guardado (`mode`, `up`) y eso (`legacyProg`, `legacyView`,
+`UP_OF_TYPE`, `newProg`). Que lea `mode` y `up`, con la descarga antes que
+nada en los tres modos, y que `resolveRx` deje de devolver los agregados de la
+primera fila (`sets`, `minReps`, `maxReps`): los lectores que los usan
+(Programa, editor de sesión, regla en una frase) pasan a `rowsLine`. Sin
+migración de datos.
+
+### 17.6 Fuera, apuntado
+
+- **Pesos de la nueva etapa**: al activar una etapa, lista con el peso
+  traducido por el 1RM de los ejercicios cuyo objetivo cambia, editable; se
+  guarda como preparado de la primera sesión.
+- **Peso de partida** en el programa (`rows[i].kg` en la plantilla) para el
+  primer día de un cliente.
+- **Pedido frente a hecho** en Preparar y en Hoy (ya con P24-11).
+- Serie AMRAP («5+») y series de bajada sobre la serie top.
+
