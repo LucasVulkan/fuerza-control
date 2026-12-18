@@ -10,27 +10,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Lo que se guarda de `rows` (las filas efectivas, con `kg` si se fijó) como
- * parche del ejercicio: por fila solo lo cambiado respecto al programa
- * (`base`); `kg` siempre que haya. Con otro número de filas que el programa
- * van enteras y `programRows` dice sobre cuántas se hicieron (`rx.js`).
- * Devuelve `{ rows, programRows }`; con `null` el store quita la clave.
+ * parche del ejercicio (P24-13): las filas enteras y `base`, las del programa
+ * al prepararlo (sin `kg`). Devuelve `{ rows, base }`; sin nada cambiado
+ * (iguales a `base` y sin `kg`), `{ rows: null, base: null }` y el store quita la clave.
  */
 export function patchRows(rows, base) {
-  if (rows.length !== base.length) {
-    return {
-      rows: rows.map(({ sets, target, pct, rpe, kg }) => ({ sets, target, pct, rpe, kg })),
-      programRows: base.length,
-    };
-  }
-  return {
-    rows: rows.map((r, i) => {
-      const o = {};
-      for (const k of ['sets', 'target', 'pct', 'rpe']) if (!same(r[k], base[i][k])) o[k] = r[k] ?? null;
-      if (r.kg > 0) o.kg = r.kg;
-      return o;
-    }),
-    programRows: null,
-  };
+  const clean = ({ sets, target, pct, rpe }) => ({ sets, target, ...(pct != null ? { pct } : {}), ...(rpe != null ? { rpe } : {}) });
+  const cleanBase = base.map(clean);
+  if (!rows.some((r) => r.kg > 0) && same(rows.map(clean), cleanBase)) return { rows: null, base: null };
+  return { rows: rows.map((r) => ({ ...clean(r), ...(r.kg > 0 ? { kg: r.kg } : {}) })), base: cleanBase };
 }
 
 /**

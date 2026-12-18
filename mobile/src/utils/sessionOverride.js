@@ -6,7 +6,8 @@
  *     templateId,
  *     queue: [   // la primera (la cabeza) es la próxima; hoy la UI solo usa una
  *       { id, createdAt, updatedAt, sentAt?,
- *         exercises: { [exerciseId]: { rows?: [{ sets?, target?, kg?, pct?, rpe? }], replaceWith?, note? } } },
+ *         exercises: { [exerciseId]: { rows?: [{ sets, target, kg?, pct?, rpe? }] (completas),
+ *           base?: [{ sets, target, pct?, rpe? }] (las del programa al preparar), replaceWith?, note? } } },
  *     ],
  *   }
  *

@@ -3,7 +3,7 @@ import { planSet } from './setPlan';
 import { resolveRx } from './rx';
 
 // rx de un ejercicio de una fila de 3 series con lo preparado en esa fila.
-const rxWith = (row, measure) => resolveRx({ rows: [{ sets: 3, target: 8 }], ...(measure ? { measure } : {}) }, null, { patch: { rows: [row] } });
+const rxWith = (row, measure) => resolveRx({ rows: [{ sets: 3, target: 8 }], ...(measure ? { measure } : {}) }, null, { patch: { rows: [{ sets: 3, target: 8, ...row }], base: [{ sets: 3, target: 8 }] } });
 
 const last3 = (weight, reps) => reps.map((r) => ({ weight, reps: String(r), done: true }));
 

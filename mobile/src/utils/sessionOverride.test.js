@@ -154,20 +154,26 @@ describe('resolveRx con parche (§10)', () => {
   const ex = { exerciseId: 'sq', rows: [{ sets: 3, target: [8, 12] }] };
   const BB = { equipment: ['barbell'], weightStep: 2.5 };
 
-  test('kg por fila, y sets/target pisan lo que fijan; lo demás se queda', () => {
+  test('filas enteras con kg; prepared solo lo cambiado respecto a base', () => {
     const two = { rows: [{ sets: 2, target: 8 }, { sets: 1, target: 5 }] };
-    const rx = resolveRx(two, BB, { patch: { rows: [{ kg: 85 }, { target: 3, sets: 2, rpe: 9 }] } });
+    const base = two.rows;
+    const rx = resolveRx(two, BB, { patch: { base, rows: [{ sets: 2, target: 8, kg: 85 }, { target: 3, sets: 2, rpe: 9 }] } });
     expect(rx.rows).toEqual([{ sets: 2, target: 8, kg: 85 }, { sets: 2, target: 3, rpe: 9 }]);
     expect(rx.sets).toBe(4);
-    expect(rx.prepared).toHaveLength(2);
+    expect(rx.prepared).toEqual([{ kg: 85 }, { sets: 2, target: 3, rpe: 9 }]);
     expect(rx.patchDropped).toBe(false);
   });
-  test('va después de la etapa', () => {
-    const rx = resolveRx(ex, BB, { stageDelta: { setsDelta: 1, repsShift: 2 }, patch: { rows: [{ target: 5 }] } });
+  test('va después de la etapa (base = las filas con la etapa ya aplicada)', () => {
+    const base = [{ sets: 4, target: [10, 14] }];
+    const rx = resolveRx(ex, BB, { stageDelta: { setsDelta: 1, repsShift: 2 }, patch: { base, rows: [{ sets: 4, target: 5 }] } });
     expect(rx.rows[0]).toMatchObject({ sets: 4, target: 5 });
   });
-  test('otro número de filas → se descarta y avisa', () => {
-    const rx = resolveRx(ex, BB, { patch: { rows: [{ kg: 85 }, { kg: 80 }] } });
+  test('fila añadida al preparar → vale', () => {
+    const rx = resolveRx(ex, BB, { patch: { base: [{ sets: 3, target: [8, 12] }], rows: [{ sets: 3, target: [8, 12], kg: 85 }, { sets: 1, target: 5, kg: 80 }] } });
+    expect(rx.patchDropped).toBe(false);
+  });
+  test('programa con otro número de filas que base → se descarta y avisa', () => {
+    const rx = resolveRx(ex, BB, { patch: { base: [{ sets: 3, target: [8, 12] }, { sets: 1, target: 5 }], rows: [{ sets: 3, target: [8, 12], kg: 85 }, { sets: 1, target: 5, kg: 80 }] } });
     expect(rx.patchDropped).toBe(true);
     expect(rx.prepared).toBeNull();
     expect(rx.rows).toEqual([{ sets: 3, target: [8, 12] }]);
@@ -178,7 +184,7 @@ describe('resolveRx con parche (§10)', () => {
     expect(rx.prepared).toBeNull();
   });
   test('logRx guarda el kg pedido de cada fila', () => {
-    const rx = resolveRx({ rows: [{ sets: 2, target: 8 }, { sets: 1, target: 5 }] }, BB, { patch: { rows: [{ kg: 85 }, { kg: 90 }] } });
+    const rx = resolveRx({ rows: [{ sets: 2, target: 8 }, { sets: 1, target: 5 }] }, BB, { patch: { base: [{ sets: 2, target: 8 }, { sets: 1, target: 5 }], rows: [{ sets: 2, target: 8, kg: 85 }, { sets: 1, target: 5, kg: 90 }] } });
     expect(logRx(rx).rows.map((r) => r.kg)).toEqual([85, 90]);
   });
 });
@@ -191,13 +197,13 @@ describe('Probar P24-06', () => {
   const entry = (rx, kg, reps) => ({ exerciseId: 'sq', sets: done(kg, reps), rx: logRx(rx) });
 
   test('preparas 85, hace 85 y la siguiente vuelve a la progresión desde 85', () => {
-    const rx = resolveRx(ex, BB, { patch: { rows: [{ kg: 85 }] } });
+    const rx = resolveRx(ex, BB, { patch: { base: [{ sets: 3, target: [8, 12] }], rows: [{ sets: 3, target: [8, 12], kg: 85 }] } });
     expect(rx.rows[0].kg).toBe(85);
     const chip = progressionChip(ex, BB, [entry(rx, 85, [12, 12, 12])], t);
     expect(chip.suggestedWeight).toBe(87.5);
   });
   test('preparas 3×5 en un 3×8–12 y lo cumple: se juzga contra 3×5 y la siguiente no baja', () => {
-    const rx = resolveRx(ex, BB, { patch: { rows: [{ target: 5 }] } });
+    const rx = resolveRx(ex, BB, { patch: { base: [{ sets: 3, target: [8, 12] }], rows: [{ sets: 3, target: 5 }] } });
     const log = entry(rx, 80, [5, 5, 5]);
     expect(sessionMet(log).met).toBe(true);
     const chip = progressionChip(ex, BB, [log], t);

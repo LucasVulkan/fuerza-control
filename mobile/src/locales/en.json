@@ -1651,7 +1651,7 @@
     "tagUp": "↑ +{{kg}}",
     "tagRepeat": "= Repeat",
     "tagCustom": "Custom",
-    "dropped": "You changed the program rows: what was prepared for this exercise has been removed",
+    "dropped": "The program changed for this exercise: what you prepared was removed",
     "backToRec": "↺ Back to the recommended progression",
     "programmedBy": "Programmed by",
     "byProg": "progression",

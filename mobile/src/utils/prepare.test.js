@@ -5,17 +5,19 @@ const base = [{ sets: 3, target: 5 }];
 const fmt = (kg) => `${kg} kg`;
 
 describe('patchRows', () => {
-  it('con las mismas filas, solo lo cambiado; lo igual al programa no se guarda', () => {
-    expect(patchRows([{ sets: 3, target: 3 }], base)).toEqual({ rows: [{ target: 3 }], programRows: null });
-    expect(patchRows([{ sets: 3, target: 5 }], base).rows).toEqual([{}]);
+  it('filas enteras y base limpia (sin kg)', () => {
+    expect(patchRows([{ sets: 3, target: 3 }], base)).toEqual({ rows: [{ sets: 3, target: 3 }], base });
+    expect(patchRows([{ sets: 3, target: 8, kg: 100, rpe: 9 }], base))
+      .toEqual({ rows: [{ sets: 3, target: 8, rpe: 9, kg: 100 }], base });
   });
-  it('el peso fijado va siempre; cambiar reps no lo toca', () => {
-    expect(patchRows([{ sets: 3, target: 8, kg: 100 }], base).rows).toEqual([{ target: 8, kg: 100 }]);
+  it('filas iguales a base y sin kg: nada que guardar', () => {
+    expect(patchRows([{ sets: 3, target: 5 }], base)).toEqual({ rows: null, base: null });
+    expect(patchRows([{ sets: 3, target: 5, kg: null }], base)).toEqual({ rows: null, base: null });
   });
-  it('con otro número de filas van enteras y dicen sobre cuántas se hicieron', () => {
+  it('con otro número de filas van enteras', () => {
     const out = patchRows([{ sets: 3, target: 5 }, { sets: 2, target: 3, kg: 90 }], base);
-    expect(out.programRows).toBe(1);
-    expect(out.rows[1]).toMatchObject({ sets: 2, target: 3, kg: 90 });
+    expect(out.base).toEqual(base);
+    expect(out.rows[1]).toEqual({ sets: 2, target: 3, kg: 90 });
   });
 });
 
@@ -53,14 +55,15 @@ describe('hasSendable', () => {
   const ov = (entry) => ({ exercises: { sq: entry } });
 
   it('un peso preparado que encaja se envía', () => {
-    expect(hasSendable(ov({ rows: [{ kg: 100 }] }), tpl)).toBe(true);
+    expect(hasSendable(ov({ rows: [{ sets: 3, target: 5, kg: 100 }], base: [{ sets: 3, target: 5 }] }), tpl)).toBe(true);
   });
   it('un parche descartado por cambiar las filas del programa no', () => {
     // Se preparó con 2 filas sobre un programa de 2; el programa ahora tiene 1.
-    expect(hasSendable(ov({ rows: [{ kg: 100 }, { kg: 90 }] }), tpl)).toBe(false);
+    const dropped = { rows: [{ sets: 3, target: 5, kg: 100 }, { sets: 3, target: 5, kg: 90 }], base: [{ sets: 3, target: 5 }, { sets: 3, target: 5 }] };
+    expect(hasSendable(ov(dropped), tpl)).toBe(false);
   });
   it('la nota y el sustituto se envían aunque las filas se hayan descartado', () => {
-    expect(hasSendable(ov({ rows: [{ kg: 100 }, { kg: 90 }], note: 'ojo' }), tpl)).toBe(true);
+    expect(hasSendable(ov({ rows: [{ sets: 3, target: 5, kg: 100 }, { sets: 3, target: 5, kg: 90 }], note: 'ojo' }), tpl)).toBe(true);
     expect(hasSendable(ov({ replaceWith: 'fs' }), tpl)).toBe(true);
   });
   it('nada preparado, nada que enviar', () => {

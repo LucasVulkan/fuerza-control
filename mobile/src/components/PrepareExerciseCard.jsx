@@ -71,9 +71,9 @@ export default function PrepareExerciseCard({
     : null;
 
   // Escribir = el parche de este ejercicio. Peso fijado igual a lo recomendado = sin fijar.
-  const write = (next) => { const p = patchRows(next, base); onWrite({ rows: p.rows, programRows: p.programRows }); };
+  const write = (next) => { const p = patchRows(next, base); onWrite({ rows: p.rows, base: p.base }); };
   const pinKg = (kg) => write(rows.map((x, k) => (k === r ? { ...x, kg: kg === recKg ? null : kg } : x)));
-  const reset = () => { setSel(0); onWrite({ rows: null, programRows: null, replaceWith: null }); };
+  const reset = () => { setSel(0); onWrite({ rows: null, base: null, replaceWith: null }); };
 
   const tag = prepTag({ entry: live, recKgs, lastKgs, hasHistory: !!lastEx });
   const sum = summaryRows(rows, base, { kgs, timed, mode, rpeOn, fmt: kgTxt, num });

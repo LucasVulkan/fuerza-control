@@ -1651,7 +1651,7 @@
     "tagUp": "↑ +{{kg}}",
     "tagRepeat": "= Repite",
     "tagCustom": "Personalizado",
-    "dropped": "Cambiaste las filas del programa: lo preparado de este ejercicio se ha quitado",
+    "dropped": "El programa ha cambiado en este ejercicio: lo preparado se ha quitado",
     "backToRec": "↺ Volver a la progresión recomendada",
     "programmedBy": "Programado por",
     "byProg": "progresión",

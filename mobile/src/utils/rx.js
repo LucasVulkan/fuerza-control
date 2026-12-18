@@ -182,15 +182,23 @@ export function shiftTarget(target, s) {
   return Array.isArray(target) ? [lo, hi] : lo;
 }
 
+const PATCH_KEYS = ['sets', 'target', 'pct', 'rpe'];
+const sameVal = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// ¿Son `base` (las filas del programa al preparar) las filas de hoy?
+const sameRows = (base, rows) => Array.isArray(base) && base.length === rows.length
+  && rows.every((r, i) => PATCH_KEYS.every((k) => sameVal(base[i][k], r[k])));
+
 /**
  * La prescripción completa de un ejercicio, sin huecos. Acepta la forma vieja
  * (la migra al vuelo) y la nueva.
  *
  * `stageDelta` = { setsDelta, repsShift }: la regla de etapa, sobre las filas.
- * `patch` = lo preparado para este ejercicio (§10), la ÚLTIMA capa: cada fila
- * suya pisa lo que fija (`sets`, `target`, `kg`, `pct`, `rpe`). Si trae filas y
- * el programa tiene otro número de ellas, se descarta (`patchDropped: true`).
- * `prepared` = las filas del parche aplicado (o null): lo que es «del entrenador».
+ * `patch` = lo preparado para este ejercicio (§10, P24-13), la ÚLTIMA capa:
+ * `rows` completas (`sets`, `target`, `kg`, `pct`, `rpe`) y `base`, las filas del
+ * programa al prepararlo. Si las filas de hoy ya no son `base` (o no hay `base`),
+ * se descarta (`patchDropped: true`) y valen las del programa.
+ * `prepared` = por fila, lo que el parche cambia respecto a `base` (más `kg`), o null:
+ * lo que es «del entrenador».
  * Los agregados (`sets`, `minReps`…) valen lo de hoy con una fila.
  */
 export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
@@ -208,17 +216,19 @@ export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
     if (repsShift && !timed) target = shiftTarget(target, repsShift);
     return { ...r, sets: setsDelta ? Math.max(1, r.sets + setsDelta) : r.sets, target };
   });
-  // Lo preparado, la última capa (§10). Otro número de filas → el parche de este ejercicio se descarta.
-  // `patch.programRows`: cuántas filas tenía el programa cuando se preparó con filas añadidas o
-  // quitadas (P24-08); mientras coincida, el parche vale con su número de filas.
-  const patchDropped = !!patch?.rows?.length && patch.rows.length !== rows.length && patch.programRows !== rows.length;
-  const prepared = patch?.rows?.length && !patchDropped ? patch.rows : null;
-  if (prepared) {
-    const base = rows;
-    rows = prepared.map((p, i) => {
-      const o = Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v != null && v !== ''));
-      return { ...(base[i] ?? base[base.length - 1]), ...o };
+  // Lo preparado, la última capa (§10, P24-13): filas enteras + `base` (las del programa al prepararlo).
+  // Si las filas de hoy ya no son `base` (o no hay `base`), el parche se descarta sin borrarse.
+  const patchDropped = !!patch?.rows?.length && !sameRows(patch.base, rows);
+  let prepared = null;
+  if (patch?.rows?.length && !patchDropped) {
+    prepared = patch.rows.map((p, i) => {
+      const b = patch.base[i];
+      const o = {};
+      for (const k of PATCH_KEYS) if (p[k] != null && (!b || !sameVal(p[k], b[k]))) o[k] = p[k];
+      if (p.kg > 0) o.kg = p.kg;
+      return o;
     });
+    rows = patch.rows;
   }
   const [lo, hi] = bounds(rows[0].target);
 

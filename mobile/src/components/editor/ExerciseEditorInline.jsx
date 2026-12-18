@@ -38,6 +38,7 @@ import {
 } from '../../utils/editorRows';
 import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs } from '../../utils/exerciseLinks';
 import { headOf } from '../../utils/sessionOverride';
+import { patchRows } from '../../utils/prepare';
 import { warmupSteps } from '../../utils/warmup';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
@@ -402,8 +403,8 @@ export default function ExerciseEditorInline({
   const chip    = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
   const e1rm    = useMemo(() => workingE1rm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
-  const prepRows = headOf(ovRaw)?.exercises?.[exConfig.exerciseId]?.rows;
-  const prepared = prepRows?.length === rows.length ? prepRows : null;   // otro número de filas: se descartó (P24-06)
+  const prepEntry = headOf(ovRaw)?.exercises?.[exConfig.exerciseId];
+  const prepared = resolveRx(exConfig, def, { patch: prepEntry }).prepared;   // null si se descartó (P24-13)
   const pin     = prepared?.[r]?.kg ?? null;
   const recKg   = recKgs[r];
   const curKg   = pin ?? recKg ?? lastKgs[r];
@@ -422,9 +423,11 @@ export default function ExerciseEditorInline({
     : null;
   // Próximo peso = lo preparado de la próxima sesión (la misma entrada que Preparar).
   function pinKg(kg) {
-    const base = prepared ?? rows.map(() => ({}));
+    const programRows = resolveRx(exConfig, def).rows;
+    const eff = prepared ? resolveRx(exConfig, def, { patch: prepEntry }).rows : programRows;
     const v = kg === recKg ? null : kg;
-    setOverrideTarget(ownerId, templateId, exConfig.exerciseId, { rows: base.map((row, k) => (k === r ? { ...row, kg: v } : row)) });
+    const p = patchRows(eff.map((row, k) => (k === r ? { ...row, kg: v } : row)), programRows);
+    setOverrideTarget(ownerId, templateId, exConfig.exerciseId, { rows: p.rows, base: p.base });
   }
 
   // ── «Programar por» y «Series» ────────────────────────────────────────────

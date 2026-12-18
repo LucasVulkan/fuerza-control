@@ -263,15 +263,40 @@ describe('P24-04 — el entreno guarda lo pedido', () => {
   });
 });
 
-describe('resolveRx · parche con filas añadidas o quitadas (P24-08)', () => {
-  const ex = { exerciseId: 'sq', rows: [{ sets: 3, target: 5 }], mode: 'prog', rpe: 'off' };
-  it('con programRows igual al del programa, el parche vale con más filas y la nueva hereda la última', () => {
-    const rx = resolveRx(ex, {}, { patch: { rows: [{}, { sets: 2, target: 3, kg: 90 }], programRows: 1 } });
+describe('resolveRx · lo preparado guarda filas enteras (P24-13)', () => {
+  const prog = (rows, extra) => ({ exerciseId: 'sq', rows, mode: 'prog', rpe: 'off', ...extra });
+  const base = [{ sets: 3, target: [8, 12] }];
+  const patch = { rows: [{ sets: 3, target: 5, kg: 110 }], base };
+
+  it('las filas del parche mandan y prepared trae solo lo cambiado más el kg', () => {
+    const rx = resolveRx(prog([{ sets: 3, target: [8, 12] }]), {}, { patch });
     expect(rx.patchDropped).toBe(false);
-    expect(rx.rows).toEqual([{ sets: 3, target: 5 }, { sets: 2, target: 3, kg: 90 }]);
+    expect(rx.rows).toEqual(patch.rows);
+    expect(rx.prepared).toEqual([{ target: 5, kg: 110 }]);
   });
-  it('sin programRows (o si el programa cambió) un número distinto de filas se descarta', () => {
-    expect(resolveRx(ex, {}, { patch: { rows: [{}, {}] } }).patchDropped).toBe(true);
-    expect(resolveRx(ex, {}, { patch: { rows: [{}, {}], programRows: 2 } }).patchDropped).toBe(true);
+  it('si el programa cambia las reps, se descarta y valen las del programa', () => {
+    const rx = resolveRx(prog([{ sets: 3, target: 10 }]), {}, { patch });
+    expect(rx.patchDropped).toBe(true);
+    expect(rx.rows).toEqual([{ sets: 3, target: 10 }]);
+    expect(rx.prepared).toBeNull();
+  });
+  it('solo kg preparado y el programa cambia reps (5 → 8): descartado', () => {
+    const p = { rows: [{ sets: 3, target: 5, kg: 110 }], base: [{ sets: 3, target: 5 }] };
+    expect(resolveRx(prog([{ sets: 3, target: 5 }]), {}, { patch: p }).patchDropped).toBe(false);
+    expect(resolveRx(prog([{ sets: 3, target: 8 }]), {}, { patch: p }).patchDropped).toBe(true);
+  });
+  it('cambiar el descanso o la progresión no la descarta', () => {
+    const ex = prog([{ sets: 3, target: [8, 12] }], { restSec: 120, progression: { up: 'reps' } });
+    expect(resolveRx(ex, {}, { patch }).patchDropped).toBe(false);
+  });
+  it('fila añadida: vale y prepared[1] trae todos sus campos', () => {
+    const p = { rows: [{ sets: 3, target: 5 }, { sets: 2, target: 3, rpe: 9, kg: 90 }], base: [{ sets: 3, target: 5 }] };
+    const rx = resolveRx(prog([{ sets: 3, target: 5 }]), {}, { patch: p });
+    expect(rx.patchDropped).toBe(false);
+    expect(rx.rows).toEqual(p.rows);
+    expect(rx.prepared).toEqual([{}, { sets: 2, target: 3, rpe: 9, kg: 90 }]);
+  });
+  it('un parche sin base se descarta', () => {
+    expect(resolveRx(prog([{ sets: 3, target: 5 }]), {}, { patch: { rows: [{ sets: 3, target: 5, kg: 100 }] } }).patchDropped).toBe(true);
   });
 });
