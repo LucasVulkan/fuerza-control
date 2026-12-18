@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próxima sesión · vista previa · v5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Estilos de editor-ejercicio-cliente-5.html (= NextSessionBlock / RowsEditor de P24-07). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --onAccent:#000; --orange:#fb923c; --red:#ff5e58; --blue:#4c85ff;
+  --accent15:rgba(170,226,22,.14);
+  --lg:15px; --r-md:10px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+.wrap{max-width:900px; margin:0 auto; display:flex; gap:32px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 320px; max-width:460px; display:grid; gap:12px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:6px 0 0}
+.notes b{color:var(--text)}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.ctlrow{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.ctlrow > span{width:100%; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.log{font:500 12px/1.5 var(--inter); color:var(--ink-dim); background:#121212; border-radius:10px; padding:10px 12px; min-height:40px}
+.log b{color:var(--text)}
+.phone{flex:0 0 375px; width:375px; background:var(--bg); border-radius:24px; border:1px solid #232323; padding:14px var(--lg) 22px; display:flex; flex-direction:column; gap:10px}
+
+.sec{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); padding-top:6px}
+.sec i{font-style:normal; color:var(--blue)}
+.group{border-radius:var(--r-md); overflow:hidden; display:flex; flex-direction:column; gap:2px}
+.row{background:var(--surface); min-height:52px; padding:0 9px 0 15px; display:flex; align-items:center; gap:6px}
+.row .l{flex:1; min-width:0; font:700 14px/18px var(--inter)}
+.row .num{min-width:72px; text-align:center}
+.row .num b{display:block; font:900 18px/22px var(--inter); font-variant-numeric:tabular-nums}
+.row .num b span{font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.row .num b.chg{color:var(--orange)}
+.row > button.st{width:44px; height:44px; border:5px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:11px; display:grid; place-items:center; font:800 16px var(--inter); color:var(--accent)}
+.flash{animation:fl .6s}
+@keyframes fl{0%{background:#2a3312}100%{background:var(--surface)}}
+
+.lastl{background:var(--surface); padding:12px 15px 10px; font:600 13px/18px var(--inter); color:var(--mutedLight); display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.lastl b{color:var(--text); font-weight:700}
+.pl{background:var(--surface2); border-radius:6px; padding:3px 7px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.pl b{color:var(--text); font-weight:800}
+
+/* La tarjeta: peso × reps y de dónde sale | RPE | recámara, en columnas fijas */
+.nx{background:var(--surface); padding:12px 15px; display:grid; grid-template-columns:1fr 52px 70px; column-gap:10px; align-items:end}
+.nx .k{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.nx .kg{font:900 22px/26px var(--inter); font-variant-numeric:tabular-nums; white-space:nowrap; margin-top:2px}
+.nx .kg span{font:700 13px var(--inter); color:var(--mutedLight); margin-left:2px}
+.nx .stat{text-align:right}
+.nx .stat .v{font:900 18px/26px var(--inter); font-variant-numeric:tabular-nums; margin-top:2px}
+.nx .stat .v span{font:700 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.nx .r .v, .nx .r .v span{color:var(--red)}
+.nx .from{grid-column:1 / -1; font:600 12px/16px var(--inter); color:var(--mutedLight); margin-top:6px; padding-top:8px; border-top:1px solid var(--surface2)}
+.nx .from b{color:var(--text); font-weight:800}
+.nx .from .g{color:var(--accent)}
+.nx .from .r{color:var(--red)}
+.nx .from .m{color:var(--text)}
+.adjw{background:var(--surface); padding:0 15px 12px}
+.adj{display:flex; align-items:center; justify-content:center; width:100%; height:44px; border-radius:var(--r-md); background:var(--accent15); color:var(--accent); font:800 13px var(--inter)}
+.nav{background:var(--surface); min-height:48px; padding:0 15px; display:flex; align-items:center; gap:8px; font:700 13px var(--inter); color:var(--mutedLight); width:100%}
+.nav .l{flex:1}
+.nav .o{color:var(--orange)}
+.nav .x{font:800 12px var(--inter); color:var(--mutedLight); background:var(--surface2); border-radius:8px; padding:7px 10px}
+.nav .ch{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="notes">
+    <h1>Próxima sesión · vista previa · v5</h1>
+    <div>Enfoque A. La tarjeta no se toca: enseña lo que le saldrá con la regla que estás escribiendo. Lo de una sesión suelta, en <b>Preparar</b>.</div>
+    <h2>Cambios desde la v4</h2>
+    <ul>
+      <li><b>Progresión mantiene el peso.</b> La última vez fue 2×5 a 100 kg. Con las mismas reps sube 2,5 kg, como siempre. Si cambias las reps, <b>se queda en 100 kg</b> y esa sesión no sube: lo que cambia es el esfuerzo, y RPE y Recámara lo avisan. No hay RPE objetivo, así que no hay botón: si quieres otro peso, Preparar.</li>
+      <li><b>Muchas reps:</b> la fórmula del 1RM no vale más allá de 12. En vez de «0 kg» e «Infinity»: con más de 12 reps, «—» y «Sin cálculo»; en RPE, si reps + recámara pasan de 12, no hay peso que recomendar y lo apunta el cliente; y una serie muy fácil sale «RPE ≤5 · 5+ reps».</li>
+      <li>«1 rep» en singular.</li>
+    </ul>
+    <div>La cuenta del esfuerzo usa el 1RM de la última vez: 100 × 5 sin RPE apuntado se toma como RPE 8, y eso da 123 kg.</div>
+    <div class="ctlrow"><span>Programar por</span>
+      <button class="ctl" data-mode="prog" aria-pressed="true">Progresión</button>
+      <button class="ctl" data-mode="pct" aria-pressed="false">% 1RM</button>
+      <button class="ctl" data-mode="rpe" aria-pressed="false">RPE</button>
+      <button class="ctl" id="reset" aria-pressed="false">↺ Empezar de nuevo</button>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+  <div class="phone" id="P"></div>
+</div>
+
+<script>
+const STEP = 2.5, LAST = { kg: 100, reps: 5, sets: 2, rpe: 8 };          // la última vez, RPE supuesto
+const E1RM = LAST.kg * (1 + (LAST.reps + 10 - LAST.rpe) / 30);           // 123,3
+const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+let mode = 'prog';
+const fresh = () => ({ sets: 2, reps: 5, pct: 75, rpe: 8, prep: null, log: '' });
+let s = fresh();
+const orig = fresh();
+
+const wFor = (r, p) => { const x = r + (10 - p); return x > 12 ? null : E1RM / (1 + x / 30); };
+const down = (w) => Math.floor(w / STEP + 1e-9) * STEP;
+const near = (w) => Math.round(w / STEP) * STEP;
+function ruleKg() {
+  if (mode === 'pct') return { kg: near(E1RM * s.pct / 100), from: `<b>${fmt(s.pct)} %</b> de un 1RM de ${Math.round(E1RM)} kg` };
+  if (mode === 'rpe' && wFor(s.reps, s.rpe) == null) return { kg: null, na: `Sin cálculo: ${s.reps} reps y ${10 - s.rpe} en recámara pasan de 12`, from: 'lo apunta el cliente' };
+  if (mode === 'rpe') return { kg: near(wFor(s.reps, s.rpe)), from: `<b>RPE ${s.rpe}</b> en ${s.reps} ${s.reps === 1 ? 'rep' : 'reps'} con un 1RM de ${Math.round(E1RM)} kg` };
+  if (s.reps === LAST.reps) return { kg: LAST.kg + STEP, from: `<span class="g">Progresión: +2,5 kg</span> · cumplió ${LAST.sets}×${LAST.reps} con ${fmt(LAST.kg)}` };
+  return { kg: LAST.kg, from: `<b>Mismo peso</b> · la última vez, ${LAST.sets}×${LAST.reps} con ${fmt(LAST.kg)}` };
+}
+function check(kg, reps) {
+  if (kg == null) return { na: true };
+  const can = Math.floor(30 * (E1RM / kg - 1) + 0.25);
+  const rir = can < reps ? can - reps : Math.max(0, Math.round(30 * (E1RM / kg - 1) - reps));
+  return { bad: can < reps, rir, rpe: Math.max(1, Math.min(10, 10 - rir)) };
+}
+function pctThatWorks(reps) {
+  for (let p = 100; p >= 30; p -= 2.5) if (Math.floor(30 * (E1RM / near(E1RM * p / 100) - 1) + 0.25) >= reps) return p;
+  return 30;
+}
+const stepRow = (id, label, val, unit, chg) => `
+  <div class="row" data-row="${id}">
+    <div class="l">${label}</div>
+    <button class="st" data-act="${id}-">−</button>
+    <div class="num"><b class="${chg ? 'chg' : ''}">${val}${unit ? `<span>${unit}</span>` : ''}</b></div>
+    <button class="st" data-act="${id}+">+</button>
+  </div>`;
+
+function render() {
+  const r = ruleKg();
+  let c = check(r.kg, s.reps);
+  if (s.reps > 12) c = { na: true };                 // como la app: más de 12 reps, sin cálculo
+  const easy = !c.na && c.rir >= 5;                  // muy fácil: la fórmula no afina, se dice «5+»
+  const rir = c.na ? '—' : easy ? '5+' : c.bad ? `−${-c.rir}` : `${c.rir}`;
+  const unit = c.na ? '' : !easy && Math.abs(c.rir) === 1 ? 'rep' : 'reps';
+  document.getElementById('P').innerHTML = `
+    <div class="sec">Series</div>
+    <div class="group">
+      ${stepRow('sets', 'Series', s.sets, '', s.sets !== orig.sets)}
+      ${stepRow('reps', 'Reps', s.reps, '', s.reps !== orig.reps)}
+      ${mode === 'pct' ? stepRow('pct', '% 1RM', fmt(s.pct), '%', s.pct !== orig.pct) : ''}
+      ${mode === 'rpe' ? stepRow('rpe', 'RPE', s.rpe, '', s.rpe !== orig.rpe) : ''}
+    </div>
+    <div class="sec">Próxima sesión de <i>LAURA</i></div>
+    <div class="group">
+      <div class="lastl">Última · <b>lun 15</b> <span class="pl"><b>100</b>×5</span><span class="pl"><b>100</b>×5</span></div>
+      <div class="nx" id="nx">
+        <div><div class="k">Saldrá</div><div class="kg">${r.kg == null ? '—' : fmt(r.kg)}<span>${r.kg == null ? '' : 'kg '}× ${s.reps}</span></div></div>
+        <div class="stat ${c.bad ? 'r' : ''}"><div class="k">RPE</div><div class="v">${c.na ? '—' : c.bad ? '10+' : easy ? '≤5' : c.rpe}</div></div>
+        <div class="stat ${c.bad ? 'r' : ''}"><div class="k">Recámara</div><div class="v">${rir}<span>${unit}</span></div></div>
+        <div class="from">${c.na ? `<span class="m">${r.na ?? 'Sin cálculo con más de 12 reps'}</span> · ` : ''}${c.bad ? `<span class="r">No salen las ${s.reps} reps</span> · ` : ''}${r.from}</div>
+      </div>
+      ${mode === 'pct' && c.bad ? `<div class="adjw"><button class="adj" data-act="fix">↓ Bajar a ${fmt(pctThatWorks(s.reps))} % para que salgan</button></div>` : ''}
+      ${s.prep != null
+        ? `<div class="nav"><span class="l"><span class="o">Preparado: ${fmt(s.prep)} kg</span> solo la próxima</span><button class="x" data-act="unprep">Quitar</button></div>`
+        : `<button class="nav" data-act="prep"><span class="l">Ajustar solo la próxima sesión</span><span class="ch">Preparar ›</span></button>`}
+    </div>`;
+  document.getElementById('log').innerHTML = s.log || 'Aquí sale lo que acaba de pasar al tocar.';
+}
+
+function act(a) {
+  const rule = (msg) => { s.log = s.prep != null ? `${msg} <b>Lo preparado se quita</b>: cambiaste la regla.` : msg; s.prep = null; };
+  const lim = { sets: [1, 10, 1], reps: [1, 20, 1], pct: [30, 100, 2.5], rpe: [6, 10, 1] };
+  const [k, op] = [a.slice(0, -1), a.slice(-1)];
+  if (lim[k] && (op === '+' || op === '-')) {
+    const [lo, hi, st] = lim[k];
+    s[k] = Math.max(lo, Math.min(hi, s[k] + (op === '+' ? st : -st)));
+    rule(`${{ sets: 'Series', reps: 'Reps', pct: '%', rpe: 'RPE' }[k]} a ${fmt(s[k])}.`);
+  }
+  if (a === 'fix')    { s.pct = pctThatWorks(s.reps); s.log = `<b>El % baja a ${fmt(s.pct)}</b>. Cambia la regla.`; }
+  if (a === 'prep')   { s.prep = ruleKg().kg + 5; s.log = '(Simulado) Abres Preparar, pones 5 kg más y vuelves. La tarjeta sigue enseñando la regla; lo preparado va aparte.'; }
+  if (a === 'unprep') { s.prep = null; s.log = 'Lo preparado se quita.'; }
+  render();
+  document.getElementById('nx').classList.add('flash');
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mode || b.id === 'reset') {
+    if (b.dataset.mode) { mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
+    s = fresh(); render(); return;
+  }
+  if (b.dataset.act) act(b.dataset.act);
+});
+render();
+</script>
+</body>
+</html>

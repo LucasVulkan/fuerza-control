@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próxima sesión · dos enfoques · v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Barlow+Condensed:ital,wght@0,800;1,800&display=swap" rel="stylesheet">
+<style>
+/* Estilos de editor-ejercicio-cliente-5.html (= NextSessionBlock / RowsEditor de P24-07). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --onAccent:#000; --orange:#fb923c; --red:#ff5e58; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --accent15:rgba(170,226,22,.14); --red15:rgba(255,94,88,.12);
+  --lg:15px; --r-md:10px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+.top{max-width:1180px; margin:0 auto 22px; display:grid; gap:10px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.top h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0}
+.top b{color:var(--text)}
+.ctlrow{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.ctlrow > span{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-right:6px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.wrap{max-width:1180px; margin:0 auto; display:flex; gap:28px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.col{flex:0 0 375px; display:flex; flex-direction:column; gap:12px}
+.col h2{font:900 15px/1.3 var(--inter); margin:0}
+.col .why{font:500 12.5px/1.55 var(--inter); color:var(--ink-dim)}
+.col .why b{color:var(--text)}
+.phone{width:375px; background:var(--bg); border-radius:24px; border:1px solid #232323; padding:14px var(--lg) 22px; display:flex; flex-direction:column; gap:10px}
+
+.sec{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); padding-top:6px}
+.sec i{font-style:normal; color:var(--blue)}
+.group{border-radius:var(--r-md); overflow:hidden; display:flex; flex-direction:column; gap:2px}
+.row{background:var(--surface); min-height:52px; padding:0 9px 0 15px; display:flex; align-items:center; gap:6px}
+.row .l{flex:1; min-width:0; font:700 14px/18px var(--inter)}
+.row .num{min-width:72px; text-align:center}
+.row .num b{display:block; font:900 18px/22px var(--inter); font-variant-numeric:tabular-nums}
+.row .num b span{font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.row .num b.chg{color:var(--orange)}
+.row > button.st{width:44px; height:44px; border:5px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:11px; display:grid; place-items:center; font:800 16px var(--inter); color:var(--accent)}
+.flash{animation:fl .6s}
+@keyframes fl{0%{background:#2a3312}100%{background:var(--surface)}}
+
+.lastl{background:var(--surface); padding:12px 15px 10px; font:600 13px/18px var(--inter); color:var(--mutedLight); display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.lastl b{color:var(--text); font-weight:700}
+.pl{background:var(--surface2); border-radius:6px; padding:3px 7px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.pl b{color:var(--text); font-weight:800}
+
+/* La tarjeta de la próxima sesión: el peso y lo que saldrá, en dos líneas */
+.nx{background:var(--surface); padding:12px 15px 14px; display:flex; flex-direction:column; gap:10px}
+.nx .a{display:flex; align-items:center; gap:8px}
+.nx .kg{font:900 22px/26px var(--inter); font-variant-numeric:tabular-nums; white-space:nowrap}
+.nx .kg span{font:700 13px var(--inter); color:var(--mutedLight); margin-left:2px}
+.nx .kg.o{color:var(--orange)}
+.nx .from{font:600 12px/16px var(--inter); color:var(--mutedLight); flex:1; min-width:0}
+.nx .from.o{color:var(--orange)}
+.nx .rpe{font:900 15px var(--inter); white-space:nowrap; font-variant-numeric:tabular-nums}
+.nx .rpe.r{color:var(--red)}
+.nx .rpe span{font:700 12px var(--inter); color:var(--mutedLight); margin-left:4px}
+.nx .rpe.r span{color:var(--red)}
+.nx > .b{display:flex; align-items:center; gap:10px}
+.scale{position:relative; height:6px; border-radius:3px; background:var(--surface3); flex:1}
+.scale i{position:absolute; top:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:6px; background:var(--mutedLight); transition:left .15s}
+.scale i.ok{background:var(--accent)} .scale i.r{background:var(--red)}
+.scale u{position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; background:var(--text); border-radius:1px}
+.sc-l{font:700 10px var(--inter); color:var(--muted); width:8px; text-align:center}
+.nx .st{width:44px; height:44px; border:5px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:11px; display:grid; place-items:center; font:800 16px var(--inter); color:var(--accent); flex:none}
+.nx .use{height:30px; padding:0 10px; background:var(--orange15); border-radius:8px; display:flex; align-items:center; font:800 12px var(--inter); color:var(--orange); flex:none}
+
+.adjw{background:var(--surface); padding:0 15px 12px}
+.adj{display:flex; align-items:center; justify-content:center; width:100%; height:44px; border-radius:var(--r-md); background:var(--accent15); color:var(--accent); font:800 13px var(--inter)}
+.nav{background:var(--surface); min-height:48px; padding:0 15px; display:flex; align-items:center; gap:8px; font:700 13px var(--inter); color:var(--mutedLight)}
+.nav .l{flex:1}
+.nav .o{color:var(--orange)}
+.nav .x{font:800 12px var(--inter); color:var(--mutedLight); background:var(--surface2); border-radius:8px; padding:7px 10px}
+.nav .ch{color:var(--muted)}
+.log{font:500 12px/1.5 var(--inter); color:var(--ink-dim); background:#121212; border-radius:10px; padding:10px 12px; min-height:40px}
+.log b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Próxima sesión: dos enfoques · v3</h1>
+  <div>La sección mezclaba dos cosas: <b>la regla</b> (Series: reps, %, RPE; vale para siempre) y <b>Próximo peso</b> (lo preparado; vale solo para la próxima sesión). En los dos enfoques desaparecen «recomendado vs próximo», el «↺ Usar» como fila aparte y las dos cajas: queda <b>una tarjeta de dos líneas</b>: el peso que le saldrá y si le saldrá.</div>
+  <div>Sentadilla, 1RM 120 kg, escalón 2,5 kg. Toca los − / + de Series y mira la tarjeta; sube el % o el RPE hasta que salga rojo.</div>
+  <div class="ctlrow"><span>Programar por</span>
+    <button class="ctl" data-mode="pct" aria-pressed="true">% 1RM</button>
+    <button class="ctl" data-mode="rpe" aria-pressed="false">RPE</button>
+    <button class="ctl" id="reset" aria-pressed="false">↺ Empezar de nuevo</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="col">
+    <h2>A · Solo vista previa</h2>
+    <div class="why">La tarjeta <b>no se toca</b>: solo enseña qué saldrá con la regla que estás escribiendo. Para cambiar solo la próxima sesión, la fila de abajo lleva a <b>Preparar</b>, que ya existe para eso. Si ya hay algo preparado, se dice y se puede quitar. Prueba «Preparar» para verlo.</div>
+    <div class="phone" id="A"></div>
+    <div class="log" id="log-A"></div>
+  </div>
+  <div class="col">
+    <h2>B · Vista previa con − / +</h2>
+    <div class="why">La misma tarjeta, con <b>− / + en el peso</b>. Tocarlo cambia solo la próxima sesión: el peso se pone naranja y la línea de debajo pasa a decir de dónde salía y «↺» para volver. Todo en la misma tarjeta, sin filas que aparecen.</div>
+    <div class="phone" id="B"></div>
+    <div class="log" id="log-B"></div>
+  </div>
+</div>
+
+<script>
+const E1RM = 120, STEP = 2.5, LAST = 92.5;
+const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+let mode = 'pct';
+const fresh = () => ({ reps: 5, pct: 80, rpe: 8, pin: null, log: '' });
+const S = { A: fresh(), B: fresh() };
+const orig = fresh();
+
+const wFor = (e, r, p) => { const x = r + (10 - p); return x > 12 ? null : e / (1 + x / 30); };
+const ruleKg = (s) => mode === 'pct'
+  ? Math.round(E1RM * s.pct / 100 / STEP) * STEP
+  : Math.round(wFor(E1RM, s.reps, s.rpe) / STEP) * STEP;
+function check(kg, reps) {
+  const can = Math.floor(30 * (E1RM / kg - 1) + 0.25);    // reps que salen
+  const est = Math.min(10, Math.round(10 - (30 * (E1RM / kg - 1) - reps)));
+  return { bad: can < reps, short: reps - can, est, rir: Math.max(0, 10 - est) };
+}
+function pctThatWorks(reps) {
+  for (let p = 100; p >= 30; p -= 2.5) { const kg = Math.round(E1RM * p / 100 / STEP) * STEP; if (Math.floor(30 * (E1RM / kg - 1) + 0.25) >= reps) return p; }
+  return 30;
+}
+const pos = (x) => `${((Math.max(3, Math.min(10, x)) - 3) / 7) * 100}%`;
+const stepRow = (id, label, val, unit, chg) => `
+  <div class="row" data-row="${id}">
+    <div class="l">${label}</div>
+    <button class="st" data-act="${id}-">−</button>
+    <div class="num"><b class="${chg ? 'chg' : ''}">${val}${unit ? `<span>${unit}</span>` : ''}</b></div>
+    <button class="st" data-act="${id}+">+</button>
+  </div>`;
+
+function render(w) {
+  const s = S[w];
+  const rule = ruleKg(s);
+  const cur = s.pin ?? rule;
+  const pinned = s.pin != null;
+  const want = mode === 'rpe' ? s.rpe : null;
+  const c = check(cur, s.reps);
+  const ok = want != null && c.est === want && !c.bad;
+  const from = mode === 'pct' ? `${fmt(s.pct)} % de ${E1RM} kg` : `RPE ${s.rpe} con 1RM ${E1RM} kg`;
+
+  // Línea 1: el peso × reps, de dónde sale, (B: − / +)
+  const kgTxt = `<div class="kg ${pinned ? 'o' : ''}">${fmt(cur)}<span>kg × ${s.reps}</span></div>`;
+  const fromTxt = pinned
+    ? `<div class="from o">Solo esta sesión · la regla da ${fmt(rule)}</div>`
+    : `<div class="from">${from}</div>`;
+  const line1 = w === 'B'
+    ? `<div class="a"><button class="st" data-act="kg-">−</button><div style="flex:1;min-width:0;text-align:center">${kgTxt}${fromTxt}</div><button class="st" data-act="kg+">+</button></div>`
+    : `<div class="a"><div style="flex:1;min-width:0">${kgTxt}${fromTxt}</div></div>`;
+  // Línea 2: lo que saldrá
+  const line2 = `<div class="b">
+      <div class="rpe ${c.bad ? 'r' : ''}">${c.bad ? `No salen<span>−${c.short} rep${c.short > 1 ? 's' : ''}</span>` : `RPE ${c.est}<span>${c.rir} en recámara</span>`}</div>
+      <div class="sc-l">3</div><div class="scale"><i class="${c.bad ? 'r' : ok ? 'ok' : ''}" style="left:${c.bad ? '100%' : pos(c.est)}"></i>${want != null ? `<u style="left:${pos(want)}"></u>` : ''}</div><div class="sc-l">10</div>
+      ${w === 'B' && pinned ? `<button class="use" data-act="use">↺</button>` : ''}
+    </div>`;
+
+  const fix = mode === 'pct' && c.bad && !pinned
+    ? `<div class="adjw"><button class="adj" data-act="fix">↓ Bajar a ${fmt(pctThatWorks(s.reps))} % para que salgan</button></div>`
+    : '';
+  const prepRow = w === 'A'
+    ? (pinned
+      ? `<div class="nav"><span class="l"><span class="o">Preparado: ${fmt(s.pin)} kg</span> solo la próxima</span><button class="x" data-act="use">Quitar</button></div>`
+      : `<button class="nav" data-act="prep"><span class="l">Ajustar solo la próxima sesión</span><span class="ch">Preparar ›</span></button>`)
+    : '';
+
+  document.getElementById(w).innerHTML = `
+    <div class="sec">Series</div>
+    <div class="group">
+      ${stepRow('reps', 'Reps', s.reps, '', s.reps !== orig.reps)}
+      ${mode === 'pct' ? stepRow('pct', '% 1RM', fmt(s.pct), '%', s.pct !== orig.pct) : stepRow('rpe', 'RPE', s.rpe, '', s.rpe !== orig.rpe)}
+    </div>
+    <div class="sec">Próxima sesión de <i>LAURA</i></div>
+    <div class="group">
+      <div class="lastl">Última · <b>lun 15</b> <span class="pl"><b>${fmt(LAST)}</b>×5</span><span class="pl"><b>${fmt(LAST)}</b>×5</span><span class="pl"><b>${fmt(LAST)}</b>×5</span></div>
+      <div class="nx" id="nx-${w}">${line1}${line2}</div>
+      ${fix}
+      ${prepRow}
+    </div>`;
+  document.getElementById(`log-${w}`).innerHTML = s.log || 'Aquí sale lo que acaba de pasar al tocar.';
+}
+
+function act(w, a) {
+  const s = S[w];
+  const ruleTouch = (msg) => {
+    if (s.pin != null) { s.pin = null; s.log = `${msg} <b>Lo preparado se quita</b>: cambiaste la regla.`; } else s.log = msg;
+  };
+  if (a === 'reps-') { s.reps = Math.max(1, s.reps - 1); ruleTouch(`Reps a ${s.reps}.`); }
+  if (a === 'reps+') { s.reps = Math.min(12, s.reps + 1); ruleTouch(`Reps a ${s.reps}.`); }
+  if (a === 'pct-')  { s.pct = Math.max(30, s.pct - 2.5); ruleTouch(`% a ${fmt(s.pct)}.`); }
+  if (a === 'pct+')  { s.pct = Math.min(100, s.pct + 2.5); ruleTouch(`% a ${fmt(s.pct)}.`); }
+  if (a === 'rpe-')  { s.rpe = Math.max(6, s.rpe - 1); ruleTouch(`RPE a ${s.rpe}.`); }
+  if (a === 'rpe+')  { s.rpe = Math.min(10, s.rpe + 1); ruleTouch(`RPE a ${s.rpe}.`); }
+  if (a === 'kg-' || a === 'kg+') {
+    const v = Math.max(STEP, (s.pin ?? ruleKg(s)) + (a === 'kg+' ? STEP : -STEP));
+    s.pin = v === ruleKg(s) ? null : v;
+    s.log = s.pin != null ? `${fmt(v)} kg <b>solo en la próxima sesión</b>. El programa no cambia.` : 'Vuelve a lo que da la regla.';
+  }
+  if (a === 'use') { s.pin = null; s.log = 'Vuelve a lo que da la regla.'; }
+  if (a === 'prep') { s.pin = ruleKg(s) + 5; s.log = '(Simulado) Abres Preparar, pones 5 kg más y vuelves: la tarjeta enseña lo preparado.'; }
+  if (a === 'fix')  { s.pct = pctThatWorks(s.reps); s.log = `<b>El % de la fila baja a ${fmt(s.pct)}</b>. Cambia la regla.`; }
+  render(w);
+  const el = a === 'fix' ? document.querySelector(`#${w} [data-row="pct"]`) : document.getElementById(`nx-${w}`);
+  el?.classList.add('flash');
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mode || b.id === 'reset') {
+    if (b.dataset.mode) { mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
+    S.A = fresh(); S.B = fresh(); render('A'); render('B'); return;
+  }
+  const phone = b.closest('.phone'); if (phone && b.dataset.act) act(phone.id, b.dataset.act);
+});
+render('A'); render('B');
+</script>
+</body>
+</html>

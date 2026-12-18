@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próxima sesión · hoy vs propuesta · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Barlow+Condensed:ital,wght@0,800;1,800&display=swap" rel="stylesheet">
+<style>
+/* Estilos copiados de editor-ejercicio-cliente-5.html (= NextSessionBlock de P24-07). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --onAccent:#000; --orange:#fb923c; --red:#ff5e58; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --accent15:rgba(170,226,22,.14);
+  --lg:15px; --r-md:10px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+.top{max-width:1180px; margin:0 auto 22px; display:grid; gap:10px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.top h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0}
+.top b{color:var(--text)}
+.ctlrow{display:flex; gap:6px; align-items:center}
+.ctlrow > span{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-right:6px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.wrap{max-width:1180px; margin:0 auto; display:flex; gap:28px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.col{flex:0 0 375px; display:flex; flex-direction:column; gap:12px}
+.col h2{font:900 15px/1.3 var(--inter); margin:0}
+.col h2 small{font:600 12px var(--inter); color:var(--ink-dim); margin-left:6px}
+.col .why{font:500 12.5px/1.55 var(--inter); color:var(--ink-dim); min-height:60px}
+.col .why b{color:var(--text)}
+.col .why .o{color:var(--orange)} .col .why .r{color:var(--red)} .col .why .g{color:var(--accent)}
+.phone{width:375px; background:var(--bg); border-radius:24px; border:1px solid #232323; padding:14px var(--lg) 22px; display:flex; flex-direction:column; gap:10px}
+
+.sec{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); padding-top:6px}
+.sec i{font-style:normal; color:var(--blue)}
+.group{border-radius:var(--r-md); overflow:hidden; display:flex; flex-direction:column; gap:2px}
+.row{background:var(--surface); min-height:52px; padding:0 9px 0 15px; display:flex; align-items:center; gap:6px}
+.row .l{flex:1; min-width:0; font:700 14px/18px var(--inter)}
+.row .num{min-width:72px; text-align:center}
+.row .num b{display:block; font:900 18px/22px var(--inter); font-variant-numeric:tabular-nums}
+.row .num b span{font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.row .num b.chg{color:var(--orange)}
+.row .num em{display:block; font:700 11px/14px var(--inter); font-style:normal; color:var(--orange); margin-top:1px}
+.row > button.st{width:44px; height:44px; border:5px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:11px; display:grid; place-items:center; font:800 16px var(--inter); color:var(--accent)}
+.row.flash{animation:fl .6s}
+@keyframes fl{0%{background:#3a2a1a}100%{background:var(--surface)}}
+
+.lastl{background:var(--surface); padding:12px 15px 10px; font:600 13px/18px var(--inter); color:var(--mutedLight); display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.lastl b{color:var(--text); font-weight:700}
+.pl{background:var(--surface2); border-radius:6px; padding:3px 7px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.pl b{color:var(--text); font-weight:800}
+.recr{background:var(--surface); min-height:48px; padding:0 9px 0 15px; display:flex; align-items:center; gap:8px; font:600 13px/17px var(--inter); color:var(--mutedLight)}
+.recr .l{flex:1; min-width:0}
+.recr .rv{font:800 15px var(--inter); color:var(--text); white-space:nowrap}
+.recr.off{color:var(--orange)}
+.recr.off .rv{color:var(--mutedLight)}
+.recr .dl{font:800 12px var(--inter); color:var(--orange)}
+.recr .use{height:34px; padding:0 12px; border:5px solid transparent; background:var(--orange15); background-clip:padding-box; border-radius:11px; display:flex; align-items:center; font:800 12px var(--inter); color:var(--orange); box-sizing:content-box}
+.read{background:var(--surface); display:grid; grid-template-columns:92px 1px 1fr; padding:0 15px}
+.read.one{grid-template-columns:1fr}
+.read > hr{all:unset; background:var(--surface3); margin:10px 0}
+.gauge{padding:10px 12px 12px 0; height:84px; display:flex; flex-direction:column}
+.gauge + hr + .gauge{padding:10px 0 12px 12px}
+.read.one .gauge{padding:10px 0 12px}
+.gauge .k{display:flex; justify-content:space-between; gap:6px; font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.gauge .k .ask.bad{color:var(--red)}
+.gauge .v{font:900 18px/24px var(--inter); margin-top:2px; white-space:nowrap; display:flex; align-items:baseline; gap:4px; font-variant-numeric:tabular-nums}
+.gauge .v span{font:700 12px var(--inter); color:var(--mutedLight)}
+.gauge .v .rir{margin-left:auto}
+.gauge.w .v, .gauge.w .v .rir{color:var(--red)}
+.bar{height:6px; border-radius:3px; background:var(--surface3); margin-top:auto; margin-bottom:2px; position:relative; overflow:hidden}
+.bar i{position:absolute; inset:0 auto 0 0; border-radius:3px; background:var(--accent)}
+.scale{position:relative; height:6px; border-radius:3px; background:var(--surface3); margin-top:auto; margin-bottom:2px}
+.scale i{position:absolute; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:5px; background:var(--mutedLight); transition:left .15s}
+.scale i.ok{background:var(--accent)}
+.gauge.w .scale i{background:var(--red)}
+.scale u{position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--text); border-radius:1px}
+.ticks{display:flex; justify-content:space-between; font:700 10px var(--inter); color:var(--muted); margin-top:4px}
+.adjw{background:var(--surface); padding:0 15px 12px}
+.adj{display:flex; align-items:center; justify-content:center; width:100%; height:44px; border-radius:var(--r-md); background:var(--accent15); color:var(--accent); font:800 13px var(--inter)}
+.log{font:500 12px/1.5 var(--inter); color:var(--ink-dim); background:#121212; border-radius:10px; padding:10px 12px; min-height:40px}
+.log b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Próxima sesión: hoy vs propuesta</h1>
+  <div>Sentadilla, 1RM estimado <b>120 kg</b>, escalón 2,5 kg, la última vez 92,5 × 5. Toca los − / + de los dos móviles y compara. Prueba sobre todo: <b>en %, sube el % hasta que salga el rojo y pulsa el botón</b>; y <b>en RPE, mira qué dice «Saldrá» con RPE 8</b>.</div>
+  <div class="ctlrow"><span>Programar por</span>
+    <button class="ctl" data-mode="pct" aria-pressed="true">% 1RM</button>
+    <button class="ctl" data-mode="rpe" aria-pressed="false">RPE</button>
+    <button class="ctl" id="reset" aria-pressed="false">↺ Empezar de nuevo</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="col">
+    <h2>Hoy <small>como está en la rama P24</small></h2>
+    <div class="why" id="why-hoy"></div>
+    <div class="phone" id="hoy"></div>
+    <div class="log" id="log-hoy"></div>
+  </div>
+  <div class="col">
+    <h2>Propuesta <small>puntos 3, 4 y 5 (y 1–2 de cálculo)</small></h2>
+    <div class="why" id="why-new"></div>
+    <div class="phone" id="new"></div>
+    <div class="log" id="log-new"></div>
+  </div>
+</div>
+
+<script>
+const E1RM = 120, STEP = 2.5, LAST = 92.5;
+const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+let mode = 'pct';
+const fresh = () => ({ reps: 5, pct: 80, rpe: 8, pin: null, log: '' });
+const S = { hoy: fresh(), new: fresh() };
+
+// ── Cuentas de HOY (copiadas de oneRm.js / editorRows.js / progression.js) ──
+const wFor = (e, r, p) => { const x = r + (10 - p); return x > 12 ? null : e / (1 + x / 30); };
+const hoyRec = (s) => mode === 'pct'
+  ? Math.round(E1RM * s.pct / 100 / STEP) * STEP
+  : Math.floor(wFor(E1RM, s.reps, s.rpe) / STEP + 1e-9) * STEP;          // kgForRpe: hacia abajo
+function hoyCheck(kg, reps, want) {
+  const rir = Math.max(-reps, Math.floor(30 * (E1RM / kg - 1) + 0.25) - reps);
+  const est = Math.min(10, 10 - rir);                                    // siempre entero
+  const bad = rir < 0, ok = want != null && Math.abs(est - want) <= 1, miss = want != null && !ok;
+  const target = want ?? (bad ? 10 : null);
+  const to = target == null ? null : Math.floor(wFor(E1RM, reps, target) / STEP + 1e-9) * STEP;
+  const fix = (bad || miss) && to != null && Math.abs(to - kg) >= STEP ? to : null;
+  return { pct: Math.round(kg / E1RM * 100), rir, est, bad, ok, miss, short: bad ? -rir : 0, fix, want };
+}
+
+// ── Cuentas de la PROPUESTA ──
+const newRec = (s) => mode === 'pct'
+  ? Math.round(E1RM * s.pct / 100 / STEP) * STEP
+  : Math.round(wFor(E1RM, s.reps, s.rpe) / STEP) * STEP;                 // al escalón más cercano
+function newCheck(kg, reps, want) {
+  const rirC = 30 * (E1RM / kg - 1) - reps;                              // sin cortar
+  const est = Math.round((10 - rirC) * 2) / 2;
+  const can = Math.floor(30 * (E1RM / kg - 1) + 0.25);
+  const bad = can < reps;
+  const ok = want != null && Math.abs(est - want) <= 0.5;
+  return { pct: Math.round(kg / E1RM * 100), rir: Math.max(0, Math.round(rirC)), est: Math.min(10, est), bad, ok, miss: want != null && !ok && !bad, short: bad ? reps - can : 0, want };
+}
+// El % más alto con el que salen las reps (para el botón de la propuesta).
+function pctThatWorks(reps) {
+  for (let p = 100; p >= 30; p -= 2.5) { const kg = Math.round(E1RM * p / 100 / STEP) * STEP; if (Math.floor(30 * (E1RM / kg - 1) + 0.25) >= reps) return p; }
+  return 30;
+}
+
+const pos = (x, lo) => `${((Math.max(lo, Math.min(10, x)) - lo) / (10 - lo)) * 100}%`;
+const stepRow = (id, label, val, unit, chg, note) => `
+  <div class="row" data-row="${id}">
+    <div class="l">${label}</div>
+    <button class="st" data-act="${id}-">−</button>
+    <div class="num"><b class="${chg ? 'chg' : ''}">${val}${unit ? `<span>${unit}</span>` : ''}</b>${note ? `<em>${note}</em>` : ''}</div>
+    <button class="st" data-act="${id}+">+</button>
+  </div>`;
+
+function render(which) {
+  const s = S[which], isNew = which === 'new';
+  const rec = isNew ? newRec(s) : hoyRec(s);
+  const cur = s.pin ?? rec;
+  const pinned = s.pin != null && s.pin !== rec;
+  const want = mode === 'rpe' ? s.rpe : null;
+  const c = isNew ? newCheck(cur, s.reps, want) : hoyCheck(cur, s.reps, want);
+  const w = c.bad || c.miss;
+  const lo = isNew ? 3 : 5;
+  const src = mode === 'pct' ? `${fmt(s.pct)} % de ${E1RM}` : `Para RPE ${fmt(s.rpe)}`;
+
+  // Botón ancho
+  let btn = '';
+  if (!isNew && c.fix != null) {
+    btn = want == null ? `↓ Bajar a ${fmt(c.fix)} kg para que salgan`
+      : `${c.fix > cur ? '↑ Subir' : '↓ Bajar'} a ${fmt(c.fix)} kg para RPE ${fmt(want)}`;
+  }
+  if (isNew && mode === 'pct' && c.bad && !pinned) btn = `↓ Bajar a ${fmt(pctThatWorks(s.reps))} % para que salgan`;
+
+  // Cajas
+  const saldra = `
+    <div class="gauge ${w ? 'w' : ''}">
+      <div class="k"><span>Saldrá</span>${want != null ? `<span class="ask ${w ? 'bad' : ''}">Pides ${fmt(want)}</span>` : ''}</div>
+      <div class="v">${c.bad ? 'RPE +10' : `RPE ≈ ${fmt(c.est)}`}<span class="rir">${c.bad ? `−${c.short} rep${c.short > 1 ? 's' : ''}` : `${c.rir} en recámara`}</span></div>
+      <div class="scale"><i class="${c.ok ? 'ok' : ''}" style="left:${c.bad ? '100%' : pos(c.est, lo)}"></i>${want != null ? `<u style="left:${pos(want, lo)}"></u>` : ''}</div>
+      ${isNew ? `<div class="ticks">${Array.from({ length: 10 - lo + 1 }, (_, i) => `<span>${lo + i}</span>`).join('')}</div>` : ''}
+    </div>`;
+  const rmBox = `
+    <div class="gauge">
+      <div class="k"><span>1RM ${E1RM}</span></div>
+      <div class="v">${c.pct}<span>%</span></div>
+      <div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div>
+    </div>`;
+  // Propuesta: en % sin la caja del % (ya es el dato de la fila), a no ser que el peso esté fijado a mano.
+  const showRm = !isNew || mode === 'rpe' || pinned;
+  const reads = showRm ? `<div class="read">${rmBox}<hr>${saldra}</div>` : `<div class="read one">${saldra}</div>`;
+
+  const orig = fresh();
+  document.getElementById(which).innerHTML = `
+    <div class="sec">Series</div>
+    <div class="group">
+      ${stepRow('reps', 'Reps', s.reps, '', s.reps !== orig.reps, s.reps !== orig.reps ? `antes ${orig.reps}` : '')}
+      ${mode === 'pct' ? stepRow('pct', '% 1RM', fmt(s.pct), '%', s.pct !== orig.pct) : stepRow('rpe', 'RPE', fmt(s.rpe), '', s.rpe !== orig.rpe)}
+    </div>
+    <div class="sec">Próxima sesión de <i>LAURA</i></div>
+    <div class="group">
+      <div class="lastl">Última · <b>lun 15</b> <span class="pl"><b>${fmt(LAST)}</b>×5</span><span class="pl"><b>${fmt(LAST)}</b>×5</span><span class="pl"><b>${fmt(LAST)}</b>×5</span></div>
+      ${pinned
+        ? `<div class="recr off"><div class="l">${src} <span class="rv">${fmt(rec)} kg</span></div><span class="dl">${cur > rec ? '+' : '−'}${fmt(Math.abs(cur - rec))} kg</span><button class="use" data-act="use">↺ Usar</button></div>`
+        : `<div class="recr"><div class="l">${src}</div><span class="rv">${fmt(rec)} kg</span></div>`}
+      ${stepRow('kg', 'Próximo peso', fmt(cur), 'kg', pinned)}
+      ${reads}
+      ${btn ? `<div class="adjw"><button class="adj" data-act="fix">${btn}</button></div>` : ''}
+    </div>`;
+  document.getElementById(`log-${which}`).innerHTML = s.log || '<span>Aquí sale lo que acaba de pasar al tocar.</span>';
+  document.getElementById(`why-${which}`).innerHTML = isNew ? whyNew(s, c, pinned) : whyHoy(s, c, pinned, cur, rec);
+}
+
+function whyHoy(s, c, pinned, cur, rec) {
+  const out = [];
+  if (mode === 'rpe' && !pinned && c.est !== s.rpe) out.push(`Pides <b>RPE ${fmt(s.rpe)}</b>, recomienda ${fmt(rec)} kg… y «Saldrá» dice <span class="r">RPE ≈ ${fmt(c.est)}</span>. La pantalla se contradice: el peso baja al escalón y la recámara se redondea a entero.`);
+  if (mode === 'pct' && !pinned) out.push(`La caja de la izquierda repite el <b>${c.pct} %</b> que acabas de poner arriba.`);
+  if (pinned) out.push(`<span class="o">Próximo peso está fijado a mano.</span> Cambia el ${mode === 'pct' ? '%' : 'RPE'} o las reps: lo recomendado se mueve, pero Próximo peso y «Saldrá» no.`);
+  if (mode === 'pct' && c.fix != null) out.push(`El botón <b>fija ${fmt(c.fix)} kg</b> en la próxima sesión, pero tu % sigue en ${fmt(s.pct)}: la regla del programa no cambia.`);
+  return out.join('<br>');
+}
+function whyNew(s, c, pinned) {
+  const out = [];
+  if (mode === 'pct') out.push(`Sin caja de %: el % ya está arriba. «Saldrá» ocupa todo el ancho, con la escala de <b>3 a 10</b> numerada.`);
+  if (mode === 'rpe') out.push(`Lo recomendado da <span class="g">lo que pides</span>: se redondea al escalón más cercano y «Saldrá» va en medios puntos.`);
+  if (mode === 'pct' && c.bad && !pinned) out.push(`El botón <b>cambia el %</b> de la fila: arreglas lo que estabas tocando.`);
+  if (pinned) out.push(`<span class="o">Peso fijado a mano.</span> Si tocas el ${mode === 'pct' ? '%' : 'RPE'} o las reps, se quita y vuelve a mandar la regla.`);
+  return out.join('<br>');
+}
+
+function act(which, a) {
+  const s = S[which], isNew = which === 'new';
+  const rec = isNew ? newRec(s) : hoyRec(s);
+  const cur = s.pin ?? rec;
+  const ruleTouch = (msg) => {
+    if (isNew && s.pin != null) { s.pin = null; s.log = `${msg} <b>· el peso fijado se quita</b>; manda la regla.`; }
+    else s.log = s.pin != null ? `${msg} · <b>Próximo peso sigue fijado en ${fmt(s.pin)} kg</b>.` : msg;
+  };
+  if (a === 'reps-') { s.reps = Math.max(1, s.reps - 1); ruleTouch(`Reps a ${s.reps}.`); }
+  if (a === 'reps+') { s.reps = Math.min(15, s.reps + 1); ruleTouch(`Reps a ${s.reps}.`); }
+  if (a === 'pct-')  { s.pct = Math.max(30, s.pct - 2.5); ruleTouch(`% a ${fmt(s.pct)}.`); }
+  if (a === 'pct+')  { s.pct = Math.min(100, s.pct + 2.5); ruleTouch(`% a ${fmt(s.pct)}.`); }
+  if (a === 'rpe-')  { s.rpe = Math.max(6, s.rpe - 0.5); ruleTouch(`RPE a ${fmt(s.rpe)}.`); }
+  if (a === 'rpe+')  { s.rpe = Math.min(10, s.rpe + 0.5); ruleTouch(`RPE a ${fmt(s.rpe)}.`); }
+  if (a === 'kg-' || a === 'kg+') {
+    const v = Math.max(STEP, cur + (a === 'kg+' ? STEP : -STEP));
+    s.pin = v === rec ? null : v;
+    s.log = `Próximo peso a ${fmt(v)} kg${s.pin != null ? ' (fijado en lo preparado de la próxima sesión)' : ''}.`;
+  }
+  if (a === 'use') { s.pin = null; s.log = 'Vuelve a lo recomendado.'; }
+  if (a === 'fix') {
+    if (isNew) { s.pct = pctThatWorks(s.reps); s.log = `<b>El % de la fila baja a ${fmt(s.pct)}</b>. La regla del programa cambia; nada queda fijado.`; }
+    else { const c = hoyCheck(cur, s.reps, mode === 'rpe' ? s.rpe : null); s.pin = c.fix === rec ? null : c.fix; s.log = `<b>Próximo peso se fija en ${fmt(c.fix)} kg</b>. El ${mode === 'pct' ? '% sigue en ' + fmt(s.pct) : 'RPE sigue en ' + fmt(s.rpe)}; la fila de lo recomendado se pone naranja.`; }
+  }
+  render(which);
+  const changed = a.replace(/[+-]$/, '');
+  const el = document.querySelector(`#${which} [data-row="${a === 'fix' && isNew ? 'pct' : changed}"]`);
+  if (el && (a === 'fix' || changed === 'kg')) el.classList.add('flash');
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mode) {
+    mode = b.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    S.hoy = fresh(); S.new = fresh(); render('hoy'); render('new'); return;
+  }
+  if (b.id === 'reset') { S.hoy = fresh(); S.new = fresh(); render('hoy'); render('new'); return; }
+  const phone = b.closest('.phone'); if (phone && b.dataset.act) act(phone.id, b.dataset.act);
+});
+render('hoy'); render('new');
+</script>
+</body>
+</html>
