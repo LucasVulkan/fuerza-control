@@ -3080,22 +3080,20 @@ export const useStore = create(
             }, 3).map((r) => r.exercise);
             const lastSets = recent[0]?.sets ?? [];
             // El mismo chip que enseña la tarjeta (el texto no importa aquí).
-            const chip = progressionChip(exConfig, library[exerciseId], recent, () => '', { logs: workoutLog, at: savedAt });
+            const chip = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, library[exerciseId], recent, () => '', { logs: workoutLog, at: savedAt });
             const plan = (i) => planSet({
               lastSets, rx, index: i,
             });
             const resolved = withRow(setsData.map((s, i) => resolveSet(s, plan(i))), rx.rows);
             const validSets = resolved.filter((s) => s.weight !== '' || s.reps !== '' || s.time !== '' || s.done);
             if (validSets.length === 0) return null;
-            // El peso que proponía el Workout: lo preparado, o la sugerencia del motor.
             const prepared = rx.prepared && isPrepared(sessionOverride?.exercises?.[exerciseId]);
-            const kg = rx.prepared?.[0]?.kg || chip?.suggestedWeight || null;
             return {
               exerciseId, sets: validSets, restSec, ...exNote(exerciseId),
               // Lo que se pidió ese día (§4.4): con eso se juzga el entreno, no con lo de hoy.
               // Incluye la meta de Reps y Tiempo (P18 §4.2), que se queda fija hasta
               // alcanzarla, y si era descarga (no cuenta para la media del 1RM, §6.5).
-              rx: logRx(rx, { kg, goal: chip?.goal }),
+              rx: logRx(rx, { kgs: chip?.rows?.map((r) => r.kg), ref: chip?.oneRm ?? chip?.e1rm, goal: chip?.goal }),
               source: isFreeTpl ? 'free' : prepared ? 'prepared' : 'program',
               // Cómo se hizo: solo informa y se filtra (P09-exercise-variants.md §2.4).
               ...todayVariant(exerciseId, variant),

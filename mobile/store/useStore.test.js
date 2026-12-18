@@ -3185,6 +3185,27 @@ describe('saveSession — cada serie guarda su fila (P24 §4.4)', () => {
     const sets = S().workoutLog.find((e) => e.id === entryId).exercises[0].sets;
     expect(sets.map((x) => x.row)).toEqual([0, 1, 1]);
   });
+
+  // P24-11: el log guarda el peso pedido de cada fila, no solo el de la primera.
+  it('con historial, rx.rows[1].kg es el peso de su fila', () => {
+    const id = S().createFreeTemplate({ exercises: [{ exerciseId: 'squat_barbell', sets: 4 }] });
+    useStore.setState((st) => ({ sessionTemplates: { ...st.sessionTemplates, [id]: {
+      ...st.sessionTemplates[id],
+      exercises: st.sessionTemplates[id].exercises.map((e) => ({ ...e, rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5 }], progression: { up: 'weight' } })),
+    } } }));
+    [1_700_000_000_000, 1_700_100_000_000].forEach((at) => {
+      vi.setSystemTime(at);
+      S().startSession(id);
+      [[0, '80', '8'], [1, '80', '8'], [2, '100', '5'], [3, '100', '5']].forEach(([i, w, r]) => {
+        S().updateSetField('squat_barbell', i, 'weight', w);
+        S().updateSetField('squat_barbell', i, 'reps', r);
+        S().updateSetField('squat_barbell', i, 'done', true);
+      });
+      S().saveSession();
+    });
+    const rows = S().workoutLog.at(-1).exercises[0].rx.rows;
+    expect(rows.map((r) => r.kg)).toEqual([85, 105]); // lo que proponía el motor para cada fila
+  });
 });
 
 describe('saveSession guarda el goal de Reps — P18-motor-progresion.md §4.2', () => {

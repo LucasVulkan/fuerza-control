@@ -13,7 +13,7 @@
 > Fase P24-08 · hecho · Preparar · §12
 > Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
 > Fase P24-10 · hecho · El motor solo mira las sesiones con el objetivo de hoy · §17.1
-> Fase P24-11 · pendiente · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
+> Fase P24-11 · hecho · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
 > Fase P24-12 · pendiente · % 1RM: la referencia no decae; 1RM fijo · §17.3
 > Fase P24-13 · pendiente · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5

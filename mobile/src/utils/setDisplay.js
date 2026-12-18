@@ -63,7 +63,7 @@ export function getPillVariant(s, exConfig) {
   if (exConfig) {
     const isTimeBased = /time/.test(inputTypeOf(exConfig));
     // Solo el objetivo que el ejercicio dice: lo de la librería no cuenta aquí.
-    const target = exConfig.rows ? exConfig.rows[0]?.target : isTimeBased ? exConfig.minTime : exConfig.minReps;
+    const target = exConfig.rows ? (exConfig.rows[s.row ?? 0] ?? exConfig.rows[0])?.target : isTimeBased ? exConfig.minTime : exConfig.minReps;
     const min = Array.isArray(target) ? target[0] : target;
     if (min && Number(isTimeBased ? s.time : s.reps) < Number(min)) return 'partial';
   }

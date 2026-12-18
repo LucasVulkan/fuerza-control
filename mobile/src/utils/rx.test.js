@@ -247,10 +247,19 @@ describe('P24-04 — el entreno guarda lo pedido', () => {
   });
   it('logRx guarda lo necesario para juzgar y pintar, con el peso pedido', () => {
     const rx = resolveRx({ rows: [{ sets: 3, target: [8, 12] }], progression: { up: 'weight' } }, {});
-    expect(logRx(rx, { kg: 60 })).toMatchObject({
+    expect(logRx(rx, { kgs: [60] })).toMatchObject({
       measure: 'reps', mode: 'prog', rows: [{ sets: 3, target: [8, 12], kg: 60 }], up: 'weight',
       evaluation: { mode: 'all_complete' },
     });
+  });
+  it('logRx guarda el kg de cada fila (lo preparado manda) y ref solo en % y RPE (P24-11)', () => {
+    const rx = resolveRx({ rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5, kg: 90 }], progression: { up: 'weight' } }, {});
+    const out = logRx(rx, { kgs: [80, 100], ref: 123.456 });
+    expect(out.rows.map((r) => r.kg)).toEqual([80, 90]);
+    expect(out).not.toHaveProperty('ref');
+    expect(logRx({ ...rx, mode: 'pct' }, { kgs: [80], ref: 123.456 }).ref).toBe(123.46);
+    expect(logRx({ ...rx, mode: 'rpe' }, { ref: 100 }).ref).toBe(100);
+    expect(logRx(rx).rows[0]).not.toHaveProperty('kg');
   });
 });
 

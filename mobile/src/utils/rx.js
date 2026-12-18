@@ -263,19 +263,20 @@ const UP_OF_TYPE = { reps: 'reps', time: 'time', none: 'none' };
 
 /**
  * La `rx` de un ejercicio resuelta ese día, COMPACTA (el historial se sube a
- * Supabase): solo lo que hace falta para juzgar y pintar. `kg` = el peso que
- * proponía el Workout (o lo preparado) para la primera fila; `goal` = la meta
+ * Supabase): solo lo que hace falta para juzgar y pintar. `kgs` = el peso pedido de
+ * cada fila (lo preparado manda); `ref` = el 1RM usado, solo en % y RPE; `goal` = la meta
  * total de P18 en Reps/Tiempo.
  */
-export function logRx(rx, { kg, goal } = {}) {
+export function logRx(rx, { kgs, ref, goal } = {}) {
   return {
     measure: rx.measure, mode: rx.mode, rpe: rx.rpe,
     rows: rx.rows.map((r, i) => ({
       sets: r.sets, target: r.target,
-      ...(r.kg > 0 ? { kg: r.kg } : i === 0 && kg > 0 ? { kg } : {}),
+      ...(r.kg > 0 ? { kg: r.kg } : kgs?.[i] > 0 ? { kg: kgs[i] } : {}),
       ...(r.pct != null ? { pct: r.pct } : {}),
       ...(r.rpe != null ? { rpe: r.rpe } : {}),
     })),
+    ...(ref > 0 && (rx.mode === 'pct' || rx.mode === 'rpe') ? { ref: Math.round(ref * 100) / 100 } : {}),
     evaluation: rx.progression.evaluation,
     up: UP_OF_TYPE[rx.progression.type] ?? 'weight',
     ...(rx.deload ? { deload: true } : {}),

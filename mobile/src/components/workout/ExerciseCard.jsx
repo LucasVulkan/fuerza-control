@@ -165,7 +165,7 @@ export default function ExerciseCard({
   // el RPE recorren el log para el 1RM. Filtrado una vez, solo cuando cambia el log.
   const exLog = useMemo(() => (workoutLog ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [workoutLog, exConfig.exerciseId]);
   const [now] = useState(() => Date.now());
-  const progression = progressionChip(exConfig, def,
+  const progression = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, def,
     recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
     { logs: exLog, at: now });
 
