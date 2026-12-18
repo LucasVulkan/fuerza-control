@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Workout · apuntar el entreno · v2</title>
+<style>
+  :root{
+    --bg:#0c0d0f; --phone:#111214; --card:#1a1c1f; --card2:#212428; --line:#2b2e33;
+    --tx:#f3f4f5; --mut:#8b9097; --dim:#5d6168;
+    --lime:#c8f25a; --lime-bg:rgba(200,242,90,.10); --lime-ln:rgba(200,242,90,.35);
+    --down:#ffa15c; --down-bg:rgba(255,161,92,.12);
+    --r:14px; --r-s:9px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font:14px/1.35 -apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif;padding:40px 32px 80px}
+  h1{font-size:26px;letter-spacing:-.02em}
+  .lead{color:var(--mut);max-width:900px;margin:8px 0 22px}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* --- cómo se escribe una serie --- */
+  .spec{background:var(--card);border-radius:var(--r);padding:18px 20px;max-width:1180px;margin-bottom:40px}
+  .spec h2{font-size:16px;margin-bottom:4px}
+  .spec > p{color:var(--mut);font-size:13px;margin-bottom:14px}
+  .forms{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .form{background:var(--card2);border-radius:var(--r-s);padding:12px 14px}
+  .form .k{font-size:11px;color:var(--mut);letter-spacing:.06em;font-weight:700;margin-bottom:8px}
+  .form .w{color:var(--mut);font-size:12px;margin-top:8px}
+  /* serie en línea: valor + unidad pequeña, siempre kg → reps → RPE */
+  .set{display:inline-flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums;font-weight:650}
+  .set u{text-decoration:none;font-size:.78em;color:var(--mut);font-weight:500;margin-left:2px}
+  .set .s{color:var(--dim);font-weight:400}
+  .set.g{color:var(--mut);font-weight:500}
+  .set.g u{color:var(--dim)}
+
+  .row{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:375px}
+  .col h2{font-size:17px;margin-bottom:4px}
+  .col .desc{color:var(--mut);font-size:13px;min-height:90px;margin-bottom:12px}
+  .phone{width:375px;height:812px;background:var(--phone);border-radius:38px;border:1px solid #23262a;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .scroll{flex:1;overflow-y:auto;padding:0 12px 24px}
+  .scroll::-webkit-scrollbar{display:none}
+  .status{height:44px;flex:none}
+  .top{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 12px;flex:none;gap:10px}
+  .top .t{font-weight:650;font-size:16px}
+  .top .s{color:var(--mut);font-size:12px}
+  .btn-end{background:var(--lime);color:#111;border:0;border-radius:999px;padding:7px 14px;font-weight:650;font-size:13px}
+  .btn-ghost{background:var(--card2);color:var(--tx);border:0;border-radius:999px;padding:7px 12px;font-weight:600;font-size:13px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+
+  /* tarjeta de ejercicio */
+  .ex{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:10px}
+  .ex-h{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .ex-n{font-weight:650;font-size:17px;letter-spacing:-.01em}
+  .rx{color:var(--mut);font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .rx b{color:var(--tx);font-weight:600}
+  .rx .tp{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:var(--card2);color:var(--tx);font-size:12px;letter-spacing:.04em}
+  .focus-btn{flex:none;background:var(--card2);border:0;color:var(--tx);border-radius:10px;height:32px;padding:0 10px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .focus-btn svg{width:14px;height:14px}
+  .coach{display:flex;gap:9px;margin-top:10px;background:var(--card2);border-radius:var(--r-s);padding:9px 10px}
+  .av{flex:none;width:22px;height:22px;border-radius:50%;background:#3a3f46;color:var(--tx);font-size:10px;font-weight:700;display:grid;place-items:center}
+  .coach p{font-size:13px}
+  .coach small{display:block;color:var(--mut);font-size:11px;margin-bottom:1px}
+  .tag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:650}
+  .t-up{background:var(--lime-bg);color:var(--lime)}
+  .t-down{background:var(--down-bg);color:var(--down)}
+  .t-eq{background:var(--card2);color:var(--mut)}
+  .links{display:flex;gap:16px;margin-top:12px;font-size:13px;color:var(--mut)}
+  .mine{display:flex;gap:8px;margin-top:10px;font-size:13px}
+  .mine i{font-style:normal;color:var(--mut)}
+
+  input.v{width:100%;background:#0f1012;border:1px solid transparent;color:var(--tx);border-radius:8px;height:34px;text-align:center;font:650 15px/1 inherit;font-variant-numeric:tabular-nums}
+  input.v::placeholder{color:var(--dim);font-weight:500}
+  input.v:focus{outline:none;border-color:var(--lime-ln)}
+  .chk{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;cursor:pointer;color:transparent;font-size:15px;font-weight:800;justify-self:center}
+  .done .chk{background:var(--lime);border-color:var(--lime);color:#111}
+  .done input.v{background:transparent}
+
+  /* rejilla común: # | KG | REPS | RPE | ✓  — antes y hoy usan la misma */
+  .g5{display:grid;grid-template-columns:26px 1fr 1fr 1fr 34px;gap:6px;align-items:center}
+  .hd{font-size:10px;letter-spacing:.07em;color:var(--dim);font-weight:700;text-align:center}
+  .n{color:var(--mut);font-weight:650;text-align:center;font-variant-numeric:tabular-nums;font-size:13px}
+  .r{display:contents}
+  .old{text-align:center;color:var(--mut);font-variant-numeric:tabular-nums;font-size:14px}
+
+  /* B1 · apilado */
+  .blk{margin-top:10px;border-radius:var(--r-s);padding:8px 6px 8px}
+  .blk.before{background:var(--card2)}
+  .blk.today{box-shadow:inset 0 0 0 1px var(--lime-ln);background:var(--lime-bg)}
+  .blk-h{display:flex;justify-content:space-between;align-items:center;padding:0 4px 6px;font-size:10px;letter-spacing:.07em;font-weight:700;color:var(--mut)}
+  .blk.today .blk-h{color:var(--lime)}
+  .blk-h span:last-child{letter-spacing:0;font-weight:500;font-size:12px;text-transform:none}
+  .blk .g5{row-gap:4px}
+  .blk.before .old{height:26px;line-height:26px}
+  .colhd{margin-top:12px}
+
+  /* B2 · intercalado */
+  .il .set-r{display:contents}
+  .il .prev{font-size:12px;color:var(--dim);text-align:center;font-variant-numeric:tabular-nums;margin-bottom:-3px}
+  .il .prev.lab{font-size:9px;letter-spacing:.06em;font-weight:700}
+  .il .gap{grid-column:1/-1;height:4px}
+  .il .n small{display:block;font-size:9px;color:var(--dim);letter-spacing:.04em;font-weight:700}
+  .il .dir{font-size:12px;font-weight:700;text-align:center}
+  .up{color:var(--lime)} .dn{color:var(--down)} .eq{color:var(--dim)}
+
+  .collapsed{display:flex;justify-content:space-between;align-items:center}
+  .collapsed .rx{margin-top:3px}
+
+  /* C2 · foco */
+  .ftop{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 8px;flex:none}
+  .ftop .mid{text-align:center;font-size:12px;color:var(--mut)}
+  .exnav{display:flex;gap:4px;justify-content:center;margin-top:5px}
+  .exnav i{width:18px;height:4px;border-radius:2px;background:var(--line)}
+  .exnav i.ok{background:var(--lime)} .exnav i.cur{background:var(--tx)}
+  .fhead{padding:4px 4px 0}
+  .fhead .ex-n{font-size:22px}
+  .sets-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+  .sc{border-radius:10px;padding:7px 6px 8px;background:var(--card);text-align:center;font-variant-numeric:tabular-nums;position:relative}
+  .sc .h{font-size:10px;letter-spacing:.06em;font-weight:700;color:var(--mut);display:flex;justify-content:space-between;padding:0 2px}
+  .sc .k{font-size:15px;font-weight:700;margin-top:4px}
+  .sc .k u{text-decoration:none;font-size:10px;color:var(--mut);font-weight:500}
+  .sc .x{font-size:12px;color:var(--mut)}
+  .sc.ok{background:var(--lime-bg)}
+  .sc.ok .h{color:var(--lime)}
+  .sc.cur{background:var(--tx);color:#111}
+  .sc.cur .h,.sc.cur .x,.sc.cur .k u{color:#555}
+  .sc.todo .k,.sc.todo .x{color:var(--dim)}
+  .bar{height:4px;border-radius:2px;background:var(--line);margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;width:25%;background:var(--lime)}
+  .focus{background:var(--card);border-radius:18px;padding:6px 14px 14px;margin-top:12px}
+  .focus .ttl{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 4px}
+  .focus .ttl b{font-size:15px}
+  .stp{display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+  .stp:first-of-type{border-top:0}
+  .stp .lab{font-size:11px;letter-spacing:.07em;color:var(--mut);font-weight:700}
+  .stp .ctx{font-size:12px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:auto auto;gap:1px 8px;justify-content:start}
+  .stp .ctx .a{color:var(--dim)} .stp .ctx .o{color:var(--lime)}
+  .stp .ctl{display:flex;align-items:center;gap:10px}
+  .stp button{width:40px;height:40px;border-radius:12px;border:0;background:var(--card2);color:var(--tx);font-size:20px}
+  .stp .val{font-size:28px;font-weight:700;min-width:78px;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .rpe{display:flex;gap:5px}
+  .rpe span{width:30px;height:34px;border-radius:9px;background:var(--card2);display:grid;place-items:center;font-weight:650;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+  .rpe span.on{background:var(--tx);color:#111}
+  .rpe span.tg{box-shadow:inset 0 0 0 1px var(--lime-ln)}
+  .go{margin-top:12px;width:100%;height:50px;border:0;border-radius:14px;background:var(--lime);color:#111;font-weight:700;font-size:16px}
+  .sec{font-size:10px;letter-spacing:.07em;color:var(--dim);font-weight:700;margin:16px 4px 6px}
+  .note-in{background:var(--card);border-radius:var(--r);padding:12px 14px;font-size:14px}
+  .rest{flex:none;margin:0 12px 14px;background:var(--card2);border-radius:14px;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;position:relative;overflow:hidden}
+  .rest::before{content:"";position:absolute;inset:0 auto 0 0;width:58%;background:var(--lime-bg)}
+  .rest *{position:relative}
+  .rest b{font-variant-numeric:tabular-nums}
+
+  .reco{max-width:1180px;margin-top:44px;background:var(--card);border-radius:var(--r);padding:20px 22px}
+  .reco h2{font-size:17px;margin-bottom:8px}
+  .reco li{color:var(--mut);font-size:14px;margin:6px 0 0 18px}
+  .reco b{color:var(--tx)}
+</style>
+</head>
+<body>
+
+<h1>Workout · apuntar el entreno · v2</h1>
+<p class="lead">Peor caso en todos los teléfonos: la última vez cada serie salió distinta en kg, reps y RPE, y hoy cada serie tiene un objetivo propio (serie top + series de bajada). La nota del entrenador va arriba del ejercicio.</p>
+
+<div class="spec">
+  <h2>Cómo se escribe una serie (igual en toda la app)</h2>
+  <p>Siempre en el mismo orden: <b>kg → reps → RPE</b>. Si hay columnas, la cabecera dice la unidad. Si no las hay, cada valor lleva su unidad pequeña al lado. Nunca «100×5@8».</p>
+  <div class="forms">
+    <div class="form"><div class="k">EN TABLA</div>
+      <div class="g5" style="grid-template-columns:repeat(3,1fr)"><span class="hd">KG</span><span class="hd">REPS</span><span class="hd">RPE</span><span class="old" style="color:var(--tx);font-weight:650">87,5</span><span class="old" style="color:var(--tx);font-weight:650">8</span><span class="old" style="color:var(--tx);font-weight:650">7,5</span></div>
+      <div class="w">Hoja de apuntar, filas de series.</div></div>
+    <div class="form"><div class="k">EN LÍNEA</div>
+      <div class="set">87,5<u>kg</u> <span class="s">·</span> 8<u>reps</u> <span class="s">·</span> <span><u style="margin:0 3px 0 0">RPE</u>7,5</span></div>
+      <div class="w">Resúmenes, tarjetas de serie, historial.</div></div>
+    <div class="form"><div class="k">EN GRIS = ANTES</div>
+      <div class="set g">85<u>kg</u> <span class="s">·</span> 8<u>reps</u> <span class="s">·</span> <span><u style="margin:0 3px 0 0">RPE</u>7</span></div>
+      <div class="w">Misma forma, solo baja de color. Lima tenue = objetivo; blanco = lo que apuntas.</div></div>
+  </div>
+</div>
+
+<div class="row">
+
+<!-- ================= B1 · apilado ================= -->
+<div class="col">
+  <h2>B1 · Antes y Hoy apilados</h2>
+  <p class="desc">Dos bloques a todo el ancho que comparten columnas: la serie 2 de antes está justo encima de la serie 2 de hoy. Se lee bien la sesión anterior entera, pero el ejercicio ocupa el doble de alto.</p>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="top"><div><div class="t">Pierna A</div><div class="s">32 min · 1 de 5 ejercicios</div></div><button class="btn-end">Terminar</button></div>
+    <div class="scroll">
+
+      <div class="ex">
+        <div class="ex-h">
+          <div><div class="ex-n">Sentadilla</div><div class="rx"><b>1×5</b> top + <b>3×8</b> bajada <span class="tp">3-1-X-0</span></div></div>
+          <button class="focus-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>Foco</button>
+        </div>
+        <div class="coach"><span class="av">MR</span><p><small>Marta · tu entrenadora</small>La top a RPE 8 como mucho. Si pasa, baja la bajada 5 kg.</p></div>
+
+        <div class="g5 colhd" style="padding:0 6px"><span class="hd"></span><span class="hd">KG</span><span class="hd">REPS</span><span class="hd">RPE</span><span class="hd"></span></div>
+
+        <div class="blk before">
+          <div class="blk-h"><span>ANTES</span><span>12 dic</span></div>
+          <div class="g5">
+            <span class="n">1</span><span class="old">100</span><span class="old">5</span><span class="old">8</span><span></span>
+            <span class="n">2</span><span class="old">85</span><span class="old">8</span><span class="old">7</span><span></span>
+            <span class="n">3</span><span class="old">85</span><span class="old">7</span><span class="old">8,5</span><span></span>
+            <span class="n">4</span><span class="old">80</span><span class="old">8</span><span class="old">8</span><span></span>
+          </div>
+        </div>
+
+        <div class="blk today">
+          <div class="blk-h"><span>HOY</span><span class="tag t-up">↑ subes: la top salió a RPE 8</span></div>
+          <div class="g5">
+            <div class="r done"><span class="n">1</span><input class="v" value="102,5"><input class="v" value="5"><input class="v" value="8"><span class="chk">✓</span></div>
+            <div class="r"><span class="n">2</span><input class="v" placeholder="87,5"><input class="v" placeholder="8"><input class="v" placeholder="7–8"><span class="chk">✓</span></div>
+            <div class="r"><span class="n">3</span><input class="v" placeholder="85"><input class="v" placeholder="8"><input class="v" placeholder="7–8"><span class="chk">✓</span></div>
+            <div class="r"><span class="n">4</span><input class="v" placeholder="85"><input class="v" placeholder="8"><input class="v" placeholder="7–8"><span class="chk">✓</span></div>
+          </div>
+        </div>
+        <div class="links"><span>+ Serie</span><span>✎ Nota</span></div>
+      </div>
+
+      <div class="ex">
+        <div class="ex-h">
+          <div><div class="ex-n">Press banca</div><div class="rx"><b>3×5</b> en ondas de %1RM <span class="tp">2-0-1-0</span></div></div>
+          <button class="focus-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>Foco</button>
+        </div>
+        <div class="g5 colhd" style="padding:0 6px"><span class="hd"></span><span class="hd">KG</span><span class="hd">REPS</span><span class="hd">RPE</span><span class="hd"></span></div>
+        <div class="blk before">
+          <div class="blk-h"><span>ANTES</span><span>12 dic</span></div>
+          <div class="g5">
+            <span class="n">1</span><span class="old">65</span><span class="old">5</span><span class="old">6</span><span></span>
+            <span class="n">2</span><span class="old">70</span><span class="old">5</span><span class="old">7,5</span><span></span>
+            <span class="n">3</span><span class="old">75</span><span class="old">4</span><span class="old">9</span><span></span>
+          </div>
+        </div>
+        <div class="blk today">
+          <div class="blk-h"><span>HOY</span><span>70 · 75 · 80 % de 1RM 92 kg</span></div>
+          <div class="g5">
+            <div class="r"><span class="n">1</span><input class="v" placeholder="65"><input class="v" placeholder="5"><input class="v" placeholder="–"><span class="chk">✓</span></div>
+            <div class="r"><span class="n">2</span><input class="v" placeholder="70"><input class="v" placeholder="5"><input class="v" placeholder="–"><span class="chk">✓</span></div>
+            <div class="r"><span class="n">3</span><input class="v" placeholder="72,5"><input class="v" placeholder="5"><input class="v" placeholder="–"><span class="chk">✓</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex collapsed"><div><div class="ex-n">Peso muerto rumano</div><div class="rx"><b>3×10</b> <span class="tp">3-0-1-1</span></div></div><span class="tag t-down">↓ 90 kg</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= B2 · intercalado ================= -->
+<div class="col">
+  <h2>B2 · Antes dentro de cada serie</h2>
+  <p class="desc">Una fila por serie: arriba, en gris y en las mismas columnas, lo que hiciste en esa serie; debajo, los campos con el objetivo de hoy dentro. Al final de la línea gris, si esa serie sube, baja o repite. Mitad de alto que B1.</p>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="top"><div><div class="t">Pierna A</div><div class="s">32 min · 1 de 5 ejercicios</div></div><button class="btn-end">Terminar</button></div>
+    <div class="scroll">
+
+      <div class="ex il">
+        <div class="ex-h">
+          <div><div class="ex-n">Sentadilla</div><div class="rx"><b>1×5</b> top + <b>3×8</b> bajada <span class="tp">3-1-X-0</span></div></div>
+          <button class="focus-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>Foco</button>
+        </div>
+        <div class="coach"><span class="av">MR</span><p><small>Marta · tu entrenadora</small>La top a RPE 8 como mucho. Si pasa, baja la bajada 5 kg.</p></div>
+
+        <div class="g5" style="margin-top:12px">
+          <span class="hd"></span><span class="hd">KG</span><span class="hd">REPS</span><span class="hd">RPE</span><span class="hd"></span>
+
+          <span></span><span class="prev">100</span><span class="prev">5</span><span class="prev">8</span><span class="dir up">↑</span>
+          <div class="r done"><span class="n">1<small>TOP</small></span><input class="v" value="102,5"><input class="v" value="5"><input class="v" value="8"><span class="chk">✓</span></div>
+          <span class="gap"></span>
+
+          <span></span><span class="prev">85</span><span class="prev">8</span><span class="prev">7</span><span class="dir up">↑</span>
+          <div class="r"><span class="n">2</span><input class="v" placeholder="87,5"><input class="v" placeholder="8"><input class="v" placeholder="7–8"><span class="chk">✓</span></div>
+          <span class="gap"></span>
+
+          <span></span><span class="prev">85</span><span class="prev">7</span><span class="prev">8,5</span><span class="dir eq">=</span>
+          <div class="r"><span class="n">3</span><input class="v" placeholder="85"><input class="v" placeholder="8"><input class="v" placeholder="7–8"><span class="chk">✓</span></div>
+          <span class="gap"></span>
+
+          <span></span><span class="prev">80</span><span class="prev">8</span><span class="prev">8</span><span class="dir up">↑</span>
+          <div class="r"><span class="n">4</span><input class="v" placeholder="85"><input class="v" placeholder="8"><input class="v" placeholder="7–8"><span class="chk">✓</span></div>
+        </div>
+        <div class="links"><span>+ Serie</span><span>✎ Nota</span><span style="margin-left:auto" class="dim">antes = 12 dic</span></div>
+      </div>
+
+      <div class="ex il">
+        <div class="ex-h">
+          <div><div class="ex-n">Press banca</div><div class="rx"><b>3×5</b> · 70 · 75 · 80 % 1RM <span class="tp">2-0-1-0</span></div></div>
+          <button class="focus-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>Foco</button>
+        </div>
+        <div class="g5" style="margin-top:12px">
+          <span class="hd"></span><span class="hd">KG</span><span class="hd">REPS</span><span class="hd">RPE</span><span class="hd"></span>
+          <span></span><span class="prev">65</span><span class="prev">5</span><span class="prev">6</span><span class="dir eq">=</span>
+          <div class="r"><span class="n">1<small>70 %</small></span><input class="v" placeholder="65"><input class="v" placeholder="5"><input class="v" placeholder="–"><span class="chk">✓</span></div>
+          <span class="gap"></span>
+          <span></span><span class="prev">70</span><span class="prev">5</span><span class="prev">7,5</span><span class="dir eq">=</span>
+          <div class="r"><span class="n">2<small>75 %</small></span><input class="v" placeholder="70"><input class="v" placeholder="5"><input class="v" placeholder="–"><span class="chk">✓</span></div>
+          <span class="gap"></span>
+          <span></span><span class="prev">75</span><span class="prev">4</span><span class="prev">9</span><span class="dir dn">↓</span>
+          <div class="r"><span class="n">3<small>80 %</small></span><input class="v" placeholder="72,5"><input class="v" placeholder="5"><input class="v" placeholder="–"><span class="chk">✓</span></div>
+        </div>
+        <div class="mine"><i>✎</i>Hombro derecho algo cargado</div>
+      </div>
+
+      <div class="ex collapsed"><div><div class="ex-n">Peso muerto rumano</div><div class="rx"><b>3×10</b> <span class="tp">3-0-1-1</span></div></div><span class="tag t-down">↓ 90 kg</span></div>
+      <div class="ex collapsed"><div><div class="ex-n">Zancada búlgara</div><div class="rx"><b>3×12</b> por pierna</div></div><span class="tag t-eq">= 20 kg</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= C2 · foco ================= -->
+<div class="col">
+  <h2>C2 · Foco (se abre con «Foco»)</h2>
+  <p class="desc">Se entra con el botón «Foco» del ejercicio y se sale con «Lista»: los datos son los mismos, se puede apuntar aquí o en la lista. Arriba, todas las series en fichas (hechas en lima, la actual en blanco, lo que falta en gris). Cada campo lleva al lado lo de la misma serie la última vez y el objetivo.</p>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="ftop">
+      <button class="btn-ghost"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4"/></svg>Lista</button>
+      <div class="mid">Ejercicio 1 de 5<div class="exnav"><i class="cur"></i><i></i><i></i><i></i><i></i></div></div>
+      <button class="btn-ghost">Siguiente ›</button>
+    </div>
+    <div class="scroll">
+      <div class="fhead">
+        <div class="ex-n">Sentadilla</div>
+        <div class="rx"><b>1×5</b> top + <b>3×8</b> bajada <span class="tp">3-1-X-0</span></div>
+      </div>
+      <div class="coach"><span class="av">MR</span><p><small>Marta · tu entrenadora</small>La top a RPE 8 como mucho. Si pasa, baja la bajada 5 kg.</p></div>
+
+      <div class="sets-strip">
+        <div class="sc ok"><div class="h"><span>1 · TOP</span><span>✓</span></div><div class="k">102,5<u>kg</u></div><div class="x">5 reps</div><div class="x">RPE 8</div></div>
+        <div class="sc cur"><div class="h"><span>2</span><span>ahora</span></div><div class="k">87,5<u>kg</u></div><div class="x">8 reps</div><div class="x">RPE 7–8</div></div>
+        <div class="sc todo"><div class="h"><span>3</span><span></span></div><div class="k">85<u>kg</u></div><div class="x">8 reps</div><div class="x">RPE 7–8</div></div>
+        <div class="sc todo"><div class="h"><span>4</span><span></span></div><div class="k">85<u>kg</u></div><div class="x">8 reps</div><div class="x">RPE 7–8</div></div>
+      </div>
+      <div class="bar"><i></i></div>
+
+      <div class="focus">
+        <div class="ttl"><b>Serie 2 · bajada</b><span class="mut" style="font-size:12px">antes = 12 dic</span></div>
+        <div class="stp">
+          <div><div class="lab">KG</div><div class="ctx"><span class="a">antes 85</span><span class="o">hoy 87,5 ↑</span></div></div>
+          <div class="ctl"><button>−</button><div class="val">87,5</div><button>+</button></div>
+        </div>
+        <div class="stp">
+          <div><div class="lab">REPS</div><div class="ctx"><span class="a">antes 8</span><span class="o">hoy 8</span></div></div>
+          <div class="ctl"><button>−</button><div class="val">8</div><button>+</button></div>
+        </div>
+        <div class="stp" style="grid-template-columns:1fr">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><div class="lab">RPE</div><div class="ctx"><span class="a">antes 7</span><span class="o">hoy 7–8</span></div></div>
+            <div class="rpe"><span>6</span><span class="tg">7</span><span class="tg on">8</span><span>9</span><span>10</span></div>
+          </div>
+        </div>
+        <button class="go">Hecha · serie 2</button>
+      </div>
+
+      <div class="sec">MI NOTA</div>
+      <div class="note-in mut">Añadir nota a este ejercicio…</div>
+    </div>
+    <div class="rest"><span class="mut">Descanso</span><b>1:24 / 2:30</b><span class="mut">Saltar</span></div>
+  </div>
+</div>
+
+</div>
+
+<div class="reco">
+  <h2>Qué cambia respecto a v1</h2>
+  <ul>
+    <li><b>Prescripción bajo el nombre</b>, con el tempo en su propia etiqueta: «1×5 top + 3×8 bajada · 3-1-X-0». Así cabe también el caso en que las series tienen objetivos distintos.</li>
+    <li><b>Antes y hoy comparten columnas</b> (KG · REPS · RPE) en las tres pantallas. B1 los pone en dos bloques; B2 mete el «antes» de cada serie justo encima de su fila. En la hoja de la lista me quedo con B2: con 4 series diferentes se sigue leyendo y ocupa la mitad.</li>
+    <li><b>El objetivo de cada serie va dentro de sus campos</b> (gris tenue), así que pueden ser distintos serie a serie. El %1RM va bajo el número de serie, para que los kg ya estén calculados.</li>
+    <li><b>La nota del entrenador, arriba</b>, entre la prescripción y las series.</li>
+    <li><b>Foco:</b> «Foco» entra y «Lista» sale (también a mitad de serie). Las fichas de arriba enseñan las hechas y las que faltan y se tocan para saltar a otra serie. Al lado de cada campo va «antes» de esa misma serie y «hoy».</li>
+  </ul>
+</div>
+
+<script>
+  document.querySelectorAll('.chk').forEach(c=>c.onclick=()=>c.parentElement.classList.toggle('done'));
+</script>
+</body>
+</html>
