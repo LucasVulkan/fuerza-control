@@ -978,7 +978,7 @@ avisa en su tarjeta y «Borrar» lo quita (como hoy). Si el programa vuelve a se
 - `patchRows` con filas iguales a `base` y sin `kg` → `{ rows: null, base:
   null }`.
 
-**Probar P24-13** (junto con P24-15)
+**Probar P24-13**
 
 - [ ] Preparas 110 kg en un 3×5 y luego cambias el programa a 3×8: en Preparar sale el aviso de que lo preparado se ha quitado y el Workout propone el peso del programa, no 110.
 - [ ] Preparas algo y cambias solo el descanso o la regla de progresión del ejercicio: lo preparado sigue.
