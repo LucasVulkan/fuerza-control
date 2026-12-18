@@ -809,9 +809,10 @@ por 90 proponía 112,5 y, tras fallar, 110.
 
 **Regla** (solo «Peso · por reglas», `mode: 'prog'` con `up: 'weight'`):
 
-- Un entreno tiene **el objetivo de hoy** si su `rx` tiene las mismas filas
-  que hoy con el mismo objetivo cada una (mínimo y meta). El número de series
-  no cuenta. Un entreno sin objetivo guardado (anterior a P24-04) cuenta como
+- Un entreno tiene **el objetivo de hoy** si las filas que comparte con hoy
+  (por posición) tienen el mismo objetivo cada una (mínimo y meta). El número
+  de series no cuenta, y **añadir o quitar una fila tampoco** (decidido el
+  18-dic): la fila nueva hereda el peso de la anterior, como en §9.1. Un entreno sin objetivo guardado (anterior a P24-04) cuenta como
   igual.
 - El motor decide **solo con los entrenos que tienen el objetivo de hoy**, en
   su orden. Los demás se saltan (un preparado suelto no mueve la progresión).
@@ -913,4 +914,7 @@ migración de datos.
   primer día de un cliente.
 - **Pedido frente a hecho** en Preparar y en Hoy (ya con P24-11).
 - Serie AMRAP («5+») y series de bajada sobre la serie top.
+- **1RM fijo: cada cuánto sube**, como ajuste de la hoja «1RM de referencia»
+  (cada sesión cumplida · cada semana · cada N semanas). Hoy es fijo: una vez
+  cada 7 días (P24-12). Pedido por el usuario el 18-dic.
 

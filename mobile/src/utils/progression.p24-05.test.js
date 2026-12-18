@@ -57,10 +57,9 @@ describe('Progresión por filas (§9.1)', () => {
   });
   it('la fila nueva hereda el peso de la anterior más cercana', () => {
     // la última vez solo había dos filas (sin la de 1×3): la tercera parte del peso de la segunda.
-    // P24-10: otras filas = otro objetivo, así que mantiene en vez de subir.
     const lastRx = { rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5 }] };
     const c = getProgression(ex, BB, last.slice(0, 4), t, { lastRx });
-    expect(c.rows).toEqual([{ kg: 60 }, { kg: 80 }, { kg: 80 }]);
+    expect(c.rows).toEqual([{ kg: 62.5 }, { kg: 82.5 }, { kg: 82.5 }]);
   });
   it('con una fila, igual que antes: rows[0] = suggestedWeight', () => {
     const one = { ...ex, rows: [{ sets: 3, target: 5 }] };

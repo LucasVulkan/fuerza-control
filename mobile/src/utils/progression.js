@@ -758,8 +758,9 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastG
   const sameGoal = (lrx) => {
     if (!lrx?.rows?.some((r) => r.target != null)) return true;
     const j = rowsOfRx(lrx, today);
-    return j.timed === timed && j.rows.length === todayRows.length
-      && j.rows.every((r, i) => r.floor === todayRows[i].floor && r.goal === todayRows[i].goal);
+    // Añadir o quitar una fila no cambia el objetivo: se comparan las que hay en los dos.
+    return j.timed === timed
+      && j.rows.slice(0, todayRows.length).every((r, i) => r.floor === todayRows[i].floor && r.goal === todayRows[i].goal);
   };
   const kept = [{ sets: doneSets, rx: lastRx }, ...earlier.map((sets, i) => ({ sets, rx: earlierRx[i] }))]
     .filter((s) => sameGoal(s.rx));
