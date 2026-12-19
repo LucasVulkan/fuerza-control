@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formato de series · v2 · peso delante, reps en fila</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#383838; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --orange:#fb923c; --red:#ff5e58;
+  --page:#080808; --inter:Inter,system-ui,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 20px 90px}
+h1{font:900 24px/1.2 var(--inter); margin:0 0 6px}
+.lead{font:500 13.5px/1.6 var(--inter); color:var(--mutedLight); max-width:760px; margin:0 0 8px}
+.lead b, section p b{color:var(--text)}
+.ctlrow{display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 26px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight); cursor:pointer; border:0}
+.ctl[aria-pressed="true"]{background:var(--accent); color:#000}
+section{margin:0 0 36px}
+section h2{font:900 16px/1.3 var(--inter); margin:0 0 2px}
+section h2 i{font-style:normal; color:var(--accent); margin-right:6px}
+section p{font:500 12.5px/1.55 var(--inter); color:var(--mutedLight); margin:0 0 12px; max-width:760px}
+.cols{display:grid; grid-template-columns:343px 343px; gap:12px 16px; align-items:start}
+.colh{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--accent)}
+.card{background:var(--surface); border-radius:10px; padding:11px 15px; width:343px}
+.case{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:7px; display:flex; justify-content:space-between}
+.case span{color:var(--mutedLight); letter-spacing:0; text-transform:none; font-weight:600; font-size:11px}
+.num{font-variant-numeric:tabular-nums}
+.bad{color:var(--red)} .part{color:var(--orange)} .ok{color:var(--text)}
+
+/* Común: un grupo = un peso con sus series. `.inline` los pone seguidos; `.rows`, uno por línea. */
+.g{display:flex; align-items:center}
+.inline{display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center}
+.rows{display:grid; grid-template-columns:auto 1fr; gap:5px 10px; align-items:center}
+.rows .g{display:contents}
+.rows .w{text-align:right}
+.w{font:900 15px/22px var(--inter); white-space:nowrap}
+.w u{text-decoration:none; font:700 11px var(--inter); color:var(--mutedLight); margin-left:2px}
+.rp{font:800 15px/22px var(--inter); white-space:nowrap}
+.rp em{font:600 10.5px var(--inter); font-style:normal; color:#7a7a7a; margin-left:1px}
+
+/* A · casillas pegadas */
+.A .w{margin-right:7px}
+.A .rs{display:flex; gap:2px}
+.A .rp{background:var(--surface3); padding:1px 7px; min-width:28px; text-align:center}
+.A .rp:first-child{border-radius:6px 0 0 6px} .A .rp:last-child{border-radius:0 6px 6px 0}
+.A .rp:only-child{border-radius:6px}
+/* B · cápsula por peso */
+.B .g, .B.rows .cap{background:var(--surface2); border-radius:7px; overflow:hidden}
+.B .w{background:var(--surface3); padding:1px 8px}
+.B .rs{display:flex; gap:9px; padding:1px 9px}
+.B.rows{grid-template-columns:1fr; gap:5px}
+.B.rows .g{display:flex; width:max-content}
+.B.rows .w{min-width:62px; padding:1px 6px}
+.B.rows .rs{gap:6px; padding:1px 7px}
+/* C · sin cajas */
+.C.inline{gap:4px 0}
+.C.inline .g + .g{border-left:2px solid var(--surface3); margin-left:11px; padding-left:11px}
+.C .w{margin-right:8px; color:var(--mutedLight)} .C .w b{color:var(--text)}
+.C .rs{display:flex; gap:9px}
+.C .rp{font-weight:900; font-size:16px}
+/* Progreso: fecha a la izquierda */
+.log{display:grid; grid-template-columns:52px 1fr; gap:10px; padding:8px 0; border-top:1px solid var(--surface2)}
+.log:first-of-type{border-top:0; padding-top:0}
+.log .d{font:700 11px/22px var(--inter); color:var(--mutedLight)}
+</style>
+</head>
+<body>
+<h1>Formato de series · v2</h1>
+<p class="lead">La 3 de la tanda anterior (<b>peso delante, reps en fila</b>) con tus cambios: más contraste, reps juntas, el RPE como <b>@8</b> pequeño y apagado detrás de la rep, y <b>varios pesos en la misma línea</b> cuando caben. Tres tratamientos; cada uno en el Workout (en línea) y en el registro de Progreso (un peso por fila).</p>
+<div class="ctlrow">
+  <button class="ctl" data-k="RPE" aria-pressed="true">Con RPE</button>
+  <button class="ctl" data-k="SAME" aria-pressed="false">RPE solo si cambia</button>
+  <button class="ctl" data-k="COLOR" aria-pressed="true">Color contra el objetivo</button>
+</div>
+<div id="root"></div>
+
+<script>
+const CASES = [
+  { id: 'A', name: 'Tres iguales', asks: '3 × 5', d: '18 dic', sets: [[100,5,8,5],[100,5,8,5],[100,5,8.5,5]] },
+  { id: 'B', name: 'Cuatro distintas', asks: '4 × 8', d: '15 dic', sets: [[100,8,8,8],[100,7,9,8],[95,6,9.5,8],[90,6,10,8]] },
+  { id: 'C', name: 'Dos iguales y dos distintas', asks: '4 × 5', d: '11 dic', sets: [[100,5,8,5],[100,5,8.5,5],[100,4,10,5],[95,5,9,5]] },
+  { id: 'D', name: 'Dos filas', asks: '2 × 8 / 2 × 5', d: '8 dic', sets: [[80,8,7,8,0],[80,8,8,8,0],[100,5,9,5,1],[100,4,10,5,1]] },
+  { id: 'E', name: 'Rango, mismo peso', asks: '4 × 8–12', d: '4 dic', sets: [[60,12,8,[8,12]],[60,11,8.5,[8,12]],[60,9,9.5,[8,12]],[60,8,10,[8,12]]] },
+  { id: 'F', name: 'Cinco series, tres pesos', asks: '5 × 5', d: '1 dic', sets: [[102.5,5,8,5],[102.5,5,9,5],[102.5,3,10,5],[97.5,5,9,5],[92.5,5,9,5]] },
+].map((c) => ({ ...c, sets: c.sets.map(([kg, reps, rpe, target, row = 0]) => ({ kg, reps, rpe, target, row })) }));
+
+const S = { RPE: true, SAME: false, COLOR: true };
+const f = (n) => String(n).replace('.', ',');
+const st = (s) => { const [lo, hi] = Array.isArray(s.target) ? s.target : [s.target, s.target]; return s.reps >= hi ? 'ok' : s.reps >= lo ? (lo === hi ? 'ok' : 'part') : 'bad'; };
+// Tramos de series seguidas con el mismo peso (y fila).
+const runs = (sets) => sets.reduce((g, s) => {
+  const l = g[g.length - 1];
+  if (l && l.kg === s.kg && l.row === s.row) l.all.push(s); else g.push({ kg: s.kg, row: s.row, all: [s] });
+  return g;
+}, []);
+// El RPE de una serie: siempre, o solo cuando no repite el de la anterior del grupo.
+const rpe = (all, i) => (S.RPE && !(S.SAME && i && all[i - 1].rpe === all[i].rpe) ? `<em>@${f(all[i].rpe)}</em>` : '');
+const group = (g, bold) => `<div class="g"><div class="w">${bold ? `<b>${f(g.kg)}</b>` : f(g.kg)}<u>kg</u></div><div class="rs">${g.all.map((s, i) => `<span class="rp ${S.COLOR ? st(s) : 'ok'}">${s.reps}${rpe(g.all, i)}</span>`).join('')}</div></div>`;
+const line = (c, k, mode) => `<div class="${k} ${mode} num">${runs(c.sets).map((g) => group(g, k === 'C')).join('')}</div>`;
+
+const TREATS = [
+  { k: 'A', t: 'Casillas pegadas', d: 'Las reps de un peso forman <b>un solo bloque</b> (casillas a 2 px, fondo más claro). El peso va suelto delante; el hueco entre bloques separa los pesos.' },
+  { k: 'B', t: 'Cápsula por peso', d: 'Peso y reps dentro de <b>la misma cápsula</b>, con el peso en un tramo más claro. Es la agrupación más inequívoca cuando hay dos o tres pesos en una línea.' },
+  { k: 'C', t: 'Sin cajas', d: 'Solo tipografía: peso, reps y una <b>raya vertical</b> entre pesos. La que menos ocupa y menos ruido mete; depende del color para que las reps destaquen.' },
+];
+
+function render() {
+  document.getElementById('root').innerHTML = TREATS.map((T) => `
+    <section><h2><i>${T.k}</i>${T.t}</h2><p>${T.d}</p>
+      <div class="cols">
+        <div class="colh">Workout · en línea</div><div class="colh">Progreso · un peso por fila</div>
+        <div>${CASES.map((c) => `<div class="card" style="margin-bottom:8px"><div class="case">${c.name}<span>pedía ${c.asks}</span></div>${line(c, T.k, 'inline')}</div>`).join('')}</div>
+        <div class="card">${CASES.map((c) => `<div class="log"><div class="d">${c.d}</div>${line(c, T.k, 'rows')}</div>`).join('')}</div>
+      </div>
+    </section>`).join('') + `
+    <section><h2>Cuál usaría</h2>
+      <p><b>La B (cápsula) en el Workout</b>: con dos pesos en una línea no hay duda de qué reps son de cuál, y el contraste lo da el tramo del peso sin recargar las reps. <b>La A en Progreso</b>, donde hay un peso por fila y las casillas alineadas dejan comparar un día con otro en columna.</p>
+      <p>Con «RPE solo si cambia» el caso normal (todas a @8) enseña un único @8 y la línea se queda casi limpia. La C es la opción si quieres el mínimo: cabe siempre, pero sin color las reps y el peso pesan igual.</p>
+    </section>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  S[b.dataset.k] = !S[b.dataset.k]; b.setAttribute('aria-pressed', S[b.dataset.k]); render();
+});
+render();
+</script>
+</body>
+</html>
