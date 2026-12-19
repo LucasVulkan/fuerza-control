@@ -1307,10 +1307,25 @@ logs. Recorre por fecha los entrenos del ejercicio en modo % desde `setAt`
 
 Con `upOnSuccess` 0 no se recorre nada: `ref = kg`.
 
-### 19.4 Cambios
+### 19.4 El 1RM fijo, el mismo en todas las sesiones
+
+Comprobado el 19-dic: el 1RM **estimado** ya es uno por ejercicio (sale de
+todo el historial del ejercicio, esté en la sesión que esté y sin vincular):
+un día ligero y uno pesado en % o en RPE progresan juntos. El **fijo** no: el
+número se guarda en el ejercicio de cada sesión.
+
+Arreglo mínimo, sin mover los datos: al guardar el ejercicio en el editor con
+1RM fijo, se copia `oneRm` entero (número, `setAt` y regla) a ese mismo
+ejercicio en las demás sesiones del programa que estén en % con 1RM fijo. No
+toca las que están en estimado ni en otro modo. El traslado al cliente (§17.6)
+sigue sin fase.
+
+### 19.5 Cambios
 
 1. `progression.js`: el recorrido de §19.3 en `chipPct` (sustituye a la cuenta
    de semanas con subida).
+1b. `store/useStore.js`, donde se guarda el ejercicio (`updateExerciseParams`):
+   la copia de §19.4.
 2. `ProgressionSheet.jsx` (`OneRmSheet`): los dos controles nuevos, con los
    componentes que ya usa la hoja.
 3. `ExerciseEditorInline.jsx`: el subtítulo de la fila del 1RM dice la regla
@@ -1337,3 +1352,4 @@ sí), y la racha de fallos con `'undo'` queda acotada.
 - [ ] Con «Deshace la subida»: tras dos sesiones seguidas sin cumplir, el 1RM baja una subida y no pasa por debajo del número puesto.
 - [ ] Con «Baja un 10 %»: tras dos sesiones seguidas sin cumplir, el peso del día baja alrededor de un 10 %.
 - [ ] Un ejercicio en % guardado antes de actualizar propone el mismo peso que antes.
+- [ ] Sentadilla en % con 1RM fijo en dos sesiones: cambias el número en una y la otra propone ya con el nuevo.
