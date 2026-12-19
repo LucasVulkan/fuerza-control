@@ -23,7 +23,7 @@ cierre, se apunta en la spec y se quita de aquí.
   - Workout por filas: `workout-filas-1..7.html` y `workout-apuntar-1..3.html`
     (**sin elegir**);
   - mapa de casos: `refactor-flujo-1.html`.
-- **Tests**: `npx vitest run` desde la raíz: 2779 en verde y 1 «error» suelto de
+- **Tests**: `npx vitest run` desde la raíz: 2791 en verde y 1 «error» suelto de
   `builderProgram.test.js` que ya estaba.
 
 ## 2. Hecho
@@ -51,9 +51,20 @@ cierre, se apunta en la spec y se quita de aquí.
 De `revision-p24-fable.md` §1 (el número es el de allí):
 
 - **1.10** menores: RPE sin RPE en la última sesión no calcula; el gris del
-  Workout va por posición y no por fila (P24-09); una cabeza de la cola editada
-  después de que el cliente entrenara se borra al bajar su historial (sin
-  reproducir); el 1RM de los pesos mezcla variantes.
+  Workout va por posición y no por fila (P24-09); el 1RM de los pesos mezcla
+  variantes.
+
+De la simulación (`p24-simulacion.md`, test `store/p24Simulation.test.js`): los
+seis fallos A1–A6 están arreglados (8ce60886, 19-dic, por probar). Quedan dos
+decisiones de producto, propuestas al usuario y sin decidir:
+
+- **P2** % con 1RM estimado: cumpliendo a porcentajes normales la referencia no
+  sube nunca (un RPE < 5 cuenta como 5). Propuesta: +1 escalón si cumple todo
+  con RPE ≤ 7.
+- **P1** 1RM fijo con «+X al cumplir»: sube y nunca baja. Propuesta: deshacer la
+  última subida tras dos sesiones seguidas sin cumplir.
+- Un `pctThreshold` guardado (formato viejo) sigue contándose con las series de
+  hoy; lo preparado que llega a mitad de sesión no cambia las casillas.
 
 ## 5. Lo que sigue, en orden
 
