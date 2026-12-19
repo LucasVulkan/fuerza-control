@@ -18,6 +18,7 @@
 > Fase P24-13 · hecho · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · hecho · El motor lee la forma nueva · §17.5
 > Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
+> Fase P24-16 · pendiente · 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple · §19
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -703,6 +704,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | ✅ 7107a802 — `prepared` se deriva en `resolveRx`: el Workout no se tocó |
 | P24-14 | El motor lee la forma nueva | P24-12 | M | ✅ 5c69c13b — 68 líneas menos; ningún resultado del motor cambia |
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
+| P24-16 | 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple | P24-12 | S | |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
@@ -1023,9 +1025,13 @@ Hecho el 19-dic. `resolveProgressionConfig` devuelve `mode`, `up` y `deload`
   primer día de un cliente.
 - **Pedido frente a hecho** en Preparar y en Hoy (ya con P24-11).
 - Serie AMRAP («5+») y series de bajada sobre la serie top.
-- **1RM fijo: cada cuánto sube**, como ajuste de la hoja «1RM de referencia»
-  (cada sesión cumplida · cada semana · cada N semanas). Hoy es fijo: una vez
-  cada 7 días (P24-12). Pedido por el usuario el 18-dic.
+- **El 1RM del cliente en un solo sitio** (decidido el 19-dic, sin fase): el
+  número del 1RM fijo (`oneRm.kg`, `setAt`) es del cliente y del ejercicio, no
+  del programa. Hoy vive en el ejercicio de cada sesión, así que la sentadilla
+  en dos sesiones puede tener dos. Cuando haya una pantalla para editarlo (la
+  ficha del cliente), el número pasa a `oneRms[exerciseId]` del cliente y el
+  programa se queda solo con la regla (`upOnSuccess`, `upEvery`, `onFail`,
+  §19). El único lector es `chipPct`: el cambio es local.
 
 ## 18. P24-15 — «Próxima sesión» del editor es una vista previa
 
@@ -1242,3 +1248,92 @@ hasta que salen; no baja de 30; ya salen → el mismo %);
 - [ ] Preparas 110 kg en Preparar y vuelves al editor: la fila dice «Preparado para la próxima: …» en naranja y la tarjeta dice «Según el programa». Cambias las reps en el editor: la fila vuelve a «Ajustar solo la próxima sesión».
 - [ ] En Preparar, con un cliente que no apunta RPE, la caja «Saldrá» ya no sale en rojo tras una subida normal.
 - [ ] El RPE objetivo de una fila sube y baja de 1 en 1, en el editor y en Preparar.
+
+## 19. P24-16 — 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple
+
+Sale de la simulación del 19-dic (`docs/p24-simulacion.md`, P1 y P2) y de lo
+que decidió el usuario: son opciones del entrenador, y por defecto el 1RM **no
+cambia**, que es lo clásico (el 1RM vale para el bloque y lo que se mueve es el
+%).
+
+### 19.1 La idea
+
+Programar por % tiene dos referencias, y siguen siendo dos:
+
+- **Estimado** (no hay número puesto): la app lo saca de las series. Solo sube
+  cuando una serie demuestra más; con series fáciles (75 % × 5) no se mueve, y
+  es correcto: una serie con 5 en recámara no dice nada del 1RM. No se toca el
+  cálculo (§17.3); solo el texto, que lo diga.
+- **Fijo** (el entrenador pone el número): no cambia salvo que él lo cambie o
+  elija una regla. Aquí van las opciones nuevas.
+
+Quien quiera «que suba al cumplir» elige Fijo, que arranca en el estimado de
+hoy (ya lo hace la hoja, `start`).
+
+### 19.2 La hoja «1RM de referencia», con Fijo
+
+De arriba abajo, bajo el número:
+
+1. **Sube al cumplir** (ya existe): 0 · +1,25 · +2,5 · +5 kg. Por defecto 0 =
+   «No cambia».
+2. **Como mucho cada** (nuevo, solo si sube): 1 a 8 semanas, por defecto 1.
+   `StepField` de enteros.
+3. **Si no cumple dos veces seguidas** (nuevo, solo si sube): `Segmented` de
+   tres, por defecto el primero.
+   - «Nada»: se queda donde está.
+   - «Deshace la subida»: resta una subida; nunca baja del número que puso el
+     entrenador.
+   - «Baja un 10 %»: al escalón más cercano; puede quedar por debajo del
+     número puesto.
+
+Con Estimado, el subtítulo pasa a decir que solo sube con series exigentes.
+
+### 19.3 Datos y motor
+
+`oneRm: { kind: 'fixed', kg, setAt, upOnSuccess, upEvery?, onFail? }`.
+`upEvery` en semanas (ausente = 1); `onFail`: `'undo' | 'drop'` (ausente =
+nada). Sin migración: lo guardado hoy se lee igual que antes.
+
+`chipPct` (`progression.js`), rama `fixed`: sigue sin estado, contando en los
+logs. Recorre por fecha los entrenos del ejercicio en modo % desde `setAt`
+(hasta `at`) con `ref = kg`:
+
+- cumplido (`sessionMet` con todas las series) → si no hubo subida en el
+  periodo de `upEvery × 7` días en curso (contado desde `setAt`), `ref +=
+  upOnSuccess`; la racha de fallos vuelve a 0.
+- no cumplido (una serie saltada no cuenta, como en §17.3) → racha + 1; al
+  llegar a 2: `'undo'` → `ref = max(kg, ref − upOnSuccess)`; `'drop'` → `ref
+  × 0,9` al escalón; racha a 0.
+
+Con `upOnSuccess` 0 no se recorre nada: `ref = kg`.
+
+### 19.4 Cambios
+
+1. `progression.js`: el recorrido de §19.3 en `chipPct` (sustituye a la cuenta
+   de semanas con subida).
+2. `ProgressionSheet.jsx` (`OneRmSheet`): los dos controles nuevos, con los
+   componentes que ya usa la hoja.
+3. `ExerciseEditorInline.jsx`: el subtítulo de la fila del 1RM dice la regla
+   entera («125 kg · +2,5 kg cada 3 semanas»).
+4. Textos en `es.json` y `en.json` (`exerciseEditor.oneRm`): `every` («Como
+   mucho cada»), `weeks_one` / `weeks_other` («{{count}} semana(s)»), `onFail`
+   («Si no cumple dos veces seguidas»), `failNone` («Nada»), `failUndo`
+   («Deshace la subida»), `failDrop` («Baja un 10 %»), `subFixedEvery`
+   («{{kg}} {{unit}} · +{{up}} cada {{count}} semanas»), y `subEst` pasa a «La
+   app lo estima de sus series · solo sube con series exigentes».
+
+**Tests**: en `progression.test.js`, +2,5 cada 3 semanas (tres semanas
+cumplidas → una subida); dos fallos seguidos con `'undo'` (resta una, no baja
+del número puesto) y con `'drop'`; un fallo suelto no baja; lo guardado sin
+`upEvery` ni `onFail` da lo mismo que hoy. En el simulador
+(`store/p24Simulation.test.js`): el caso `P2` deja de ser `it.fails` y pasa a
+comprobar lo decidido (estimado con series fáciles no sube; fijo con subida
+sí), y la racha de fallos con `'undo'` queda acotada.
+
+**Probar P24-16**
+
+- [ ] En % con 1RM fijo, «Sube al cumplir» en 0: no salen más opciones y el peso no cambia aunque cumpla.
+- [ ] Con +2,5 kg «como mucho cada 3 semanas»: tras tres semanas cumpliendo, el 1RM ha subido 2,5, no 7,5.
+- [ ] Con «Deshace la subida»: tras dos sesiones seguidas sin cumplir, el 1RM baja una subida y no pasa por debajo del número puesto.
+- [ ] Con «Baja un 10 %»: tras dos sesiones seguidas sin cumplir, el peso del día baja alrededor de un 10 %.
+- [ ] Un ejercicio en % guardado antes de actualizar propone el mismo peso que antes.

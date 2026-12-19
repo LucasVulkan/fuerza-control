@@ -55,14 +55,12 @@ De `revision-p24-fable.md` §1 (el número es el de allí):
   variantes.
 
 De la simulación (`p24-simulacion.md`, test `store/p24Simulation.test.js`): los
-seis fallos A1–A6 están arreglados (8ce60886, 19-dic, por probar). Quedan dos
-decisiones de producto, propuestas al usuario y sin decidir:
+seis fallos A1–A6 están arreglados (8ce60886, 19-dic, por probar). Las dos
+decisiones de producto (P1 y P2) están decididas el 19-dic y escritas como
+**P24-16** (spec §19, pendiente): por defecto el 1RM no cambia; con 1RM fijo el
+entrenador elige cuánto sube, cada cuántas semanas y qué pasa tras dos fallos;
+el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 
-- **P2** % con 1RM estimado: cumpliendo a porcentajes normales la referencia no
-  sube nunca (un RPE < 5 cuenta como 5). Propuesta: +1 escalón si cumple todo
-  con RPE ≤ 7.
-- **P1** 1RM fijo con «+X al cumplir»: sube y nunca baja. Propuesta: deshacer la
-  última subida tras dos sesiones seguidas sin cumplir.
 - Un `pctThreshold` guardado (formato viejo) sigue contándose con las series de
   hoy; lo preparado que llega a mitad de sesión no cambia las casillas.
 
