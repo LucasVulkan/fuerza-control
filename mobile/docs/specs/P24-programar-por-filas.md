@@ -19,7 +19,7 @@
 > Fase P24-14 · hecho · El motor lee la forma nueva · §17.5
 > Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
 > Fase P24-16 · hecho · 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple · §19
-> Fase P24-17 · pendiente · Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa · §20
+> Fase P24-17 · hecho · Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa · §20
 > Fase P24-18 · pendiente · Quitar el dropset antiguo · §20.8
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
@@ -707,7 +707,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-14 | El motor lee la forma nueva | P24-12 | M | ✅ 5c69c13b — 68 líneas menos; ningún resultado del motor cambia |
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
 | P24-16 | 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple | P24-12 | S | ✅ b03315f6 — además, el 1RM sale en la cabecera del editor |
-| P24-17 | Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa | P24-14 | M | |
+| P24-17 | Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa | P24-14 | M | ✅ e2882b43 — la hoja de tipos vive en `RowsEditor`; flecos en §20.7 |
 | P24-18 | Quitar el dropset antiguo | P24-17 | S | |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
@@ -1410,8 +1410,9 @@ Sin migración: una fila sin `type` es normal.
   con el motivo en su segunda línea («En % 1RM cada fila ya lleva su %: pon un
   % más bajo o más alto»). `'amrap'` y `'drop'` llevan su propio % (el `from`
   del drop no se usa ni se enseña); `'rp'` usa el peso de la anterior. Al pasar
-  un ejercicio a %, sus filas `'prev'` pasan a normales con `pct` = el % de la
-  fila anterior + `from`, acotado a 30–100.
+  un ejercicio a %, sus filas `'prev'` pasan a normales con el % equivalente:
+  `pct` de la fila anterior × (1 + `from` / 100), al 2,5 más cercano y acotado
+  a 30–100 (80 % y −10 % → 72,5 %).
 
 ### 20.3 El peso de una fila derivada
 
@@ -1528,6 +1529,21 @@ el tipo de una fila del programa; la conversión al pasar a %. En el simulador
 (`store/p24Simulation.test.js`): un ejercicio con top + bajada y otro con
 «las que salgan», con sus invariantes (el peso de la derivada sale del
 levantado; el 1RM con AMRAP sube sin RPE apuntado).
+
+Hecho el 19-dic, sin probar en dispositivo. Como quedó y lo que falta:
+
+- La hoja de tipos vive dentro de `RowsEditor` (prop `typed`), así Preparar la
+  tiene igual. En la primera fila los tipos derivados salen en gris con
+  «Necesita una fila antes».
+- «Peso sobre la anterior» con 0 se ve «0 %» en el − / + (no «el mismo»); la
+  tabla y `rowsLine` escriben «=».
+- **Flecos**: el descanso mira las filas del programa, no las de lo preparado;
+  una serie de fila derivada con las reps escritas, sin peso y sin ✓ guarda el
+  peso de la última vez (`saveSession` rellena sin los kg derivados); el peso
+  pedido que guarda el entreno para una fila derivada es el propuesto, no el
+  que sale de lo levantado; en modo RPE hace falta alguna serie con RPE
+  apuntado para calcular, aunque «las que salgan» ya actualice el 1RM; la
+  cabecera del Workout no enseña «8+» ni «−10 %» (P24-09).
 
 **Probar P24-17**
 
