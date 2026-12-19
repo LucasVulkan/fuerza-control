@@ -26,6 +26,7 @@ import { useThemedStyles } from '../../useTheme';
 import DragSheet from '../DragSheet';
 import StepField from '../ui/StepField';
 import { resolveRx, rowsWith } from '../../utils/rx';
+import { loOf, hiOf } from '../../utils/editorRows';
 
 export default function AdHocTargetSheet({ def, name, sets, config, onSets, onConfig, onClose }) {
   const { t }  = useTranslation();
@@ -35,6 +36,9 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
   // ejercicio, no de una preferencia. Una plancha se mide en segundos.
   const rx = resolveRx(config, def);
   const isTimed = rx.measure === 'time';
+  // Un ad hoc tiene una fila: su objetivo, en reps o en segundos.
+  const lo = loOf(rx.rows[0].target);
+  const hi = hiOf(rx.rows[0].target);
 
   return (
     <DragSheet visible onClose={onClose} title={name}>
@@ -62,14 +66,14 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
           <View style={styles.row}>
             <StepField
               label={t('exerciseEditor.fieldMinTime')}
-              value={rx.minTime}
-              onChange={(v) => onConfig(rowsWith(config, def, { lo: v, hi: Math.max(v, rx.maxTime) }))}
+              value={lo}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: v, hi: Math.max(v, hi) }))}
               min={5} max={300} step={5} unit="s"
             />
             <StepField
               label={t('exerciseEditor.fieldMaxTime')}
-              value={rx.maxTime}
-              onChange={(v) => onConfig(rowsWith(config, def, { lo: Math.min(v, rx.minTime), hi: v }))}
+              value={hi}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: Math.min(v, lo), hi: v }))}
               min={5} max={300} step={5} unit="s"
             />
           </View>
@@ -79,14 +83,14 @@ export default function AdHocTargetSheet({ def, name, sets, config, onSets, onCo
                 vez de dejar "10–6", que la tarjeta pintaría tal cual. */}
             <StepField
               label={t('exerciseEditor.fieldMinReps')}
-              value={rx.minReps}
-              onChange={(v) => onConfig(rowsWith(config, def, { lo: v, hi: Math.max(v, rx.maxReps) }))}
+              value={lo}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: v, hi: Math.max(v, hi) }))}
               min={1} max={50}
             />
             <StepField
               label={t('exerciseEditor.fieldMaxReps')}
-              value={rx.maxReps}
-              onChange={(v) => onConfig(rowsWith(config, def, { lo: Math.min(v, rx.minReps), hi: v }))}
+              value={hi}
+              onChange={(v) => onConfig(rowsWith(config, def, { lo: Math.min(v, lo), hi: v }))}
               min={1} max={50}
             />
           </View>

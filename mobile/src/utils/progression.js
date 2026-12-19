@@ -1,65 +1,44 @@
 /**
- * Progression logic v3 (docs/specs/P12-progresion-clara.md §4).
+ * Progression logic v3 (docs/specs/P12-progresion-clara.md §4; forma por filas,
+ * P24 §4.1, §9).
  *
- * ── Data model ──────────────────────────────────────────────────────────────
- * Lives in exConfig.progression (template-level, per-exercise config). Tres
- * preguntas: qué sube (`type`), cuándo (`evaluation`) y cuánto (`increment`):
+ * El motor lee la forma nueva del ejercicio (`rx.js`): `mode` 'prog' | 'pct' |
+ * 'rpe' y, en 'prog', `progression: { up, goalFloor?, evaluation, increment, down }`:
  *
- * {
- *   type:      'double' | 'reps' | 'time' | 'effort' | 'none'
- *     double  → «Peso · por reglas» (el nombre interno se mantiene): todas las
- *               series llegan a la meta (el máximo del rango, o las reps fijas)
- *               → sube el peso; un fallo grande o el segundo seguido → baja
- *               un 10 % (P18 §3).
- *               Con medida Tiempo, lo mismo en segundos (mínimo y máximo de tiempo)
- *     reps    → la meta es el total de reps + el salto por serie, fija hasta alcanzarla
- *     time    → ídem en segundos (los dos por total, P18 §4)
- *     effort  → reps objetivo @ targetRpe; el peso sale del e1RM de la última
- *               sesión con su RPE (P10-effort-progression.md)
- *     none    → sin chip (lo decide el usuario)
+ *   up  'weight' → «Peso · por reglas»: todas las series llegan a la meta (el
+ *                  máximo del rango, o el mínimo con `goalFloor`) → sube el peso;
+ *                  un fallo grande o el segundo seguido → baja un 10 % (P18 §3).
+ *                  Con medida Tiempo, lo mismo en segundos
+ *       'reps'   → la meta es el total de reps + el salto por serie (P18 §4)
+ *       'time'   → ídem en segundos
+ *       'none'   → sin chip (lo decide el usuario)
  *
  *   evaluation: {
  *     mode:   'all_complete' | 'part' | 'rpe'    // UI: Todas · La mayoría · RPE máx.
  *     need:   2      // 'part': series que tienen que llegar a la meta (ausente: la mayoría)
  *     maxRpe: 8      // 'rpe': sube solo si ninguna serie pasa de maxRpe (la más dura)
- *     times:  1      // 'double': sesiones seguidas que hay que cumplir la regla antes
- *                    // de subir (P22). 1, 2 o 3; ausente o cualquier otro valor = 1
+ *     times:  1      // Peso: sesiones seguidas cumpliendo antes de subir (P22). 1, 2 o 3
  *   }
- *
  *   increment: { type: 'fixed' | 'pct', value: 2.5, pct: 5 }
+ *   down: 'never' | null    // solo Peso. 'never' = mantener siempre
  *
- *   down: 'never' | null
- *     Solo 'double'. 'never' = mantener siempre. Un `{ fails }` antiguo se lee
- *     como ausente: baja con las reglas de P18 §3.3.
+ * `mode` 'rpe': el peso de cada fila sale del 1RM y el RPE de la fila (§9.3);
+ * 'pct': del % de la fila y el 1RM de referencia (§9.2). `deload` (lo escribe
+ * `applyRx` en una etapa de descarga) suspende la progresión con un chip que
+ * dice que hay que mantener: sin chip, el cliente sube el peso igual.
  *
- *   targetRpe: 8                      // 'effort'
- *
- *   hold: null | 'deload'
- *     Suspende la progresión durante una etapa de descarga. NO oculta el chip:
- *     lo sustituye por uno que dice explícitamente que hay que mantener el
- *     peso. Sin chip, el cliente lee "esto no tiene progresión" y sube el peso
- *     igual — y la descarga no ocurre. Lo escribe `applyRx` al materializar una
- *     etapa (`stageRx.js`); no hay UI por ejercicio.
- * }
- *
- * Fuera de `progression`: `exConfig.weightStep`, el escalón de peso del
- * ejercicio (ausente → el de la librería, o 2,5).
- *
- * ── Lectura de lo antiguo (sin migrar datos) ────────────────────────────────
- * `type: 'weight'` → 'double' con meta = minReps · `mode: 'pct'` +
- * `pctThreshold` → 'part' con `need = ceil(pct · series)` · `stepped` →
- * 'fixed' con su primer escalón · `minIncrement`, `seed`, `minRir` y `custom`
- * se ignoran. Sin `exConfig.progression`, `resolveProgressionConfig()` mapea el
- * `progressionModel` antiguo de la plantilla o de la librería.
+ * Lo guardado en la forma vieja (`type`, `hold`, `progressionModel`…) lo
+ * traduce `migrateExConfig`; un `stepped`, un `pctThreshold` o un `{ fails }`
+ * antiguos se leen aquí como su equivalente.
  */
 
 import { epley1RM, workingE1rm, kgForRpe, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
-import { inputTypeOf, legacyProg, legacyView, logExRx, resolveRx, setsGiven } from './rx';
+import { loOf, hiOf } from './editorRows';
+import { exSets, inputTypeOf, logExRx, migrateDefProgression, migrateExConfig, resolveRx, setsGiven } from './rx';
 
 // ── Public constants ──────────────────────────────────────────────────────────
 
-export const PROGRESSION_TYPES  = ['double', 'reps', 'time', 'effort', 'none'];
 export const EVALUATION_MODES   = ['all_complete', 'part', 'rpe'];
 export const INCREMENT_TYPES    = ['fixed', 'pct'];
 
@@ -72,34 +51,24 @@ export const INCREMENT_TYPES    = ['fixed', 'pct'];
  */
 export const DEFAULT_TARGET = { minReps: 8, maxReps: 12, minTime: 20, maxTime: 40 };
 
-/** Maps new type names ↔ legacy progressionModel strings (for backward compat). */
-export const LEGACY_TYPE_MAP = {
-  double: 'double_progression',
-  weight: 'double_progression',
-  reps:   'double_progression',
-  time:   'time_progression',
-  effort: 'double_progression',
-  none:   'fixed',
-};
-
-// `fixed` es el valor de librería para «Fija» (P10-effort-progression.md §3.1).
-// `submax` ya no se escribe: queda para leer como Fija lo guardado antes.
+// El `progressionModel` de la librería → qué sube. `fixed` es «Fija»
+// (P10-effort-progression.md §3.1); `submax` ya no se escribe: se lee como Fija.
 export const LEGACY_REVERSE_MAP = {
-  double_progression: 'double',
+  double_progression: 'weight',
   time_progression:   'time',
   fixed:              'none',
   submax:             'none',
 };
 
 /**
- * El salto por defecto según lo que sube: 1 rep, 5 s o el escalón de peso
+ * El salto por defecto según lo que sube (`up`): 1 rep, 5 s o el escalón de peso
  * (`step`, o el `weightStep` de la librería si no se da). Antes era siempre el
  * `weightStep`, así que «Reps» subía de 3 en 3 (2,5 redondeado) y «Tiempo» de
  * 2,5 s (P52).
  */
-export function defaultIncrement(type, def, step) {
-  if (type === 'reps') return 1;
-  if (type === 'time') return 5;
+export function defaultIncrement(up, def, step) {
+  if (up === 'reps') return 1;
+  if (up === 'time') return 5;
   return step ?? (def?.weightStep > 0 ? def.weightStep : 2.5);
 }
 
@@ -131,18 +100,18 @@ export function isTimed(exConfig, def) {
  * es como mucho 2,5: a 5 kg un punto de RPE no movía el peso por debajo de
  * ~90 kg (QA P48, P54.3). El que pones tú en el ejercicio se respeta.
  */
-function resolveStep(ec, d, type) {
+function resolveStep(ec, d, rpe) {
   if (ec.weightStep > 0) return ec.weightStep;
   const lib = d.weightStep > 0 ? d.weightStep : 2.5;
-  return type === 'effort' ? Math.min(lib, 2.5) : lib;
+  return rpe ? Math.min(lib, 2.5) : lib;
 }
 
 /**
- * Returns a fully normalized progression config (§4.1).
- * Priority: exConfig.progression > def.progression (el alta de un ejercicio propio,
- * §12) > legacy exConfig fields > def fields > defaults.
- *
- * Exported so the exercise editor can initialize its state from existing data.
+ * La progresión resuelta de un ejercicio, sin huecos: `mode` ('prog' | 'pct' |
+ * 'rpe'), `up` (en RPE siempre 'weight'), `deload`, `direction`, `step`,
+ * `evaluation`, `increment`, `down` y `targetRpe` (el RPE de la primera fila).
+ * Acepta la forma vieja (la migra). Prioridad: la de la plantilla > la del `def`
+ * (el alta de un ejercicio propio, §12) > el `progressionModel` de la librería.
  *
  * `step` y `direction` son del ejercicio, no se guardan en la plantilla:
  * `applyRx` no los escribe. Tampoco `down` si no venía guardado: ausente es
@@ -153,32 +122,30 @@ function resolveStep(ec, d, type) {
  * @returns {object}         Fully populated progression config
  */
 export function resolveProgressionConfig(exConfig, def) {
-  // La forma nueva (filas) se lee con los campos viejos que usa esta función.
-  const ec = legacyView(exConfig) ?? {};
-  const d  = def     ?? {};
+  const ec = migrateExConfig(exConfig ?? {}, def);
+  const d  = def ?? {};
   // Un ejercicio propio guarda su progresión entera en el `def` (P65): vale
-  // mientras la plantilla no tenga la suya.
-  const dp = d.progression?.up ? legacyProg(d.progression, d.progression.mode, d.progression.targetRpe) : d.progression;
-  const defProg = !ec.progression?.type && dp?.type ? dp : null;
-  const p  = ec.progression?.type ? ec.progression : defProg;
+  // mientras la plantilla no tenga la suya (el modo RPE ya es una).
+  const dp  = migrateDefProgression(d).progression;
+  const own = !!ec.progression?.up || ec.mode === 'rpe';
+  const p   = own ? ec.progression ?? {} : dp?.up ? dp : null;
+  const rpe = own ? ec.mode === 'rpe' : p?.mode === 'rpe';
   // La dirección es del ejercicio (asistido = baja), no un ajuste: el
   // editor guardaba siempre 'increase' y una asistida editada pedía MÁS
   // asistencia (P52). `p.direction` solo cuenta si el ejercicio ya no existe.
   const direction = d.progressionDirection ?? p?.direction ?? 'increase';
-  let type = p
-    ? (p.type === 'weight' ? 'double' : p.type)
-    : (LEGACY_REVERSE_MAP[ec.progressionModel ?? d.progressionModel ?? 'double_progression'] ?? 'double');
+  let up = rpe ? 'weight' : p ? p.up : LEGACY_REVERSE_MAP[d.progressionModel ?? 'double_progression'] ?? 'weight';
   // Sin progresión guardada, lo típico del ejercicio: los de peso corporal que
-  // la librería no lastra vienen en Doble y proponían kilos; por defecto suben
+  // la librería no lastra vienen en Peso y proponían kilos; por defecto suben
   // reps (§5.3-bis). Elegir Peso en la hoja se respeta. Los asistidos no
   // cambian. Se mira el `def` original: `{}` de `def ?? {}` pasaría por peso
   // corporal.
-  if (!p && type === 'double' && direction === 'increase' && typicallyReps(def)) type = 'reps';
-  const step = resolveStep(ec, d, type);
+  if (!p && up === 'weight' && direction === 'increase' && typicallyReps(def)) up = 'reps';
+  const step = resolveStep(ec, d, rpe);
 
   const ev   = p?.evaluation ?? {};
   const mode = ev.mode === 'pct' ? 'part' : (EVALUATION_MODES.includes(ev.mode) ? ev.mode : 'all_complete');
-  const sets = ec.sets ?? d.sets ?? 3;
+  const sets = exSets(ec);
   // La mayoría simple (P18 §3.1: 2 de 3, 3 de 4, 3 de 5). Un `need` o un
   // `pctThreshold` guardados se respetan. `- 1e-9`: 0,7 · 10 da 7,000…01 y el
   // techo lo subiría a 8.
@@ -188,18 +155,20 @@ export function resolveProgressionConfig(exConfig, def) {
 
   const inc = p?.increment ?? {};
   return {
-    type,
+    mode: ec.mode === 'pct' ? 'pct' : rpe ? 'rpe' : 'prog',
+    up,
     direction,
     step,
     evaluation: { mode, need, maxRpe: ev.maxRpe ?? 8, ...(ev.times === 2 || ev.times === 3 ? { times: ev.times } : {}) },
     increment: {
       type:  inc.type === 'pct' ? 'pct' : 'fixed',
-      value: (inc.type === 'stepped' ? inc.steps?.[0]?.value : undefined) ?? inc.value ?? defaultIncrement(type, d, step),
+      value: (inc.type === 'stepped' ? inc.steps?.[0]?.value : undefined) ?? inc.value ?? defaultIncrement(up, d, step),
       pct:   inc.pct ?? 5,
     },
     down:       p?.down ?? null,
-    targetRpe:  p?.targetRpe ?? 8,
-    hold:       p?.hold ?? null,
+    targetRpe:  (own ? ec.rows[0]?.rpe : p?.targetRpe) ?? 8,
+    // La descarga la escribe `applyRx` con la progresión: sin la suya, no hay.
+    deload:     own && !!ec.deload,
   };
 }
 
@@ -613,13 +582,11 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   const lastW = Math.max(0, ...(lastSets ?? []).map((s) => parseFloat(s.weight) || 0));
   const next = rows[0].kg;
   const type = !next || !lastW ? 'hold' : next > lastW ? 'up' : next < lastW ? 'down' : 'hold';
-  const chip = {
+  return {
     pct: true, type, icon: { up: '⬆', down: '⬇', hold: '→' }[type],
     why: t(ref > 0 ? 'progression.why_pct' : 'progression.why_pctNoRm'),
     suggestedWeight: next, suggestedTime: null, oneRm: ref > 0 ? ref : null, rows,
   };
-  // P24-12: en descarga el chip lo dice, con el peso de su %.
-  return rx.deload ? { ...chip, type: 'hold', icon: '→', reason: 'deload', why: t('progression.why_deload') } : chip;
 }
 
 /**
@@ -690,27 +657,19 @@ export function progressionHistory(recent) {
  */
 export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = null, lastRx = null, earlierRx = [], logs = null, at } = {}) {
   const rx = resolveRx(exConfig, def);
-  const exerciseId = exConfig?.exerciseId;
-  // En % el peso sale del 1RM: no hace falta que haya una última vez.
-  if (rx.mode === 'pct') return chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at });
-
-  if (!lastSets?.length) return null;
-
-  const doneSets = lastSets.filter((s) => s.done || s.weight || s.reps || s.time);
-  if (!doneSets.length) return null;
-
   const prog = rx.progression;
-  if (prog.type === 'none') return null;
+  const exerciseId = exConfig?.exerciseId;
+  const doneSets = loggedSets(lastSets);
+  // En % el peso sale del 1RM: no hace falta que haya una última vez.
+  if (prog.mode !== 'pct' && (!doneSets.length || prog.up === 'none')) return null;
+  const pct = () => chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at });
 
-  // Sin series ni en la sesión ni en la librería, las que se hicieron.
-  const given = setsGiven(exConfig, def);
-  const totalSets = given ? rx.sets : doneSets.length;
-
-  // Descarga: la progresión se suspende ANTES de mirar el rendimiento. Da igual
-  // lo bien que saliera la sesión — el bloque pide mantener. `reason` deja el
-  // `type` intacto ('hold') para todo el que ya consuma el chip, y permite a la
-  // tarjeta pintarlo distinto de un mantenimiento normal.
-  if (prog.hold === 'deload') {
+  // Descarga, antes que nada: la progresión se suspende sin mirar el rendimiento.
+  // Da igual lo bien que saliera la sesión — el bloque pide mantener. `reason`
+  // deja el `type` en 'hold' y permite a la tarjeta pintarlo distinto. En %, el
+  // peso de su % (P24-12).
+  if (prog.deload) {
+    if (prog.mode === 'pct') return { ...pct(), type: 'hold', icon: '→', reason: 'deload', why: t('progression.why_deload') };
     const maxes = maxByRow(doneSets, rx.rows.length);
     const maxW = Math.max(0, ...doneSets.map((s) => parseFloat(s.weight) || 0));
     const weightStr = maxW > 0 ? t('progression.withWeight', { kg: maxW }) : t('progression.sameWeight');
@@ -722,22 +681,29 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastG
     };
   }
 
-  if (prog.type === 'effort') {
-    return chipEffort(prog, rx.rows, doneSets, t, { exerciseId, earlier, logs, at });
+  switch (prog.mode) {
+    case 'pct': return pct();
+    case 'rpe': return chipEffort(prog, rx.rows, doneSets, t, { exerciseId, earlier, logs, at });
+    default:    return chipProg(rx, setsGiven(exConfig, def), doneSets, t, { earlier, lastGoal, lastRx, earlierRx });
   }
+}
 
+/** Modo Progresión: sube el peso (Peso · por reglas) o el total (Reps · Tiempo). */
+function chipProg(rx, given, doneSets, t, { earlier, lastGoal, lastRx, earlierRx }) {
+  const prog = rx.progression;
   const timed = rx.measure === 'time';
-  // Las filas de hoy con su suelo y su meta. Lo guardado como `type: 'weight'`
-  // (reps fijas, sin rango en el motor) tenía por meta el mínimo: leerlo con el
-  // máximo cambiaría cuándo sube (§4.1). Tiempo + Peso (P61): lo mismo en segundos.
+  // Las filas de hoy con su suelo y su meta. Sin series ni en la sesión ni en la
+  // librería, las que se hicieron. Lo guardado como `goalFloor` (reps fijas, sin
+  // rango en el motor) tenía por meta el mínimo: leerlo con el máximo cambiaría
+  // cuándo sube (§4.1). Tiempo + Peso (P61): lo mismo en segundos.
   const todayRows = rx.rows.map((r, i) => {
     const [lo, hi] = Array.isArray(r.target) ? r.target : [r.target, r.target];
     return { sets: given || i > 0 ? r.sets : doneSets.length, floor: lo, goal: rx.goalFloor ? lo : hi };
   });
   const today = { timed, rows: todayRows };
 
-  if (prog.type === 'reps' || prog.type === 'time') {
-    const chip = chipVolume(prog, doneSets, totalSets, t, { timed: prog.type === 'time', earlier, lastGoal });
+  if (prog.up === 'reps' || prog.up === 'time') {
+    const chip = chipVolume(prog, doneSets, given ? exSets(rx) : doneSets.length, t, { timed: prog.up === 'time', earlier, lastGoal });
     if (!chip) return chip;
     // Cada fila con su peso y lo que toca en su primera serie.
     const maxes = maxByRow(doneSets, rx.rows.length);
@@ -745,7 +711,7 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastG
     chip.rows = rx.rows.map((r, i) => {
       const per = chip.perSet?.[at0];
       at0 += todayRows[i].sets;
-      return { kg: maxes[i] || null, ...(per != null ? { [prog.type]: per } : {}) };
+      return { kg: maxes[i] || null, ...(per != null ? { [prog.up]: per } : {}) };
     });
     return chip;
   }
@@ -793,13 +759,13 @@ export function progressionChip(exConfig, def, recent, t, ctx = {}) {
   // La tarjeta pasa `[lastExercise]`, que es null la primera vez.
   recent = (recent ?? []).filter(Boolean);
   const prog = resolveProgressionConfig(exConfig, def);
-  if ((prog.type === 'reps' || prog.type === 'time') && prog.hold !== 'deload') {
+  if ((prog.up === 'reps' || prog.up === 'time') && !prog.deload) {
     const kept = recent.filter((ex) => !logExRx(ex).deload);
     if (kept.length) recent = kept;
   }
   const last = recent?.[0]?.sets;
   try {
-    if (!last?.length && resolveRx(exConfig, def).mode !== 'pct') return null;
+    if (!last?.length && prog.mode !== 'pct') return null;
     return getProgression(exConfig, def, last ?? [], t, { ...progressionHistory(recent), ...ctx });
   } catch { return null; }
 }
@@ -828,18 +794,21 @@ export function progressionChip(exConfig, def, recent, t, ctx = {}) {
 export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, parts = false } = {}) {
   const rx = resolveRx(exConfig, def);
   const prog = rx.progression;
-  if (prog.type === 'none') return parts ? { action: t('progression.rule.none') } : short ? '' : t('progression.rule.none');
+  if (prog.up === 'none') return parts ? { action: t('progression.rule.none') } : short ? '' : t('progression.rule.none');
 
-  const { minReps, maxReps, minTime, maxTime, sets: n } = rx;
+  // La meta de la primera fila (con varias, se afina en P24-09).
+  const n = exSets(rx);
+  const lo = loOf(rx.rows[0].target);
+  const hi = hiOf(rx.rows[0].target);
 
-  if (prog.type === 'effort') {
-    if (short) return t('progression.rule.effortShort', { reps: minReps, rpe: prog.targetRpe });
+  if (prog.mode === 'rpe') {
+    if (short) return t('progression.rule.effortShort', { reps: lo, rpe: prog.targetRpe });
     if (parts) return {
-      action: t('progression.rule.effortAction', { reps: minReps, rpe: prog.targetRpe }),
+      action: t('progression.rule.effortAction', { reps: lo, rpe: prog.targetRpe }),
       when:   t('progression.rule.effortWhenBeat'),
     };
     return t('progression.rule.effortBeat',
-      { reps: minReps, rpe: prog.targetRpe });
+      { reps: lo, rpe: prog.targetRpe });
   }
 
   const ev   = prog.evaluation;
@@ -852,8 +821,8 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
   const inc = prog.increment;
   // P22: «· 2 veces seguidas», solo en Peso y Ayuda.
   const rep = ev.times > 1 ? t('progression.rule.timesSuffix', { count: ev.times }) : '';
-  if (prog.type === 'reps' || prog.type === 'time') {
-    const timed = prog.type === 'time';
+  if (prog.up === 'reps' || prog.up === 'time') {
+    const timed = prog.up === 'time';
     const text  = inc.type === 'pct' ? `${inc.pct} %`
       : timed ? `${inc.value} s` : t('progression.rule.incReps', { count: inc.value });
     const what = t(timed ? 'progression.rule.whatTime' : 'progression.rule.whatReps');
@@ -866,8 +835,7 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
 
   // Tiempo + Peso (P61): la meta son los segundos.
   const timed = rx.measure === 'time';
-  const legacy = rx.goalFloor;
-  const goal = timed ? `${legacy ? minTime : maxTime} s` : legacy ? minReps : maxReps;
+  const goal = timed ? `${rx.goalFloor ? lo : hi} s` : rx.goalFloor ? lo : hi;
   const text = inc.type === 'pct' ? `${inc.pct} %` : `${inc.value} ${unit}`;
   const assist = prog.direction === 'decrease';
   if (short) {
@@ -906,17 +874,17 @@ export function summarizeSets(exConfigOrDef, defOrDoneSets, doneSetsOrFmt, weigh
 
   const prog = resolveProgressionConfig(exConfig, def);
 
-  if (prog.type === 'time') {
+  if (prog.up === 'time') {
     const times = doneSets.map((s) => s.time).filter(Boolean);
     return times.length ? times.join('/') + 's' : '—';
   }
-  if (prog.type === 'none') {
+  if (prog.up === 'none') {
     const total = doneSets.reduce((acc, s) => acc + (parseInt(s.reps) || 0), 0);
     const maxW  = Math.max(0, ...doneSets.map((s) => parseFloat(s.weight) || 0));
     if (!total) return '—';
     return maxW > 0 ? `${total} reps · ${weightFmt(maxW)}` : `${total} reps tot.`;
   }
-  // double, weight, reps
+  // weight, reps
   const maxW     = Math.max(0, ...doneSets.map((s) => parseFloat(s.weight) || 0));
   const repsList = doneSets.map((s) => s.reps).filter(Boolean).join('/');
   if (maxW > 0) return `${weightFmt(maxW)} · ${repsList}`;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { migrateExConfig, migrateDefProgression, migratePersistedExConfigs, rowsWith, setSets, adHocLogFields, resolveRx, logRx, migrateLogEntry, withStageIds } from './rx';
+import { exSets, migrateExConfig, migrateDefProgression, migratePersistedExConfigs, rowsWith, setSets, adHocLogFields, resolveRx, logRx, migrateLogEntry, withStageIds } from './rx';
 import { resolveProgressionConfig, DEFAULT_TARGET } from './progression';
 
 const bench = { sets: 3, minReps: 8, maxReps: 12, restSec: 120, tempo: '3010' };
@@ -105,20 +105,28 @@ describe('resolveRx', () => {
 
   it('lee la librería cuando la sesión no fija nada', () => {
     const rx = resolveRx({ exerciseId: 'x' }, def);
-    expect(rx).toMatchObject({ sets: 4, minReps: 6, maxReps: 10, restSec: 150, measure: 'reps', weighted: true,
-      inputType: 'weight_reps', mode: 'prog', rpe: 'off', trackRpe: false, range: true });
+    expect(rx).toMatchObject({ restSec: 150, measure: 'reps', weighted: true,
+      inputType: 'weight_reps', mode: 'prog', rpe: 'off', range: true });
     expect(rx.rows).toEqual([{ sets: 4, target: [6, 10] }]);
+  });
+
+  it('sin agregados de la primera fila (P24-14): lo que pide está en `rows`', () => {
+    const rx = resolveRx({ rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5 }] }, def);
+    for (const k of ['sets', 'minReps', 'maxReps', 'minTime', 'maxTime', 'trackRpe']) expect(rx).not.toHaveProperty(k);
+    expect(rx.progression).not.toHaveProperty('type');
+    expect(rx.progression).not.toHaveProperty('hold');
   });
 
   it('DEFAULT_TARGET cuando ni la sesión ni la librería lo dicen', () => {
     const rx = resolveRx({ sets: 3 }, {});
-    expect([rx.minReps, rx.maxReps, rx.minTime, rx.maxTime]).toEqual([8, 12, 20, 40]);
+    expect(rx.rows[0].target).toEqual([8, 12]);
+    expect(resolveRx({ sets: 3, inputType: 'time' }, {}).rows[0].target).toEqual([20, 40]);
     expect(rx.restSec).toBe(90);
   });
 
-  it('tiempo: los agregados de reps salen de la librería', () => {
+  it('tiempo: el objetivo en segundos', () => {
     const rx = resolveRx({ sets: 2, inputType: 'time', minTime: 30, maxTime: 45 }, { minReps: 5 });
-    expect(rx).toMatchObject({ measure: 'time', weighted: false, inputType: 'time', minTime: 30, maxTime: 45, minReps: 5, maxReps: 12 });
+    expect(rx).toMatchObject({ measure: 'time', weighted: false, inputType: 'time', rows: [{ sets: 2, target: [30, 45] }] });
   });
 
   it('measure sin guardar: def.inputType y luego progressionModel', () => {
@@ -149,14 +157,13 @@ describe('resolveRx', () => {
   it('delta de etapa: ±series a cada fila, ±reps a cada target, con suelos', () => {
     const rx = resolveRx({ sets: 3, minReps: 8, maxReps: 12 }, def, { stageDelta: { setsDelta: -1, repsShift: 2 } });
     expect(rx.rows).toEqual([{ sets: 2, target: [10, 14] }]);
-    expect(rx.sets).toBe(2);
     const low = resolveRx({ sets: 1, minReps: 1, maxReps: 1 }, def, { stageDelta: { setsDelta: -3, repsShift: -4 } });
     expect(low.rows).toEqual([{ sets: 1, target: 1 }]);
   });
 
   it('las series son la suma de las filas', () => {
     const rx = resolveRx({ rows: [{ sets: 2, target: 5 }, { sets: 3, target: [8, 10] }], mode: 'prog', rpe: 'off' }, def);
-    expect(rx.sets).toBe(5);
+    expect(exSets(rx)).toBe(5);
     expect(rx.range).toBe(true);
   });
 });

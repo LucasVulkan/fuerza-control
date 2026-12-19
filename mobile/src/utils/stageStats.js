@@ -9,6 +9,7 @@
  */
 
 import { resolveRx } from './rx';
+import { loOf, hiOf } from './editorRows';
 import { sessionStats } from './sessionStats';
 import { plannedSetsByGroup } from './trainingLoad';
 
@@ -61,8 +62,8 @@ export function stageVolume(stage, sessionTemplates, allExercises) {
 
 /**
  * El rango medio de repeticiones de los ejercicios principales (`isKey`):
- * media de los `minReps` y de los `maxReps`, redondeadas. Los de tiempo
- * (`minReps` null) no cuentan. `null` si la etapa no tiene principales.
+ * media de los mínimos y de los máximos de su primera fila, redondeadas. Los de
+ * tiempo no cuentan. `null` si la etapa no tiene principales.
  */
 export function stageKeyReps(stage, sessionTemplates, allExercises = {}) {
   const keys = stageTemplates(stage, sessionTemplates)
@@ -71,8 +72,9 @@ export function stageKeyReps(stage, sessionTemplates, allExercises = {}) {
     .map((ex) => resolveRx(ex, allExercises[ex.exerciseId]))
     .filter((rx) => rx.measure === 'reps');
   if (!keys.length) return null;
-  const mean = (k) => Math.round(keys.reduce((a, rx) => a + rx[k], 0) / keys.length);
-  return { lo: mean('minReps'), hi: mean('maxReps') };
+  // El objetivo de la primera fila de cada uno.
+  const mean = (f) => Math.round(keys.reduce((a, rx) => a + f(rx.rows[0].target), 0) / keys.length);
+  return { lo: mean(loOf), hi: mean(hiOf) };
 }
 
 /** Minutos por sesión: la media de `sessionStats().minutes` de sus sesiones. 0 sin sesiones. */

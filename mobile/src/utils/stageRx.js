@@ -25,7 +25,7 @@
  */
 
 import { resolveProgressionConfig } from './progression';
-import { migrateExConfig, inputTypeOf, newProg, shiftTarget } from './rx';
+import { migrateExConfig, inputTypeOf, shiftTarget } from './rx';
 
 /** Regla identidad: "igual que la etapa anterior", el comportamiento de siempre. */
 export const DEFAULT_RX = {
@@ -223,17 +223,14 @@ export function applyRx(exercises, rx, allExercises = {}) {
       // perderíamos el resto al no existir el objeto. `step` y `direction`
       // son del ejercicio y se resuelven siempre: no se escriben. `down` solo si venía guardado — su defecto depende de
       // las series de la sesión (§4.1).
-      const { down, ...prog } = resolveProgressionConfig(ex, def);
-      delete prog.hold;
-      delete prog.step;
-      delete prog.direction;
-      next.progression = newProg({
-        ...prog,
-        // 'weight' se lee como 'double' pero con meta = minReps: reescribirlo
-        // cambiaría cuándo sube (P12-progresion-clara.md §4.1).
-        ...(ex.progression?.goalFloor ? { type: 'weight' } : {}),
+      const { up, evaluation, increment, down } = resolveProgressionConfig(ex, def);
+      next.progression = {
+        up,
+        // La meta en el mínimo: perderla cambiaría cuándo sube (P12-progresion-clara.md §4.1).
+        ...(ex.progression?.goalFloor ? { goalFloor: true } : {}),
+        evaluation, increment,
         ...(down != null ? { down } : {}),
-      });
+      };
       next.deload = r.progressionHold === 'deload' || undefined;
     }
 

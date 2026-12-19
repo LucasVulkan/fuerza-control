@@ -15,7 +15,8 @@ import { spacing, textStyles, borders } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import { resolveColor } from '../../themes';
 import { estimateSessionSec } from '../../utils/sessionCompression';
-import { resolveRx } from '../../utils/rx';
+import { exSets, resolveRx } from '../../utils/rx';
+import { rowsLine, loOf, hiOf } from '../../utils/editorRows';
 import { totalWeeksOf, totalSetsOf, proposalNote } from './proposalData';
 
 export function RotatingChevron({ open, size = 12, color }) {
@@ -108,11 +109,12 @@ export function SessionRow({ tpl, index, allEx, exName, expanded, onToggle, coun
                 <View style={{ flex: 1 }}>
                   <Text style={styles.previewExName}>{exName(exCfg.exerciseId)}</Text>
                   <Text style={styles.previewExMeta}>
-                    {t('onboarding.preview.setCount', {
-                      sets: rx.sets,
-                      defaultValue: `${rx.sets} series`,
+                    {/* Una fila: como siempre («3 series · 8–12 reps»); varias, todas («2 × 8 / 2 × 5») */}
+                    {rx.rows.length > 1 && rx.measure === 'reps' ? rowsLine(rx.rows, { mode: rx.mode }) : t('onboarding.preview.setCount', {
+                      sets: exSets(rx),
+                      defaultValue: `${exSets(rx)} series`,
                     })}
-                    {rx.measure === 'reps' ? ` · ${rx.minReps}–${rx.maxReps} reps` : ''}
+                    {rx.rows.length === 1 && rx.measure === 'reps' ? ` · ${loOf(rx.rows[0].target)}–${hiOf(rx.rows[0].target)} reps` : ''}
                   </Text>
                 </View>
               </View>

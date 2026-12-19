@@ -6,7 +6,7 @@
  *   resolveRx(exConfig, def)   rx completa; acepta las dos formas
  *
  * Forma nueva guardada: `measure`, `weighted: false` (solo si no se apunta
- * peso), `mode` 'prog'|'rpe', `rows: [{ sets, target, rpe? }]`, `rpe`
+ * peso), `mode` 'prog'|'pct'|'rpe', `rows: [{ sets, target, pct?, rpe? }]`, `rpe`
  * 'off'|'log'|'target', `progression: { up, evaluation, increment, down, … }`,
  * `deload`, `weightStep`. P24-05: ya no hay `effortWhen` ni `exact` (se descartan al migrar).
  *
@@ -28,7 +28,7 @@ export function inputTypeOf(ec, d) {
 const UP_OF = { double: 'weight', weight: 'weight', effort: 'weight', reps: 'reps', time: 'time', none: 'none' };
 
 /** Progresión vieja `{ type, … }` → nueva `{ up, … }`. En un `def` lleva además `mode` y `targetRpe`. */
-export function newProg(p, { forDef = false } = {}) {
+function newProg(p, { forDef = false } = {}) {
   const rest = { ...p };
   for (const k of ['type', 'hold', 'targetRpe', 'effortWhen', 'exact']) delete rest[k];
   return {
@@ -36,30 +36,6 @@ export function newProg(p, { forDef = false } = {}) {
     ...(p.type === 'weight' ? { goalFloor: true } : {}),
     ...(forDef ? { mode: p.type === 'effort' ? 'rpe' : 'prog', ...(p.targetRpe != null ? { targetRpe: p.targetRpe } : {}) } : {}),
     ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
-  };
-}
-
-/** Lo contrario, para `resolveProgressionConfig` (que sigue trabajando con `type`). */
-export function legacyProg(p, mode, targetRpe, hold) {
-  if (!p?.up && mode !== 'rpe') return undefined;
-  const rest = { ...p };
-  for (const k of ['up', 'goalFloor', 'mode', 'targetRpe']) delete rest[k];
-  return {
-    ...rest,
-    type: mode === 'rpe' ? 'effort' : p?.up === 'weight' ? (p.goalFloor ? 'weight' : 'double') : p?.up,
-    ...(targetRpe != null ? { targetRpe } : {}),
-    ...(hold ? { hold } : {}),
-  };
-}
-
-/** La forma nueva vista con los campos viejos que lee `resolveProgressionConfig`. */
-export function legacyView(ec) {
-  if (!ec?.rows) return ec;
-  const p = ec.progression;
-  return {
-    sets: sumSets(ec.rows),
-    weightStep: ec.weightStep ?? undefined,
-    progression: legacyProg(p, ec.mode, ec.rows[0]?.rpe, ec.deload ? 'deload' : null),
   };
 }
 
@@ -131,8 +107,8 @@ export function migrateExConfig(old, def) {
   else {
     // `progressionModel` suelto; 'double_progression' no se guarda: sin progresión
     // guardada, el motor aplica lo típico del ejercicio (typicallyReps).
-    const type = progressionModel && progressionModel !== 'double_progression' ? LEGACY_REVERSE_MAP[progressionModel] : null;
-    if (type) progression = { up: UP_OF[type] };
+    const up = progressionModel && progressionModel !== 'double_progression' ? LEGACY_REVERSE_MAP[progressionModel] : null;
+    if (up) progression = { up };
   }
 
   return {
@@ -199,7 +175,6 @@ const sameRows = (base, rows) => Array.isArray(base) && base.length === rows.len
  * se descarta (`patchDropped: true`) y valen las del programa.
  * `prepared` = por fila, lo que el parche cambia respecto a `base` (más `kg`), o null:
  * lo que es «del entrenador».
- * Los agregados (`sets`, `minReps`…) valen lo de hoy con una fila.
  */
 export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
   const d = def ?? {};
@@ -230,27 +205,17 @@ export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
     });
     rows = patch.rows;
   }
-  const [lo, hi] = bounds(rows[0].target);
-
   const progression = resolveProgressionConfig(ex, def);
-  const rpe = ex.rpe ?? 'off';
   return {
     measure, weighted: inputType.startsWith('weight_'), inputType,
-    mode: ex.mode ?? 'prog', rpe, rows, prepared, patchDropped, range: rows.some((r) => Array.isArray(r.target)),
+    mode: ex.mode ?? 'prog', rpe: ex.rpe ?? 'off', rows, prepared, patchDropped, range: rows.some((r) => Array.isArray(r.target)),
     progression,
     weightStep: progression.step,
     restSec: ex.restSec ?? d.restSec ?? DEFAULT_REST_SEC,
-    deload: progression.hold === 'deload',
+    deload: progression.deload,
     goalFloor: !!ex.progression?.goalFloor,
     oneRm: ex.oneRm ?? null,
     betweenSets: !!ex.betweenSets,
-    // Agregados: con una fila, lo que leían los lectores de hoy.
-    sets: sumSets(rows),
-    minReps: timed ? libVal(d, 'minReps') : lo,
-    maxReps: timed ? libVal(d, 'maxReps') : hi,
-    minTime: timed ? lo : libVal(d, 'minTime'),
-    maxTime: timed ? hi : libVal(d, 'maxTime'),
-    trackRpe: rpe !== 'off',
   };
 }
 
@@ -264,12 +229,7 @@ export function rowOfSet(rows, i) {
   return rows.length - 1;
 }
 
-// El objetivo de la otra medida: librería o por defecto.
-const libVal = (d, k) => d[k] ?? DEFAULT_TARGET[k];
-
 // ── Lo que guarda un entreno (P24-04, §4.4) ──────────────────────────────────
-
-const UP_OF_TYPE = { reps: 'reps', time: 'time', none: 'none' };
 
 /**
  * La `rx` de un ejercicio resuelta ese día, COMPACTA (el historial se sube a
@@ -288,7 +248,7 @@ export function logRx(rx, { kgs, ref, goal } = {}) {
     })),
     ...(ref > 0 && (rx.mode === 'pct' || rx.mode === 'rpe') ? { ref: Math.round(ref * 100) / 100 } : {}),
     evaluation: rx.progression.evaluation,
-    up: UP_OF_TYPE[rx.progression.type] ?? 'weight',
+    up: rx.progression.up,
     ...(rx.deload ? { deload: true } : {}),
     ...(goal ? { goal } : {}),
     ...(rx.goalFloor ? { goalFloor: true } : {}),

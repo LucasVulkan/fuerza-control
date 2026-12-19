@@ -27,6 +27,7 @@
  */
 
 import { exSets, resolveRx } from './rx';
+import { loOf } from './editorRows';
 
 const MAX_HOPS = 10;
 
@@ -115,7 +116,7 @@ export function stageDiff(fromTemplates, toTemplates, allTemplates, allExercises
       const a = resolveRx(prev, allExercises[ex.exerciseId]);
       const b = resolveRx(ex, allExercises[ex.exerciseId]);
       if (a.measure !== 'reps' || b.measure !== 'reps') continue;
-      const d = b.minReps - a.minReps;
+      const d = loOf(b.rows[0].target) - loOf(a.rows[0].target);
       if (d !== 0) repsDeltas.set(d, (repsDeltas.get(d) ?? 0) + 1);
     }
   }

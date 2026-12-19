@@ -17,7 +17,7 @@
  */
 import { bestSetE1RM, exerciseState, MAX_RELIABLE_REPS } from './oneRm';
 import { blockEstimatedSec } from './conditioningBlocks';
-import { resolveRx } from './rx';
+import { exSets, resolveRx } from './rx';
 import { doneSets, recapStats } from './sessionRecap';
 import { isBodyweight, effectiveWeight } from './effectiveWeight';
 
@@ -632,7 +632,7 @@ export function setsByMuscleGroup(log, allExercises, { from = null, to = Date.no
  * @returns {Array<{ group: string, sets: number }>} de más a menos series.
  */
 export function plannedSets(exConfig, def) {
-  return resolveRx(exConfig, def).sets;
+  return exSets(resolveRx(exConfig, def));
 }
 
 export function plannedSetsByGroup(templates, allExercises) {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { resolveRx } from './rx';
+import { exSets, resolveRx } from './rx';
+import { loOf, hiOf } from './editorRows';
 import { applyRx, isNoopRx, DEFAULT_RX, LADDER_IDS, RX_FIELDS, SCOPES, buildRungs, newRung, describeRx, fieldLabelKey } from './stageRx';
 
 // Ejercicios como los escribe `buildExConfig` / el editor.
@@ -14,8 +15,11 @@ const LIB = {
   plank:         { id: 'plank', progressionModel: 'time_progression' },
 };
 const SESSION = [squat, curl, plank];
-// La salida de applyRx va en filas (P24-03): se lee con resolveRx, que da los mismos valores de siempre.
-const v = (ex) => resolveRx(ex, LIB[ex.exerciseId]);
+// La salida de applyRx va en filas (P24-03): series totales y objetivo de la primera fila.
+const v = (ex) => {
+  const { rows } = resolveRx(ex, LIB[ex.exerciseId]);
+  return { sets: exSets({ rows }), minReps: loOf(rows[0].target), maxReps: hiOf(rows[0].target) };
+};
 
 describe('isNoopRx', () => {
   it('treats absent / default / all-zero rules as identity', () => {

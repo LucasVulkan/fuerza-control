@@ -1,5 +1,5 @@
 import { describe, it, test, expect } from 'vitest';
-import { getProgression, progressionChip, resolveProgressionConfig, progressionRule, progressionHistory, isTimed, LEGACY_TYPE_MAP } from './progression';
+import { getProgression, progressionChip, resolveProgressionConfig, progressionRule, progressionHistory, isTimed } from './progression';
 import { EXERCISE_LIBRARY as LIB } from '../data/exerciseLibrary';
 
 // getProgression builds an i18n message via t(); we only assert chip.type,
@@ -121,9 +121,9 @@ describe('progression.hold = "deload"', () => {
     expect(chip.reason).not.toBe('deload');
   });
 
-  it('resolveProgressionConfig normalizes hold to null when absent', () => {
-    expect(resolveProgressionConfig({}, null).hold).toBeNull();
-    expect(resolveProgressionConfig({ progression: { type: 'double', hold: 'deload' } }, null).hold).toBe('deload');
+  it('resolveProgressionConfig normalizes deload to false when absent', () => {
+    expect(resolveProgressionConfig({}, null).deload).toBe(false);
+    expect(resolveProgressionConfig({ progression: { type: 'double', hold: 'deload' } }, null).deload).toBe(true);
   });
 });
 
@@ -455,7 +455,7 @@ describe('P54 — lectura de lo antiguo y escalón (§4.1)', () => {
 
   it("`type: 'weight'` se lee como double con la meta en minReps", () => {
     const c = { sets: 3, minReps: 4, maxReps: 6, progression: { type: 'weight' } };
-    expect(resolveProgressionConfig(c, null).type).toBe('double');
+    expect(resolveProgressionConfig(c, null).up).toBe('weight');
     expect(getProgression(c, BB, rows([4, 4, 4]), tk).type).toBe('up');
     // Como double de verdad (meta = 6), esas mismas series solo mantienen.
     expect(getProgression({ ...c, progression: { type: 'double' } }, BB, rows([4, 4, 4]), tk).type).toBe('hold');
@@ -494,13 +494,13 @@ describe('P54 — lectura de lo antiguo y escalón (§4.1)', () => {
   it('P65: def.progression es el valor por defecto: exConfig.progression > def.progression > campos viejos', () => {
     const def = { progressionModel: 'time_progression', weightStep: 5, progression: { type: 'effort', targetRpe: 9 } };
     // Sin progresión en la plantilla, manda la del def (por encima de progressionModel).
-    expect(resolveProgressionConfig({}, def)).toMatchObject({ type: 'effort', targetRpe: 9, step: 2.5 });
+    expect(resolveProgressionConfig({}, def)).toMatchObject({ mode: 'rpe', up: 'weight', targetRpe: 9, step: 2.5 });
     // Con la suya, la de la plantilla.
-    expect(resolveProgressionConfig({ progression: { type: 'reps' } }, def).type).toBe('reps');
+    expect(resolveProgressionConfig({ progression: { type: 'reps' } }, def)).toMatchObject({ mode: 'prog', up: 'reps' });
     // Un `hold` suelto de una etapa (sin type) no tapa la del def.
-    expect(resolveProgressionConfig({ progression: { hold: 'deload' } }, def).type).toBe('effort');
+    expect(resolveProgressionConfig({ progression: { hold: 'deload' } }, def).mode).toBe('rpe');
     // Sin progression en el def, los campos viejos como siempre.
-    expect(resolveProgressionConfig({}, { progressionModel: 'time_progression' }).type).toBe('time');
+    expect(resolveProgressionConfig({}, { progressionModel: 'time_progression' }).up).toBe('time');
   });
   it('P65: la medida sale de def.inputType si la plantilla no la trae', () => {
     expect(isTimed({}, { inputType: 'weight_time', progressionModel: 'double_progression' })).toBe(true);
@@ -545,16 +545,16 @@ describe('P54 — el escalón en pct y en Por esfuerzo (§4.4)', () => {
 
 describe('P55 — lo típico del peso corporal solo decide el valor por defecto (§5.3-bis, QA P55.5)', () => {
   it('sin progresión guardada, un Doble de la librería sin lastre se lee como Reps; con lastre, no', () => {
-    expect(resolveProgressionConfig({}, LIB.pull_up_supine).type).toBe('reps');
+    expect(resolveProgressionConfig({}, LIB.pull_up_supine).up).toBe('reps');
     expect(resolveProgressionConfig({}, LIB.pull_up_supine).increment.value).toBe(1);
-    expect(resolveProgressionConfig({}, LIB.pull_up).type).toBe('double');
-    expect(resolveProgressionConfig({}, null).type).toBe('double');
+    expect(resolveProgressionConfig({}, LIB.pull_up).up).toBe('weight');
+    expect(resolveProgressionConfig({}, null).up).toBe('weight');
   });
   it('Peso elegido en la hoja se respeta, también sin lastre en la librería', () => {
-    expect(resolveProgressionConfig({ progression: { type: 'double' } }, LIB.pull_up_supine).type).toBe('double');
+    expect(resolveProgressionConfig({ progression: { type: 'double' } }, LIB.pull_up_supine).up).toBe('weight');
   });
   it('los asistidos no cambian: Doble con decrease', () => {
-    expect(resolveProgressionConfig({}, LIB.pull_up_assisted)).toMatchObject({ type: 'double', direction: 'decrease' });
+    expect(resolveProgressionConfig({}, LIB.pull_up_assisted)).toMatchObject({ up: 'weight', direction: 'decrease' });
   });
 });
 
@@ -845,14 +845,14 @@ describe('I01-01 — huecos de mutación', () => {
   // P12 §5.3-bis: «(los asistidos no cambian)» — una asistida sin escalón sigue siendo Doble y baja
   // mata progression.js:174:34 (`direction === 'increase'` → true)
   test('asistida de la librería sin escalón: sigue en Doble y la dirección es bajar', () => {
-    expect(resolveProgressionConfig({}, LIB.pistol_squat_assisted)).toMatchObject({ type: 'double', direction: 'decrease' });
+    expect(resolveProgressionConfig({}, LIB.pistol_squat_assisted)).toMatchObject({ up: 'weight', direction: 'decrease' });
   });
 
   // P10 §3.1: «LEGACY_REVERSE_MAP gana `fixed:'none'` y conserva `submax:'none'`»
   // mata progression.js:88:23 (`fixed: 'none'` → "") y 89:23 (`submax: 'none'` → "")
   test.each(['fixed', 'submax'])("progressionModel '%s' es Nada y no da chip", (progressionModel) => {
     const d = { progressionModel };
-    expect(resolveProgressionConfig({}, d).type).toBe('none');
+    expect(resolveProgressionConfig({}, d).up).toBe('none');
     expect(getProgression({}, d, rows(3, { weight: '60', reps: '10', done: true }), tk)).toBeNull();
   });
 
@@ -876,19 +876,6 @@ describe('I01-01 — huecos de mutación', () => {
     const at = (rpe) => rows(3, { weight: '80', reps: '5', rpe, done: true });
     expect(getProgression(c, { weightStep: 2.5 }, at('7'), tk).effort).toBe(true);
     expect(getProgression(c, { weightStep: 2.5 }, at(''), tk).effort).toBe(true);
-  });
-
-  // P10 §2.1 («LEGACY_TYPE_MAP.effort = double_progression»), §3.3 (Fija = 'fixed'); P12 §12.2
-  // mata progression.js:74:32 y 76-80 (valores de LEGACY_TYPE_MAP)
-  test('LEGACY_TYPE_MAP: de tipo de progresión a progressionModel', () => {
-    expect(LEGACY_TYPE_MAP).toEqual({
-      double: 'double_progression',
-      weight: 'double_progression',
-      reps: 'double_progression',
-      time: 'time_progression',
-      effort: 'double_progression',
-      none: 'fixed',
-    });
   });
 
   // P12 §4.2: `why_rpeAbove` = «llegó a la meta pero con RPE medio > maxRpe»

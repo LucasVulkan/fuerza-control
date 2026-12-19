@@ -54,6 +54,7 @@ import { isTrainerProgram } from '../utils/stageLocks';
 import { variantLabel, displayVariant } from '../utils/variants';
 import { useWeightUnit } from '../hooks/useWeightUnit';
 import { resolveRx } from '../utils/rx';
+import { rowsLine } from '../utils/editorRows';
 
 import { showDialog } from '../components/ui/dialog';
 import { useSlidePages } from '../components/ui/useSlidePages';
@@ -71,13 +72,8 @@ const SS_GAP   = 2;
 // subtítulo separado por puntos medios; la única pill que queda es la del
 // formato de bloque.
 function rowMeta(exConfig, def, t) {
-  const { measure, minReps, maxReps, minTime, maxTime, sets, progression: prog } = resolveRx(exConfig, def);
-  const range = measure === 'time'
-    ? `${minTime}–${maxTime} s`
-    : prog.type === 'effort'
-      ? `${minReps} @RPE ${prog.targetRpe}`
-      : minReps === maxReps ? `${minReps}` : `${minReps}–${maxReps}`;
-  const parts = [`${sets} × ${range}`, `${exConfig.restSec ?? def?.restSec ?? 90}s`];
+  const rx = resolveRx(exConfig, def);
+  const parts = [rowsLine(rx.rows, { mode: rx.mode, rpeOn: rx.rpe === 'target', timed: rx.measure === 'time' }), `${rx.restSec}s`];
   if (exConfig.isKey) parts.unshift(t('common.keyExercise'));
   return parts.join(' · ');
 }

@@ -26,8 +26,8 @@ import { Text, TextInput } from '../components/ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
-import { migrateExConfig, migrateDefProgression } from '../utils/rx';
-import { LEGACY_TYPE_MAP, progressionRule, DEFAULT_TARGET } from '../utils/progression';
+import { migrateExConfig } from '../utils/rx';
+import { progressionRule, DEFAULT_TARGET } from '../utils/progression';
 import {
   initProgForm, patchProgForm, buildProgression, isEffort as isEffortForm, needsRpe,
 } from '../utils/progressionForm';
@@ -160,15 +160,13 @@ export default function CustomExerciseScreen({ navigation, route }) {
       ? t('exerciseEditor.effortVolume', { reps: minReps, rpe: prog.targetRpe })
       : `${minReps === maxReps ? minReps : `${minReps}–${maxReps}`} reps`;
 
-  // La frase de la regla sale del mismo motor que decide: el Resumen y la ficha
-  // dicen lo mismo que el editor (§5.2).
-  const ruleCfg = migrateExConfig({
-    sets, minReps, maxReps, minTime, maxTime,
-    inputType: isTime ? 'weight_time' : 'weight_reps',
-    ...buildProgression(prog, ctx),
-  }, draftDef);
-  const ruleTxt   = progressionRule(ruleCfg, draftDef, t, weightLabel);
-  const ruleShort = progressionRule(ruleCfg, draftDef, t, weightLabel, { short: true });
+  // La frase de la regla sale del mismo motor que decide, con la progresión en el
+  // `def` como la tendrá el ejercicio: el Resumen y la ficha dicen lo mismo que el editor (§5.2).
+  const built   = buildProgression(prog, ctx);
+  const ruleDef = { ...draftDef, progression: built.progression, weightStep: built.weightStep ?? DRAFT_STEP };
+  const ruleCfg = migrateExConfig({ sets, minReps, maxReps, minTime, maxTime, inputType: draftDef.inputType }, ruleDef);
+  const ruleTxt   = progressionRule(ruleCfg, ruleDef, t, weightLabel);
+  const ruleShort = progressionRule(ruleCfg, ruleDef, t, weightLabel, { short: true });
   const progTitle = prog.up === 'none'
     ? t('exerciseEditor.progTitle.none')
     : effort
@@ -196,15 +194,13 @@ export default function CustomExerciseScreen({ navigation, route }) {
     const isTimeMode = metric === 'time';
     // La progresión entera va en el `def` (§12.2). `progressionModel` se sigue
     // escribiendo, lo leen otros sitios: `fixed` sin progresión.
-    const { progression, weightStep } = buildProgression(prog, ctx);
-    const progressionModel = prog.up === 'none'
-      ? 'fixed'
-      : (LEGACY_TYPE_MAP[progression.type] ?? 'double_progression');
+    const { progression, weightStep } = built;
+    const progressionModel = prog.up === 'none' ? 'fixed' : built.progressionModel;
     // Reps y Tiempo piden un solo valor de inicio, y Por esfuerzo reps fijas
     // (§5.1): min = max.
-    const oneReps = repsMode === 'fixed' || progression.type === 'reps' || progression.type === 'effort';
+    const oneReps = repsMode === 'fixed' || prog.up === 'reps' || effort;
     const target = isTimeMode
-      ? { minTime, maxTime: progression.type === 'time' ? minTime : maxTime }
+      ? { minTime, maxTime: prog.up === 'time' ? minTime : maxTime }
       : { minReps, maxReps: oneReps ? minReps : maxReps };
 
     const def = {
@@ -228,7 +224,7 @@ export default function CustomExerciseScreen({ navigation, route }) {
         },
       }),
       progressionModel,
-      progression: migrateDefProgression({ progression }).progression,
+      progression,
       progressionDirection: 'increase',
       sets,
       ...target,

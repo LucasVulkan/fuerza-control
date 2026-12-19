@@ -23,6 +23,7 @@
  */
 import { resolveRx, setsGiven } from './rx';
 import { isBodyweight } from './trainingLoad';
+import { loOf, hiOf } from './editorRows';
 
 /**
  * «RPE 8 (2 en recámara)»: el RPE es lo que el cliente apunta en su columna y
@@ -38,56 +39,57 @@ export function targetLabel(def, exConfig, t, { compact = false, today = null } 
   if (!def) return '';
   // Lo que falta sale del mismo sitio que en el editor y el motor: si no, el
   // editor enseña «8–12» y aquí no hay nada que pintar.
-  const rx = resolveRx(exConfig, def);
-  const { measure, minReps, maxReps, minTime, maxTime, progression: prog } = rx;
+  const { measure, rows, progression: prog } = resolveRx(exConfig, def);
   // Sin series en ninguna parte, 0 (como antes).
-  const sets = setsGiven(exConfig, def) ? rx.sets : 0;
+  const given = setsGiven(exConfig, def);
   // En compacto el «por lado» se cae: la fila no da para el matiz, y el nombre
   // del ejercicio ya suele decirlo.
   const unilateral = (!compact && def.isUnilateral)
     ? ` ${t('workout.perSide', 'por lado')}`
     : '';
   const x = compact ? '×' : ' × ';
+  // Una parte por fila: «2 × 8 / 2 × 5 reps».
+  const line = (f) => rows.map((r) => `${given ? r.sets : 0}${x}${f(loOf(r.target), hiOf(r.target))}`).join(' / ');
 
   if (measure === 'time') {
-    if (prog.type === 'time') return `${sets}${x}${today?.time ?? `${minTime}+`} s${unilateral}`;
-    return `${sets}${x}${minTime}–${maxTime} s${unilateral}`;
+    if (prog.up === 'time') return `${line((lo) => today?.time ?? `${lo}+`)} s${unilateral}`;
+    return `${line((lo, hi) => `${lo}–${hi}`)} s${unilateral}`;
   }
 
   // Por esfuerzo: reps objetivo (min = max) y el RPE.
-  if (prog.type === 'effort') {
+  if (prog.mode === 'rpe') {
     return compact
-      ? `${sets}${x}${minReps} @RPE${prog.targetRpe}`
-      : `${sets}${x}${minReps} reps${unilateral} · ${effortLabel(prog.targetRpe, t)}`;
+      ? `${line((lo) => lo)} @RPE${prog.targetRpe}`
+      : `${line((lo) => lo)} reps${unilateral} · ${effortLabel(prog.targetRpe, t)}`;
   }
 
   // reps y weight_reps (por defecto)
-  if (prog.type === 'reps') {
-    const v = today?.reps ?? `${minReps}+`;
-    return compact ? `${sets}${x}${v}` : `${sets}${x}${v} reps${unilateral}`;
-  }
-  const r = minReps === maxReps ? `${minReps}` : `${minReps}–${maxReps}`;
-  return compact ? `${sets}${x}${r}` : `${sets}${x}${r} reps${unilateral}`;
+  const body = prog.up === 'reps'
+    ? line((lo) => today?.reps ?? `${lo}+`)
+    : line((lo, hi) => (lo === hi ? `${lo}` : `${lo}–${hi}`));
+  return compact ? body : `${body} reps${unilateral}`;
 }
 
 /**
  * La fila «Primera vez» del Workout (P56 §6.3): sin historial no hay chip, así
  * que se lee la progresión de la config. Devuelve qué buscar y la prescripción
- * sin las series, como en la cabecera, o `null` si la progresión es Fija.
+ * sin las series (la primera fila), como en la cabecera, o `null` si la progresión es Fija.
  *
  *   kind  'effort' (5 @ RPE 8) · 'time' (30–60 s, 30+ s) · 'bodyweight' (6–12,
  *         «haz las que puedas», sin carga sea cual sea Qué sube) · 'weight' (8–12 reps)
  */
 export function firstTimeRx(def, exConfig) {
-  const { progression: prog, measure, minReps, maxReps, minTime, maxTime } = resolveRx(exConfig, def);
-  if (prog.type === 'none') return null;
+  const { progression: prog, measure, rows } = resolveRx(exConfig, def);
+  if (prog.up === 'none') return null;
+  const lo = loOf(rows[0].target);
+  const hi = hiOf(rows[0].target);
 
   if (measure === 'time') {
-    const v = prog.type === 'time' ? `${minTime}+` : minTime === maxTime ? `${minTime}` : `${minTime}–${maxTime}`;
+    const v = prog.up === 'time' ? `${lo}+` : lo === hi ? `${lo}` : `${lo}–${hi}`;
     return { kind: 'time', value: `${v} s` };
   }
-  if (prog.type === 'effort') return { kind: 'effort', value: `${minReps} @ RPE ${prog.targetRpe}` };
-  const range = prog.type === 'reps' ? `${minReps}+` : minReps === maxReps ? `${minReps}` : `${minReps}–${maxReps}`;
+  if (prog.mode === 'rpe') return { kind: 'effort', value: `${lo} @ RPE ${prog.targetRpe}` };
+  const range = prog.up === 'reps' ? `${lo}+` : lo === hi ? `${lo}` : `${lo}–${hi}`;
   return isBodyweight(def)
     ? { kind: 'bodyweight', value: range }
     : { kind: 'weight', value: `${range} reps` };

@@ -1,6 +1,7 @@
 import { blockEstimatedSec } from '../utils/conditioningBlocks';
 import { warmupSteps } from '../utils/warmup';
 import { exSets, resolveRx } from './rx';
+import { loOf, hiOf } from './editorRows';
 
 // Transición/montaje por ejercicio o bloque: buscar máquina, montar peso, ajustar.
 const EXERCISE_OVERHEAD_SEC = 120;
@@ -32,7 +33,9 @@ export function sessionStats(template, allExercises) {
     const n = exSets(ex);
     sets += n;
     const rx = resolveRx(ex);
-    const work = rx.measure === 'time' ? (rx.minTime + rx.maxTime) / 2 : 35;
+    // De tiempo: la media de los objetivos de todas sus series.
+    const work = rx.measure === 'time'
+      ? rx.rows.reduce((a, r) => a + (r.sets * (loOf(r.target) + hiOf(r.target))) / 2, 0) / exSets(rx) : 35;
     // Superset: chained (non-last) members share the rest of the group's last
     // member — count 0 here so it isn't double-counted.
     const rest = ex.supersetWithNext ? 0 : (ex.restSec ?? 90);

@@ -26,7 +26,7 @@ const isAssist = (def) => def?.progressionDirection === 'decrease';
 
 /** El escalón que se resuelve sin el del ejercicio: el de la librería (en Por esfuerzo, con tope 2,5). */
 export const libraryStep = (def, effort) =>
-  resolveProgressionConfig({ progression: { type: effort ? 'effort' : 'double' } }, def).step;
+  resolveProgressionConfig({ mode: effort ? 'rpe' : 'prog', rows: [], progression: { up: 'weight' } }, def).step;
 
 // ── Qué se ofrece ─────────────────────────────────────────────────────────────
 
@@ -77,8 +77,7 @@ export function patchProgForm(prev, patch, ctx) {
   const next = normalizeProgForm({ ...prev, ...patch }, ctx);
   if (next.up !== prev.up) {
     next.incType  = 'fixed';
-    next.incValue = defaultIncrement(next.up === 'weight' ? 'double' : next.up, ctx.def,
-      next.step ?? libraryStep(ctx.def, false));
+    next.incValue = defaultIncrement(next.up, ctx.def, next.step ?? libraryStep(ctx.def, false));
   }
   return next;
 }
@@ -89,8 +88,8 @@ export function patchProgForm(prev, patch, ctx) {
 export function initProgForm(exConfig, def, ctx) {
   const p = resolveProgressionConfig(exConfig, def);
   const raw = {
-    up:       p.type === 'none' ? 'none' : (p.type === 'reps' || p.type === 'time') ? p.type : 'weight',
-    how:      p.type === 'effort' ? 'effort' : 'rules',
+    up:       p.up,
+    how:      p.mode === 'rpe' ? 'effort' : 'rules',
     when:     p.evaluation.mode,
     maxRpe:   p.evaluation.maxRpe,
     times:    p.evaluation.times,
@@ -105,22 +104,21 @@ export function initProgForm(exConfig, def, ctx) {
 }
 
 /**
- * Lo que el editor escribe en el ejercicio (§5.5): `progression`, `weightStep`
- * (solo si difiere del que se resuelve sin él) y `progressionModel`.
+ * Lo que el editor escribe (§5.5): `progression` en la forma nueva, `weightStep`
+ * (solo si difiere del que se resuelve sin él) y `progressionModel`. Por esfuerzo
+ * solo lo da el alta de un ejercicio propio: su `def` lleva `mode` y `targetRpe`.
  */
 export function buildProgression(f, ctx) {
   const effort = isEffort(f, ctx);
-  const type = f.up === 'weight' ? (effort ? 'effort' : 'double') : f.up;
+  const rules = f.up === 'weight' && !effort;   // Peso · por reglas
   const progression = {
-    type,
+    up: f.up,
     // Sin `need`: «La mayoría» la calcula el motor con las series de cada momento.
-    evaluation: { mode: f.when, maxRpe: f.maxRpe, ...(type === 'double' && f.times > 1 ? { times: f.times } : {}) },
+    evaluation: { mode: f.when, maxRpe: f.maxRpe, ...(rules && f.times > 1 ? { times: f.times } : {}) },
     increment:  { type: f.incType, value: f.incValue, pct: f.incPct },
+    ...(rules && f.down === 'never' ? { down: 'never' } : {}),
+    ...(effort ? { mode: 'rpe', targetRpe: f.targetRpe } : {}),
   };
-  if (type === 'double' && f.down === 'never') progression.down = 'never';
-  if (effort) {
-    progression.targetRpe = f.targetRpe;
-  }
 
   let weightStep = null;
   if (f.step != null && f.step !== libraryStep(ctx.def, effort)) weightStep = f.step;
@@ -129,7 +127,7 @@ export function buildProgression(f, ctx) {
     progression,
     weightStep,
     // 'none' sigue en double_progression: así el rango objetivo se pinta en el
-    // Workout; lo que la hace fija es progression.type.
-    progressionModel: type === 'time' ? 'time_progression' : 'double_progression',
+    // Workout; lo que la hace fija es progression.up.
+    progressionModel: f.up === 'time' ? 'time_progression' : 'double_progression',
   };
 }

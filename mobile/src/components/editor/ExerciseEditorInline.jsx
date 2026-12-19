@@ -29,7 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from '../../../store/useStore';
 import { progressionRule, progressionChip, DEFAULT_TARGET } from '../../utils/progression';
-import { resolveRx, newProg } from '../../utils/rx';
+import { resolveRx } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
 } from '../../utils/progressionForm';
@@ -177,7 +177,7 @@ function buildUpdates(s, def) {
     mode: s.mode,
     rows: cleanRows(s.rows, { mode: s.mode, rpe }),
     rpe,
-    progression: newProg(progression),
+    progression,
     oneRm: s.mode === 'pct' ? s.oneRm : undefined,
     betweenSets: s.betweenSets && rpe === 'target' ? true : undefined,
     // Solo si difiere del escalón de la librería (§5.5); null lo deja a ella.

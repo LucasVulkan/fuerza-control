@@ -10,7 +10,7 @@ import {
   migrateOverrides,
   headOf,
 } from './sessionOverride';
-import { resolveRx, logRx } from './rx';
+import { exSets, resolveRx, logRx } from './rx';
 import { progressionChip, sessionMet } from './progression';
 
 const DAY = 86400000;
@@ -159,7 +159,7 @@ describe('resolveRx con parche (§10)', () => {
     const base = two.rows;
     const rx = resolveRx(two, BB, { patch: { base, rows: [{ sets: 2, target: 8, kg: 85 }, { target: 3, sets: 2, rpe: 9 }] } });
     expect(rx.rows).toEqual([{ sets: 2, target: 8, kg: 85 }, { sets: 2, target: 3, rpe: 9 }]);
-    expect(rx.sets).toBe(4);
+    expect(exSets(rx)).toBe(4);
     expect(rx.prepared).toEqual([{ kg: 85 }, { sets: 2, target: 3, rpe: 9 }]);
     expect(rx.patchDropped).toBe(false);
   });

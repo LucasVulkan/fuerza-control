@@ -38,6 +38,7 @@ import ClientRow from '../../../components/ClientRow';
 import { useTheme, useThemedStyles } from '../../../useTheme';
 import { equipmentOf } from '../../../utils/exerciseTaxonomy';
 import { resolveRx, rowsWith } from '../../../utils/rx';
+import { loOf, hiOf } from '../../../utils/editorRows';
 import {
   SESSION_CHOICES, isDeep, VOLUME_LIMITS, withReps, volumeLabel,
 } from '../../../utils/onboardingBuilder';
@@ -223,15 +224,17 @@ function Volume({ goTo }) {
   const cfg = useStore((s) => (tplId && exId ? s.sessionTemplates[tplId]?.exercises?.find((e) => e.exerciseId === exId) ?? null : null));
   const rx = resolveRx(cfg, def);
   const time = rx.measure === 'time';
+  // El constructor edita una fila: su objetivo (en segundos si es de tiempo).
+  const [row] = rx.rows;
   const busy = useRef(false);
 
   // Los valores que ya tiene el ejercicio (los de la biblioteca si no se tocó): se puede pasar sin tocar nada.
   const [v, setV] = useState(() => ({
-    sets:    cfg ? rx.sets : 3,
+    sets:    cfg ? row.sets : 3,
     restSec: cfg?.restSec ?? 90,
-    minReps: rx.minReps,
-    maxReps: rx.maxReps,
-    minTime: rx.minTime,
+    minReps: loOf(row.target),
+    maxReps: hiOf(row.target),
+    minTime: loOf(row.target),
   }));
 
   // Cada cambio va al ejercicio real: «Saltar» y «Lo termino después» se llevan lo que haya.

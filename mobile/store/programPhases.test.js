@@ -13,10 +13,14 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from './useStore.js';
 import { ARCHETYPES, DEFAULT_PHASES } from '../src/data/archetypes.js';
 import { EXERCISE_LIBRARY } from '../src/data/exerciseLibrary.js';
-import { resolveRx } from '../src/utils/rx.js';
+import { exSets, resolveRx } from '../src/utils/rx.js';
+import { loOf } from '../src/utils/editorRows.js';
 
-// Las plantillas van en filas (P24-03); resolveRx da sets/minReps de siempre.
-const rx = (ex) => resolveRx(ex, EXERCISE_LIBRARY[ex.exerciseId]);
+// Las plantillas van en filas (P24-03): series totales y mínimo de la primera fila.
+const rx = (ex) => {
+  const { rows } = resolveRx(ex, EXERCISE_LIBRARY[ex.exerciseId]);
+  return { sets: exSets({ rows }), minReps: loOf(rows[0].target) };
+};
 
 const ANSWERS = {
   level: 'intermediate',

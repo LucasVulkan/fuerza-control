@@ -3,8 +3,7 @@
  * la profundidad, los sugeridos del buscador corto, dónde resaltar lo buscado y el
  * formato del ejercicio propio. Sin React ni store; el test está al lado.
  */
-import { LEGACY_TYPE_MAP, DEFAULT_TARGET } from './progression';
-import { migrateDefProgression } from './rx';
+import { DEFAULT_TARGET } from './progression';
 import { initProgForm, buildProgression } from './progressionForm';
 
 /** Las sesiones que se pueden elegir (las mismas letras A-F que `createEmptyProgram`). */
@@ -66,7 +65,7 @@ export function buildCustomExercise(name, id = newCustomId()) {
   };
   const sets = 3;
   const ctx  = { def: draft, sets, metric: 'reps', range: true };
-  const { progression, weightStep } = buildProgression(initProgForm({}, draft, ctx), ctx);
+  const { progression, weightStep, progressionModel } = buildProgression(initProgForm({}, draft, ctx), ctx);
   return {
     id,
     name:                 name.trim(),
@@ -78,8 +77,8 @@ export function buildCustomExercise(name, id = newCustomId()) {
     isCompound:           true,
     isKeyCandidate:       true,
     isUnilateral:         false,
-    progressionModel:     LEGACY_TYPE_MAP[progression.type] ?? 'double_progression',
-    progression: migrateDefProgression({ progression }).progression,
+    progressionModel,
+    progression,
     progressionDirection: 'increase',
     sets,
     minReps:              DEFAULT_TARGET.minReps,

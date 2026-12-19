@@ -131,7 +131,7 @@ export default function PrepareExerciseCard({
 
             <RowsEditor
               rows={rows} orig={base} mode={mode} rpeOn={rpeOn} timed={timed}
-              startLabel={rx.progression.type === 'reps' && !timed} sel={r} onSel={setSel}
+              startLabel={rx.progression.up === 'reps' && !timed} sel={r} onSel={setSel}
               onRows={write} extra={extra}
             />
 

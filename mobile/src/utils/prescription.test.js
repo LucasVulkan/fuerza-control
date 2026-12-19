@@ -25,6 +25,12 @@ describe('targetLabel', () => {
     expect(targetLabel(pushUp, { sets: 3, progressionModel: 'double_progression' }, t)).toBe('3 × 8–12 reps');
   });
 
+  it('con varias filas, todas (P24-14)', () => {
+    const ex = { rows: [{ sets: 2, target: 8 }, { sets: 2, target: [5, 6] }], mode: 'prog', rpe: 'off', progression: { up: 'weight' } };
+    expect(targetLabel(BB, ex, t)).toBe('2 × 8 / 2 × 5–6 reps');
+    expect(targetLabel(BB, ex, t, { compact: true })).toBe('2×8 / 2×5–6');
+  });
+
   it('sin definición de ejercicio no hay frase', () => {
     expect(targetLabel(null, { sets: 3 }, t)).toBe('');
   });

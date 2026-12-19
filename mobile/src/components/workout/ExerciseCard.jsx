@@ -147,7 +147,8 @@ export default function ExerciseCard({
   const hasCoachTarget = !!rx.prepared && isPrepared(overrideEx);
   const coachNote = overrideEx?.note?.trim() || null;
   // RPE column (opt-in per exercise from the program editor)
-  const { trackRpe, inputType } = rx;
+  const { inputType } = rx;
+  const trackRpe = rx.rpe !== 'off';
   const [noteExpanded, setNoteExpanded] = useState(false);
   // Client feedback note input visibility
   const [noteInputOpen, setNoteInputOpen] = useState(false);

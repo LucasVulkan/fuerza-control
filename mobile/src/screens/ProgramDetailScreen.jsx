@@ -37,6 +37,7 @@ import {
   plannedSets, plannedSetsByGroup, SETS_TARGET_MIN, SETS_TARGET_MAX,
 } from '../utils/trainingLoad';
 import { resolveRx } from '../utils/rx';
+import { rowsLine } from '../utils/editorRows';
 
 // Misma escala mínima que las barras de `LoadTab`: sin suelo, un programa de
 // 6 series por grupo pinta barras llenas y parece que va sobrado.
@@ -44,20 +45,11 @@ const SETS_SCALE_MIN = 24;
 
 // ── Texto ─────────────────────────────────────────────────────────────────────
 
-/** Prescripción de un ejercicio, cayendo al `def` cuando el `exConfig` no la trae. */
+/** Prescripción de un ejercicio, todas sus filas, cayendo al `def` cuando el `exConfig` no la trae. */
 function prescription(exConfig, def, t) {
-  const sets    = plannedSets(exConfig, def);
-  const { measure, minReps, maxReps, minTime, maxTime, progression: prog } = resolveRx(exConfig, def);
-  const timed = measure === 'time';
-
-  let range;
-  if (timed)                       range = `${minTime}–${maxTime} s`;
-  else if (prog.type === 'effort') range = `${minReps} @RPE ${prog.targetRpe}`;
-  else if (minReps === maxReps)    range = `${minReps}`;
-  else                             range = `${minReps}–${maxReps}`;
-  if (def?.isUnilateral)           range += ` ${t('workout.perSide')}`;
-
-  return { main: `${sets} × ${range}`, restSec: exConfig.restSec ?? def?.restSec ?? null };
+  const rx = resolveRx(exConfig, def);
+  const main = rowsLine(rx.rows, { mode: rx.mode, rpeOn: rx.rpe === 'target', timed: rx.measure === 'time' });
+  return { main: def?.isUnilateral ? `${main} ${t('workout.perSide')}` : main, restSec: rx.restSec };
 }
 
 /** Una etapa sin nombre se llama por su número, aquí y en el chip. */
@@ -172,7 +164,7 @@ function ExerciseRow({ num, exConfig, def, name, inGroup }) {
           {exConfig.isKey && <Text style={styles.keyBadge}>{t('common.keyExercise')}</Text>}
           {/* En superserie el descanso es del grupo, no de la fila: lo pinta la
               cabecera del grupo (T03-strength-blocks.md §2). */}
-          {restSec != null && !inGroup && <Text style={styles.exRxRest}>{restSec} s</Text>}
+          {!inGroup && <Text style={styles.exRxRest}>{restSec} s</Text>}
         </View>
         {warmup > 0 && (
           <Text style={styles.exNote}>{t('programView.warmupLine', { count: warmup })}</Text>
@@ -191,7 +183,7 @@ function SupersetGroup({ num, members, allExercises, exName }) {
   const last   = members[members.length - 1];
   const lastDef = allExercises[last.exerciseId];
   const rounds = plannedSets(members[0], allExercises[members[0].exerciseId]);
-  const rest   = last.restSec ?? lastDef?.restSec ?? 90;
+  const rest   = resolveRx(last, lastDef).restSec;
 
   return (
     <View style={styles.ssGroup}>
