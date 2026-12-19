@@ -323,18 +323,6 @@ const tombstonesFor = (s, removed) => {
 /** ¿Tiene la cuenta `userId` clientes con hueco? Son los que un cambio de cuenta no puede perder. */
 const hasCloudClients = (clients, userId) => Object.values(clients ?? {}).some((c) => canSave(linkOf(c, userId)));
 
-// Dropset actions all touch the `drops` array of the LAST work set only
-// (dropset is prescribed as "last set carries drops", never an arbitrary one).
-function updateLastSetDrops(setsState, exerciseId, updater) {
-  const sets = setsState[exerciseId] ?? [];
-  if (sets.length === 0) return setsState;
-  const lastIdx = sets.length - 1;
-  const updated = sets.map((st, i) =>
-    i === lastIdx ? { ...st, drops: updater(st.drops ?? [], st) } : st
-  );
-  return { ...setsState, [exerciseId]: updated };
-}
-
 /**
  * Las sesiones de un fichero, en la forma que usa el store.
  *
@@ -2860,55 +2848,6 @@ export const useStore = create(
             },
           };
         });
-      },
-
-      // Dropset — sub-series on the last work set, no rest timer, prefilled at
-      // −20% of the previous weight (mother set or last drop), rounded to 2.5.
-      addDropToLastSet: (exerciseId) => {
-        set((s) => ({
-          activeSession: {
-            ...s.activeSession,
-            setsState: updateLastSetDrops(s.activeSession.setsState, exerciseId, (drops, motherSet) => {
-              const prevWeight = drops.length > 0
-                ? parseFloat(drops[drops.length - 1].weight)
-                : parseFloat(motherSet.weight);
-              const nextWeight = !isNaN(prevWeight)
-                ? String(Math.max(0, Math.round((prevWeight * 0.8) / 2.5) * 2.5))
-                : '';
-              return [...drops, { weight: nextWeight, reps: '', done: false }];
-            }),
-          },
-        }));
-      },
-
-      updateDropField: (exerciseId, dropIndex, field, value) => {
-        set((s) => ({
-          activeSession: {
-            ...s.activeSession,
-            setsState: updateLastSetDrops(s.activeSession.setsState, exerciseId, (drops) =>
-              drops.map((d, i) => i === dropIndex ? { ...d, [field]: value } : d)),
-          },
-        }));
-      },
-
-      toggleDropDone: (exerciseId, dropIndex) => {
-        set((s) => ({
-          activeSession: {
-            ...s.activeSession,
-            setsState: updateLastSetDrops(s.activeSession.setsState, exerciseId, (drops) =>
-              drops.map((d, i) => i === dropIndex ? { ...d, done: !d.done } : d)),
-          },
-        }));
-      },
-
-      removeDropFromLastSet: (exerciseId, dropIndex) => {
-        set((s) => ({
-          activeSession: {
-            ...s.activeSession,
-            setsState: updateLastSetDrops(s.activeSession.setsState, exerciseId, (drops) =>
-              drops.filter((_, i) => i !== dropIndex)),
-          },
-        }));
       },
 
       // ── Conditioning blocks — workout runtime ───────────────────────────────

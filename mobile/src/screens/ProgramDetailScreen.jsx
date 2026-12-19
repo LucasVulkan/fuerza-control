@@ -169,9 +169,6 @@ function ExerciseRow({ num, exConfig, def, name, inGroup }) {
         {warmup > 0 && (
           <Text style={styles.exNote}>{t('programView.warmupLine', { count: warmup })}</Text>
         )}
-        {exConfig.dropset && (
-          <Text style={styles.exNote}>{t('programView.dropsetLine')}</Text>
-        )}
       </View>
     </View>
   );

@@ -224,9 +224,9 @@
         "El descanso se toma al terminar el último de la cadena."
       ] },
       { "id": "dropset", "title": "Dropset", "points": [
-        "Series extra al final de la última serie, bajando el peso sin descansar.",
-        "Suman volumen.",
-        "No cuentan para PRs ni para la progresión."
+        "Es un tipo de fila: se elige al añadir una fila al ejercicio.",
+        "Baja el peso respecto a la serie anterior, sin descanso entre medias.",
+        "Se hacen las reps que salgan, con un mínimo."
       ] },
       { "id": "progression", "title": "Progresión", "points": [
         "La regla que decide el peso de tu próxima sesión.",
@@ -908,8 +908,6 @@
     "sessionLabel": "Sesión {{label}}",
     "trainerCredit": "por {{name}}",
     "addSetBtn": "Añadir serie",
-    "dropsetLabel": "Drops · sin descanso",
-    "addDropBtn": "Añadir drop",
     "supersetHeader": "Superserie · {{count}} rondas · alternando",
     "supersetFooterPrefix": "Descanso ",
     "supersetFooterSuffix": " tras cada ronda",
@@ -2215,9 +2213,6 @@
     "effortVolume": "{{reps}} reps · RPE {{rpe}}",
     "effortFailure": "Hasta el fallo",
     "effortUnreliable": "Con más de {{max}} reps, contando las de recámara, el cálculo del peso deja de ser fiable",
-    "dropsetLabel": "Dropset en la última serie",
-    "dropsetHint": "Al terminar la última serie podrás añadir sub-series a peso decreciente, sin descanso.",
-    "dropsetSummary": "dropset final",
     "supersetLabel": "En superserie con el siguiente",
     "supersetHint": "Se alternará con el siguiente ejercicio, sin descanso entre ambos. El descanso de este ejercicio no se usará.",
     "linkLabel": "Vinculación entre sesiones",
@@ -3070,7 +3065,6 @@
     "sessionExercises_other": "{{count}} ejercicios",
     "warmupLine_one": "{{count}} serie de calentamiento",
     "warmupLine_other": "{{count}} series de calentamiento",
-    "dropsetLine": "última serie con dropset",
     "supersetHead_one": "SUPERSERIE · {{count}} RONDA · {{rest}} S",
     "supersetHead_other": "SUPERSERIE · {{count}} RONDAS · {{rest}} S",
 

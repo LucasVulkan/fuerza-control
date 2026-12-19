@@ -149,7 +149,6 @@ function computeInitial(exConfig, def) {
     tempo:          exConfig.tempo        ?? '',
     trainerNote:    exConfig.trainerNote  ?? '',
     prog,
-    dropset:        exConfig.dropset ?? false,
     supersetWithNext: exConfig.supersetWithNext ?? false,
     warmupMode:        w ? w.mode : 'none',
     warmupSets:        w?.mode === 'auto' ? w.sets : 2,
@@ -190,7 +189,6 @@ function buildUpdates(s, def) {
     variant:      def?.derived?.variant ?? cleanVariant(s.variant, def) ?? null,
     tempo:        s.tempo.trim() || null,
     trainerNote:  s.trainerNote.trim() || null,
-    dropset:      s.dropset || null,
     supersetWithNext: s.supersetWithNext || null,
     warmup,
   };
@@ -251,7 +249,6 @@ export default function ExerciseEditorInline({
   const [tempo,          setTempo]          = useState(i.tempo);
   const [trainerNote,    setTrainerNote]    = useState(i.trainerNote);
   const [prog,           setProg]           = useState(i.prog);
-  const [dropset,        setDropset]        = useState(i.dropset);
   const [supersetWithNext, setSupersetWithNext] = useState(i.supersetWithNext);
   const [warmupMode,        setWarmupMode]        = useState(i.warmupMode);
   const [warmupSets,        setWarmupSets]        = useState(i.warmupSets);
@@ -275,7 +272,7 @@ export default function ExerciseEditorInline({
   const cur = {
     rows, measure, mode, rpe, oneRm, betweenSets, restSec, isKey, variant, tempo, trainerNote,
     prog,
-    dropset, supersetWithNext,
+    supersetWithNext,
     warmupMode, warmupSets, warmupCustomSteps, warmupRestSec,
   };
   stateRef.current = cur;
@@ -306,7 +303,7 @@ export default function ExerciseEditorInline({
     return () => clearTimeout(timerRef.current);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, measure, mode, rpe, oneRm, betweenSets, restSec, isKey, variant, tempo, trainerNote,
-      prog, dropset,
+      prog,
       supersetWithNext, warmupMode, warmupSets, warmupCustomSteps, warmupRestSec]);
 
   useEffect(() => {
@@ -331,7 +328,6 @@ export default function ExerciseEditorInline({
     setIsKey(v.isKey);
     setTrainerNote(v.trainerNote);
     setProg(v.prog);
-    setDropset(v.dropset);
     setSupersetWithNext(v.supersetWithNext);
     setWarmupMode(v.warmupMode);   setWarmupSets(v.warmupSets);
     setWarmupCustomSteps(v.warmupCustomSteps); setWarmupRestSec(v.warmupRestSec);
@@ -492,7 +488,6 @@ export default function ExerciseEditorInline({
     warmupCount > 0 ? t('exerciseEditor.warmup.summaryCount', { n: warmupCount }) : null,
     rowsLine(rows, { mode, rpeOn, timed: isTime }),
     t('exerciseEditor.restSummary', { s: restSec }),
-    dropset ? t('exerciseEditor.dropsetSummary') : null,
     // El 1RM del ejercicio, redondeado como la cápsula de la vista previa: fijo
     // tal cual, estimado «≈», cota baja «≥».
     weighted && rmUsed > 0
@@ -796,14 +791,6 @@ export default function ExerciseEditorInline({
               onChange={selectRpe}
             />
           </View>
-        )}
-        {!isTime && (
-          <ToggleRow
-            label={t('exerciseEditor.dropsetLabel')}
-            hint={t('exerciseEditor.dropsetHint')}
-            value={dropset}
-            onChange={setDropset}
-          />
         )}
         {hasNextExercise && (
           <ToggleRow

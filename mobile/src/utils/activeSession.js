@@ -34,8 +34,8 @@ export function activeSessionSummary(state, t) {
 
   const sets  = a.setsState ?? {};
   const units = [
-    ...(tpl?.exercises ?? []).map((ex) => isExerciseDone(ex, sets[ex.exerciseId] ?? [])),
-    ...(a.adHocExercises ?? []).map((ad) => isExerciseDone({}, ad.setsState ?? [])),
+    ...(tpl?.exercises ?? []).map((ex) => isExerciseDone(sets[ex.exerciseId] ?? [])),
+    ...(a.adHocExercises ?? []).map((ad) => isExerciseDone(ad.setsState ?? [])),
   ];
 
   return {
@@ -59,8 +59,8 @@ export function activeSessionLine(summary, t) {
  *
  * Cuenta las series de trabajo de los ejercicios de la plantilla y de los
  * añadidos sobre la marcha (una serie cuenta si está marcada), y los bloques de
- * acondicionamiento aparte (hecho = `finishedAt`). «Todo hecho» usa además el
- * criterio de `isExerciseDone`, que exige los drops del dropset.
+ * acondicionamiento aparte (hecho = `finishedAt`). «Todo hecho» usa
+ * el criterio de `isExerciseDone`.
  *
  * `volumeKg` suma peso × reps de las series marcadas (el peso se guarda en kg).
  * `pending` lista lo que queda a medias, en el orden de la sesión, con
@@ -91,7 +91,7 @@ export function activeSessionProgress(state) {
       const w = parseFloat(s.weight), r = parseFloat(s.reps);
       if (w > 0 && r > 0) volumeKg += w * r;
     }
-    if (isExerciseDone(ex.cfg, ex.sets)) exercisesDone += 1;
+    if (isExerciseDone(ex.sets)) exercisesDone += 1;
     else pending.push({ kind: 'ex', id: ex.id, done: done.length, total: ex.sets.length });
   }
   const blocksDone = blocks.filter(blockDone).length;

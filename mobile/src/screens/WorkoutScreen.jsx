@@ -273,10 +273,6 @@ export default function WorkoutScreen() {
   const updateSetField        = useStore((s) => s.updateSetField);
   const toggleSetDone         = useStore((s) => s.toggleSetDone);
   const addSetToSession       = useStore((s) => s.addSetToSession);
-  const addDropToLastSet      = useStore((s) => s.addDropToLastSet);
-  const updateDropField       = useStore((s) => s.updateDropField);
-  const toggleDropDone        = useStore((s) => s.toggleDropDone);
-  const removeDropFromLastSet = useStore((s) => s.removeDropFromLastSet);
   const updateSessionNotes    = useStore((s) => s.updateSessionNotes);
   const saveSession           = useStore((s) => s.saveSession);
   const discardSession        = useStore((s) => s.discardSession);
@@ -375,7 +371,7 @@ export default function WorkoutScreen() {
         ? [{ id: slot.block.id, done: activeSession.blockState?.[slot.block.id]?.finishedAt != null }]
         : slot.items.map(({ exConfig, setsState }) => ({
             id:   exConfig.exerciseId,
-            done: isExerciseDone(exConfig, setsState),
+            done: isExerciseDone(setsState),
           }))
     )),
     ...(activeSession.adHocExercises ?? []).map((a) => ({
@@ -655,12 +651,6 @@ export default function WorkoutScreen() {
                 }
                 onToggleDone={(setIdx) => handleToggleDone(exConfig.exerciseId, setIdx)}
                 onAddSet={() => addSetToSession(exConfig.exerciseId)}
-                onAddDrop={() => addDropToLastSet(exConfig.exerciseId)}
-                onDropFieldChange={(dropIdx, field, value) =>
-                  updateDropField(exConfig.exerciseId, dropIdx, field, value)
-                }
-                onToggleDropDone={(dropIdx) => toggleDropDone(exConfig.exerciseId, dropIdx)}
-                onRemoveDrop={(dropIdx) => removeDropFromLastSet(exConfig.exerciseId, dropIdx)}
                 trainerName={template?.trainerName}
                 clientNote={activeSession.exerciseNotes?.[exConfig.exerciseId] ?? ''}
                 onClientNoteChange={(text) => setExerciseNote(exConfig.exerciseId, text)}

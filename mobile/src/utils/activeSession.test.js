@@ -77,15 +77,6 @@ describe('activeSessionProgress', () => {
     expect(p.allDone).toBe(false);
   });
 
-  it('el dropset sin sus drops no está hecho aunque las series sí', () => {
-    const p = activeSessionProgress({
-      activeSession:    { templateId: 'a', setsState: { x: [{ done: true, drops: [{ done: false }] }] } },
-      sessionTemplates: { a: { exercises: [{ exerciseId: 'x', dropset: true }] } },
-    });
-    expect(p.setsDone).toBe(p.setsTotal);
-    expect(p.allDone).toBe(false);
-  });
-
   it('los bloques cuentan aparte, también los de la sesión libre', () => {
     const p = activeSessionProgress({
       activeSession: {

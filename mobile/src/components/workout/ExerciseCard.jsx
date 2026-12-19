@@ -51,7 +51,6 @@ import { isExerciseDone } from '../../utils/exerciseStatus';
 import { spacing, textStyles, withOpacity, lh } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 
-import { CloseIcon } from '../ui/EditorIcons';
 import { TwoToneIcon } from '../ui/TwoTone';
 import { RowIcon } from '../ui/MenuList';
 import { ROW_ICON } from '../ui/rowIcons';
@@ -120,10 +119,6 @@ export default function ExerciseCard({
   onFieldChange,
   onToggleDone,
   onAddSet,
-  onAddDrop,
-  onDropFieldChange,
-  onToggleDropDone,
-  onRemoveDrop,
   groupLetter,             // superserie: "A"/"B"… — se concatena al número ("03A")
   orderNumber,             // "01"/"02"… posición del ejercicio en la sesión (WorkoutScreen)
   groupPos,                // superserie: 'first' | 'mid' | 'last' — aplana esquinas interiores
@@ -248,10 +243,7 @@ export default function ExerciseCard({
     changed: variant[d] !== programVariant?.[d],
   }));
 
-  // Dropset: checking the last work set is NOT the end of the exercise — the
-  // drops come next. Hold the auto-collapse until at least one drop exists and
-  // every drop is checked (adding a new undone drop re-opens the card).
-  const allDone = isExerciseDone(exConfig, setsState);
+  const allDone = isExerciseDone(setsState);
   // Ya completo al montar (volver a la sesión): nace plegado, sin animar. Si se
   // plegaba animando, el Reanimated.View con `entering` que lo envuelve en
   // WorkoutScreen se quedaba con la altura desplegada → huecos y solapes.
@@ -943,48 +935,6 @@ export default function ExerciseCard({
             })}
           </View>
 
-          {/* Dropset — sub-series on the last work set, no rest, shown once it's done */}
-          {exConfig.dropset && setsState.length > 0 && setsState[setsState.length - 1].done ? (
-            <View style={styles.dropBlock}>
-              <Text style={styles.dropBlockLabel}>{t('workout.dropsetLabel').toUpperCase()}</Text>
-              {(setsState[setsState.length - 1].drops ?? []).map((drop, di) => {
-                const prevDrop = lastExercise?.sets?.[setsState.length - 1]?.drops?.[di];
-                const prevDropWeight = prevDrop?.weight != null && prevDrop.weight !== ''
-                  ? String(toDisplay(prevDrop.weight)) : '';
-                const prevDropReps = prevDrop?.reps != null && prevDrop.reps !== ''
-                  ? String(prevDrop.reps) : '';
-                return (
-                  <View key={di} style={styles.dropRowWrap}>
-                    <View style={{ flex: 1 }}>
-                      <SetRow
-                        index={di}
-                        label={`D${di + 1}`}
-                        set={drop}
-                        inputType="weight_reps"
-                        weightDisplay={drop.weight !== '' && drop.weight != null ? String(toDisplay(drop.weight)) : ''}
-                        prevWeightDisplay={prevDropWeight}
-                        prevReps={prevDropReps}
-                        weightScrollStep={weightScrollStep}
-                        onWeightChange={(v) =>
-                          onDropFieldChange(di, 'weight', v !== '' ? String(toKg(parseFloat(v))) : '')
-                        }
-                        onRepsChange={(v) => onDropFieldChange(di, 'reps', v)}
-                        onToggleDone={() => onToggleDropDone(di)}
-                      />
-                    </View>
-                    <TouchableOpacity style={styles.dropRemoveBtn} onPress={() => onRemoveDrop(di)} hitSlop={8}>
-                      <CloseIcon size={14} color={th.colors.mutedLight} />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-              <TouchableOpacity style={styles.addLink} onPress={onAddDrop} activeOpacity={0.7}>
-                <Text style={[styles.addLinkText, styles.addDropPlus]}>+</Text>
-                <Text style={styles.addLinkText}>{t('workout.addDropBtn')}</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
           {/* AddSetLink (§4.6) — oculto en superset, el grupo comparte un único enlace */}
           {!hideAddSetBtn && (
             <TouchableOpacity style={[styles.addLink, styles.addSetLink]} onPress={onAddSet} activeOpacity={0.7}>
@@ -1437,21 +1387,8 @@ const makeStyles = (th) => StyleSheet.create({
     gap: 8,
   },
 
-  // Dropset sub-block — label/enlace en rojo.
-  dropBlock: {
-    marginTop: 12,
-  },
-  dropBlockLabel: { ...textStyles.caps, color: th.colors.red, marginBottom: 8 },
-  dropRowWrap: {
-    flexDirection: 'row',
-    alignItems:    'center',
-    gap:           spacing.xs,
-  },
-  dropRemoveBtn: {
-    padding: spacing.xs,
-  },
   // §4.6 AddSetLink — texto centrado, sin caja. padding 6 0 2, "+" con 6px de
-  // separación (gap, no un espacio en el texto). Compartido con "Añadir drop".
+  // separación (gap, no un espacio en el texto).
   addLink: {
     flexDirection:  'row',
     justifyContent: 'center',
@@ -1463,7 +1400,6 @@ const makeStyles = (th) => StyleSheet.create({
   addLinkText: { ...textStyles.button, color: th.colors.mutedLight },
   addSetLink:  { marginTop: 12 },
   addSetPlus:  { color: th.colors.accent },
-  addDropPlus: { color: th.colors.red },
 
   // Trainer note strip — sin borde (regla de identidad del spec), solo relleno.
   trainerNote: {

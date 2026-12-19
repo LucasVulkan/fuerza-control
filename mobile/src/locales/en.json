@@ -224,9 +224,9 @@
         "The rest is taken after the last one in the chain."
       ] },
       { "id": "dropset", "title": "Dropset", "points": [
-        "Extra sets after the last working set, dropping the weight without resting.",
-        "They add volume.",
-        "They don't count towards PRs or progression."
+        "It is a row type: you pick it when you add a row to an exercise.",
+        "It drops the weight from the previous set, with no rest in between.",
+        "You do as many reps as you can, with a minimum."
       ] },
       { "id": "progression", "title": "Progression", "points": [
         "The rule that sets the weight for your next session.",
@@ -908,8 +908,6 @@
     "sessionLabel": "Session {{label}}",
     "trainerCredit": "by {{name}}",
     "addSetBtn": "Add set",
-    "dropsetLabel": "Drops · no rest",
-    "addDropBtn": "Add drop",
     "supersetHeader": "Superset · {{count}} rounds · alternating",
     "supersetFooterPrefix": "",
     "supersetFooterSuffix": " rest after each round",
@@ -2215,9 +2213,6 @@
     "effortVolume": "{{reps}} reps · RPE {{rpe}}",
     "effortFailure": "To failure",
     "effortUnreliable": "Above {{max}} reps, counting reps in reserve, the weight calculation is no longer reliable",
-    "dropsetLabel": "Dropset on the last set",
-    "dropsetHint": "After the last set you'll be able to add sub-sets at decreasing weight, no rest.",
-    "dropsetSummary": "final dropset",
     "supersetLabel": "In superset with the next exercise",
     "supersetHint": "Alternates with the next exercise, no rest in between. This exercise's own rest won't be used.",
     "linkLabel": "Cross-session link",
@@ -3070,7 +3065,6 @@
     "sessionExercises_other": "{{count}} exercises",
     "warmupLine_one": "{{count}} warm-up set",
     "warmupLine_other": "{{count}} warm-up sets",
-    "dropsetLine": "last set with dropset",
     "supersetHead_one": "SUPERSET · {{count}} ROUND · {{rest}} S",
     "supersetHead_other": "SUPERSET · {{count}} ROUNDS · {{rest}} S",
 

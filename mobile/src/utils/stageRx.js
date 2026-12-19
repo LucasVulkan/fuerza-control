@@ -179,7 +179,7 @@ function inScope(exConfig, scope) {
 /**
  * Aplica una regla de etapa a los ejercicios de una sesión.
  *
- * Nunca toca `exerciseId`, `order`, `linkGroup`, `supersetWithNext`, `dropset`,
+ * Nunca toca `exerciseId`, `order`, `linkGroup`, `supersetWithNext`,
  * `warmup`, `trainerNote`, `limitationNote` ni ningún id: el historial, la
  * vinculación y la progresión los usan de clave.
  *
