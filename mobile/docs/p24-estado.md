@@ -57,14 +57,13 @@ De `revision-p24-fable.md` §1 (el número es el de allí):
 
 ## 5. Lo que sigue, en orden
 
-1. **Probar en el móvil** P24-13 y P24-15 (y de paso P24-01 a 12).
+1. **Probar en el móvil** las casillas de P24-01 a P24-15 y fusionar en
+   `entrenador`.
 2. **P24-09, el Workout por filas**: ninguna maqueta convence al usuario
    todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
    por fila, RPE pedido por serie, peso por fila del motor, `formatDone` en
    todos los sitios.
-4. **Probar en el móvil** las casillas de P24-01 a 12 (y las nuevas) y fusionar
-   en `entrenador`.
-5. Después, por valor: pesos de la nueva etapa, peso de partida en el
+3. Después, por valor: pesos de la nueva etapa, peso de partida en el
    programa, pedido frente a hecho, cada cuánto sube el 1RM fijo, serie AMRAP
    (spec §17.6 y revisión §3).
 
