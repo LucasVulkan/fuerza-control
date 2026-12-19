@@ -23,7 +23,7 @@ cierre, se apunta en la spec y se quita de aquí.
   - Workout por filas: `workout-filas-1..7.html` y `workout-apuntar-1..3.html`
     (**sin elegir**);
   - mapa de casos: `refactor-flujo-1.html`.
-- **Tests**: `npx vitest run` desde la raíz: 2791 en verde y 1 «error» suelto de
+- **Tests**: `npx vitest run` desde la raíz: 2799 en verde y 1 «error» suelto de
   `builderProgram.test.js` que ya estaba.
 
 ## 2. Hecho
@@ -57,7 +57,7 @@ De `revision-p24-fable.md` §1 (el número es el de allí):
 De la simulación (`p24-simulacion.md`, test `store/p24Simulation.test.js`): los
 seis fallos A1–A6 están arreglados (8ce60886, 19-dic, por probar). Las dos
 decisiones de producto (P1 y P2) están decididas el 19-dic y escritas como
-**P24-16** (spec §19, pendiente): por defecto el 1RM no cambia; con 1RM fijo el
+**P24-16** (spec §19, hecha el 19-dic, por probar): por defecto el 1RM no cambia; con 1RM fijo el
 entrenador elige cuánto sube, cada cuántas semanas y qué pasa tras dos fallos;
 el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 

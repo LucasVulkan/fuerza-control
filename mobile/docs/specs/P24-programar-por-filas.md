@@ -18,7 +18,7 @@
 > Fase P24-13 · hecho · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · hecho · El motor lee la forma nueva · §17.5
 > Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
-> Fase P24-16 · pendiente · 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple · §19
+> Fase P24-16 · hecho · 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple · §19
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -704,7 +704,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | ✅ 7107a802 — `prepared` se deriva en `resolveRx`: el Workout no se tocó |
 | P24-14 | El motor lee la forma nueva | P24-12 | M | ✅ 5c69c13b — 68 líneas menos; ningún resultado del motor cambia |
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
-| P24-16 | 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple | P24-12 | S | |
+| P24-16 | 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple | P24-12 | S | ✅ b03315f6 — además, el 1RM sale en la cabecera del editor |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
@@ -1274,7 +1274,7 @@ hoy (ya lo hace la hoja, `start`).
 
 De arriba abajo, bajo el número:
 
-1. **Sube al cumplir** (ya existe): 0 · +1,25 · +2,5 · +5 kg. Por defecto 0 =
+1. **Sube al cumplir** (ya existe): 0 · +2,5 · +5 kg. Por defecto 0 =
    «No cambia».
 2. **Como mucho cada** (nuevo, solo si sube): 1 a 8 semanas, por defecto 1.
    `StepField` de enteros.
@@ -1337,6 +1337,12 @@ sigue sin fase.
    («{{kg}} {{unit}} · +{{up}} cada {{count}} semanas»), y `subEst` pasa a «La
    app lo estima de sus series · solo sube con series exigentes».
 
+Hecho el 19-dic. Como quedó: una sesión que ni cumple ni falla (dentro del
+rango, o cumplida pasando el freno de RPE) corta la racha de fallos; un periodo
+en el que se deshizo la subida no vuelve a subir; el 1RM de la cabecera va al
+final de la línea de volumen («3 × 5 · 90 s · 1RM 125 kg»). La cantidad que
+sube se sigue pintando en kg aunque el usuario use libras (ya pasaba).
+
 **Tests**: en `progression.test.js`, +2,5 cada 3 semanas (tres semanas
 cumplidas → una subida); dos fallos seguidos con `'undo'` (resta una, no baja
 del número puesto) y con `'drop'`; un fallo suelto no baja; lo guardado sin
@@ -1353,3 +1359,4 @@ sí), y la racha de fallos con `'undo'` queda acotada.
 - [ ] Con «Baja un 10 %»: tras dos sesiones seguidas sin cumplir, el peso del día baja alrededor de un 10 %.
 - [ ] Un ejercicio en % guardado antes de actualizar propone el mismo peso que antes.
 - [ ] Sentadilla en % con 1RM fijo en dos sesiones: cambias el número en una y la otra propone ya con el nuevo.
+- [ ] En la cabecera del editor de un ejercicio con peso sale el 1RM tras las series: «1RM 125 kg» si es fijo, «1RM ≈ …» estimado, «1RM ≥ …» si el cliente no apunta RPE.
