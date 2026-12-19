@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tipos de fila · v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Tokens y medidas de RowsEditor.jsx (tabla de filas del editor de ejercicio). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --orange:#fb923c; --red50:rgba(255,94,88,.6);
+  --page:#080808; --inter:Inter,system-ui,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 20px 90px}
+h1{font:900 24px/1.2 var(--inter); margin:0 0 6px}
+.lead{font:500 13.5px/1.6 var(--inter); color:var(--mutedLight); max-width:820px; margin:0 0 22px}
+.lead b, .note b{color:var(--text)}
+.wrap{display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start}
+.col{width:375px}
+.col h2{font:900 16px/1.3 var(--inter); margin:0 0 2px}
+.col h2 i{font-style:normal; color:var(--accent); margin-right:6px}
+.col p{font:500 12.5px/1.55 var(--inter); color:var(--mutedLight); margin:0 0 10px; min-height:58px}
+.phone{background:var(--bg); border-radius:28px; padding:18px 16px 20px; position:relative; overflow:hidden; min-height:640px; border:1px solid #1a1a1a}
+.eyebrow{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:0 0 8px 4px}
+.num{font-variant-numeric:tabular-nums}
+/* RowsEditor */
+.group{border-radius:12px; overflow:hidden; display:flex; flex-direction:column; gap:2px}
+.line{display:flex; align-items:center; padding:0 16px; background:var(--surface)}
+.head{padding-top:12px; padding-bottom:6px}
+.head span{font:800 10px/14px var(--inter); letter-spacing:1px; color:var(--muted)}
+.hc{flex:1; text-align:center}
+.tr{height:50px; cursor:pointer}
+.ix{width:28px; font:900 14px var(--inter); color:var(--muted)} .on .ix{color:var(--accent)}
+.c{flex:1; text-align:center; font:800 16px var(--inter); color:var(--mutedLight)} .on .c{color:var(--text)}
+.c.s{font:700 12px var(--inter)}
+.ch{width:20px; text-align:right; color:var(--muted); font:700 12px var(--inter); transition:transform .2s} .on .ch{transform:rotate(90deg); color:var(--text)}
+.sub{display:flex; flex-direction:column; gap:2px}
+.step{background:var(--surface); border-radius:4px; min-height:50px; padding:0 16px; display:flex; align-items:center; justify-content:space-between}
+.step label{font:600 14px var(--inter); color:var(--mutedLight)}
+.sf{display:flex; align-items:center; gap:4px}
+.sf button{width:34px; height:34px; border-radius:8px; border:0; background:var(--surface2); color:var(--text); font:700 17px var(--inter); cursor:pointer}
+.sf b{min-width:54px; text-align:center; font:800 16px var(--inter)}
+.seg{display:flex; background:var(--bg); border-radius:8px; padding:2px; gap:2px}
+.seg button{border:0; background:transparent; color:var(--mutedLight); font:700 12px var(--inter); padding:7px 10px; border-radius:6px; cursor:pointer}
+.seg button.sel{background:var(--surface3); color:var(--text)}
+.rm{color:var(--red50); font:700 14px var(--inter); cursor:pointer}
+.add{background:var(--surface); min-height:44px; display:flex; align-items:center; justify-content:center; font:700 14px var(--inter); color:var(--mutedLight); cursor:pointer}
+.add i{font-style:normal; color:var(--accent); margin-right:5px}
+/* A · hoja */
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.55)}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:20px 20px 0 0; padding:10px 14px 18px}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 12px}
+.sheet h3{font:900 17px var(--inter); margin:0 0 10px 4px}
+.opt{display:flex; align-items:center; gap:12px; background:var(--surface2); border-radius:10px; padding:10px 12px; margin-bottom:4px; cursor:pointer}
+.opt .tx{flex:1}
+.opt .t{font:800 14px/18px var(--inter)}
+.opt .d{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.opt .ex{font:800 12px var(--inter); color:var(--accent); white-space:nowrap}
+/* C · chips */
+.chips{background:var(--surface); padding:10px 12px 12px; display:flex; flex-wrap:wrap; gap:6px}
+.chips span{font:700 12px var(--inter); background:var(--surface2); border-radius:999px; padding:8px 12px; cursor:pointer}
+.chips span:first-child{background:var(--accent); color:#000}
+.note{font:500 12.5px/1.6 var(--inter); color:var(--mutedLight); max-width:820px; margin:26px 0 0}
+.note h2{font:900 16px var(--inter); color:var(--text); margin:0 0 4px}
+.typ{background:var(--surface); border-radius:4px; min-height:50px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; cursor:pointer}
+.typ .k{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.typ .v{font:800 15px/20px var(--inter)} .typ .v small{display:block; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.typ .go{color:var(--mutedLight); font:700 13px var(--inter)}
+.opt.cur{outline:1.5px solid var(--accent)}
+.modes{display:flex; gap:6px; margin:0 0 18px}
+.modes button{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight); cursor:pointer; border:0}
+.modes button.sel{background:var(--accent); color:#000}
+.col p{min-height:40px}
+/* v3: el tipo en una línea; la fila abierta, un bloque con aire alrededor. */
+.typ{min-height:46px}
+.typ .k{font:600 14px var(--inter); letter-spacing:0; text-transform:none; color:var(--mutedLight)}
+.typ .v{font:800 14px var(--inter); display:flex; gap:8px; align-items:center}
+.typ .v i{font-style:normal; color:var(--mutedLight)}
+.blk{display:flex; flex-direction:column; gap:2px}
+.blk.on{margin:8px 0; border-radius:12px; overflow:hidden}
+.blk.on:first-of-type{margin-top:0}
+.group{gap:2px; background:var(--bg)}
+.opt.off{opacity:.42; cursor:default}
+.opt.off .d{color:var(--text)}
+</style>
+</head>
+<body>
+<h1>Tipos de fila · v3</h1>
+<p class="lead">Cambios sobre la v2: el tipo es <b>una línea de texto</b> («Tipo de fila · Normal ›»); la fila abierta forma <b>un bloque</b> separado de las demás por más aire (dentro sigue el hueco fino de siempre); <b>todas las filas se pueden cerrar</b> (pulsa la abierta); y en % 1RM el tipo que no vale sale <b>en gris con su porqué</b>. Cambia el modo arriba.</p>
+<div class="modes" id="modes"></div>
+<div class="wrap" id="root"></div>
+
+<div class="note">
+  <h2>Qué cambia según el modo</h2>
+  <p><b>Progresión y RPE:</b> los cinco tipos. «Sobre la fila anterior» es donde más aporta: la primera fila la decide la regla (o el RPE del día) y las demás salen del peso que se levantó de verdad, hacia abajo (−10 %) o hacia arriba (+5 %, escalera ascendente).</p>
+  <p><b>% 1RM:</b> «Sobre la fila anterior» sale en gris, con el motivo. Cada fila ya tiene su % del 1RM, que es lo mismo escrito de otra forma: 80 % y luego 72 % es «−10 %». La diferencia solo existe si el cliente levanta otro peso del pedido, y en un programa por % eso no se quiere seguir. El drop set y el descanso-pausa sí salen, porque lo que aportan es el «sin descanso» y «las que salgan».</p>
+  <p>En la tabla, la fila derivada lleva <b>↳</b> y en la columna de reps se lee «8+» cuando son las que salgan. La columna PESO solo aparece si alguna fila deriva.</p>
+</div>
+
+<script>
+// Tipos cerrados. Cada uno dice qué campos enseña la fila abierta.
+const TYPES = {
+  normal: { t: 'Normal', d: 'Su propio peso y sus reps.', ex: '3 × 5', f: ['sets', 'reps'], make: (p) => ({ sets: p.sets, reps: p.reps }) },
+  prev:   { t: 'Sobre la fila anterior', d: 'El peso sale del que se levantó en la fila anterior, más o menos un %.', ex: '3 × 5 · −10 %', f: ['sets', 'reps', 'from'], make: (p) => ({ sets: 3, reps: p.reps, from: -10 }) },
+  amrap:  { t: 'Las que salgan', d: 'Hasta el fallo, con un mínimo. Actualiza el 1RM.', ex: '1 × 5+', f: ['sets', 'min'], make: (p) => ({ sets: 1, reps: p.reps }) },
+  drop:   { t: 'Drop set', d: 'Menos peso, sin descanso, las que salgan.', ex: '1 × 8+ · −20 %', f: ['sets', 'min', 'from'], make: () => ({ sets: 1, reps: 8, from: -20 }) },
+  rp:     { t: 'Descanso-pausa', d: 'El mismo peso tras un descanso corto, las que salgan.', ex: '2 × 3+ · 15 s', f: ['sets', 'min', 'rest'], make: () => ({ sets: 2, reps: 3, from: 0, rest: 15 }) },
+};
+let MODE = 'prog';
+const MODES = [['prog', 'Progresión'], ['pct', '% 1RM'], ['rpe', 'RPE']];
+const first = () => ({ type: 'normal', sets: 2, reps: 5, pct: 80, rpe: 8 });
+const mk = (k, p) => ({ type: k, pct: Math.max(30, (p.pct ?? 80) + (k === 'drop' ? -15 : 0)), rpe: p.rpe ?? 8, ...TYPES[k].make(p) });
+const S = { L: { rows: [first()], sel: 1, sheet: null }, R: { rows: [first()], sel: 1, sheet: 'add' } };
+['L', 'R'].forEach((v) => { S[v].rows.push(mk('prev', S[v].rows[0])); });
+S.L.rows.push(mk('drop', S.L.rows[1]));
+const types = () => Object.keys(TYPES);
+const offWhy = (k) => (MODE === 'pct' && k === 'prev' ? 'En % 1RM cada fila ya lleva su %: pon un % más bajo o más alto.' : null);
+const plus = (r) => r.type === 'amrap' || r.type === 'drop' || r.type === 'rp';
+const derived = (r) => r.from != null && !(MODE === 'pct' && r.type !== 'rp');
+const fromTxt = (n) => (n === 0 ? '=' : `${n > 0 ? '+' : '−'}${Math.abs(n)} %`);
+const stepf = (v, i, key, label, val) => `<div class="step"><label>${label}</label><div class="sf"><button data-v="${v}" data-i="${i}" data-step="${key}" data-d="-1">−</button><b class="num">${val}</b><button data-v="${v}" data-i="${i}" data-step="${key}" data-d="1">+</button></div></div>`;
+
+function fields(v, i) {
+  const R = S[v].rows[i], T = TYPES[R.type];
+  // El título: el tipo elegido, pulsable. En la primera fila no se puede derivar.
+  let h = `<div class="typ" data-v="${v}" data-type="${i}"><span class="k">Tipo de fila</span><span class="v">${T.t}<i>›</i></span></div>`;
+  for (const f of T.f) {
+    if (f === 'sets') h += stepf(v, i, 'sets', 'Series', R.sets);
+    if (f === 'reps') h += stepf(v, i, 'reps', 'Repeticiones', R.reps);
+    if (f === 'min')  h += stepf(v, i, 'reps', 'Reps mínimas', `${R.reps}+`);
+    if (f === 'from' && MODE !== 'pct') h += stepf(v, i, 'from', 'Peso sobre la anterior', R.from === 0 ? 'el mismo' : fromTxt(R.from));
+    if (f === 'rest') h += stepf(v, i, 'rest', 'Descanso antes', `${R.rest} s`);
+  }
+  if (MODE === 'pct' && R.type !== 'rp') h += stepf(v, i, 'pct', '% del 1RM', `${R.pct} %`);
+  if (MODE === 'rpe' && R.type === 'normal') h += stepf(v, i, 'rpe', 'RPE', R.rpe);
+  return h;
+}
+function phone(v) {
+  const st = S[v], any = st.rows.some(derived);
+  const cols = ['SERIES', 'REPS', ...(MODE === 'pct' ? ['% 1RM'] : []), ...(MODE === 'rpe' ? ['RPE'] : []), ...(any ? ['PESO'] : [])];
+  let h = `<div class="eyebrow">Series</div><div class="group"><div class="line head"><span style="width:28px"></span>${cols.map((c) => `<span class="hc">${c}</span>`).join('')}<span style="width:20px"></span></div>`;
+  st.rows.forEach((R, i) => {
+    const on = st.sel === i, d = derived(R);
+    const extra = (R.type === 'drop' ? ' · sin desc.' : R.type === 'rp' ? ` · ${R.rest} s` : '');
+    h += `<div class="blk ${on ? 'on' : ''}"><div class="line tr" data-v="${v}" data-sel="${i}"><span class="ix">${d ? '↳' : i + 1}</span><span class="c num">${R.sets}</span><span class="c num">${R.reps}${plus(R) ? '+' : ''}</span>`
+      + (MODE === 'pct' ? `<span class="c num">${R.type === 'rp' ? '=' : R.pct}</span>` : '')
+      + (MODE === 'rpe' ? `<span class="c num">${R.type === 'normal' ? R.rpe : '—'}</span>` : '')
+      + (any ? `<span class="c s num">${d ? fromTxt(R.from) + extra : '·'}</span>` : '')
+      + `<span class="ch">›</span></div>${on ? `<div class="sub">${fields(v, i)}<div class="step"><span class="rm" data-v="${v}" data-rm="${i}">Quitar fila</span></div></div>` : ''}</div>`;
+  });
+  h += `<div class="add" data-v="${v}" data-add="1"><i>+</i> Añadir fila</div></div>`;
+  if (st.sheet != null) {
+    const cur = st.sheet === 'add' ? null : st.rows[st.sheet].type;
+    const list = types().filter((k) => !(st.sheet === 0 && (TYPES[k].f.includes('from') || k === 'rp')));
+    h += `<div class="scrim" data-v="${v}" data-close="1"></div><div class="sheet"><div class="grab"></div><h3>${st.sheet === 'add' ? 'Añadir fila' : 'Tipo de fila'}</h3>${list.map((k) => { const why = offWhy(k); return `<div class="opt ${k === cur ? 'cur' : ''} ${why ? 'off' : ''}" ${why ? '' : `data-v="${v}" data-pick="${k}"`}><div class="tx"><div class="t">${TYPES[k].t}</div><div class="d">${why ?? TYPES[k].d}</div></div>${why ? '' : `<div class="ex num">${TYPES[k].ex}</div>`}</div>`; }).join('')}</div>`;
+  }
+  return h;
+}
+function render() {
+  document.getElementById('modes').innerHTML = MODES.map(([k, l]) => `<button class="${MODE === k ? 'sel' : ''}" data-mode="${k}">${l}</button>`).join('');
+  document.getElementById('root').innerHTML =
+    `<div class="col"><h2><i>1</i>La fila abierta</h2><p>Un bloque con aire alrededor; arriba, el tipo en una línea. Pulsa la fila abierta para cerrarla.</p><div class="phone">${phone('L')}</div></div>`
+    + `<div class="col"><h2><i>2</i>Al pulsar «+ Añadir fila»</h2><p>La hoja con los tipos. Lo que no vale en este modo sale en gris y dice por qué.</p><div class="phone">${phone('R')}</div></div>`;
+}
+document.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-mode]');
+  if (m) {
+    MODE = m.dataset.mode;
+    // En % no hay filas «sobre la anterior»: pasan a normales con su %.
+    if (MODE === 'pct') Object.values(S).forEach((st) => st.rows.forEach((R, i) => { if (R.type === 'prev') st.rows[i] = { ...R, type: 'normal', pct: Math.max(30, 80 + R.from), from: undefined }; }));
+    return render();
+  }
+  const el = e.target.closest('[data-v]'); if (!el) return;
+  const d = el.dataset, st = S[d.v];
+  if (d.add) st.sheet = 'add';
+  else if (d.close) st.sheet = null;
+  else if (d.type) st.sheet = +d.type;
+  else if (d.pick) {
+    if (st.sheet === 'add') { st.rows.push(mk(d.pick, st.rows[st.rows.length - 1])); st.sel = st.rows.length - 1; }
+    else { const i = st.sheet; st.rows[i] = mk(d.pick, { ...st.rows[i], ...(i ? {} : {}) }); st.sel = i; }
+    st.sheet = null;
+  }
+  else if (d.sel) st.sel = st.sel === +d.sel ? -1 : +d.sel;
+  else if (d.rm) { st.rows.splice(+d.rm, 1); st.sel = Math.max(0, Math.min(+d.rm, st.rows.length - 1)); }
+  else if (d.step) {
+    const R = st.rows[+d.i], dd = +d.d;
+    if (d.step === 'from') R.from = Math.max(-50, Math.min(50, R.from + dd * 5));
+    else if (d.step === 'pct') R.pct = Math.max(30, Math.min(100, R.pct + dd * 2.5));
+    else if (d.step === 'rest') R.rest = Math.max(5, Math.min(60, R.rest + dd * 5));
+    else if (d.step === 'rpe') R.rpe = Math.max(6, Math.min(10, R.rpe + dd));
+    else R[d.step] = Math.max(1, R[d.step] + dd);
+  }
+  render();
+});
+render();
+</script>
+</body>
+</html>
