@@ -210,7 +210,7 @@ button{all:unset; cursor:pointer; box-sizing:border-box}
 /* ── v10: objetivos en línea sin etiqueta, última en línea, notas en el cuerpo ── */
 .goals{display:flex; flex-wrap:wrap; align-items:center; row-gap:4px; padding:0 16px 10px 48px; margin-top:-6px}
 .goals .g{font:700 14px/22px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
-.goals .g + .g{margin-left:10px; padding-left:10px; border-left:1px solid var(--border)}
+.goals .g + .g{margin-left:9px; padding-left:9px; border-left:1px solid var(--border)}
 .goals .g .x,.goals .g .at{color:var(--mutedLight)}
 .goals .g .ty{font:800 11px var(--inter); color:var(--mutedLight); margin-left:5px}
 .goals .g.dn{color:var(--muted)} .goals .g.co{color:var(--blue)}
@@ -462,8 +462,8 @@ function setRowHtml(ex, i) {
 const colHead = (ex) => `<div class="colh"><div class="lw"></div>${((ex.type === 'wr' ? ['Kg', ex.unit] : [ex.unit]).concat(ex.rpeMode !== 'off' ? ['RPE'] : [])).map((x) => `<div class="cl">${x}</div>`).join('')}<div class="bw"></div></div>`;
 
 // Objetivo del programa: series, reps y % o RPE. Sin kilos.
-const goalProg = (ex, row) => `${row.sets}<span class="x"> × </span>${repsTxt(row)}${ex.unit === 'Seg' ? ' s' : ''}`
-  + (row.pct ? `<span class="x"> · </span>${row.pct} %` : '') + (row.rpe ? ` <span class="at">@${c(row.rpe)}</span>` : '')
+const goalProg = (ex, row) => `${row.sets}<span class="x">×</span>${repsTxt(row)}${ex.unit === 'Seg' ? ' s' : ''}`
+  + (row.pct ? `<span class="x"> · </span>${row.pct}%` : '') + (row.rpe ? ` <span class="at">@${c(row.rpe)}</span>` : '')
   + (row.type && row.type !== 'amrap' ? `<span class="ty">${typeTag(row)}</span>` : '');
 const verbOf = (ex, row) => ({ up: '↑ Sube a', down: '↓ Baja a', coach: 'Ana ha puesto', hold: ex.why.t === '= Mantén' ? '= Mantén' : `${ex.why.t} · mantén`,
   pct: `${row.pct} % de ${ex.rm} kg =`, rpe: `Para RPE ${c(row.rpe ?? 0)} ≈` }[ex.why.k]);
