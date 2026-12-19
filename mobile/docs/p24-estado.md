@@ -37,12 +37,15 @@ cierre, se apunta en la spec y se quita de aquí.
 | P24-12 | En % la referencia no decae; 1RM fijo: una subida cada 7 días; descarga en % | hecho, por probar |
 | P24-13 | Lo preparado guarda filas enteras + `base`; se descarta con aviso si las filas del programa cambian | hecho, por probar |
 | P24-15 | «Próxima sesión» del editor es una vista previa (maqueta v7); 1RM «como mínimo» sin RPE apuntado, también en Preparar; RPE objetivo en enteros | hecho, por probar |
+| P24-16 | 1RM fijo: cuánto sube, cada cuántas semanas y qué pasa tras dos fallos; el fijo se copia entre sesiones; 1RM en la cabecera del editor | hecho, por probar |
 | P24-14 | El motor decide con `mode` y `up`; `resolveRx` sin agregados; Programa, editor de sesión y cabecera del Workout enseñan todas las filas | hecho, por probar |
 
 ## 3. Decidido y sin pasar a ninguna fase
 
-- **1RM fijo, cada cuánto sube** (hoy una vez cada 7 días; el usuario quiere
-  elegirlo, spec §17.6).
+- **El 1RM del cliente en un solo sitio**: el número del 1RM fijo pasará a la
+  ficha del cliente cuando haya pantalla para editarlo (spec §17.6).
+- **Presets de método** y semanas distintas dentro de una etapa
+  (`docs/metodos-programacion.md`).
 - La frase del motor en la vista previa está en segunda persona (es la del
   Workout). Si molesta, versión en tercera persona.
 
@@ -66,14 +69,14 @@ el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 
 ## 5. Lo que sigue, en orden
 
-1. **Probar en el móvil** las casillas de P24-01 a P24-15 y fusionar en
+1. **Probar en el móvil** las casillas de P24-01 a P24-16 y fusionar en
    `entrenador`.
 2. **P24-09, el Workout por filas**: ninguna maqueta convence al usuario
    todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
    por fila, RPE pedido por serie, peso por fila del motor, `formatDone` en
    todos los sitios.
 3. Después, por valor: pesos de la nueva etapa, peso de partida en el
-   programa, pedido frente a hecho, cada cuánto sube el 1RM fijo, serie AMRAP
+   programa, pedido frente a hecho, serie AMRAP
    (spec §17.6 y revisión §3).
 
 ## 6. Cómo se trabaja
