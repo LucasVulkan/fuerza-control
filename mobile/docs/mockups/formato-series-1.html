@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formato de series · ideas · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Colores y pastilla de la app (DonePills: surface2, radio 6, label 12). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --orange:#fb923c; --red:#ff5e58; --blue:#4c85ff;
+  --page:#080808; --inter:Inter,system-ui,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 20px 90px}
+h1{font:900 24px/1.2 var(--inter); margin:0 0 6px}
+.lead{font:500 13.5px/1.6 var(--inter); color:var(--mutedLight); max-width:760px; margin:0 0 8px}
+.lead b{color:var(--text)}
+.ctlrow{display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 26px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight); cursor:pointer; border:0}
+.ctl[aria-pressed="true"]{background:var(--accent); color:#000}
+section{margin:0 0 34px}
+section h2{font:900 16px/1.3 var(--inter); margin:0 0 2px}
+section h2 i{font-style:normal; color:var(--accent); margin-right:6px}
+section p{font:500 12.5px/1.55 var(--inter); color:var(--mutedLight); margin:0 0 12px; max-width:760px}
+section p b{color:var(--text)}
+.grid{display:grid; grid-template-columns:repeat(auto-fill, 343px); gap:12px}
+.card{background:var(--surface); border-radius:10px; padding:12px 15px; width:343px}
+.case{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; display:flex; justify-content:space-between}
+.case span{color:var(--mutedLight); letter-spacing:0; text-transform:none; font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.dim{color:var(--mutedLight)} .mut{color:var(--muted)}
+.bad{color:var(--red)} .part{color:var(--orange)} .ok{color:var(--text)}
+
+/* 1 · pastillas (hoy) */
+.pills{display:flex; flex-wrap:wrap; gap:5px}
+.pl{background:var(--surface2); border-radius:6px; padding:3px 7px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.pl b{color:var(--text); font-weight:800}
+/* 2 · peso × reps */
+.kx{display:flex; flex-wrap:wrap; gap:4px 12px; font:700 15px/22px var(--inter)}
+.kx .x{color:var(--muted); font-weight:600; margin:0 1px}
+.kx .n{color:var(--mutedLight); font:700 12px var(--inter); margin-left:4px}
+/* 3 · peso delante, reps en fila */
+.byw{display:grid; grid-template-columns:auto 1fr; column-gap:12px; row-gap:4px; align-items:baseline}
+.byw .w{font:900 16px/22px var(--inter); text-align:right}
+.byw .w span{font:700 11px var(--inter); color:var(--mutedLight); margin-left:2px}
+.byw .r{display:flex; gap:6px; flex-wrap:wrap}
+.byw .r b{min-width:26px; text-align:center; background:var(--surface2); border-radius:6px; padding:2px 6px; font:800 14px/20px var(--inter)}
+.byw .r b sup{font:700 9px var(--inter); color:var(--mutedLight); margin-left:1px; vertical-align:top}
+/* 4 · tabla por serie */
+table.t{border-collapse:collapse; width:100%; font:700 14px/22px var(--inter)}
+table.t th{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); text-align:right; padding:0 0 2px}
+table.t th:first-child, table.t td:first-child{text-align:left; color:var(--muted); width:28px}
+table.t td{text-align:right; padding:0}
+table.t td .u{font:600 11px var(--inter); color:var(--mutedLight); margin-left:2px}
+/* 5 · celdas */
+.cells{display:flex; gap:5px}
+.cell{flex:1; max-width:76px; background:var(--surface2); border-radius:8px; padding:6px 4px; text-align:center; position:relative}
+.cell .r{font:900 18px/22px var(--inter)}
+.cell .w{font:700 11px/14px var(--inter); color:var(--mutedLight)}
+.cell .e{font:700 10px/12px var(--inter); color:var(--muted); margin-top:1px}
+.cell .q{position:absolute; top:-6px; right:-4px; background:var(--accent); color:#000; border-radius:999px; font:900 10px/16px var(--inter); padding:0 5px}
+.cell.w2{flex:2; max-width:none}
+/* 6 · barras contra el objetivo */
+.bars{display:flex; gap:6px; align-items:flex-end; height:58px}
+.bar{flex:1; max-width:60px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%}
+.bar i{display:block; width:100%; border-radius:5px 5px 2px 2px; background:var(--surface3)}
+.bar.ok i{background:var(--accent)} .bar.part i{background:var(--orange)} .bar.bad i{background:var(--red)}
+.bar b{font:900 13px/16px var(--inter); margin-bottom:2px}
+.barw{display:flex; gap:6px; margin-top:4px}
+.barw span{flex:1; max-width:60px; text-align:center; font:700 11px/14px var(--inter); color:var(--mutedLight)}
+/* 7 · resumen + excepciones */
+.sum{font:900 18px/24px var(--inter)}
+.sum span{font:700 12px var(--inter); color:var(--mutedLight); margin:0 3px}
+.exc{font:600 12.5px/18px var(--inter); color:var(--mutedLight); margin-top:3px}
+.exc b{color:var(--orange); font-weight:800}
+/* 8 · secuencia */
+.seq{font:800 15px/24px var(--inter); display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px}
+.seq .w{font:900 15px var(--inter); color:var(--mutedLight)}
+.seq .w b{color:var(--text)}
+.seq .ar{color:var(--muted)}
+.seq .rr{letter-spacing:.5px}
+.seq .rr sup{font:700 9px var(--inter); color:var(--mutedLight)}
+/* 9 · pastilla de dos pisos */
+.two{display:flex; gap:5px; flex-wrap:wrap}
+.tw{background:var(--surface2); border-radius:8px; padding:5px 9px; min-width:54px}
+.tw .a{font:700 11px/14px var(--inter); color:var(--mutedLight)}
+.tw .b{font:900 16px/20px var(--inter); letter-spacing:.5px}
+.tw .b span{font:700 11px var(--inter); color:var(--mutedLight); margin-right:3px; letter-spacing:0}
+.note{font:600 11px/15px var(--inter); color:var(--muted); margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Formato de series · ideas · v1</h1>
+<p class="lead">Nueve formas de escribir lo hecho (series · reps · kg) sobre los <b>mismos cinco casos</b>, cada una en una tarjeta del ancho real de la app (343). Los colores de las reps dicen si llegó al objetivo: <span class="ok"><b>llega</b></span>, <span class="part"><b>a medias</b></span>, <span class="bad"><b>no llega</b></span>. Abajo, cuál usaría y dónde.</p>
+<div class="ctlrow">
+  <button class="ctl" data-rpe aria-pressed="true">Con RPE</button>
+  <button class="ctl" data-color aria-pressed="true">Color contra el objetivo</button>
+</div>
+<div id="root"></div>
+
+<script>
+// Los cinco casos. target = lo que pedía cada serie ([min,max] o fijo).
+const CASES = [
+  { id: 'A', name: 'Tres iguales', asks: '3 × 5', sets: [[100,5,7.5,5],[100,5,8,5],[100,5,8.5,5]] },
+  { id: 'B', name: 'Cuatro distintas', asks: '4 × 8', sets: [[100,8,8,8],[100,7,9,8],[95,6,9.5,8],[90,6,10,8]] },
+  { id: 'C', name: 'Dos iguales y dos distintas', asks: '4 × 5', sets: [[100,5,8,5],[100,5,8.5,5],[100,4,10,5],[95,5,9,5]] },
+  { id: 'D', name: 'Dos filas', asks: '2 × 8 / 2 × 5', sets: [[80,8,7,8,0],[80,8,8,8,0],[100,5,9,5,1],[100,4,10,5,1]] },
+  { id: 'E', name: 'Rango, mismo peso', asks: '4 × 8–12', sets: [[60,12,8,[8,12]],[60,11,8.5,[8,12]],[60,9,9.5,[8,12]],[60,8,10,[8,12]]] },
+].map((c) => ({ ...c, sets: c.sets.map(([kg, reps, rpe, target, row = 0]) => ({ kg, reps, rpe, target, row })) }));
+
+let RPE = true, COLOR = true;
+const f = (n) => String(n).replace('.', ',');
+const st = (s) => { const [lo, hi] = Array.isArray(s.target) ? s.target : [s.target, s.target]; return s.reps >= hi ? 'ok' : s.reps >= lo ? (lo === hi ? 'ok' : 'part') : 'bad'; };
+const cl = (s) => (COLOR ? st(s) : 'ok');
+// Grupos de series SEGUIDAS iguales en fila, peso y reps.
+const groups = (sets) => sets.reduce((g, s) => {
+  const l = g[g.length - 1];
+  if (l && l.kg === s.kg && l.reps === s.reps && l.row === s.row) l.all.push(s); else g.push({ ...s, all: [s] });
+  return g;
+}, []);
+// Tramos de series seguidas con el mismo peso (y fila).
+const runs = (sets) => sets.reduce((g, s) => {
+  const l = g[g.length - 1];
+  if (l && l.kg === s.kg && l.row === s.row) l.all.push(s); else g.push({ kg: s.kg, row: s.row, all: [s] });
+  return g;
+}, []);
+const rpes = (all) => (RPE ? ` @${all.map((s) => f(s.rpe)).join('/')}` : '');
+
+const FORMATS = [
+  { n: 1, t: 'Pastillas agrupadas (lo de hoy)', d: 'Una pastilla por grupo de series seguidas iguales: <b>N× reps · kg @RPE</b>. Compacta con series iguales; con cuatro distintas son cuatro pastillas y hay que leerlas una a una.',
+    r: (c) => `<div class="pills">${groups(c.sets).map((g) => `<span class="pl">${g.all.length > 1 ? `<b>${g.all.length}×</b> ` : ''}<b class="${cl(g)}">${g.reps}</b> · <b>${f(g.kg)}</b> kg${rpes(g.all)}</span>`).join('')}</div>` },
+  { n: 2, t: 'Peso × reps, la notación de gimnasio', d: 'Como se escribe en una libreta: <b>100×5</b>. Las iguales, con «×3» detrás. Muy corta, pero dos «×» seguidos se confunden y el orden (¿kilos o reps primero?) hay que aprenderlo.',
+    r: (c) => `<div class="kx num">${groups(c.sets).map((g) => `<span>${f(g.kg)}<span class="x">×</span><span class="${cl(g)}">${g.reps}</span>${g.all.length > 1 ? `<span class="n">×${g.all.length}</span>` : ''}${RPE ? `<span class="n">@${g.all.map((s) => f(s.rpe)).join('/')}</span>` : ''}</span>`).join('')}</div>` },
+  { n: 3, t: 'El peso delante, las reps en fila', d: 'Una línea por peso; a su derecha, <b>las reps de cada serie en orden</b>. El número de series se ve contando casillas. Es la que mejor aguanta «cada serie distinta»: si solo cambian las reps, sigue siendo una línea.',
+    r: (c) => `<div class="byw num">${runs(c.sets).map((g) => `<div class="w">${f(g.kg)}<span>kg</span></div><div class="r">${g.all.map((s) => `<b class="${cl(s)}">${s.reps}${RPE ? `<sup>${f(s.rpe)}</sup>` : ''}</b>`).join('')}</div>`).join('')}</div>${RPE ? '<div class="note">El número pequeño es el RPE.</div>' : ''}` },
+  { n: 4, t: 'Tabla, una línea por serie', d: 'Nada que interpretar: serie, kilos, reps y RPE en columnas. La más clara y <b>la que más ocupa</b> (cuatro líneas siempre). Para el detalle de un entreno, no para una lista.',
+    r: (c) => `<table class="t num"><tr><th></th><th>kg</th><th>reps</th>${RPE ? '<th>RPE</th>' : ''}</tr>${c.sets.map((s, i) => `<tr><td>${i + 1}</td><td>${f(s.kg)}</td><td class="${cl(s)}">${s.reps}</td>${RPE ? `<td class="dim">${f(s.rpe)}</td>` : ''}</tr>`).join('')}</table>` },
+  { n: 5, t: 'Celdas, una por serie', d: 'Cada serie es una casilla: <b>reps grandes, kilos debajo</b>. Las iguales se funden en una con «×3». Se lee de un vistazo y el alto es fijo, haya lo que haya.',
+    r: (c) => `<div class="cells num">${groups(c.sets).map((g) => `<div class="cell ${g.all.length > 1 ? 'w2' : ''}">${g.all.length > 1 ? `<span class="q">×${g.all.length}</span>` : ''}<div class="r ${cl(g)}">${g.reps}</div><div class="w">${f(g.kg)} kg</div>${RPE ? `<div class="e">@${g.all.map((s) => f(s.rpe)).join('/')}</div>` : ''}</div>`).join('')}</div>` },
+  { n: 6, t: 'Barras contra el objetivo', d: 'La altura es las reps y el color si llegó. Enseña <b>la forma del entreno</b> (cómo cae de serie en serie) mejor que ninguna, pero los kilos pasan a segundo plano.',
+    r: (c) => { const mx = Math.max(...c.sets.map((s) => s.reps)); return `<div class="bars num">${c.sets.map((s) => `<div class="bar ${COLOR ? st(s) : ''}"><b>${s.reps}</b><i style="height:${Math.round(8 + 28 * s.reps / mx)}px"></i></div>`).join('')}</div><div class="barw num">${c.sets.map((s) => `<span>${f(s.kg)}${RPE ? ` · ${f(s.rpe)}` : ''}</span>`).join('')}</div>`; } },
+  { n: 7, t: 'Resumen y solo lo que se sale', d: 'Arriba lo que pedía; debajo <b>solo las series que no fueron así</b>. Si todo salió, es una línea. Rápida para el entrenador que revisa muchos entrenos; con todo distinto se vuelve una lista.',
+    r: (c) => { const off = c.sets.map((s, i) => ({ s, i })).filter(({ s }) => st(s) !== 'ok' || s.kg !== c.sets.find((x) => x.row === s.row).kg);
+      return `<div class="sum num">${c.asks}<span>·</span>${[...new Set(c.sets.map((s) => f(s.kg)))].join(' / ')}<span>kg</span></div><div class="exc num">${off.length ? off.map(({ s, i }) => `${i + 1}.ª: <b class="${cl(s)}">${s.reps} reps</b>${s.kg !== c.sets.find((x) => x.row === s.row).kg ? ` con ${f(s.kg)} kg` : ''}${RPE ? ` @${f(s.rpe)}` : ''}`).join(' · ') : `Todo como se pedía${RPE ? ` · RPE ${c.sets.map((s) => f(s.rpe)).join('/')}` : ''}`}</div>`; } },
+  { n: 8, t: 'Secuencia en una línea', d: 'El peso y, tras él, las reps seguidas; una flecha cuando cambia el peso. <b>Lo más corto para todo distinto</b>, casi siempre cabe en una línea. Pide un momento para aprenderla.',
+    r: (c) => `<div class="seq num">${runs(c.sets).map((g, i) => `${i ? '<span class="ar">→</span>' : ''}<span class="w"><b>${f(g.kg)}</b> kg</span><span class="rr">${g.all.map((s) => `<span class="${cl(s)}">${s.reps}</span>${RPE ? `<sup>${f(s.rpe)}</sup>` : ''}`).join(' · ')}</span>`).join('')}</div>` },
+  { n: 9, t: 'Pastilla de dos pisos', d: 'Como la 1, pero el peso arriba en pequeño y las reps abajo en grande, <b>una pastilla por peso</b>. Más alta, y a cambio las reps (lo que cambia de serie en serie) mandan.',
+    r: (c) => `<div class="two num">${runs(c.sets).map((g) => { const eq = g.all.every((s) => s.reps === g.all[0].reps); return `<div class="tw"><div class="a">${f(g.kg)} kg${RPE ? ` · @${g.all.map((s) => f(s.rpe)).join('/')}` : ''}</div><div class="b">${eq && g.all.length > 1 ? `<span>${g.all.length}×</span><span class="${cl(g.all[0])}" style="color:inherit;font:inherit;margin:0">${g.all[0].reps}</span>` : g.all.map((s) => `<i class="${cl(s)}" style="font-style:normal">${s.reps}</i>`).join(' · ')}</div></div>`; }).join('')}</div>` },
+];
+
+function render() {
+  document.getElementById('root').innerHTML = FORMATS.map((F) => `
+    <section><h2><i>${F.n}</i>${F.t}</h2><p>${F.d}</p>
+      <div class="grid">${CASES.map((c) => `<div class="card"><div class="case">${c.id} · ${c.name}<span>pedía ${c.asks}</span></div>${F.r(c)}</div>`).join('')}</div>
+    </section>`).join('') + `
+    <section><h2>Cuál usaría</h2>
+      <p><b>La 3 (peso delante, reps en fila) como formato base de toda la app.</b> Responde sin leer: cuántas series (casillas), cuántas reps (el número) y con qué peso (delante). Con cuatro series distintas en reps ocupa una línea; solo crece cuando cambia el peso, que es lo raro. Con filas, cada fila es una línea, que es justo lo que son.</p>
+      <p><b>La 8 (secuencia) donde solo hay una línea de texto</b>: listas de Historial, el feed del entrenador, el mensaje de WhatsApp. Es la 3 escrita en texto plano.</p>
+      <p><b>La 4 (tabla) solo en el detalle de un entreno</b>, donde sobra sitio y se quiere el RPE de cada serie.</p>
+      <p>La 1 (la de hoy) pierde con series distintas: repite «· kg» en cada pastilla. La 2 es ambigua. La 5 y la 6 son vistosas pero dan protagonismo a las reps a costa de los kilos; la 6 valdría como gráfico pequeño junto a la 3, no en su lugar. La 7 es buena idea para el entrenador (ver solo lo que falló) y encaja como modo de «Hoy», no como formato general.</p>
+    </section>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('rpe' in b.dataset) RPE = !RPE, b.setAttribute('aria-pressed', RPE);
+  if ('color' in b.dataset) COLOR = !COLOR, b.setAttribute('aria-pressed', COLOR);
+  render();
+});
+render();
+</script>
+</body>
+</html>
