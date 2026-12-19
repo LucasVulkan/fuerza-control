@@ -47,19 +47,8 @@ cierre, se apunta en la spec y se quita de aquí.
 - **Presets de método** y semanas distintas dentro de una etapa
   (`docs/metodos-programacion.md`). Necesitan diseño y maqueta. Idea para las
   semanas: un «ciclo» = etapas de una semana agrupadas y vistas como una tabla.
-- **Tipos de fila al pulsar «+ fila»** (idea del usuario, 19-dic): normal,
-  derivada de la fila anterior (serie de bajada) y «las que salgan». Propuesta:
-  dos atributos de la fila (peso propio o % de la anterior; reps objetivo o las
-  que salgan) más «sin descanso»; el drop set y el descanso-pausa salen de
-  combinarlos. Sin spec; vale la maqueta `mockups/tipos-fila-3.html` (tipos
-  cerrados, el tipo en una línea sobre la fila abierta, todas las filas se
-  pueden cerrar, en % el tipo que no vale sale en gris con su porqué).
-  Decidido por el usuario (19-dic): la fila derivada toma el peso **levantado**
-  ese entreno en la fila anterior; una fila cuenta como cumplida si llega a las
-  reps y, con RPE objetivo, el RPE apuntado no lo pasa. Al pasar el drop set a
-  las filas se quita el interruptor «Dropset en la última serie» del editor
-  (`exConfig.dropset`) y su «Añadir drop» del Workout, sin migrar: no hay
-  usuarios reales.
+- **Tipos de fila**: escritos como **P24-17** y **P24-18** (spec §20, maqueta
+  `mockups/tipos-fila-3.html`), pendientes de implementar.
 - **Ciclos** (etapas de una semana unidas): aceptado como idea; va dentro del
   rediseño de etapas (cómo se crean, progresan y se cambia de una a otra con
   objetivos), que necesita diseño propio.

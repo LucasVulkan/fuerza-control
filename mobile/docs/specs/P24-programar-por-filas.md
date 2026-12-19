@@ -19,6 +19,8 @@
 > Fase P24-14 · hecho · El motor lee la forma nueva · §17.5
 > Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
 > Fase P24-16 · hecho · 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple · §19
+> Fase P24-17 · pendiente · Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa · §20
+> Fase P24-18 · pendiente · Quitar el dropset antiguo · §20.8
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -705,6 +707,8 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-14 | El motor lee la forma nueva | P24-12 | M | ✅ 5c69c13b — 68 líneas menos; ningún resultado del motor cambia |
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
 | P24-16 | 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple | P24-12 | S | ✅ b03315f6 — además, el 1RM sale en la cabecera del editor |
+| P24-17 | Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa | P24-14 | M | |
+| P24-18 | Quitar el dropset antiguo | P24-17 | S | |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
@@ -1024,7 +1028,7 @@ Hecho el 19-dic. `resolveProgressionConfig` devuelve `mode`, `up` y `deload`
 - **Peso de partida** en el programa (`rows[i].kg` en la plantilla) para el
   primer día de un cliente.
 - **Pedido frente a hecho** en Preparar y en Hoy (ya con P24-11).
-- Serie AMRAP («5+») y series de bajada sobre la serie top.
+- Serie AMRAP («5+») y series de bajada sobre la serie top: ya es P24-17 (§20).
 - **El 1RM del cliente en un solo sitio** (decidido el 19-dic, sin fase): el
   número del 1RM fijo (`oneRm.kg`, `setAt`) es del cliente y del ejercicio, no
   del programa. Hoy vive en el ejercicio de cada sesión, así que la sentadilla
@@ -1360,3 +1364,206 @@ sí), y la racha de fallos con `'undo'` queda acotada.
 - [ ] Un ejercicio en % guardado antes de actualizar propone el mismo peso que antes.
 - [ ] Sentadilla en % con 1RM fijo en dos sesiones: cambias el número en una y la otra propone ya con el nuevo.
 - [ ] En la cabecera del editor de un ejercicio con peso sale el 1RM tras las series: «1RM 125 kg» si es fijo, «1RM ≈ …» estimado, «1RM ≥ …» si el cliente no apunta RPE.
+
+## 20. P24-17 — Tipos de fila
+
+Maqueta: `docs/mockups/tipos-fila-3.html` (manda en lo visual). Decidido con el
+usuario el 19-dic. Al pulsar «+ Añadir fila» se elige qué tipo de fila se
+crea; los tipos son **cerrados** (no se combinan sus piezas): menos flexible,
+más claro. Por qué filas y no series: dos series top y tres de bajada es una
+fila de 2 y otra de 3; una serie top es una fila de una serie.
+
+### 20.1 Los tipos
+
+| Tipo (`type`) | Qué es | Campos de la fila |
+|---|---|---|
+| ausente = normal | Su propio peso y sus reps, como hasta ahora | series, reps (y % o RPE según el modo) |
+| `'prev'` Sobre la fila anterior | El peso sale del que se levantó en la fila anterior, ± un % | series, reps, `from` |
+| `'amrap'` Las que salgan | Hasta el fallo, con un mínimo de reps. Su propio peso | series, reps mínimas (y % o RPE) |
+| `'drop'` Drop set | Menos peso que la anterior, sin descanso, las que salgan | series, reps mínimas, `from` |
+| `'rp'` Descanso-pausa | El mismo peso que la anterior tras un descanso corto, las que salgan | series, reps mínimas, `rest` |
+
+- `from`: % sobre el peso de la fila anterior. `'prev'`: de −50 a +50 de 5 en 5
+  (subir vale: escalera ascendente), al crearla −10. `'drop'`: de −50 a −5, al
+  crearla −20. `'rp'` no lo guarda: es el mismo peso.
+- `rest`: segundos de descanso **antes** de cada serie de la fila. Solo `'rp'`:
+  de 5 a 60 de 5 en 5, al crearla 15. `'drop'` es siempre sin descanso.
+- En `'amrap'`, `'drop'` y `'rp'` el objetivo es un número (las reps mínimas),
+  nunca un rango; se escribe «8+».
+- Al crearla: `'prev'` 3 series y las reps de la anterior; `'amrap'` 1 serie y
+  las reps de la anterior; `'drop'` 1 × 8+; `'rp'` 2 × 3+.
+- La **primera fila** solo puede ser normal o `'amrap'` (las otras tres
+  necesitan una fila antes). Si al quitar o reordenar queda primera una fila
+  derivada, pasa a normal.
+- Solo con medida reps y ejercicios con peso (`weighted`). En tiempo o sin
+  peso, la fila «Tipo de fila» no sale.
+
+Sin migración: una fila sin `type` es normal.
+
+### 20.2 Según el modo
+
+- **Progresión**: los cinco. Las filas normales y `'amrap'` llevan su peso con
+  la regla, fila a fila, como hoy; las derivadas no tienen regla.
+- **RPE**: los cinco. La fila `'amrap'` conserva su RPE: el peso es el de sus
+  reps mínimas a ese RPE. Las derivadas no llevan RPE objetivo.
+- **% 1RM**: `'prev'` no se ofrece: en la hoja sale **en gris**, sin ejemplo y
+  con el motivo en su segunda línea («En % 1RM cada fila ya lleva su %: pon un
+  % más bajo o más alto»). `'amrap'` y `'drop'` llevan su propio % (el `from`
+  del drop no se usa ni se enseña); `'rp'` usa el peso de la anterior. Al pasar
+  un ejercicio a %, sus filas `'prev'` pasan a normales con `pct` = el % de la
+  fila anterior + `from`, acotado a 30–100.
+
+### 20.3 El peso de una fila derivada
+
+`peso = peso de la fila anterior × (1 + from / 100)`, al escalón más cercano
+(`'rp'`: el mismo). «Peso de la fila anterior»:
+
+- **En el Workout**, el mayor peso apuntado en las series hechas de la fila
+  anterior en ese entreno; mientras no haya ninguna hecha, el peso propuesto
+  de esa fila. Se recalcula al apuntar: es el gris de las casillas de la fila
+  derivada, y lo que guarda un ✓ sin escribir.
+- **En las vistas previas** (editor, Preparar) y en `chip.rows`, el peso
+  propuesto de la fila anterior.
+
+Encadenan: una derivada puede colgar de otra derivada. Sin peso en la
+anterior, no hay peso (el cliente lo apunta).
+
+Una función pura, `derivedKgs(rows, kgs, { sets, step })` en `editorRows.js`:
+recibe los kg por fila (los del motor) y devuelve los mismos con las filas
+derivadas rellenas; con `sets` (las series del entreno en curso, con su `row`)
+usa lo levantado. La usan el motor (al final de `getProgression`, sin `sets`)
+y el Workout (con `sets`). Lo preparado manda: si la fila derivada tiene un
+`kg` preparado, es ese.
+
+### 20.4 Cuándo cuenta como cumplida
+
+En `judgeSets` (`progression.js`), para **todas** las filas:
+
+- `'amrap'`, `'drop'`, `'rp'`: suelo y meta son las reps mínimas.
+- Todas las filas cuentan para «¿cumplió?», también las derivadas: si una serie
+  de bajada no llega, la fila top no sube.
+- **RPE objetivo** (`rx.rpe === 'target'` y la fila con `rpe`): si la serie
+  llega a las reps pero el RPE apuntado pasa del objetivo de su fila, la sesión
+  es «cumplida pero dura»: no sube y **no cuenta como fallo** (el mismo camino
+  que el freno por RPE, `rpeOver`). Sin RPE apuntado se juzga solo por las
+  reps.
+
+### 20.5 El 1RM
+
+Una serie de una fila `'amrap'` es al fallo: en `exerciseState` (`oneRm.js`)
+cuenta como RPE 10 aunque no se apunte RPE, y su 1RM es **exacto** (`exact`).
+Las series de `'drop'` y `'rp'` no entran en el 1RM (van fatigadas). Para eso
+el entreno guarda el tipo: `logRx` añade `type`, `from` y `rest` a cada fila.
+
+### 20.6 El editor (`RowsEditor.jsx`, lo usa también Preparar)
+
+Como la maqueta v3:
+
+1. **«+ Añadir fila»** abre una hoja (la que ya usa el editor para sus hojas)
+   con los cinco tipos: nombre, una frase y un ejemplo en lima a la derecha. Lo
+   que no vale (en %: `'prev'`) sale en gris con su porqué y no se pulsa.
+2. **La fila abierta** empieza con una línea «Tipo de fila» a la izquierda y el
+   tipo con «›» a la derecha (como una fila de ajustes); pulsarla abre la misma
+   hoja con el tipo actual marcado. Debajo, solo los campos del tipo (§20.1).
+   Cambiar de tipo conserva las series y pone los valores de creación del resto.
+3. **La fila abierta es un bloque**: más aire por encima y por debajo
+   (`spacing` del tema) y sus propias esquinas; dentro, el hueco fino de
+   siempre entre líneas. Sin rayas.
+4. **Todas se pueden cerrar**: pulsar la abierta la cierra (`sel` = −1).
+5. **Tabla**: la fila derivada lleva «↳» en lugar del número; las reps se
+   escriben «8+» cuando son las que salgan; si alguna fila deriva, columna
+   **PESO** con «−10 %», «+5 %», «=» y, detrás, «sin desc.» o «15 s».
+6. Con **una sola fila** el editor sigue sin tabla; la línea «Tipo de fila»
+   sale arriba de sus campos.
+
+`rowsLine` (`editorRows.js`) escribe las filas así: «2 × 5 / 3 × 5 −10 % / 1 ×
+8+ −20 %» (con `'rp'`, «2 × 3+ =»). Es lo que enseñan Programa, el editor de
+sesión y la cabecera del Workout.
+
+### 20.7 Cambios en el código
+
+1. `src/utils/rx.js`: `type`, `from` y `rest` viajan con la fila
+   (`migrateExConfig`, `resolveRx`, `PATCH_KEYS` para que lo preparado los
+   compare, `logRx`).
+2. `src/utils/editorRows.js`: `derivedKgs` (§20.3); `rowsLine` y el texto del
+   objetivo («8+»).
+3. `src/utils/progression.js`: `getProgression` pasa sus `rows` por
+   `derivedKgs`; `judgeSets` (§20.4); las filas derivadas no cuentan en
+   `chipProg` como filas con regla; en RPE la `'amrap'` calcula como una normal.
+4. `src/utils/oneRm.js`: §20.5.
+5. `src/utils/setPlan.js` (`planSet`): recibe los kg de hoy por fila; en una
+   fila derivada el peso en gris es ese (fuente `'derived'`, pintada como el
+   gris de siempre). Lo preparado sigue ganando.
+6. `src/components/workout/ExerciseCard.jsx`: calcula `derivedKgs` con las
+   series del entreno en curso y se lo pasa a `planSet`. Nada más del Workout:
+   rotular las filas es de P24-09.
+7. El descanso: donde el Workout arranca el descanso al marcar una serie, si la
+   **siguiente** serie es de una fila `'drop'` no arranca; si es `'rp'`, dura
+   su `rest`.
+8. `src/components/editor/RowsEditor.jsx`: §20.6. `ExerciseEditorInline.jsx` y
+   `PrepareExerciseCard.jsx`: lo justo para pasarle el modo y abrir la hoja.
+9. Al cambiar el modo a % en el editor: la conversión de §20.2.
+10. Textos en `es.json` y `en.json` (`exerciseEditor.rows`): `type` («Tipo de
+    fila»), `addTitle` («Añadir fila»), y por tipo nombre, frase y ejemplo:
+    `tNormal` / `dNormal` («Su propio peso y sus reps.»), `tPrev` («Sobre la
+    fila anterior») / `dPrev` («El peso sale del que se levantó en la fila
+    anterior, más o menos un %.»), `tAmrap` («Las que salgan») / `dAmrap`
+    («Hasta el fallo, con un mínimo. Actualiza el 1RM.»), `tDrop` («Drop set»)
+    / `dDrop` («Menos peso, sin descanso, las que salgan.»), `tRp`
+    («Descanso-pausa») / `dRp` («El mismo peso tras un descanso corto, las que
+    salgan.»), `offPct` («En % 1RM cada fila ya lleva su %: pon un % más bajo o
+    más alto.»), `offFirst` («Necesita una fila antes.»), `fieldFrom` («Peso
+    sobre la anterior»), `same` («el mismo»), `fieldMin` («Reps mínimas»),
+    `fieldRestBefore` («Descanso antes»), `colWeight` («Peso»), `noRest` («sin
+    desc.»).
+
+**Tests**: `derivedKgs` (−10 %, +5 %, el mismo, encadenada, sin peso en la
+anterior, con `sets` usa lo levantado, lo preparado gana); `judgeSets` con
+«8+» (mínimo), una bajada que no llega impide subir, RPE por encima del
+objetivo = no sube y no es fallo, sin RPE apuntado se juzga por reps;
+`exerciseState` con una serie `'amrap'` sin RPE es exacta y las de `'drop'` y
+`'rp'` no cuentan; `rowsLine`; `planSet` en fila derivada; `resolveRx` y
+`logRx` conservan `type`, `from`, `rest`; lo preparado se descarta si cambia
+el tipo de una fila del programa; la conversión al pasar a %. En el simulador
+(`store/p24Simulation.test.js`): un ejercicio con top + bajada y otro con
+«las que salgan», con sus invariantes (el peso de la derivada sale del
+levantado; el 1RM con AMRAP sube sin RPE apuntado).
+
+**Probar P24-17**
+
+- [ ] «+ Añadir fila» abre la hoja con los cinco tipos; elegir uno crea la fila ya configurada.
+- [ ] La fila abierta empieza con «Tipo de fila · … ›»; al pulsarla se cambia el tipo y solo salen los campos de ese tipo.
+- [ ] La fila abierta se ve como un bloque separado de las demás; al pulsarla se cierra y pueden quedar todas cerradas.
+- [ ] En % 1RM, «Sobre la fila anterior» sale en gris con su explicación y no se puede elegir.
+- [ ] 2 × 5 y debajo 3 × 5 «sobre la anterior» −10 %: en el Workout haces la primera fila con 100 kg y las casillas de la segunda proponen 90; si la haces con 105, proponen 95 (o el escalón más cercano).
+- [ ] Con +5 % (escalera ascendente) la segunda fila propone más peso que la primera.
+- [ ] Una fila «las que salgan» 1 × 5+: con 5 o más reps cuenta como cumplida, y el 1RM de la cabecera del editor deja de llevar «≥» aunque no se apunte RPE.
+- [ ] Drop set: al marcar la serie anterior no arranca el descanso. Descanso-pausa: el descanso dura lo que diga la fila.
+- [ ] Con RPE objetivo 8, llegas a las reps pero apuntas RPE 9: la próxima vez no sube y tampoco baja.
+- [ ] Programa y el editor de sesión enseñan «2 × 5 / 3 × 5 −10 % / 1 × 8+ −20 %».
+- [ ] En Preparar se puede cambiar el tipo de una fila igual que en el editor.
+
+### 20.8 P24-18 — Quitar el dropset antiguo
+
+El drop set pasa a ser una fila (§20.1), así que se quita el interruptor
+«Dropset en la última serie» y lo que cuelga de él. Sin migrar a filas: no hay
+usuarios reales (decidido el 19-dic).
+
+- Fuera: `exConfig.dropset` (editor: estado, interruptor y su resumen;
+  `ProgramDetailScreen`: la línea del dropset), el bloque de drops y «Añadir
+  drop» de `ExerciseCard.jsx`, `addDropToLastSet` y las demás acciones de
+  drops de `useStore.js`, y la condición de drops de `isExerciseDone`
+  (`exerciseStatus.js`, `activeSession.js`). Sus textos se quedan en los
+  locales si los usa `DocsScreen`; el término del glosario se reescribe para
+  decir que es un tipo de fila.
+- Se queda: **leer** los `drops` de entrenos ya guardados (`sessionRecap.js`,
+  `trainingLoad.js`, historial), para que un entreno viejo se siga viendo.
+- Ojo con la carga: un drop set por filas cuenta como series normales en
+  `trainingLoad` (antes, un dropset contaba como una sola serie). Es lo
+  querido: son series hechas.
+
+**Probar P24-18**
+
+- [ ] En el editor de ejercicio ya no sale «Dropset en la última serie».
+- [ ] En el Workout, al acabar la última serie ya no sale el bloque de drops ni «Añadir drop».
+- [ ] Un entreno antiguo con drops se sigue viendo bien en el historial y en el resumen.
