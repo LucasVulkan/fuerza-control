@@ -45,7 +45,13 @@ cierre, se apunta en la spec y se quita de aquí.
 - **El 1RM del cliente en un solo sitio**: el número del 1RM fijo pasará a la
   ficha del cliente cuando haya pantalla para editarlo (spec §17.6).
 - **Presets de método** y semanas distintas dentro de una etapa
-  (`docs/metodos-programacion.md`).
+  (`docs/metodos-programacion.md`). Necesitan diseño y maqueta. Idea para las
+  semanas: un «ciclo» = etapas de una semana agrupadas y vistas como una tabla.
+- **Tipos de fila al pulsar «+ fila»** (idea del usuario, 19-dic): normal,
+  derivada de la fila anterior (serie de bajada) y «las que salgan». Propuesta:
+  dos atributos de la fila (peso propio o % de la anterior; reps objetivo o las
+  que salgan) más «sin descanso»; el drop set y el descanso-pausa salen de
+  combinarlos. Sin spec.
 - La frase del motor en la vista previa está en segunda persona (es la del
   Workout). Si molesta, versión en tercera persona.
 
@@ -53,7 +59,7 @@ cierre, se apunta en la spec y se quita de aquí.
 
 De `revision-p24-fable.md` §1 (el número es el de allí):
 
-- **1.10** menores: RPE sin RPE en la última sesión no calcula; el gris del
+- **1.10** menores: el gris del
   Workout va por posición y no por fila (P24-09); el 1RM de los pesos mezcla
   variantes.
 
@@ -65,7 +71,11 @@ entrenador elige cuánto sube, cada cuántas semanas y qué pasa tras dos fallos
 el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 
 - Un `pctThreshold` guardado (formato viejo) sigue contándose con las series de
-  hoy; lo preparado que llega a mitad de sesión no cambia las casillas.
+  hoy.
+- **No se hace** (decidido el 19-dic): lo preparado que llega con el entreno ya
+  empezado no cambia las casillas; vale para la siguiente.
+- Modo RPE sin RPE apuntado la última vez: mantiene el último peso de cada
+  fila y lo dice. Es lo querido, no un fallo.
 
 ## 5. Lo que sigue, en orden
 
