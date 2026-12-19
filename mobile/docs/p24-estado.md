@@ -51,7 +51,15 @@ cierre, se apunta en la spec y se quita de aquí.
   derivada de la fila anterior (serie de bajada) y «las que salgan». Propuesta:
   dos atributos de la fila (peso propio o % de la anterior; reps objetivo o las
   que salgan) más «sin descanso»; el drop set y el descanso-pausa salen de
-  combinarlos. Sin spec.
+  combinarlos. Sin spec; maqueta de cómo se elige: `mockups/tipos-fila-1.html`.
+  Decidido por el usuario (19-dic): la fila derivada toma el peso **levantado**
+  ese entreno en la fila anterior; una fila cuenta como cumplida si llega a las
+  reps y, con RPE objetivo, el RPE apuntado no lo pasa. Al pasar el drop set a
+  las filas se quita el interruptor «Dropset en la última serie» del editor
+  (`exConfig.dropset`) y su «Añadir drop» del Workout.
+- **Ciclos** (etapas de una semana unidas): aceptado como idea; va dentro del
+  rediseño de etapas (cómo se crean, progresan y se cambia de una a otra con
+  objetivos), que necesita diseño propio.
 - La frase del motor en la vista previa está en segunda persona (es la del
   Workout). Si molesta, versión en tercera persona.
 

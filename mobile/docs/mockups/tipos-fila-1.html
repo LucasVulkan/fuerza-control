@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tipos de fila · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Tokens y medidas de RowsEditor.jsx (tabla de filas del editor de ejercicio). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --orange:#fb923c; --red50:rgba(255,94,88,.6);
+  --page:#080808; --inter:Inter,system-ui,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 20px 90px}
+h1{font:900 24px/1.2 var(--inter); margin:0 0 6px}
+.lead{font:500 13.5px/1.6 var(--inter); color:var(--mutedLight); max-width:820px; margin:0 0 22px}
+.lead b, .note b{color:var(--text)}
+.wrap{display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start}
+.col{width:375px}
+.col h2{font:900 16px/1.3 var(--inter); margin:0 0 2px}
+.col h2 i{font-style:normal; color:var(--accent); margin-right:6px}
+.col p{font:500 12.5px/1.55 var(--inter); color:var(--mutedLight); margin:0 0 10px; min-height:58px}
+.phone{background:var(--bg); border-radius:28px; padding:18px 16px 20px; position:relative; overflow:hidden; min-height:640px; border:1px solid #1a1a1a}
+.eyebrow{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:0 0 8px 4px}
+.num{font-variant-numeric:tabular-nums}
+/* RowsEditor */
+.group{border-radius:12px; overflow:hidden; display:flex; flex-direction:column; gap:2px}
+.line{display:flex; align-items:center; padding:0 16px; background:var(--surface)}
+.head{padding-top:12px; padding-bottom:6px}
+.head span{font:800 10px/14px var(--inter); letter-spacing:1px; color:var(--muted)}
+.hc{flex:1; text-align:center}
+.tr{height:50px; cursor:pointer}
+.ix{width:28px; font:900 14px var(--inter); color:var(--muted)} .on .ix{color:var(--accent)}
+.c{flex:1; text-align:center; font:800 16px var(--inter); color:var(--mutedLight)} .on .c{color:var(--text)}
+.c.s{font:700 12px var(--inter)}
+.ch{width:20px; text-align:right; color:var(--muted); font:700 12px var(--inter); transition:transform .2s} .on .ch{transform:rotate(90deg); color:var(--text)}
+.sub{display:flex; flex-direction:column; gap:2px}
+.step{background:var(--surface); border-radius:4px; min-height:50px; padding:0 16px; display:flex; align-items:center; justify-content:space-between}
+.step label{font:600 14px var(--inter); color:var(--mutedLight)}
+.sf{display:flex; align-items:center; gap:4px}
+.sf button{width:34px; height:34px; border-radius:8px; border:0; background:var(--surface2); color:var(--text); font:700 17px var(--inter); cursor:pointer}
+.sf b{min-width:54px; text-align:center; font:800 16px var(--inter)}
+.seg{display:flex; background:var(--bg); border-radius:8px; padding:2px; gap:2px}
+.seg button{border:0; background:transparent; color:var(--mutedLight); font:700 12px var(--inter); padding:7px 10px; border-radius:6px; cursor:pointer}
+.seg button.sel{background:var(--surface3); color:var(--text)}
+.rm{color:var(--red50); font:700 14px var(--inter); cursor:pointer}
+.add{background:var(--surface); min-height:44px; display:flex; align-items:center; justify-content:center; font:700 14px var(--inter); color:var(--mutedLight); cursor:pointer}
+.add i{font-style:normal; color:var(--accent); margin-right:5px}
+/* A · hoja */
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.55)}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:20px 20px 0 0; padding:10px 14px 18px}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 12px}
+.sheet h3{font:900 17px var(--inter); margin:0 0 10px 4px}
+.opt{display:flex; align-items:center; gap:12px; background:var(--surface2); border-radius:10px; padding:10px 12px; margin-bottom:4px; cursor:pointer}
+.opt .tx{flex:1}
+.opt .t{font:800 14px/18px var(--inter)}
+.opt .d{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.opt .ex{font:800 12px var(--inter); color:var(--accent); white-space:nowrap}
+/* C · chips */
+.chips{background:var(--surface); padding:10px 12px 12px; display:flex; flex-wrap:wrap; gap:6px}
+.chips span{font:700 12px var(--inter); background:var(--surface2); border-radius:999px; padding:8px 12px; cursor:pointer}
+.chips span:first-child{background:var(--accent); color:#000}
+.note{font:500 12.5px/1.6 var(--inter); color:var(--mutedLight); max-width:820px; margin:26px 0 0}
+.note h2{font:900 16px var(--inter); color:var(--text); margin:0 0 4px}
+</style>
+</head>
+<body>
+<h1>Tipos de fila · v1</h1>
+<p class="lead">Cómo se elige el tipo al pulsar <b>«+ Añadir fila»</b>, sobre la tabla real del editor de ejercicio. Una fila tiene dos atributos (peso <b>propio</b> o <b>de la fila anterior</b>; reps con <b>objetivo</b> o <b>las que salgan</b>) más el descanso antes; los «tipos» son combinaciones ya hechas. Las tres funcionan: pulsa «+ Añadir fila» y las filas.</p>
+
+<div class="wrap" id="root"></div>
+
+<div class="note">
+  <h2>Cuál usaría</h2>
+  <p><b>A para crear y B para retocar, juntas.</b> La hoja (A) enseña qué tipos existen con una frase y un ejemplo, que es lo que hace falta la primera vez; y dentro de la fila abierta quedan los tres ajustes (B) para cambiarla después sin borrarla. La C es la más rápida pero no explica nada: «Descanso-pausa» en un chip no dice qué va a pasar.</p>
+  <p>En la tabla, una fila derivada lleva <b>↳</b> en vez del número y su columna <b>PESO</b> dice de dónde sale («−10 %», «=»); «las que salgan» se lee <b>5+</b>. La columna PESO solo aparece cuando alguna fila deriva.</p>
+</div>
+
+<script>
+// Fila: { sets, reps, amrap, from (null = peso propio; 0 = el mismo; −10 = −10 %), rest (null | 15 | 0) }
+const PRESETS = [
+  { k: 'normal', t: 'Normal', d: 'Su propio peso y sus reps, como hasta ahora.', ex: '3 × 5', make: (p) => ({ sets: p.sets, reps: p.reps, amrap: false, from: null, rest: null }) },
+  { k: 'back', t: 'Serie de bajada', d: 'El peso sale del que se levantó en la fila anterior.', ex: '3 × 5 · −10 %', make: (p) => ({ sets: 3, reps: p.reps, amrap: false, from: -10, rest: null }) },
+  { k: 'amrap', t: 'Las que salgan', d: 'Hasta el fallo, con un mínimo. Actualiza el 1RM.', ex: '1 × 5+', make: (p) => ({ sets: 1, reps: p.reps, amrap: true, from: null, rest: null }) },
+  { k: 'drop', t: 'Drop set', d: 'Menos peso, sin descanso, las que salgan.', ex: '1 × 8+ · −20 %', make: () => ({ sets: 1, reps: 8, amrap: true, from: -20, rest: 0 }) },
+  { k: 'rp', t: 'Descanso-pausa', d: 'El mismo peso tras 15 s, las que salgan.', ex: '2 × 3+ · =', make: () => ({ sets: 2, reps: 3, amrap: true, from: 0, rest: 15 }) },
+];
+const start = () => [{ sets: 2, reps: 5, amrap: false, from: null, rest: null }];
+const S = { A: { rows: start(), sel: 0, open: false }, B: { rows: start(), sel: 0 }, C: { rows: start(), sel: 0, open: false } };
+const VAR = [
+  { k: 'A', t: 'Hoja al añadir', d: '«+ Añadir fila» abre una hoja con los tipos: nombre, una frase y un ejemplo. Se elige y la fila se crea ya configurada.' },
+  { k: 'B', t: 'Se añade normal y se cambia dentro', d: '«+ Añadir fila» sigue siendo un toque. El tipo son tres ajustes dentro de la fila abierta: de dónde sale el peso, las reps y el descanso.' },
+  { k: 'C', t: 'Chips bajo el botón', d: '«+ Añadir fila» despliega los tipos como chips en la misma tarjeta. Un toque más corto que la hoja, sin explicación.' },
+];
+const wt = (r) => (r.from == null ? '·' : r.from === 0 ? '=' : `−${-r.from} %`);
+const seg = (v, i, key, opts) => `<div class="seg">${opts.map(([val, lab]) => `<button class="${String(r(v, i)[key]) === String(val) ? 'sel' : ''}" data-v="${v}" data-i="${i}" data-set="${key}" data-val="${val}">${lab}</button>`).join('')}</div>`;
+const r = (v, i) => S[v].rows[i];
+const stepf = (v, i, key, label, val) => `<div class="step"><label>${label}</label><div class="sf"><button data-v="${v}" data-i="${i}" data-step="${key}" data-d="-1">−</button><b class="num">${val}</b><button data-v="${v}" data-i="${i}" data-step="${key}" data-d="1">+</button></div></div>`;
+
+function table(v) {
+  const st = S[v], multi = st.rows.length > 1, derived = st.rows.some((x) => x.from != null);
+  const fields = (i) => {
+    const R = st.rows[i];
+    let h = stepf(v, i, 'sets', 'Series', R.sets) + stepf(v, i, 'reps', R.amrap ? 'Reps mínimas' : 'Repeticiones', R.amrap ? `${R.reps}+` : R.reps);
+    if (v !== 'C' && i > 0) {
+      h += `<div class="step"><label>Peso</label>${seg(v, i, 'fromKind', [['own', 'Propio'], ['prev', 'De la fila anterior']])}</div>`;
+      if (R.from != null) h += stepf(v, i, 'from', 'Respecto a la anterior', R.from === 0 ? 'el mismo' : `−${-R.from} %`);
+    }
+    if (v !== 'C') {
+      h += `<div class="step"><label>Reps</label>${seg(v, i, 'amrap', [[false, 'Objetivo'], [true, 'Las que salgan']])}</div>`;
+      if (i > 0) h += `<div class="step"><label>Descanso antes</label>${seg(v, i, 'rest', [[null, 'Normal'], [15, '15 s'], [0, 'Sin']])}</div>`;
+    }
+    return h;
+  };
+  let h = '<div class="eyebrow">Series</div><div class="group">';
+  if (!multi) h += fields(0);
+  else {
+    h += `<div class="line head"><span style="width:28px"></span><span class="hc">SERIES</span><span class="hc">REPS</span>${derived ? '<span class="hc">PESO</span>' : ''}<span style="width:20px"></span></div>`;
+    st.rows.forEach((R, i) => {
+      const on = st.sel === i;
+      h += `<div class="${on ? 'on' : ''}"><div class="line tr" data-v="${v}" data-sel="${i}"><span class="ix">${R.from != null ? '↳' : i + 1}</span><span class="c num">${R.sets}</span><span class="c num">${R.reps}${R.amrap ? '+' : ''}</span>${derived ? `<span class="c s num">${wt(R)}${R.rest === 0 ? ' · sin desc.' : R.rest ? ` · ${R.rest} s` : ''}</span>` : ''}<span class="ch">›</span></div>${on ? `<div class="sub" style="margin-top:2px">${fields(i)}<div class="step"><span class="rm" data-v="${v}" data-rm="${i}">Quitar fila</span></div></div>` : ''}</div>`;
+    });
+  }
+  h += `<div class="add" data-v="${v}" data-add="1"><i>+</i> Añadir fila</div>`;
+  if (v === 'C' && st.open) h += `<div class="chips">${PRESETS.map((p) => `<span data-v="C" data-preset="${p.k}">${p.t}</span>`).join('')}</div>`;
+  h += '</div>';
+  if (v === 'A' && st.open) h += `<div class="scrim" data-v="A" data-close="1"></div><div class="sheet"><div class="grab"></div><h3>Añadir fila</h3>${PRESETS.map((p) => `<div class="opt" data-v="A" data-preset="${p.k}"><div class="tx"><div class="t">${p.t}</div><div class="d">${p.d}</div></div><div class="ex num">${p.ex}</div></div>`).join('')}</div>`;
+  return h;
+}
+function render() {
+  document.getElementById('root').innerHTML = VAR.map((V) => `<div class="col"><h2><i>${V.k}</i>${V.t}</h2><p>${V.d}</p><div class="phone">${table(V.k)}</div></div>`).join('');
+}
+function addRow(v, k) {
+  const st = S[v], prev = st.rows[st.rows.length - 1];
+  st.rows.push(PRESETS.find((p) => p.k === k).make(prev)); st.sel = st.rows.length - 1; st.open = false;
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-v]'); if (!el) return;
+  const d = el.dataset, st = S[d.v];
+  if (d.add) { if (d.v === 'B') addRow('B', 'normal'); else st.open = !st.open; }
+  else if (d.close) st.open = false;
+  else if (d.preset) addRow(d.v, d.preset);
+  else if (d.sel) st.sel = +d.sel;
+  else if (d.rm) { st.rows.splice(+d.rm, 1); st.sel = Math.max(0, Math.min(+d.rm, st.rows.length - 1)); }
+  else if (d.step) {
+    const R = st.rows[+d.i], dd = +d.d;
+    if (d.step === 'from') R.from = Math.max(-50, Math.min(0, R.from + dd * 5));
+    else R[d.step] = Math.max(1, R[d.step] + dd);
+  } else if (d.set) {
+    const R = st.rows[+d.i];
+    if (d.set === 'fromKind') R.from = d.val === 'own' ? null : (R.from ?? -10);
+    else if (d.set === 'amrap') R.amrap = d.val === 'true';
+    else R.rest = d.val === 'null' ? null : +d.val;
+  }
+  render();
+});
+// Estado de partida que enseña algo: A con la hoja abierta, B con una bajada abierta, C con los chips.
+addRow('A', 'back'); S.A.open = true; S.A.sel = 0;
+addRow('B', 'back');
+addRow('C', 'amrap'); S.C.open = true; S.C.sel = 0;
+render();
+</script>
+</body>
+</html>
