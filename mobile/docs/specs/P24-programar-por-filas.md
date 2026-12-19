@@ -17,7 +17,7 @@
 > Fase P24-12 · hecho · % 1RM: la referencia no decae; 1RM fijo · §17.3
 > Fase P24-13 · hecho · Lo preparado guarda filas enteras · §17.4
 > Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5
-> Fase P24-15 · pendiente · «Próxima sesión» del editor es una vista previa · §18
+> Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -702,7 +702,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |
 | P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | ✅ 7107a802 — `prepared` se deriva en `resolveRx`: el Workout no se tocó |
 | P24-14 | El motor lee la forma nueva | P24-12 | M | |
-| P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | |
+| P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.

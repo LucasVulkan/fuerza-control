@@ -18,12 +18,12 @@ cierre, se apunta en la spec y se quita de aquí.
     línea, propuesta de formato, features y la decisión de «cambiar reps».
 - **Maquetas** (`docs/mockups/`):
   - editor: `editor-ejercicio-cliente-5.html`; bloque Próxima sesión:
-    `proxima-sesion-1..6.html` (**vale la v6**);
+    `proxima-sesion-1..7.html` (**vale la v7**);
   - Preparar: `planificador-pesos-8.html`;
   - Workout por filas: `workout-filas-1..7.html` y `workout-apuntar-1..3.html`
     (**sin elegir**);
   - mapa de casos: `refactor-flujo-1.html`.
-- **Tests**: `npx vitest run` desde la raíz: 2772 en verde y 1 «error» suelto de
+- **Tests**: `npx vitest run` desde la raíz: 2778 en verde y 1 «error» suelto de
   `builderProgram.test.js` que ya estaba.
 
 ## 2. Hecho
@@ -36,23 +36,19 @@ cierre, se apunta en la spec y se quita de aquí.
 | P24-11 | El log guarda el peso pedido de cada fila y el 1RM usado (`rx.ref`); píldoras del historial por fila | hecho, por probar |
 | P24-12 | En % la referencia no decae; 1RM fijo: una subida cada 7 días; descarga en % | hecho, por probar |
 | P24-13 | Lo preparado guarda filas enteras + `base`; se descarta con aviso si las filas del programa cambian | hecho, por probar |
+| P24-15 | «Próxima sesión» del editor es una vista previa (maqueta v7); 1RM «como mínimo» sin RPE apuntado, también en Preparar; RPE objetivo en enteros | hecho, por probar |
 
-## 3. Decidido y ya en la spec, sin implementar
+## 3. Decidido y sin pasar a ninguna fase
 
-- **P24-15** (spec §18): «Próxima sesión» del editor es una vista previa
-  (maqueta v6), con la fila «Ajustar solo la próxima sesión · Preparar ›», el
-  botón que baja el % y el RPE objetivo en enteros.
-- Sin pasar aún a ninguna fase: **1RM fijo, cada cuánto sube** (hoy una vez
-  cada 7 días; el usuario quiere elegirlo, spec §17.6).
+- **1RM fijo, cada cuánto sube** (hoy una vez cada 7 días; el usuario quiere
+  elegirlo, spec §17.6).
+- La frase del motor en la vista previa está en segunda persona (es la del
+  Workout). Si molesta, versión en tercera persona.
 
 ## 4. Fallos conocidos sin arreglar
 
 De `revision-p24-fable.md` §1 (el número es el de allí):
 
-- **1.5** El editor lee el parche con su propia regla (ignora `programRows`) y
-  recomienda distinto que Preparar. Desaparece con el punto 1 de §3.
-- **1.6** Cliente nuevo con 1RM fijo: el Workout da peso; Preparar y el editor
-  enseñan «—» (`NextSessionBlock`). Entra en el rediseño.
 - **1.8 / 1.9** El motor decide con el idioma viejo (`type`) y varios lectores
   leen solo la fila 0 («4 × 8» por 2×8 + 2×5). Es P24-14.
 - **1.10** menores: RPE sin RPE en la última sesión no calcula; el gris del
@@ -62,7 +58,7 @@ De `revision-p24-fable.md` §1 (el número es el de allí):
 
 ## 5. Lo que sigue, en orden
 
-1. **Implementar P24-15** (spec §18): el editor deja de escribir lo preparado.
+1. **Probar en el móvil** P24-13 y P24-15 (y de paso P24-01 a 12).
 2. **P24-09, el Workout por filas**: ninguna maqueta convence al usuario
    todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
    por fila, RPE pedido por serie, peso por fila del motor, `formatDone` en
