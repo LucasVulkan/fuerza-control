@@ -2137,9 +2137,10 @@
       "title": "Reference 1RM",
       "est": "Estimated",
       "fixed": "Fixed",
-      "subEst": "goes up with what's logged",
+      "subEst": "The app estimates it from the sets · only goes up with demanding sets",
       "subFixed": "{{kg}} {{unit}}",
       "subFixedUp": "{{kg}} {{unit}} · +{{up}} {{unit}} on success",
+      "subFixedEvery": "{{kg}} {{unit}} · +{{up}} {{unit}} every {{count}} weeks",
       "say": "Each row's weight is **its % of this 1RM**. The weight goes up when the 1RM does.",
       "sayEst": "**Goes up by itself** with what's logged: the reps and RPE of each set. That's why RPE is always logged in %.",
       "sayFixed": "**You set it**: a test or a training max. It only changes if you change it, or with the raise below.",
@@ -2147,7 +2148,14 @@
       "upTitle": "When all sets are met",
       "upHint": "The 1RM goes up for the next one",
       "upNone": "No raise",
-      "upBy": "+{{kg}} {{unit}}"
+      "upBy": "+{{kg}} {{unit}}",
+      "every": "At most every",
+      "weeks_one": "{{count}} week",
+      "weeks_other": "{{count}} weeks",
+      "onFail": "If not met twice in a row",
+      "failNone": "Nothing",
+      "failUndo": "Undo the raise",
+      "failDrop": "Drop 10 %"
     },
     "between": {
       "title": "Adjust between sets",

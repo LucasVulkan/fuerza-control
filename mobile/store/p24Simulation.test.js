@@ -74,7 +74,8 @@ const SCEN = {
   pctEst:   { ex: 'romanian_deadlift', rm: 120, cfg: { mode: 'pct', rows: [{ sets: 3, target: 5, pct: 75 }], rpe: 'log', oneRm: { kind: 'est' } } },
   pctFijo:  { ex: 'box_squat_barbell', rm: 130, fixed: 2.5, cfg: { mode: 'pct', rows: [{ sets: 3, target: 5, pct: 80 }, { sets: 1, target: 3, pct: 85 }], rpe: 'log' } },
   pctFijo0: { ex: 'trap_bar_deadlift', rm: 160, fixed: 0, cfg: { mode: 'pct', rows: [{ sets: 3, target: 5, pct: 75 }], rpe: 'log' } },
-  pctFijo5: { ex: 'push_press_barbell', rm: 70, fixed: 5, cfg: { mode: 'pct', rows: [{ sets: 4, target: 3, pct: 82.5 }], rpe: 'log' } },
+  // P24-16: como mucho cada 2 semanas y, si no cumple dos veces seguidas, deshace una subida.
+  pctFijo5: { ex: 'push_press_barbell', rm: 70, fixed: 5, rule: { upEvery: 2, onFail: 'undo' }, cfg: { mode: 'pct', rows: [{ sets: 4, target: 3, pct: 82.5 }], rpe: 'log' } },
   rpeModo:  { ex: 'close_grip_bench_press', rm: 80, cfg: { mode: 'rpe', rows: [{ sets: 3, target: 6, rpe: 8 }], rpe: 'target' } },
 };
 // El mismo ejercicio en dos sesiones: sin vincular (otra programación) o vinculado.
@@ -293,11 +294,25 @@ function oraclePct(rx, chip, exLog, exerciseId, now, ctx) {
   let ref;
   if (o.kind === 'fixed') {
     const from = Date.parse(o.setAt);
-    const weeks = new Set(pctEntries.filter((p) => p.ts >= from && judge(p.x, { mode: 'all_complete' }, false).met)
-      .map((p) => Math.floor((p.ts - from) / WEEK)));
-    ref = o.kg + (o.upOnSuccess || 0) * (o.upOnSuccess > 0 ? weeks.size : 0);
+    // P24-16 (§19.3): por fecha, una subida como mucho por periodo de `upEvery`
+    // semanas; dos fallos seguidos → `onFail`.
+    const every = o.upEvery || 1;
+    ref = o.kg;
+    let lastUp = null, streak = 0;
+    for (const p of o.upOnSuccess > 0 ? [...pctEntries].reverse().filter((q) => q.ts >= from) : []) {
+      const j = judge(p.x, { mode: 'all_complete' }, false);
+      if (j.met) {
+        const per = Math.floor((p.ts - from) / (every * WEEK));
+        if (per !== lastUp) { ref += o.upOnSuccess; lastUp = per; }
+        streak = 0;
+      } else if (j.failedAny && ++streak === 2) {
+        if (o.onFail === 'undo') ref = Math.max(o.kg, ref - o.upOnSuccess);
+        if (o.onFail === 'drop') ref = round2(Math.round((ref * 0.9) / step) * step);
+        streak = 0;
+      } else if (!j.failedAny) streak = 0;
+    }
     check(chip.oneRm === ref, 'I4-fixedRef', `1RM fijo ${chip.oneRm} ≠ ${ref}`, ctx);
-    check(ref <= o.kg + (o.upOnSuccess || 0) * (Math.floor((now - from) / WEEK) + 1), 'I4-fixedRate', `1RM fijo sube más de una vez por semana (${ref})`, ctx);
+    check(ref <= o.kg + (o.upOnSuccess || 0) * (Math.floor((now - from) / (every * WEEK)) + 1), 'I4-fixedRate', `1RM fijo sube más de una vez por periodo (${ref})`, ctx);
     rx.rows.forEach((r, i) => check(chip.rows?.[i]?.kg > 0, 'I4-fixedNoKg', `1RM fijo sin peso en la fila ${i}`, ctx));
   } else {
     const lastP = pctEntries[0];
@@ -376,7 +391,7 @@ async function simulateSeed(seed) {
       const cfg = { ...s.cfg };
       if (typeof k === 'string' && SCEN[k].fixed != null) {
         const step = resolveRx(cfg, lib()[ex]).weightStep;
-        cfg.oneRm = { kind: 'fixed', kg: Math.round((SCEN[k].rm * 0.92) / step) * step, setAt: iso(T0 - 2 * DAY), upOnSuccess: SCEN[k].fixed };
+        cfg.oneRm = { kind: 'fixed', kg: Math.round((SCEN[k].rm * 0.92) / step) * step, setAt: iso(T0 - 2 * DAY), upOnSuccess: SCEN[k].fixed, ...SCEN[k].rule };
       }
       if (s.link) cfg.linkGroup = s.link;
       S().updateExerciseParams(tid, ex, cfg);
@@ -652,10 +667,10 @@ async function runSession(c, tid, now, rnd, seed) {
     } catch (e) { fail('I8-throw', `lector lanza: ${e.message}`, ctx); }
     // Serie para la salud (I9)
     const k = `${c.cid}:${tid}:${id}`;
-    const ser = (c.series[k] ??= { profile: c.profName, mode: rx.mode, up: rx.progression.up, kind: a.kind, pts: [] });
+    const ser = (c.series[k] ??= { profile: c.profName, mode: rx.mode, up: rx.progression.up, kind: a.kind, oneRm: rx.oneRm, pts: [] });
     const floor = loOf(rx.rows[0].target);
     const maxKg = a.kind === 'w' && rx.weighted ? weightForReps(a.rm, Math.min(floor, 12), 10) : null;
-    ser.pts.push({ sets: formatDone(lx.sets, lx.rx).map((g) => g.text).join(' + '), rows: lx.rx.rows.map((r) => `${r.sets}x${r.target}`).join('/'), ts: now, kg: proposed[0], done: Math.max(0, ...lx.sets.map((s) => parseFloat(s.weight) || 0)), met: met?.met, fail: met && !met.met && (met.reason === 'missing' || met.reason === 'bigFail'), reason: chip?.reason, maxKg, mode: rx.mode, changed: chip?.reason === 'changed' });
+    ser.pts.push({ sets: formatDone(lx.sets, lx.rx).map((g) => g.text).join(' + '), rows: lx.rx.rows.map((r) => `${r.sets}x${r.target}`).join('/'), ts: now, kg: proposed[0], ref: lx.rx.ref, done: Math.max(0, ...lx.sets.map((s) => parseFloat(s.weight) || 0)), met: met?.met, fail: met && !met.met && (met.reason === 'missing' || met.reason === 'bigFail'), reason: chip?.reason, maxKg, mode: rx.mode, changed: chip?.reason === 'changed' });
     if (written.length) { grow(a, a.kind); a.last = now; }
   }
 
@@ -715,6 +730,20 @@ function healthCheck(c, seed) {
       const first = pts.find((p) => p.kg > 0)?.kg;
       const lastKg = pts[pts.length - 1].kg;
       if (first && lastKg) check(lastKg >= first, 'I9-noProgress', `de ${first} a ${lastKg} en ${pts.length} sesiones`, ctx);
+    }
+    // P24-16: en % fijo con «deshace la subida», cada dos fallos seguidos el 1RM
+    // baja una subida hasta el número puesto: la racha queda acotada por arriba.
+    if (s.oneRm?.onFail === 'undo') {
+      const { kg: floor, upOnSuccess: up } = s.oneRm;
+      let n = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        n = pts[i].fail && pts[i].mode === 'pct' ? n + 1 : 0;
+        if (n < 2) continue;
+        n = 0;
+        check(pts[i + 1].mode !== 'pct' || pts[i + 1].ref <= Math.max(floor, pts[i].ref - up) + 1e-9, 'I9-undo',
+          `tras dos fallos el 1RM pasa de ${pts[i].ref} a ${pts[i + 1].ref}`, `semilla ${seed} · ${s.profile} · ${k}`);
+      }
+      (stats.streaks['undo:' + s.profile] ??= []).push(maxRun);
     }
   }
 }
@@ -823,15 +852,13 @@ describe('P24 · casos mínimos del simulador', () => {
     expect(headOf(S().clients[cid].nextOverrides[tid])?.exercises?.squat_barbell?.rows?.[0]?.kg).toBe(100);   // sigue para la próxima
   });
 
-  // P2 (decisión de producto; spec §11.2 «Estimado: sube solo con lo que apunta»):
-  // con `epley1RM` un RPE por debajo de 5 cuenta como 5, así que una serie al p %
-  // con r reps nunca estima más de p·(1 + (r+5)/30) del 1RM: con 3×5 al 75 % es
-  // exactamente el 1RM de referencia. El cliente que cumple, apunta su RPE y se
-  // hace más fuerte se queda en el mismo peso para siempre (lo mismo a ≤ 70 %
-  // con 8 reps o ≤ 79 % con 3).
-  it.fails('P2 · % 1RM estimado: cumpliendo con RPE bajo, el peso sube con el tiempo', () => {
+  // P2 (decidido el 19-dic, P24-16 §19.1): con `epley1RM` un RPE por debajo de 5
+  // cuenta como 5, así que 3×5 al 75 % nunca estima más que el 1RM de referencia.
+  // Es lo correcto: una serie con 5 en recámara no dice nada del 1RM. Estimado
+  // con series fáciles NO sube; quien quiera que suba al cumplir elige Fijo con subida.
+  function p2(oneRm) {
     const def = lib().romanian_deadlift;
-    const cfg = { exerciseId: 'romanian_deadlift', ...SCEN.pctEst.cfg };         // 3×5 al 75 %
+    const cfg = { exerciseId: 'romanian_deadlift', ...SCEN.pctEst.cfg, oneRm };   // 3×5 al 75 %
     const logs = [{ id: 'l0', sessionTemplateId: 't', timestamp: T0, exercises: [{ exerciseId: 'romanian_deadlift', source: 'program', rx: logRx(resolveRx(cfg, def), { kgs: [75], ref: 100 }), sets: doneSets([[100, 1, 10]]) }] }];
     let kg = null;
     for (let w = 1; w <= 12; w++) {
@@ -841,7 +868,11 @@ describe('P24 · casos mínimos del simulador', () => {
       kg = chip.rows[0].kg;
       logs.push({ id: `l${w}`, sessionTemplateId: 't', timestamp: at, exercises: [{ exerciseId: 'romanian_deadlift', source: 'program', rx: logRx(resolveRx(cfg, def), { kgs: [kg], ref: chip.oneRm }), sets: doneSets([[kg, 5, 5], [kg, 5, 5], [kg, 5, 5]]) }] });
     }
-    expect(kg).toBeGreaterThan(75);                                              // hoy: 75 las 12 semanas
+    return kg;
+  }
+  it('P2 · % 1RM estimado con series fáciles no sube; fijo con subida sí', () => {
+    expect(p2({ kind: 'est' })).toBe(75);
+    expect(p2({ kind: 'fixed', kg: 100, setAt: iso(T0), upOnSuccess: 2.5 })).toBeGreaterThan(75);
   });
 
   // A5 (§9.1 «cada fila desde su propio peso»; P24-12 descarga = mantener): en

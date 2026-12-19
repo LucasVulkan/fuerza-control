@@ -2137,9 +2137,10 @@
       "title": "1RM de referencia",
       "est": "Estimado",
       "fixed": "Fijo",
-      "subEst": "sube con lo que apunta",
+      "subEst": "La app lo estima de sus series · solo sube con series exigentes",
       "subFixed": "{{kg}} {{unit}}",
       "subFixedUp": "{{kg}} {{unit}} · +{{up}} {{unit}} al cumplir",
+      "subFixedEvery": "{{kg}} {{unit}} · +{{up}} {{unit}} cada {{count}} semanas",
       "say": "El peso de cada fila es **su % de este 1RM**. El peso sube cuando sube el 1RM.",
       "sayEst": "**Sube solo** con lo que apunta: las reps y el RPE de cada serie. Por eso en % el RPE siempre se apunta.",
       "sayFixed": "**Lo pones tú**: un test o un training max. Solo cambia si lo cambias tú, o con la subida de abajo.",
@@ -2147,7 +2148,14 @@
       "upTitle": "Cuando cumple todas las series",
       "upHint": "El 1RM sube para la próxima",
       "upNone": "No sube",
-      "upBy": "+{{kg}} {{unit}}"
+      "upBy": "+{{kg}} {{unit}}",
+      "every": "Como mucho cada",
+      "weeks_one": "{{count}} semana",
+      "weeks_other": "{{count}} semanas",
+      "onFail": "Si no cumple dos veces seguidas",
+      "failNone": "Nada",
+      "failUndo": "Deshace la subida",
+      "failDrop": "Baja un 10 %"
     },
     "between": {
       "title": "Ajustar entre series",

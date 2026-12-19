@@ -492,6 +492,11 @@ export default function ExerciseEditorInline({
     rowsLine(rows, { mode, rpeOn, timed: isTime }),
     t('exerciseEditor.restSummary', { s: restSec }),
     dropset ? t('exerciseEditor.dropsetSummary') : null,
+    // El 1RM del ejercicio, redondeado como la cápsula de la vista previa: fijo
+    // tal cual, estimado «≈», cota baja «≥».
+    weighted && rmUsed > 0
+      ? `${t('exerciseEditor.next.rmChip')} ${fixedRm ? '' : atLeast ? '≥ ' : '≈ '}${numFmt(Math.round(toDisplay(rmUsed)))} ${weightLabel}`
+      : null,
   ].filter(Boolean).join(' · ');
 
   // La frase de la regla sale del mismo motor que decide (§5.2): la tarjeta, la
@@ -516,8 +521,12 @@ export default function ExerciseEditorInline({
   const oneRmNav = oneRm?.kind === 'fixed'
     ? {
       strong: t('exerciseEditor.oneRm.fixed'),
+      // La regla entera (P24-16): cuánto, cada cuánto y qué pasa si no cumple.
       sub: oneRm.upOnSuccess > 0
-        ? t('exerciseEditor.oneRm.subFixedUp', { kg: toDisplay(oneRm.kg), up: String(oneRm.upOnSuccess).replace('.', ','), unit: weightLabel })
+        ? [t(`exerciseEditor.oneRm.${oneRm.upEvery > 1 ? 'subFixedEvery' : 'subFixedUp'}`,
+          { kg: toDisplay(oneRm.kg), up: String(oneRm.upOnSuccess).replace('.', ','), unit: weightLabel, count: oneRm.upEvery }),
+        oneRm.onFail ? t(`exerciseEditor.oneRm.${oneRm.onFail === 'undo' ? 'failUndo' : 'failDrop'}`).toLowerCase() : null,
+        ].filter(Boolean).join(' · ')
         : t('exerciseEditor.oneRm.subFixed', { kg: toDisplay(oneRm.kg), unit: weightLabel }),
     }
     : { strong: t('exerciseEditor.oneRm.est'), sub: t('exerciseEditor.oneRm.subEst') };

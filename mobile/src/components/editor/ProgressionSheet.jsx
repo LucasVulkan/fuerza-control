@@ -475,7 +475,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
 /**
  * El cuerpo de la hoja «1RM de referencia» (P24-07 §11.2): de dónde sale el 1RM
  * del que cada fila toma su %. `oneRm` = { kind: 'est' } | { kind: 'fixed', kg,
- * setAt, upOnSuccess }; `onChange(oneRm)`. `start` = el kg con el que arranca Fijo
+ * setAt, upOnSuccess, upEvery?, onFail? }; `onChange(oneRm)`. `start` = el kg con el que arranca Fijo
  * (el 1RM estimado de hoy, si lo hay). Cambiar el kg guarda `setAt` = hoy.
  */
 export function OneRmSheet({ oneRm, step, start, onChange }) {
@@ -525,6 +525,24 @@ export function OneRmSheet({ oneRm, step, start, onChange }) {
                 onChange={(v) => onChange({ ...oneRm, upOnSuccess: v })}
               />
             </View>
+            {/* P24-16 (§19.2): cada cuánto y qué pasa si no cumple, solo si sube. */}
+            {up > 0 && (<>
+              <View style={styles.oneRow}>
+                <StepField
+                  horizontal flat label={k('every')} unit={k('weeks', { count: oneRm.upEvery ?? 1 })}
+                  value={oneRm.upEvery ?? 1} min={1} max={8}
+                  onChange={(v) => onChange({ ...oneRm, upEvery: v })}
+                />
+              </View>
+              <View style={[styles.oneRow, styles.oneRowStack]}>
+                <Text style={styles.timesLabel}>{k('onFail')}</Text>
+                <SegmentedControl
+                  options={[['none', 'failNone'], ['undo', 'failUndo'], ['drop', 'failDrop']].map(([id, key]) => ({ id, label: k(key) }))}
+                  value={oneRm.onFail ?? 'none'}
+                  onChange={(v) => onChange({ ...oneRm, onFail: v === 'none' ? undefined : v })}
+                />
+              </View>
+            </>)}
           </View>
         )}
       </View>

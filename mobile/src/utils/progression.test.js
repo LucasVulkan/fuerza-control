@@ -1022,3 +1022,45 @@ describe('P24 — fallos del simulador (A2, A5, A6)', () => {
     expect(chip.type).toBe('up');
   });
 });
+
+// P24-16 (§19.3): 1RM fijo con cuánto sube, cada cuánto y qué pasa si no cumple.
+describe('% fijo: upEvery y onFail (P24-16)', async () => {
+  const { logRx, resolveRx } = await import('./rx');
+  const DAY = 864e5;
+  const BAR = { equipment: ['barbell'], weightStep: 2.5 };
+  const ex = (o) => ({ exerciseId: 'sq', mode: 'pct', rpe: 'log', rows: [{ sets: 3, target: 5, pct: 80 }],
+    oneRm: { kind: 'fixed', kg: 125, setAt: 0, upOnSuccess: 2.5, ...o } });
+  // `plan`: [día, reps de cada serie]; [5, 5, 5] cumple, [3, 3, 2] falla.
+  const logsOf = (cfg, plan) => plan.map(([d, reps]) => ({
+    timestamp: d * DAY,
+    exercises: [{ exerciseId: 'sq', sets: reps.map((r) => ({ weight: '100', reps: String(r), row: 0, done: true })),
+      rx: logRx(resolveRx(cfg, BAR), { kgs: [100], ref: 125 }) }],
+  }));
+  const rmAt = (o, plan, day) => { const cfg = ex(o); return progressionChip(cfg, BAR, [], t, { logs: logsOf(cfg, plan), at: day * DAY }).oneRm; };
+  const MET = [5, 5, 5];
+  const FAIL = [3, 3, 2];
+
+  it('+2,5 cada 3 semanas: tres semanas cumplidas → una subida', () => {
+    expect(rmAt({ upEvery: 3 }, [[1, MET], [8, MET], [15, MET]], 20)).toBe(127.5);
+    expect(rmAt({ upEvery: 3 }, [[1, MET], [8, MET], [15, MET], [22, MET]], 23)).toBe(130);
+  });
+  it("dos fallos seguidos con 'undo': resta una subida", () => {
+    expect(rmAt({ onFail: 'undo' }, [[1, MET], [8, MET], [15, FAIL], [17, FAIL]], 18)).toBe(127.5);
+  });
+  it("'undo' nunca baja del número puesto", () => {
+    expect(rmAt({ onFail: 'undo' }, [[1, FAIL], [3, FAIL], [5, FAIL], [7, FAIL]], 8)).toBe(125);
+  });
+  it("dos fallos seguidos con 'drop': × 0,9 al escalón", () => {
+    // 127,5 × 0,9 = 114,75 → 115
+    expect(rmAt({ onFail: 'drop' }, [[1, MET], [8, FAIL], [10, FAIL]], 11)).toBe(115);
+  });
+  it('un fallo suelto no baja', () => {
+    expect(rmAt({ onFail: 'undo' }, [[1, MET], [8, FAIL], [15, MET]], 16)).toBe(130);
+    expect(rmAt({ onFail: 'drop' }, [[1, MET], [8, FAIL], [9, MET], [15, FAIL]], 16)).toBe(130);
+  });
+  it('sin upEvery ni onFail: kg + subida por cada semana con algo cumplido, como antes', () => {
+    const plan = [[1, MET], [2, FAIL], [3, FAIL], [8, MET], [9, MET], [15, FAIL], [16, FAIL]];
+    expect(rmAt({}, plan, 17)).toBe(130);
+    expect(rmAt({ upOnSuccess: 0, onFail: 'drop' }, plan, 17)).toBe(125);
+  });
+});

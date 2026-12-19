@@ -2405,6 +2405,36 @@ describe('"subir cambios" solo cuando hay cambios — qa-sep-conexion C17', () =
   });
 });
 
+describe('P24-16 §19.4 — el 1RM fijo, el mismo en todas las sesiones del programa', () => {
+  it('guardarlo copia oneRm a las otras sesiones en % con 1RM fijo, y a nada más', () => {
+    const rm = (kg) => ({ kind: 'fixed', kg, setAt: '2026-12-01T00:00:00.000Z', upOnSuccess: 2.5 });
+    const sq = (extra) => ({ exerciseId: 'squat', rows: [{ sets: 3, target: 5, pct: 80 }], ...extra });
+    const tpl = (id, programId, ex) => ({ id, programId, name: id, exercises: [ex] });
+    const stages = (ids) => [{ id: 'st', name: 'Base', days: ids.map((sessionTemplateId) => ({ sessionTemplateId, label: sessionTemplateId })) }];
+    useStore.setState({
+      programs: {
+        p1: { id: 'p1', name: 'P1', kind: 'program', status: 'active', stages: stages(['a', 'b', 'c', 'd']), currentStageIndex: 0 },
+        p2: { id: 'p2', name: 'P2', kind: 'program', status: 'active', stages: stages(['e']), currentStageIndex: 0 },
+      },
+      sessionTemplates: {
+        a: tpl('a', 'p1', sq({ mode: 'pct', oneRm: rm(120) })),
+        b: tpl('b', 'p1', sq({ mode: 'pct', oneRm: rm(110) })),                  // fijo: se copia
+        c: tpl('c', 'p1', sq({ mode: 'pct', oneRm: { kind: 'est' } })),          // estimado: no
+        d: tpl('d', 'p1', sq({ mode: 'prog', oneRm: rm(110) })),                 // otro modo: no
+        e: tpl('e', 'p2', sq({ mode: 'pct', oneRm: rm(110) })),                  // otro programa: no
+      },
+    });
+    const next = { ...rm(125), upEvery: 3, onFail: 'undo' };
+    useStore.getState().updateExerciseParams('a', 'squat', { mode: 'pct', oneRm: next });
+    const of = (id) => useStore.getState().sessionTemplates[id].exercises[0].oneRm;
+    expect(of('a')).toEqual(next);
+    expect(of('b')).toEqual(next);
+    expect(of('c')).toEqual({ kind: 'est' });
+    expect(of('d').kg).toBe(110);
+    expect(of('e').kg).toBe(110);
+  });
+});
+
 describe('el entrenador apunta por el cliente — C05-trainer-logging.md C19', () => {
   beforeEach(() => {
     useStore.setState({

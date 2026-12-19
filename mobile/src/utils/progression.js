@@ -552,9 +552,9 @@ function chipEffort(prog, rows, doneSets, t, { exerciseId, earlier, logs, at }) 
 /**
  * % 1RM (P24 §9.2): el peso de cada fila es su % del 1RM de referencia,
  * redondeado al escalón MÁS CERCANO. Referencia `est`: el 1RM del ejercicio
- * (`exerciseState`); `fixed`: el que puso el entrenador + `upOnSuccess` por cada
- * entreno en modo % desde `setAt` con todas las series cumplidas (`sessionMet`),
- * contado en los logs, sin estado. Sin 1RM no hay peso: lo apunta el cliente.
+ * (`exerciseState`); `fixed`: el que puso el entrenador más su regla (§19.3:
+ * `upOnSuccess` como mucho cada `upEvery` semanas, `onFail`), contado en los
+ * entrenos en modo % desde `setAt` (`sessionMet`), sin estado. Sin 1RM no hay peso: lo apunta el cliente.
  */
 function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   const all = logsFor(exerciseId, lastSets, earlier, logs);
@@ -562,12 +562,31 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   let ref;
   if (o.kind === 'fixed') {
     const from = typeof o.setAt === 'string' ? Date.parse(o.setAt) : o.setAt;
-    // P24-12: como mucho una subida por periodo de 7 días con algún entreno cumplido.
-    const weeks = o.upOnSuccess > 0 ? all.filter((e) => (from == null || e.timestamp >= from) && (at == null || e.timestamp <= at))
-      .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct'
-        && sessionMet(ex, { evaluation: { mode: 'all_complete' } }).met).map(() => e.timestamp)) : [];
-    const hits = new Set(weeks.map((ts) => Math.floor((ts - (from ?? 0)) / (7 * 864e5)))).size;
-    ref = o.kg > 0 ? o.kg + (o.upOnSuccess || 0) * hits : null;
+    ref = o.kg > 0 ? o.kg : null;
+    // P24-16 (§19.3): recorrido por fecha desde `setAt`. Como mucho una subida por
+    // periodo de `upEvery` semanas; dos no-cumplidos seguidos → `onFail`.
+    if (ref && o.upOnSuccess > 0) {
+      const period = (o.upEvery || 1) * 7 * 864e5;
+      const runs = all.filter((e) => (from == null || e.timestamp >= from) && (at == null || e.timestamp <= at))
+        .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct')
+          .map((ex) => ({ ts: e.timestamp, res: sessionMet(ex, { evaluation: { mode: 'all_complete' } }) })))
+        .sort((a, b) => a.ts - b.ts);
+      let lastUp = null;
+      let streak = 0;
+      for (const { ts, res } of runs) {
+        if (res.met) {
+          const p = Math.floor((ts - (from ?? 0)) / period);
+          if (p !== lastUp) { ref += o.upOnSuccess; lastUp = p; }
+          streak = 0;
+        } else if (res.reason === 'missing' || res.reason === 'bigFail') {
+          // Una serie saltada no es fallar (§17.3): solo cuentan las reps por debajo.
+          if (++streak < 2) continue;
+          if (o.onFail === 'undo') ref = Math.max(o.kg, ref - o.upOnSuccess);
+          else if (o.onFail === 'drop') ref = round2(Math.round((ref * 0.9) / rx.progression.step) * rx.progression.step);
+          streak = 0;
+        } else streak = 0;
+      }
+    }
   } else {
     // P24-12: la referencia solo baja si el último entreno en % falló (no por antigüedad).
     const last = all.filter((e) => at == null || e.timestamp <= at)

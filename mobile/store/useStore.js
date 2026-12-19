@@ -1598,6 +1598,20 @@ export const useStore = create(
               exercises: tpl.exercises.map((ex) => ex.exerciseId === exerciseId ? merged : ex),
             };
           }
+          // P24-16 (§19.4): el 1RM fijo es uno por ejercicio en el programa. Se
+          // copia entero a las demás sesiones con ese ejercicio en % y 1RM fijo.
+          if (updates.oneRm?.kind === 'fixed') {
+            for (const tid of programTemplateIds(get().programs[template.programId])) {
+              const tpl = next[tid];
+              const ex = tid !== templateId && tpl?.exercises?.find((e) => e.exerciseId === exerciseId);
+              if (!ex || ex.mode !== 'pct' || ex.oneRm?.kind !== 'fixed'
+                || JSON.stringify(ex.oneRm) === JSON.stringify(updates.oneRm)) continue;
+              next[tid] = {
+                ...tpl,
+                exercises: tpl.exercises.map((e) => e.exerciseId === exerciseId ? { ...e, oneRm: updates.oneRm } : e),
+              };
+            }
+          }
           return { sessionTemplates: next };
         });
       },
