@@ -23,7 +23,7 @@ cierre, se apunta en la spec y se quita de aquí.
   - Workout por filas: `workout-filas-1..7.html` y `workout-apuntar-1..3.html`
     (**sin elegir**);
   - mapa de casos: `refactor-flujo-1.html`.
-- **Tests**: `npx vitest run` desde la raíz: 2820 en verde y 1 «error» suelto de
+- **Tests**: `npx vitest run` desde la raíz: 2819 en verde y 1 «error» suelto de
   `builderProgram.test.js` que ya estaba.
 
 ## 2. Hecho
@@ -48,8 +48,7 @@ cierre, se apunta en la spec y se quita de aquí.
   (`docs/metodos-programacion.md`). Necesitan diseño y maqueta. Idea para las
   semanas: un «ciclo» = etapas de una semana agrupadas y vistas como una tabla.
 - **Tipos de fila**: **P24-17** hecha el 19-dic, por probar (spec §20, maqueta
-  `mockups/tipos-fila-3.html`; flecos en §20.7). Falta **P24-18**: quitar el
-  dropset antiguo.
+  `mockups/tipos-fila-3.html`; flecos en §20.7). **P24-18** (quitar el dropset antiguo) hecha el 19-dic, por probar.
 - **Ciclos** (etapas de una semana unidas): aceptado como idea; va dentro del
   rediseño de etapas (cómo se crean, progresan y se cambia de una a otra con
   objetivos), que necesita diseño propio.
@@ -80,7 +79,7 @@ el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 
 ## 5. Lo que sigue, en orden
 
-1. **Probar en el móvil** las casillas de P24-01 a P24-17 y fusionar en
+1. **Probar en el móvil** las casillas de P24-01 a P24-18 y fusionar en
    `entrenador`.
 2. **P24-09, el Workout por filas**: ninguna maqueta convence al usuario
    todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
@@ -99,3 +98,6 @@ el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 - Reglas del proyecto: `mobile/AGENTS.md`. Textos en `es.json` y `en.json`,
   añadiendo líneas sin reformatear el JSON.
 - Las maquetas se hacen sobre los componentes reales de la pantalla.
+
+- **Maqueta del Workout (P24-09)**: `mockups/workout-filas-8.html` (19-dic), 18
+  variantes sobre la tarjeta de la v7; por revisar.

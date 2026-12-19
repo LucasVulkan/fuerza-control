@@ -20,7 +20,7 @@
 > Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
 > Fase P24-16 · hecho · 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple · §19
 > Fase P24-17 · hecho · Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa · §20
-> Fase P24-18 · pendiente · Quitar el dropset antiguo · §20.8
+> Fase P24-18 · hecho · Quitar el dropset antiguo · §20.8
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
@@ -708,7 +708,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
 | P24-16 | 1RM fijo: cuánto sube, cada cuánto y qué pasa si no cumple | P24-12 | S | ✅ b03315f6 — además, el 1RM sale en la cabecera del editor |
 | P24-17 | Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa | P24-14 | M | ✅ e2882b43 — la hoja de tipos vive en `RowsEditor`; flecos en §20.7 |
-| P24-18 | Quitar el dropset antiguo | P24-17 | S | |
+| P24-18 | Quitar el dropset antiguo | P24-17 | S | ✅ 32666bf6 |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
 guarda). P24-07 a P24-09 pueden ir después, pero la forma de los datos no.
@@ -1577,6 +1577,9 @@ usuarios reales (decidido el 19-dic).
 - Ojo con la carga: un drop set por filas cuenta como series normales en
   `trainingLoad` (antes, un dropset contaba como una sola serie). Es lo
   querido: son series hechas.
+
+Hecho el 19-dic, sin probar en dispositivo. Un `dropset` ya guardado en una
+sesión queda como dato muerto: nadie lo lee ni lo escribe.
 
 **Probar P24-18**
 
