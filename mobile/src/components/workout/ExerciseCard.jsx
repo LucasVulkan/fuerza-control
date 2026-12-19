@@ -160,12 +160,12 @@ export default function ExerciseCard({
   // Va antes que el calentamiento: este rampa hacia el peso del plan (§6.2). El
   // mismo que guarda `saveSession` (P18 §2.6).
   // El log de quien entrena (el del cliente si es su sesión), como el Workout;
-  // «hoy» se fija al montar: la utilidad no lee el reloj (P24-05).
+  // «hoy» se fija al montar: la utilidad no lee el reloj (P24-05). Apuntando tarde, el día del entreno (A4).
   const workoutLog = useStore((s) => ownerLogOf(s));
   // Solo los entrenos con este ejercicio: el chip se rehace en cada tecla y el % y
   // el RPE recorren el log para el 1RM. Filtrado una vez, solo cuando cambia el log.
   const exLog = useMemo(() => (workoutLog ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [workoutLog, exConfig.exerciseId]);
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => useStore.getState().activeSession.loggedAt ?? Date.now());
   const progression = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, def,
     recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
     { logs: exLog, at: now });
@@ -432,7 +432,8 @@ export default function ExerciseCard({
     const sets = lastExercise?.sets ?? [];
     const signed = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
     if (progression.suggestedWeight != null) {
-      const curKg = Math.max(0, ...sets.map((s) => parseFloat(s.weight) || 0));
+      // La fila 1 contra la fila 1 de la última vez (A6), no contra la más pesada.
+      const curKg = Math.max(0, ...sets.filter((s) => (s.row ?? 0) === 0).map((s) => parseFloat(s.weight) || 0));
       const cur   = curKg > 0 ? toDisplay(curKg) : null;
       const next  = toDisplay(progression.suggestedWeight);
       return {

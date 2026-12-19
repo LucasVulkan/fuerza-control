@@ -67,6 +67,12 @@ export function migrateOverrides(map) {
 /** La cabeza de la cola (la próxima), o null. */
 export const headOf = (ov) => migrateOverride(ov)?.queue?.[0] ?? null;
 
+/** La cabeza que vale para un entreno con fecha `at` (ms): la de fecha igual o posterior a su envío (o creación), o null. */
+export function headAt(ov, at) {
+  const head = headOf(ov);
+  return head && at >= new Date(head.sentAt ?? head.createdAt ?? 0).getTime() ? head : null;
+}
+
 /** ¿Hay en este ejercicio algo que no sea solo la nota? */
 export function isPrepared(entry) {
   return !!entry && (!!entry.replaceWith
@@ -90,6 +96,8 @@ export function isEmptyOverride(override) {
 export function overrideStatus(override, clientSessions) {
   const head = headOf(override);
   if (!head) return 'none';
+  // Editada después de enviarla: es para la próxima y aún no ha salido (A3).
+  if (head.sentAt && (head.updatedAt ?? '') > head.sentAt) return 'pending';
   const base = head.sentAt ?? head.createdAt;
   const from = base ? new Date(base).getTime() : 0;
   const consumed = (clientSessions ?? []).some(

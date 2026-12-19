@@ -27,7 +27,7 @@ import { prevBlockResult } from '../utils/sessionRecap';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isExerciseDone } from '../utils/exerciseStatus';
 import { sessionSlots } from '../utils/sessionSlots';
-import { headOf } from '../utils/sessionOverride';
+import { headAt } from '../utils/sessionOverride';
 import { useElapsedText } from '../components/ui/useElapsedText';
 import { activeSessionProgress } from '../utils/activeSession';
 import { confirmDiscardActive } from '../components/ui/confirmDiscard';
@@ -314,8 +314,11 @@ export default function WorkoutScreen() {
 
   // Trainer's one-off prescription for this session (if any), keyed by exercise.
   // La cabeza de la cola (P24-06). Si entreno a un cliente, lo preparado para él.
+  // Con la fecha del entreno, como `saveSession`: apuntar tarde no enseña lo preparado después (A4).
+  // En vivo, lo que ya ha llegado vale (al guardar, «ahora» es posterior a su envío).
   const forClientOverrides = useStore((s) => (activeSession.forClient ? s.clients[activeSession.forClient]?.nextOverrides : null));
-  const sessionOverride = headOf((activeSession.forClient ? forClientOverrides : clientSync.pendingOverrides)?.[activeSession.templateId]);
+  const sessionOverride = headAt((activeSession.forClient ? forClientOverrides : clientSync.pendingOverrides)?.[activeSession.templateId],
+    activeSession.loggedAt ?? Infinity);
 
   // Linked exercises read the group's latest performance (any session of the
   // group); unlinked ones keep the same-template reference.

@@ -73,7 +73,8 @@ describe('P55 — leer y guardar (§5.5)', () => {
     expect(progression.evaluation).not.toHaveProperty('need');
     const back = initProgForm({ rows: [{ sets: 3, target: [8, 12] }], progression }, c.def, c);
     expect(back).toMatchObject({ up: 'weight', how: 'rules', when: 'part', down: 'fail', incValue: 5 });
-    expect(resolveProgressionConfig({ rows: [{ sets: 5, target: [8, 12] }], progression }, c.def).evaluation).toMatchObject({ mode: 'part', need: 3 });
+    // Sin need: la mayoría se cuenta con las series de cada sesión juzgada (A2).
+    expect(resolveProgressionConfig({ rows: [{ sets: 5, target: [8, 12] }], progression }, c.def).evaluation).toEqual({ mode: 'part', maxRpe: 8 });
   });
   // P18 §3.3: cuándo baja ya no tiene número de fallos; Si fallas = las reglas.
   it('Peso por reglas: Si fallas no guarda down; Nunca → never', () => {

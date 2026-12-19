@@ -466,9 +466,10 @@ describe('P54 — lectura de lo antiguo y escalón (§4.1)', () => {
     expect(ev(0.8, 3)).toMatchObject({ mode: 'part', need: 3 });
     expect(ev(0.7, 10)).toMatchObject({ mode: 'part', need: 7 });
   });
-  it("'part' sin need → la mayoría simple ⌊n/2⌋+1 (P18 §3.1); un pctThreshold guardado se respeta", () => {
+  // Sin need, la mayoría simple ⌊n/2⌋+1 se cuenta con las series de la sesión juzgada (A2), no aquí.
+  it("'part' sin need → sin need (la mayoría simple de cada sesión, P18 §3.1); un pctThreshold guardado se respeta", () => {
     const ev = (e, sets) => resolveProgressionConfig({ sets, progression: { type: 'double', evaluation: { mode: 'part', ...e } } }, null).evaluation.need;
-    expect([ev({}, 3), ev({}, 4), ev({}, 5)]).toEqual([2, 3, 3]);
+    expect([ev({}, 3), ev({}, 4), ev({}, 5)]).toEqual([undefined, undefined, undefined]);
     expect(ev({ pctThreshold: 0.6 }, 5)).toBe(3);
     expect(ev({ need: 2 }, 5)).toBe(2);
   });
@@ -482,7 +483,7 @@ describe('P54 — lectura de lo antiguo y escalón (§4.1)', () => {
     } }, null);
     expect(r.increment).toEqual({ type: 'fixed', value: 5, pct: 5 });
     expect(r).not.toHaveProperty('seed');
-    expect(r.evaluation).toEqual({ mode: 'all_complete', need: 2, maxRpe: 8 });
+    expect(r.evaluation).toEqual({ mode: 'all_complete', maxRpe: 8 });
   });
   it('step: el del ejercicio, si no el de la librería, si no 2,5; direction viene del def', () => {
     expect(resolveProgressionConfig({ weightStep: 1.25 }, { weightStep: 5 }).step).toBe(1.25);
@@ -996,5 +997,28 @@ describe('P24-04 — se juzga contra la rx del entreno, no la de hoy', () => {
     const recent = [logOf(100, 5, 5), logOf(100, 5, 5)];
     expect(progressionChip(cfg, BB, recent, tk)).toMatchObject({ type: 'up', suggestedWeight: 102.5 });
     expect(progressionChip(cfg, BB, [recent[0]], tk)).toMatchObject({ type: 'hold', reason: 'streak' });
+  });
+});
+
+// ── Simulador P24: A2, A5 y A6 ────────────────────────────────────────────────
+describe('P24 — fallos del simulador (A2, A5, A6)', () => {
+  const tk = () => '';
+  const S = (rows) => rows.map(([w, r, row = 0]) => ({ weight: String(w), reps: String(r), done: true, row }));
+  it('A2: «La mayoría» de la última sesión se cuenta con SUS series (2 de 3), aunque hoy haya 4', () => {
+    const last = { sets: S([[100, 8], [100, 8], [100, 7]]), rx: { rows: [{ sets: 3, target: 8 }] } };
+    const cfg = { rows: [{ sets: 4, target: 8 }], progression: { up: 'weight', evaluation: { mode: 'part' }, increment: { type: 'fixed', value: 2.5 } } };
+    expect(progressionChip(cfg, BB, [last], tk)).toMatchObject({ reason: 'up', suggestedWeight: 102.5 });
+  });
+  it('A5: en descarga cada fila mantiene su propio peso', () => {
+    const cfg = { rows: [{ sets: 2, target: 8 }, { sets: 1, target: 3 }], deload: true, progression: { up: 'weight' } };
+    const chip = progressionChip(cfg, BB, [{ sets: S([[80, 8], [80, 8], [95, 3, 1]]) }], tk);
+    expect(chip.rows.map((r) => r.kg)).toEqual([80, 95]);
+    expect(chip.suggestedWeight).toBe(80);
+  });
+  it('A6: en % la flecha compara la fila 1 con la fila 1 de la última vez', () => {
+    const cfg = { exerciseId: 'x', mode: 'pct', rows: [{ sets: 2, target: 5, pct: 80 }, { sets: 1, target: 3, pct: 85 }], oneRm: { kind: 'fixed', kg: 125 } };
+    const chip = progressionChip(cfg, BB, [{ sets: S([[95, 5], [95, 5], [102.5, 3, 1]]) }], tk);
+    expect(chip.rows[0].kg).toBe(100);
+    expect(chip.type).toBe('up');
   });
 });

@@ -9,6 +9,7 @@ import {
   migrateOverride,
   migrateOverrides,
   headOf,
+  headAt,
 } from './sessionOverride';
 import { exSets, resolveRx, logRx } from './rx';
 import { progressionChip, sessionMet } from './progression';
@@ -141,6 +142,16 @@ describe('stampForSend / dropConsumed (P24-01, sobre la cabeza)', () => {
     const B = q('B', { createdAt: SENT, sentAt: SENT });
     const log = [{ sessionTemplateId: 'A', timestamp: Date.parse('2026-02-02T18:00:00Z') }];
     expect(Object.keys(dropConsumed({ A, B }, log))).toEqual(['B']);
+  });
+  test('dropConsumed no quita una cabeza editada tras el envío y sin reenviar (A3)', () => {
+    const A = q('A', { createdAt: SENT, sentAt: SENT, updatedAt: '2026-02-03T09:00:00.000Z' });
+    const log = [{ sessionTemplateId: 'A', timestamp: Date.parse('2026-02-02T18:00:00Z') }];
+    expect(Object.keys(dropConsumed({ A }, log))).toEqual(['A']);
+  });
+  test('headAt: la cabeza solo vale para un entreno con fecha igual o posterior a su envío (A4)', () => {
+    const A = q('A', { createdAt: SENT, sentAt: SENT });
+    expect(headAt(A, Date.parse(SENT) - DAY)).toBeNull();
+    expect(headAt(A, Date.parse(SENT))).toBe(headOf(A));
   });
   test('dropConsumed no quita lo que aún no se ha enviado (salvo requireSent: false, el móvil del cliente)', () => {
     const A = q('A');

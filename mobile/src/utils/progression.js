@@ -146,12 +146,12 @@ export function resolveProgressionConfig(exConfig, def) {
   const ev   = p?.evaluation ?? {};
   const mode = ev.mode === 'pct' ? 'part' : (EVALUATION_MODES.includes(ev.mode) ? ev.mode : 'all_complete');
   const sets = exSets(ec);
-  // La mayoría simple (P18 §3.1: 2 de 3, 3 de 4, 3 de 5). Un `need` o un
-  // `pctThreshold` guardados se respetan. `- 1e-9`: 0,7 · 10 da 7,000…01 y el
-  // techo lo subiría a 8.
+  // Un `need` o un `pctThreshold` guardados se respetan. Sin ellos, la mayoría
+  // simple se cuenta con las series de la sesión que se juzga (`judgeSets`, A2).
+  // `- 1e-9`: 0,7 · 10 da 7,000…01 y el techo lo subiría a 8.
   const need = ev.need ?? (ev.pctThreshold != null
     ? Math.max(1, Math.ceil(ev.pctThreshold * sets - 1e-9))
-    : Math.floor(sets / 2) + 1);
+    : undefined);
 
   const inc = p?.increment ?? {};
   return {
@@ -159,7 +159,7 @@ export function resolveProgressionConfig(exConfig, def) {
     up,
     direction,
     step,
-    evaluation: { mode, need, maxRpe: ev.maxRpe ?? 8, ...(ev.times === 2 || ev.times === 3 ? { times: ev.times } : {}) },
+    evaluation: { mode, ...(need != null ? { need } : {}), maxRpe: ev.maxRpe ?? 8, ...(ev.times === 2 || ev.times === 3 ? { times: ev.times } : {}) },
     increment: {
       type:  inc.type === 'pct' ? 'pct' : 'fixed',
       value: (inc.type === 'stepped' ? inc.steps?.[0]?.value : undefined) ?? inc.value ?? defaultIncrement(up, d, step),
@@ -288,8 +288,8 @@ function judgeSets(ev, sets, { rows, timed }) {
   });
   const vals = items.slice(0, n);
   const atGoal = vals.filter((x) => x.v >= x.goal).length;
-  // La mayoría (§3.1): con rango, además ninguna serie bajo el mínimo.
-  const need = Math.min(Math.max(ev.need ?? 1, 1), n);
+  // La mayoría (§3.1: 2 de 3, 3 de 4, 3 de 5), de SUS series; con rango, además ninguna serie bajo el mínimo.
+  const need = Math.min(Math.max(ev.need ?? Math.floor(n / 2) + 1, 1), n);
   const reached = ev.mode === 'part'
     ? atGoal >= need && vals.every((x) => x.goal === x.floor || x.v >= x.floor)
     : atGoal === n;
@@ -424,11 +424,13 @@ function decideDouble(prog, doneSets, today, t, { assist, earlier, judges }, ctx
   // Los textos (§6): la meta para subir, dicha igual en todos los mensajes.
   const unit = (v) => (timed ? `${v} s` : v);
   const amount = (v) => (timed ? `${v} s` : t('progression.next.reps', { count: v }));
-  const part = ev.mode === 'part' && cur.need < n;
+  // Lo que se pide para la próxima: la mayoría de las series de hoy.
+  const need = Math.min(Math.max(ev.need ?? Math.floor(n / 2) + 1, 1), n);
+  const part = ev.mode === 'part' && need < n;
   // Las cifras llevan su unidad («Llega a 15 reps»): un número suelto no se entiende.
   const goalLine = (again, repeat) => t('progression.next.goal', {
     goal: amount(goal),
-    series: part ? t('progression.next.seriesPart', { need: cur.need, count: n }) : t('progression.next.seriesAll', { count: n }),
+    series: part ? t('progression.next.seriesPart', { need, count: n }) : t('progression.next.seriesAll', { count: n }),
     extra: part && goal !== floor ? t('progression.next.extraRange', { min: amount(floor) })
       : ev.mode === 'rpe' ? t('progression.next.extraRpe', { max: ev.maxRpe }) : '',
     purpose: t(`progression.next.${assist ? 'toAssist' : repeat ? 'toUpRepeat' : again ? 'toUpAgain' : 'toUp'}`),
@@ -579,7 +581,8 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   const rows = rx.rows.map((r) => ({
     kg: ref > 0 && r.pct > 0 ? round2(Math.round((ref * r.pct) / 100 / step) * step) : null,
   }));
-  const lastW = Math.max(0, ...(lastSets ?? []).map((s) => parseFloat(s.weight) || 0));
+  // La fila 1 contra la fila 1 de la última vez (A6), no contra la más pesada.
+  const lastW = maxByRow(lastSets ?? [], 1)[0];
   const next = rows[0].kg;
   const type = !next || !lastW ? 'hold' : next > lastW ? 'up' : next < lastW ? 'down' : 'hold';
   return {
@@ -670,14 +673,15 @@ export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastG
   // peso de su % (P24-12).
   if (prog.deload) {
     if (prog.mode === 'pct') return { ...pct(), type: 'hold', icon: '→', reason: 'deload', why: t('progression.why_deload') };
+    // Cada fila mantiene SU peso (A5); la primera es `suggestedWeight`.
     const maxes = maxByRow(doneSets, rx.rows.length);
-    const maxW = Math.max(0, ...doneSets.map((s) => parseFloat(s.weight) || 0));
+    const maxW = maxes[0];
     const weightStr = maxW > 0 ? t('progression.withWeight', { kg: maxW }) : t('progression.sameWeight');
     return {
       type: 'hold', reason: 'deload', icon: '→',
       msg: t('progression.deload_hold', { weightStr }), why: t('progression.why_deload'),
       suggestedWeight: maxW || null, suggestedTime: null,
-      rows: maxes.map((kg, r) => ({ kg: (r === 0 ? maxW : kg) || null })),
+      rows: maxes.map((kg) => ({ kg: kg || null })),
     };
   }
 
@@ -813,7 +817,7 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
 
   const ev   = prog.evaluation;
   const when = ev.mode === 'part'
-    ? t('progression.rule.whenPart', { need: Math.min(Math.max(ev.need, 1), n), n })
+    ? t('progression.rule.whenPart', { need: Math.min(Math.max(ev.need ?? Math.floor(n / 2) + 1, 1), n), n })
     : ev.mode === 'rpe'
       ? t('progression.rule.whenRpe', { rpe: ev.maxRpe })
       : t('progression.rule.whenAll');

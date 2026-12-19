@@ -29,7 +29,7 @@ import { recentExerciseRefs, recentLinkedExercises, pickLinkedConfig } from '../
 import { workingE1rm, kgForRpe, weightForReps } from '../src/utils/oneRm.js';
 import { planSet } from '../src/utils/setPlan.js';
 import { patchRows } from '../src/utils/prepare.js';
-import { headOf, isPrepared, stampForSend, dropConsumed, migrateOverrides } from '../src/utils/sessionOverride.js';
+import { headOf, headAt, isPrepared, stampForSend, dropConsumed, migrateOverrides } from '../src/utils/sessionOverride.js';
 import { nextKgs, cleanRows, loOf, hiOf, switchMode } from '../src/utils/editorRows.js';
 import { formatDone } from '../src/utils/sessionText.js';
 import { getPillVariant } from '../src/utils/setDisplay.js';
@@ -96,12 +96,8 @@ const PROFILE_LIST = ['honesto', 'sinRpe', 'aVeces', 'conservador', 'sePasa', 'i
 // ── Anomalías ────────────────────────────────────────────────────────────────
 // Códigos conocidos y confirmados con caso mínimo (abajo, en `it.fails`): la
 // simulación los cuenta y los reporta pero no rompe la suite por ellos.
-const KNOWN = new Set([
-  'I6-extraRow',      // A1: Preparar añade una fila → el Workout no enseña sus series
-  'I1-arrow',         // A6: en % con varias filas el chip compara la fila 1 con la más pesada
-  'I2-deloadRow',     // A5: la descarga con varias filas pide en la fila 1 el peso de la más pesada
-  'I2-partNeed',      // A2: «La mayoría» se cuenta con las series de hoy, no con las de la sesión juzgada
-]);
+// A1, A2, A5 y A6 ya arreglados: sin excepciones.
+const KNOWN = new Set([]);
 const found = new Map();
 let lastCase = null;
 const dumps = {};
@@ -545,9 +541,14 @@ async function runSession(c, tid, now, rnd, seed) {
     }
     if (rx.rows.length > 1 && chip?.type && chip.suggestedWeight > 0 && rx.mode !== 'rpe' && recent.length) {
       // La flecha del chip compara la fila 1 con la fila 1 de la última vez, no con la más pesada.
+      // Solo si el motor juzga esa última vez: en Progresión, con otro objetivo se salta (P24-10). En asistidas, subir es quitar ayuda.
+      const lastRows = logExRx(recent[0]).rows ?? [];
+      const judged = rx.mode !== 'prog' || rx.rows.every((r, i) => lastRows[i]?.target == null
+        || (loOf(lastRows[i].target) === loOf(r.target) && hiOf(lastRows[i].target) === hiOf(r.target)));
       const last0 = Math.max(0, ...logged(recent[0].sets).filter((x) => (x.row ?? 0) === 0).map((x) => parseFloat(x.weight) || 0));
-      const dir = chip.suggestedWeight > last0 ? 'up' : chip.suggestedWeight < last0 ? 'down' : 'hold';
-      if (last0 > 0 && chip.reason !== 'deload') check(chip.type === dir || chip.reason === 'changed', 'I1-arrow', `fila 1: ${last0}→${chip.suggestedWeight} y el chip dice ${chip.type}`, ctx);
+      const sign = rx.progression.direction === 'decrease' ? -1 : 1;
+      const dir = sign * (chip.suggestedWeight - last0) > 0 ? 'up' : chip.suggestedWeight !== last0 ? 'down' : 'hold';
+      if (judged && last0 > 0 && chip.reason !== 'deload') check(chip.type === dir || chip.reason === 'changed', 'I1-arrow', `fila 1: ${last0}→${chip.suggestedWeight} y el chip dice ${chip.type}`, ctx);
     }
     // I7: las tres pantallas
     if (!rx.prepared) {
@@ -568,10 +569,10 @@ async function runSession(c, tid, now, rnd, seed) {
         if (o) check(JSON.stringify(pickLinkedConfig(o)) === JSON.stringify(pickLinkedConfig(exConfig)), 'I7-linkedCfg', 'vinculados con distinta programación', ctx);
       }
     }
-    // Lo que pasa en el Workout: las series que enseña son las del programa (startSession).
+    // Lo que pasa en el Workout: las series que enseña son las que valen hoy, lo preparado incluido (A1).
     const slots = S().activeSession.setsState[id]?.length ?? 0;
     const want = rx.rows.reduce((a, r) => a + r.sets, 0);
-    if (rx.prepared && slots < want) fail('I6-extraRow', `lo preparado pide ${want} series y el Workout enseña ${slots}`, ctx);
+    if (rx.prepared && slots !== want) fail('I6-extraRow', `lo preparado pide ${want} series y el Workout enseña ${slots}`, ctx);
 
     // El atleta
     const a = c.athlete[id];
@@ -758,7 +759,7 @@ describe('P24 · casos mínimos del simulador', () => {
   // `startSession` y `syncSessionSets` crean las casillas con `exSets` de la
   // PLANTILLA. Lo preparado se juzga (y se guarda en `rx`) con 5 series y el
   // cliente solo ve 3: no puede hacer las de la fila nueva y la sesión no cumple.
-  it.fails('A1 · una fila añadida en Preparar sale en el Workout', async () => {
+  it('A1 · una fila añadida en Preparar sale en el Workout', async () => {
     const { cid, tid, exConfig, def } = await oneSession('squat_barbell', SCEN.fijas.cfg);
     const base = resolveRx(exConfig(), def).rows;
     S().setOverrideTarget(cid, tid, 'squat_barbell', patchRows([...base, { sets: 2, target: 3 }], base));
@@ -766,21 +767,21 @@ describe('P24 · casos mínimos del simulador', () => {
     S().startSession(tid, { forClient: cid });
     const rx = resolveRx(exConfig(), def, { patch: headOf(S().clients[cid].nextOverrides[tid]).exercises.squat_barbell });
     expect(rx.rows.reduce((a, r) => a + r.sets, 0)).toBe(5);
-    expect(S().activeSession.setsState.squat_barbell).toHaveLength(5);   // hoy: 3
+    expect(S().activeSession.setsState.squat_barbell).toHaveLength(5);   // antes: 3
   });
 
   // A2 (spec §2.4 «La mayoría», P18 §3.1 «2 de 3, 3 de 4»; §9.5 «nadie copia el
   // juicio»): el motor cuenta «la mayoría» con las series de HOY (`need` de
   // `resolveProgressionConfig` sobre el ejercicio actual) y la aplica a la sesión
   // anterior, que tenía otras. `sessionMet` del mismo entreno dice que cumplió.
-  it.fails('A2 · «La mayoría» juzga la última sesión con sus propias series', () => {
+  it('A2 · «La mayoría» juzga la última sesión con sus propias series', () => {
     const def = lib().hack_squat;
     const cfg3 = { exerciseId: 'hack_squat', ...SCEN.escalon5.cfg };            // 3×8, La mayoría
     const last = { exerciseId: 'hack_squat', source: 'program', rx: logRx(resolveRx(cfg3, def), { kgs: [135] }), sets: doneSets([[135, 8], [135, 8], [135, 7]]) };
     expect(sessionMet(last).met).toBe(true);                                     // 2 de 3
     const cfg4 = { ...cfg3, rows: [{ sets: 4, target: 8 }] };                    // el programa pasa a 4×8
     const chip = progressionChip(cfg4, def, [last], t);
-    expect(chip.reason).toBe('up');                                              // hoy: 'fail' (pide 3 de 3)
+    expect(chip.reason).toBe('up');                                              // antes: 'fail' (pedía 3 de 3)
     expect(chip.suggestedWeight).toBe(140);
   });
 
@@ -788,7 +789,7 @@ describe('P24 · casos mínimos del simulador', () => {
   // cliente, y editada después por el entrenador (para la siguiente) se borra al
   // bajar el historial si aún no se ha reenviado: `dropConsumed` mira `sentAt`
   // y no `updatedAt > sentAt` (que `stampForSend` sí mira).
-  it.fails('A3 · lo editado tras entrenar el cliente no se borra al bajar su historial', async () => {
+  it('A3 · lo editado tras entrenar el cliente no se borra al bajar su historial', async () => {
     const { cid, tid, exConfig, def } = await oneSession('squat_barbell', SCEN.fijas.cfg);
     const base = resolveRx(exConfig(), def).rows;
     vi.setSystemTime(T0 + DAY);
@@ -799,27 +800,27 @@ describe('P24 · casos mínimos del simulador', () => {
     vi.setSystemTime(T0 + 3 * DAY);
     S().setOverrideTarget(cid, tid, 'squat_barbell', patchRows([{ ...base[0], kg: 105 }], base));     // para la próxima
     const left = dropConsumed(S().clients[cid].nextOverrides, history);             // downloadClientHistory ~4848
-    expect(headOf(left[tid])?.exercises?.squat_barbell?.rows?.[0]?.kg).toBe(105);   // hoy: se ha borrado
+    expect(headOf(left[tid])?.exercises?.squat_barbell?.rows?.[0]?.kg).toBe(105);   // antes: se borraba
   });
 
   // A4 (spec §10 consumo «fecha igual o posterior a sentAt/createdAt»): el
   // entrenador apunta tarde (loggedAt anterior a lo preparado). El Workout
-  // (`WorkoutScreen` ~318, sin mirar la fecha) enseña lo preparado en azul y
-  // `saveSession` (~3045) lo ignora: guarda `source: 'program'` sin el peso
-  // preparado y la cabeza sigue para la próxima.
-  it.fails('A4 · apuntar tarde: lo que enseña el Workout es lo que se guarda', async () => {
-    const { cid, tid, exConfig, def } = await oneSession('squat_barbell', SCEN.fijas.cfg);
-    const base = resolveRx(exConfig(), def).rows;
+  // (`WorkoutScreen` ~318) mira la fecha del entreno con `headAt`, como
+  // `saveSession`: no enseña lo preparado, se guarda `source: 'program'` y la
+  // cabeza sigue para la próxima.
+  it('A4 · apuntar tarde: lo que enseña el Workout es lo que se guarda', async () => {
+    const { cid, tid } = await oneSession('squat_barbell', SCEN.fijas.cfg);
+    const base = resolveRx(S().sessionTemplates[tid].exercises[0], lib().squat_barbell).rows;
     vi.setSystemTime(T0 + 5 * DAY);
     S().setOverrideTarget(cid, tid, 'squat_barbell', patchRows([{ ...base[0], kg: 100 }], base));
     S().startSession(tid, { forClient: cid, loggedAt: T0 + 2 * DAY });
-    const shown = headOf(S().clients[cid].nextOverrides[tid])?.exercises?.squat_barbell;  // lo que pinta el Workout
-    expect(resolveRx(exConfig(), def, { patch: shown }).prepared?.[0]?.kg).toBe(100);
-    for (let i = 0; i < 3; i++) { S().updateSetField('squat_barbell', i, 'weight', '100'); S().updateSetField('squat_barbell', i, 'reps', '5'); }
+    const shown = headAt(S().clients[cid].nextOverrides[tid], S().activeSession.loggedAt);   // lo que pinta el Workout
+    expect(shown).toBeNull();
+    for (let i = 0; i < 3; i++) { S().updateSetField('squat_barbell', i, 'weight', '90'); S().updateSetField('squat_barbell', i, 'reps', '5'); }
     S().saveSession();
     const lx = S().clientLogs[cid][0].exercises[0];
-    expect(lx.source).toBe('prepared');                                          // hoy: 'program'
-    expect(lx.rx.rows[0].kg).toBe(100);                                          // hoy: undefined
+    expect(lx.source).toBe('program');
+    expect(headOf(S().clients[cid].nextOverrides[tid])?.exercises?.squat_barbell?.rows?.[0]?.kg).toBe(100);   // sigue para la próxima
   });
 
   // P2 (decisión de producto; spec §11.2 «Estimado: sube solo con lo que apunta»):
@@ -846,14 +847,14 @@ describe('P24 · casos mínimos del simulador', () => {
   // A5 (§9.1 «cada fila desde su propio peso»; P24-12 descarga = mantener): en
   // descarga, `getProgression` (progression.js ~673-681) pone en la fila 1 el
   // MAYOR peso de todas las series (`maxW`), no el de la fila 1.
-  it.fails('A5 · descarga con varias filas: cada fila mantiene su peso', () => {
+  it('A5 · descarga con varias filas: cada fila mantiene su peso', () => {
     const def = lib().front_squat_barbell;
     const cfg = { exerciseId: 'front_squat_barbell', ...SCEN.filas.cfg };       // 2×8 + 2×5 + 1×3
     const sets = [[80, 8], [80, 8], [90, 5], [90, 5], [95, 3]].map(([w, r], i) => ({ weight: String(w), reps: String(r), done: true, row: i < 2 ? 0 : i < 4 ? 1 : 2 }));
     const last = { exerciseId: 'front_squat_barbell', source: 'program', rx: logRx(resolveRx(cfg, def), { kgs: [80, 90, 95] }), sets };
     const chip = progressionChip({ ...cfg, deload: true }, def, [last], t);
     expect(chip.reason).toBe('deload');
-    expect(chip.rows.map((r) => r.kg)).toEqual([80, 90, 95]);                   // hoy: [95, 90, 95]
+    expect(chip.rows.map((r) => r.kg)).toEqual([80, 90, 95]);                   // antes: [95, 90, 95]
   });
 
   // A6 (P24-14 «la cabecera enseña todas las filas»): en % con varias filas el
@@ -861,14 +862,14 @@ describe('P24 · casos mínimos del simulador', () => {
   // (`chipPct`, progression.js ~582-584): sube la fila 1 y dice «baja» (⬇). La
   // tarjeta hace la misma cuenta para el delta (`ExerciseCard` ~435-442), así
   // que en Progresión con filas también pinta «−12,5» al subir 2,5 la fila 1.
-  it.fails('A6 · % con varias filas: el chip sube si sube la fila 1', () => {
+  it('A6 · % con varias filas: el chip sube si sube la fila 1', () => {
     const def = lib().box_squat_barbell;
     const cfg = { exerciseId: 'box_squat_barbell', ...SCEN.pctFijo.cfg, oneRm: { kind: 'fixed', kg: 120, setAt: iso(T0), upOnSuccess: 2.5 } };
     const sets = [[95, 5], [95, 5], [95, 5], [102.5, 3]].map(([w, r], i) => ({ weight: String(w), reps: String(r), done: true, row: i < 3 ? 0 : 1 }));
     const logs = [{ id: 'l1', sessionTemplateId: 't', timestamp: T0 + DAY, exercises: [{ exerciseId: 'box_squat_barbell', source: 'program', rx: logRx(resolveRx(cfg, def), { kgs: [95, 102.5], ref: 120 }), sets }] }];
     const chip = progressionChip(cfg, def, [logs[0].exercises[0]], t, { logs, at: T0 + 8 * DAY });
     expect(chip.rows[0].kg).toBeGreaterThan(95);                                 // 1RM 122,5 → 97,5
-    expect(chip.type).toBe('up');                                                // hoy: 'down'
+    expect(chip.type).toBe('up');                                                // antes: 'down'
   });
 });
 

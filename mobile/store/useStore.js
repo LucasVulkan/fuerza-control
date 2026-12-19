@@ -61,7 +61,7 @@ import {
 } from '../src/utils/stageProgress';
 import { applyRx } from '../src/utils/stageRx';
 import { isStageLocked } from '../src/utils/stageLocks';
-import { consumeOverride, stampForSend, dropConsumed, migrateOverrides, headOf, isPrepared } from '../src/utils/sessionOverride';
+import { consumeOverride, stampForSend, dropConsumed, migrateOverrides, headAt, isPrepared } from '../src/utils/sessionOverride';
 import { buildBackupJson, BACKUP_STORAGE_KEY } from '../src/utils/backupPayload';
 import { migrateLegacySession } from '../src/config/supabase';
 import {
@@ -492,6 +492,21 @@ const EMPTY_LOG = [];
  */
 export function ownerLogOf(state, clientId = state.activeSession.forClient) {
   return clientId ? (state.clientLogs[clientId] ?? EMPTY_LOG) : state.workoutLog;
+}
+
+/**
+ * Las series de cada ejercicio en el Workout: las de lo preparado si vale ese día
+ * (A1, P24 §10), si no las del programa. Lo mismo que juzga `saveSession`.
+ */
+function sessionSetCount(state, templateId, forClient, at) {
+  const map = forClient ? state.clients[forClient]?.nextOverrides : state.clientSync.pendingOverrides;
+  const head = headAt(map?.[templateId], at);
+  const library = state.getEffectiveLibrary();
+  return (ex) => {
+    const patch = head?.exercises?.[ex.exerciseId];
+    const rx = patch ? resolveRx(ex, library[ex.exerciseId], { patch }) : null;
+    return rx?.prepared ? exSets(rx) : exSets(ex);
+  };
 }
 
 /**
@@ -2556,10 +2571,11 @@ export const useStore = create(
         if (!template) return;
         const emptySet = () => ({ weight: '', reps: '', time: '', done: false });
         const setsState = {};
+        const nSets = sessionSetCount(get(), templateId, forClient, loggedAt ?? Date.now());
         template.exercises.forEach((ex) => {
           const { exerciseId } = ex;
           const given = prefill?.setsState?.[exerciseId] ?? [];
-          setsState[exerciseId] = Array.from({ length: exSets(ex) }, (_, i) => given[i] ?? emptySet());
+          setsState[exerciseId] = Array.from({ length: nSets(ex) }, (_, i) => given[i] ?? emptySet());
         });
         const adHocExercises = (prefill?.adHoc ?? [])
           .filter((a) => !setsState[a.exerciseId])
@@ -2616,10 +2632,11 @@ export const useStore = create(
         const setsState = { ...activeSession.setsState };
         let changed = false;
         const emptySet = () => ({ weight: '', reps: '', time: '', done: false });
+        const nSets = sessionSetCount(get(), activeSession.templateId, activeSession.forClient, activeSession.loggedAt ?? Date.now());
 
         template.exercises.forEach((ex) => {
           const { exerciseId } = ex;
-          const sets = exSets(ex);
+          const sets = nSets(ex);
           const existing = setsState[exerciseId] ?? [];
           if (existing.length !== sets) {
             changed = true;
@@ -3041,8 +3058,7 @@ export const useStore = create(
         // Lo preparado (P24-06): la cabeza de la cola, del cliente si le entreno yo.
         // Solo la gasta un entreno con fecha igual o posterior a su envío (o creación).
         const overridesMap = forClient ? get().clients[forClient]?.nextOverrides : get().clientSync.pendingOverrides;
-        const ovHead = headOf(overridesMap?.[activeSession.templateId]);
-        const sessionOverride = ovHead && savedAt >= new Date(ovHead.sentAt ?? ovHead.createdAt ?? 0).getTime() ? ovHead : null;
+        const sessionOverride = headAt(overridesMap?.[activeSession.templateId], savedAt);
         const library = get().getEffectiveLibrary();
         function resolveSet(s, plan) {
           const fill = (k) => (s[k] !== '' && s[k] != null ? s[k] : plan[k].value);
