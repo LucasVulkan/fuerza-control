@@ -40,6 +40,7 @@ import { progressionChip, progressionRule } from '../../utils/progression';
 import { resolveRx } from '../../utils/rx';
 import { isPrepared } from '../../utils/sessionOverride';
 import { planSet } from '../../utils/setPlan';
+import { derivedKgs } from '../../utils/editorRows';
 import { warmupSteps, computeWarmupWeights, resolveWorkWeight } from '../../utils/warmup';
 import { targetLabel as buildTarget, firstTimeRx } from '../../utils/prescription';
 import { DIM_ORDER, variantDims, isEmptyVariant, sameVariant, displayVariant } from '../../utils/variants';
@@ -169,6 +170,9 @@ export default function ExerciseCard({
   const progression = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, def,
     recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
     { logs: exLog, at: now });
+  // Los kg de hoy por fila con las derivadas sacadas de lo levantado (P24-17 §20.3): el gris de `planSet`.
+  const todayKgs = derivedKgs(rx.rows, rx.rows.map((_, i) => rx.prepared?.[i]?.kg ?? progression?.rows?.[i]?.kg ?? null),
+    { sets: setsState, step: rx.weightStep, mode: rx.mode });
 
   // ── Warmup (spec §4.3/§4.4) ───────────────────────────────────────────────
   // Informational only — NOT part of setsState, nothing is persisted. Purely
@@ -870,7 +874,7 @@ export default function ExerciseCard({
               // El gris es lo de la última vez (P18 §5, `planSet`), o lo del
               // entrenador en azul. ✓ guarda lo que se ve, y `saveSession` usa la
               // misma función.
-              const plan = planSet({ lastSets: lastExercise?.sets, rx, index: wi });
+              const plan = planSet({ lastSets: lastExercise?.sets, rx, index: wi, kgs: todayKgs });
               // `planSet` devuelve kg; la pantalla pinta en la unidad del usuario.
               const weightRef = plan.weight.value !== ''
                 ? { ...plan.weight, value: String(toDisplay(plan.weight.value)) } : plan.weight;

@@ -4,6 +4,7 @@
  * volumen y el «¿salen?» de Próximo peso. La pantalla solo pinta.
  */
 import { MAX_RELIABLE_REPS, repsInReserve, estRpe, kgForRpe } from './oneRm';
+import { rowOfSet } from './rx';
 
 /** Los escalones de peso que ofrece el editor (§11.1.6). */
 export const STEP_VALUES = [0.5, 1, 1.25, 2, 2.5, 5];
@@ -17,9 +18,43 @@ export const hiOf = (target) => (Array.isArray(target) ? target[1] : target);
 export const isRange = (rows) => rows.some((r) => Array.isArray(r.target));
 export const totalSets = (rows) => rows.reduce((n, r) => n + (r.sets ?? 0), 0);
 
+// ── Tipos de fila (P24-17, §20.1) ────────────────────────────────────────────
+/** Los tipos cerrados, en el orden de la hoja; sin `type` = normal. */
+export const ROW_TYPES = ['normal', 'prev', 'amrap', 'drop', 'rp'];
+/** «Las que salgan»: el objetivo es un mínimo («8+»), nunca un rango. */
+export const isPlus = (r) => r?.type === 'amrap' || r?.type === 'drop' || r?.type === 'rp';
+/** ¿El peso sale de la fila anterior? En % el drop lleva su propio %. */
+export const isDerived = (r, mode) => r?.type === 'prev' || r?.type === 'rp'
+  || (r?.type === 'drop' && !(mode === 'pct' && r.pct > 0));
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Los kg de cada fila con las derivadas rellenas (§20.3): `kgs` = los del motor
+ * (o los propuestos de hoy). Derivada = peso de la anterior × (1 + from/100), al
+ * escalón más cercano ('rp': el mismo). Peso de la anterior: con `sets` (el
+ * entreno en curso), el mayor apuntado en sus series hechas; si no, el propuesto.
+ * Lo preparado (`rows[i].kg`) manda. Sin peso en la anterior, null.
+ */
+export function derivedKgs(rows, kgs, { sets, step = 2.5, mode } = {}) {
+  const lifted = (j) => Math.max(0, ...(sets ?? [])
+    .filter((s, i) => s.done && (s.row ?? rowOfSet(rows, i)) === j)
+    .map((s) => parseFloat(s.weight) || 0));
+  const out = [];
+  rows.forEach((r, i) => {
+    const own = r.kg > 0 ? r.kg : kgs?.[i] ?? null;
+    if (i === 0 || !isDerived(r, mode) || r.kg > 0) { out.push(own); return; }
+    const base = lifted(i - 1) || out[i - 1];
+    if (!(base > 0)) { out.push(null); return; }
+    out.push(r.type === 'rp' ? base : round2(Math.round((base * (1 + (r.from ?? 0) / 100)) / step) * step));
+  });
+  return out;
+}
+
 /** Rango ↔ reps fijas en todas las filas (fijo = el mínimo; rango = mínimo + 4). */
 export function withRange(rows, range) {
   return rows.map((r) => {
+    if (isPlus(r)) return r;   // «8+» no tiene rango
     const lo = loOf(r.target);
     if (range) return Array.isArray(r.target) ? r : { ...r, target: [lo, Math.min(50, lo + 4)] };
     return Array.isArray(r.target) ? { ...r, target: lo } : r;
@@ -36,31 +71,57 @@ export const withRpe = (rows) => rows.map((r) => (r.rpe > 0 ? r : { ...r, rpe: D
  */
 export function switchMode(rows, mode, { kgs = [], e1rm = null } = {}) {
   if (mode === 'pct') {
-    return rows.map((r, i) => {
-      if (r.pct > 0) return r;
+    const out = [];
+    rows.forEach((r, i) => {
+      // En % no hay «sobre la anterior» (§20.2): normal, con el % equivalente (80 % y −10 % → 72,5 %).
+      if (r.type === 'prev' && i > 0) {
+        const { sets, target, rpe } = r;
+        const pct = Math.min(100, Math.max(30, Math.round(((out[i - 1].pct ?? DEFAULT_PCT) * (1 + (r.from ?? 0) / 100)) / 2.5) * 2.5));
+        out.push({ sets, target, ...(rpe > 0 ? { rpe } : {}), pct });
+        return;
+      }
+      if (r.pct > 0) { out.push(r); return; }
       const pct = kgs[i] > 0 && e1rm > 0 ? Math.round((kgs[i] / e1rm) * 100 / 2.5) * 2.5 : DEFAULT_PCT;
-      return { ...r, pct: Math.min(100, Math.max(40, pct)) };
+      out.push({ ...r, pct: Math.min(100, Math.max(40, pct)) });
     });
+    return out;
   }
   if (mode === 'rpe') return withRpe(withRange(rows, false));
   return rows;
 }
 
-/** Lo que se guarda de cada fila: el % solo en modo %, el RPE solo si se pide. */
-export function cleanRows(rows, { mode, rpe }) {
+/**
+ * Lo que se guarda de cada fila: el % solo en modo %, el RPE solo si se pide.
+ * El tipo (P24-17) solo con reps (`measure` 'time' lo quita); las derivadas no
+ * llevan RPE y 'rp' tampoco % (usa el peso de la anterior).
+ */
+export function cleanRows(rows, { mode, rpe, measure }) {
   const keepRpe = mode === 'rpe' || rpe === 'target';
-  return rows.map(({ sets, target, pct, rpe: r }) => ({
-    sets, target,
-    ...(mode === 'pct' && pct > 0 ? { pct } : {}),
-    ...(keepRpe && r > 0 ? { rpe: r } : {}),
-  }));
+  return rows.map(({ sets, target, pct, rpe: r, type, from, rest }) => {
+    const ty = measure === 'time' ? undefined : type;
+    return {
+      sets, target,
+      ...(ty ? { type: ty } : {}),
+      ...(ty && from != null ? { from } : {}),
+      ...(ty === 'rp' && rest != null ? { rest } : {}),
+      ...(mode === 'pct' && pct > 0 && ty !== 'rp' && ty !== 'prev' ? { pct } : {}),
+      ...(keepRpe && r > 0 && (!ty || ty === 'amrap') ? { rpe: r } : {}),
+    };
+  });
 }
 
-/** «3 × 5» · «3 × 8–12» · «3 × 30 s», con `· 80 %` y `@8` por fila (§11.1.1). */
+/** «−10 %» · «+5 %» · «=»: el peso de una derivada sobre la anterior. */
+export const fromText = (r) => (r.type === 'rp' || !r.from ? '=' : `${r.from > 0 ? '+' : '−'}${Math.abs(r.from)} %`);
+
+/**
+ * «3 × 5» · «3 × 8–12» · «3 × 30 s», con `· 80 %` y `@8` por fila (§11.1.1).
+ * Tipos de fila (§20.6): «1 × 8+» las que salgan y, en una derivada, «−10 %» o «=».
+ */
 export function rowsLine(rows, { mode, rpeOn, timed }) {
   return rows.map((r) => {
-    const tgt = Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : r.target;
-    return `${r.sets} × ${tgt}${timed ? ' s' : ''}${mode === 'pct' && r.pct > 0 ? ` · ${r.pct} %` : ''}${rpeOn && r.rpe > 0 ? ` @${r.rpe}` : ''}`;
+    const tgt = Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : `${r.target}${isPlus(r) ? '+' : ''}`;
+    const der = isDerived(r, mode);
+    return `${r.sets} × ${tgt}${timed ? ' s' : ''}${der ? ` ${fromText(r)}` : ''}${!der && mode === 'pct' && r.pct > 0 ? ` · ${r.pct} %` : ''}${rpeOn && r.rpe > 0 ? ` @${r.rpe}` : ''}`;
   }).join(' / ');
 }
 

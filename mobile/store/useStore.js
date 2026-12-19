@@ -2695,8 +2695,12 @@ export const useStore = create(
           // Guarded by exIdx < length-1 so a stale flag on a now-last exercise
           // (its former chain partner was deleted) can't silently kill its timer.
           const hasNext = exIdx >= 0 && exIdx < template.exercises.length - 1;
-          if (!(exConfig?.supersetWithNext && hasNext)) {
-            const restSec = exConfig?.restSec ?? exDef?.restSec ?? 90;
+          // Tipos de fila (P24-17): antes de una serie de drop set no se descansa; antes
+          // de una de descanso-pausa, lo que diga su fila. Las filas del programa.
+          const rows = exConfig?.rows;
+          const next = rows && setIndex + 1 < sets.length ? rows[rowOfSet(rows, setIndex + 1)] : null;
+          if (!(exConfig?.supersetWithNext && hasNext) && next?.type !== 'drop') {
+            const restSec = next?.type === 'rp' ? next.rest ?? 15 : exConfig?.restSec ?? exDef?.restSec ?? 90;
             get().startRestTimer(restSec, exDef?.name ?? exerciseId);
           }
         }

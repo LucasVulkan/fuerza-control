@@ -11,20 +11,49 @@
  *
  * `extra` (solo Preparar): suma a la tabla las columnas de peso y % RM:
  *   { kgLabel, kg(i) → texto, kgChg(i), rm(i) → { text, bad } | null }
+ *
+ * Tipos de fila (P24-17, §20.6; maqueta tipos-fila-3.html), solo con `typed`
+ * (reps y con peso): «+ Añadir fila» abre la hoja de tipos; la fila abierta
+ * empieza con «Tipo de fila ›» y enseña solo los campos de su tipo. Pulsar la
+ * abierta la cierra (`sel` −1).
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing, FadeIn } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../ui/Text';
 import StepField from '../ui/StepField';
 import { ArrowIcon } from '../ui/EditorIcons';
-import { GROUPED_ROW_H } from '../ui/EditorRows';
+import { GROUPED_ROW_H, OPT_ROW_H } from '../ui/EditorRows';
+import DragSheet from '../DragSheet';
+import SheetRow from '../ui/SheetRow';
+import { Section } from '../ui/MenuList';
 import { spacing, textStyles } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
-import { loOf } from '../../utils/editorRows';
+import { loOf, ROW_TYPES, isPlus, isDerived, fromText } from '../../utils/editorRows';
 
 const CHEVRON_MS = 200;
+// El ejemplo de cada tipo en la hoja (§20.6.1), en lima.
+const EXAMPLE = { normal: '3 × 5', prev: '3 × 5 · −10 %', amrap: '1 × 5+', drop: '1 × 8+ · −20 %', rp: '2 × 3+ · 15 s' };
+const KEY = { normal: 'Normal', prev: 'Prev', amrap: 'Amrap', drop: 'Drop', rp: 'Rp' };
+// La fila como normal: lo que queda primera, o sin tipos (Tiempo, sin peso).
+const asNormal = (r) => ({ sets: r.sets, target: r.target, ...(r.pct > 0 ? { pct: r.pct } : {}), ...(r.rpe > 0 ? { rpe: r.rpe } : {}) });
+
+/** Una fila nueva del tipo `type`, con los valores de creación (§20.1) sobre `base` (la anterior). */
+function makeRow(type, base, { mode, rpeOn }) {
+  const r = {
+    normal: { sets: base.sets, target: base.target },
+    prev:   { sets: 3, target: base.target, from: -10 },
+    amrap:  { sets: 1, target: loOf(base.target) },
+    drop:   { sets: 1, target: 8, from: -20 },
+    rp:     { sets: 2, target: 3, rest: 15 },
+  }[type];
+  return {
+    ...r, ...(type !== 'normal' ? { type } : {}),
+    ...(mode === 'pct' && type !== 'rp' && type !== 'prev' ? { pct: Math.max(30, (base.pct ?? 75) - (type === 'drop' ? 15 : 0)) } : {}),
+    ...(rpeOn && (type === 'normal' || type === 'amrap') ? { rpe: base.rpe ?? 8 } : {}),
+  };
+}
 
 // El chevron de la fila abierta gira 90° (Reanimated, como el de «Cómo progresa»).
 export function Chevron({ open, color }) {
@@ -34,14 +63,18 @@ export function Chevron({ open, color }) {
   return <Reanimated.View style={style}><ArrowIcon size={11} color={color} /></Reanimated.View>;
 }
 
-export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel, sel, onSel, onRows, extra }) {
+export default function RowsEditor({ rows: rowsIn, orig, mode, rpeOn, timed, typed, startLabel, sel, onSel, onRows, extra }) {
   const { t }  = useTranslation();
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
+  // Sin tipos (Tiempo o sin peso) todas son normales.
+  const rows   = typed ? rowsIn : rowsIn.map((r) => (r.type ? asNormal(r) : r));
   const multi  = rows.length > 1;
+  const [sheet, setSheet] = useState(null);   // la hoja de tipos: 'add' | índice de la fila | null
+  const anyDer = rows.some((r) => isDerived(r, mode));
   // En % el % ya es la cifra del peso: sin columna de % RM.
-  const cols   = ['sets', 'reps', ...(extra ? ['kg'] : []), ...(mode === 'pct' ? ['pct'] : []), ...(rpeOn ? ['rpe'] : []), ...(extra && mode !== 'pct' ? ['rm'] : [])];
-  const colName = { sets: t('exerciseEditor.rows.colSets'), reps: t(timed ? 'exerciseEditor.rows.colTime' : 'exerciseEditor.rows.colReps'), pct: t('exerciseEditor.rows.colPct'), rpe: t('exerciseEditor.rows.colRpe'), kg: extra?.kgLabel, rm: t('exerciseEditor.rows.colRm') };
+  const cols   = ['sets', 'reps', ...(extra ? ['kg'] : []), ...(mode === 'pct' ? ['pct'] : []), ...(rpeOn ? ['rpe'] : []), ...(extra && mode !== 'pct' ? ['rm'] : []), ...(anyDer ? ['from'] : [])];
+  const colName = { sets: t('exerciseEditor.rows.colSets'), reps: t(timed ? 'exerciseEditor.rows.colTime' : 'exerciseEditor.rows.colReps'), pct: t('exerciseEditor.rows.colPct'), rpe: t('exerciseEditor.rows.colRpe'), kg: extra?.kgLabel, rm: t('exerciseEditor.rows.colRm'), from: t('exerciseEditor.rows.colWeight') };
 
   const patch = (i, over) => onRows(rows.map((r, j) => (j === i ? { ...r, ...over } : r)));
   const setTarget = (i, k, v) => {
@@ -51,7 +84,22 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
     patch(i, { target: next });
   };
   const add = () => { onRows([...rows, { ...rows[rows.length - 1] }]); onSel(rows.length); };
-  const remove = (i) => { onRows(rows.filter((_, j) => j !== i)); onSel(Math.max(0, Math.min(i, rows.length - 2))); };
+  // La primera fila no deriva: si queda primera una derivada, pasa a normal (§20.1).
+  const remove = (i) => {
+    const next = rows.filter((_, j) => j !== i);
+    onRows(next.map((r, j) => (j === 0 && r.type && r.type !== 'amrap' ? asNormal(r) : r)));
+    onSel(Math.max(0, Math.min(i, rows.length - 2)));
+  };
+  // Elegir en la hoja: una fila nueva, o cambiar el tipo conservando las series.
+  const ix = sheet === 'add' ? rows.length : sheet;
+  const offWhy = (k) => (ix === 0 && k !== 'normal' && k !== 'amrap' ? t('exerciseEditor.rows.offFirst')
+    : mode === 'pct' && k === 'prev' ? t('exerciseEditor.rows.offPct') : null);
+  const pick = (k) => {
+    if (sheet === 'add') { onRows([...rows, makeRow(k, rows[rows.length - 1], { mode, rpeOn })]); onSel(rows.length); return; }
+    const row = { ...makeRow(k, rows[ix - 1] ?? rows[ix], { mode, rpeOn }), sets: rows[ix].sets };
+    onRows(rows.map((r, j) => (j === ix ? row : r)));
+  };
+  const fromCell = (R) => `${fromText(R)}${R.type === 'drop' ? ` · ${t('exerciseEditor.rows.noRest')}` : R.type === 'rp' ? ` · ${R.rest ?? 15} s` : ''}`;
 
   // Los − / + de una fila, solo las columnas del modo.
   function fields(i) {
@@ -60,13 +108,27 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
     const box = (key, props) => (
       <View key={key} style={styles.stepRow}><StepField boxed {...props} /></View>
     );
-    const out = [box('sets', {
+    const der = isDerived(R, mode);
+    const out = typed ? [(
+      <Pressable key="type" style={[styles.stepRow, styles.typeRow]} onPress={() => setSheet(i)} accessibilityRole="button">
+        <Text style={styles.typeLabel}>{t('exerciseEditor.rows.type')}</Text>
+        <View style={styles.typeValue}>
+          <Text style={styles.typeText}>{t(`exerciseEditor.rows.t${KEY[R.type ?? 'normal']}`)}</Text>
+          <ArrowIcon size={11} color={th.colors.mutedLight} />
+        </View>
+      </Pressable>
+    )] : [];
+    out.push(box('sets', {
       label: t('exerciseEditor.fieldSets'), value: R.sets, min: 1, max: 10,
       changed: O && O.sets !== R.sets, onChange: (v) => patch(i, { sets: v }),
-    })];
+    }));
+    // «Las que salgan»: un mínimo, «8+».
+    if (isPlus(R)) {
+      out.push(box('min', { label: t('exerciseEditor.rows.fieldMin'), value: loOf(R.target), min: 1, max: 50, unit: '+', onChange: (v) => patch(i, { target: v }) }));
+    }
     const range = Array.isArray(R.target);
     const lim = timed ? { min: 5, max: 300, unit: 's' } : { min: 1, max: 50 };
-    (range ? [0, 1] : [null]).forEach((k) => {
+    (isPlus(R) ? [] : range ? [0, 1] : [null]).forEach((k) => {
       const v = k == null ? R.target : R.target[k];
       const ov = O ? (k == null ? loOf(O.target) : Array.isArray(O.target) ? O.target[k] : O.target) : null;
       const label = timed
@@ -77,18 +139,27 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
         onChange: (x) => setTarget(i, k ?? 0, x),
       }));
     });
-    if (mode === 'pct') {
+    if (der && R.type !== 'rp') {
+      const drop = R.type === 'drop';
+      out.push(box('from', { label: t('exerciseEditor.rows.fieldFrom'), value: R.from ?? (drop ? -20 : -10), min: -50, max: drop ? -5 : 50, step: 5, unit: '%', onChange: (v) => patch(i, { from: v }) }));
+    }
+    if (R.type === 'rp') {
+      out.push(box('rest', { label: t('exerciseEditor.rows.fieldRestBefore'), value: R.rest ?? 15, min: 5, max: 60, step: 5, unit: 's', onChange: (v) => patch(i, { rest: v }) }));
+    }
+    if (mode === 'pct' && R.type !== 'rp') {
       out.push(box('pct', { label: t('exerciseEditor.rows.fieldPct'), value: R.pct ?? 75, min: 30, max: 100, step: 2.5, decimal: true, unit: '%', onChange: (v) => patch(i, { pct: v }) }));
     }
-    if (rpeOn) {
+    if (rpeOn && (!R.type || R.type === 'amrap')) {
       out.push(box('rpe', { label: t('exerciseEditor.rows.fieldRpe'), value: Math.round(R.rpe ?? 8), min: 6, max: 10, step: 1, onChange: (v) => patch(i, { rpe: v }) }));
     }
     return out;
   }
 
   const cell = (R, k, i) => (k === 'sets' ? R.sets
-    : k === 'reps' ? (Array.isArray(R.target) ? `${R.target[0]}–${R.target[1]}` : R.target)
-    : k === 'pct' ? R.pct : k === 'kg' ? extra.kg(i) ?? '—' : k === 'rm' ? extra.rm(i)?.text ?? '—' : R.rpe != null ? Math.round(R.rpe) : '—');
+    : k === 'reps' ? (Array.isArray(R.target) ? `${R.target[0]}–${R.target[1]}` : `${R.target}${isPlus(R) ? '+' : ''}`)
+    : k === 'pct' ? (R.type === 'rp' ? '=' : R.pct) : k === 'kg' ? extra.kg(i) ?? '—' : k === 'rm' ? extra.rm(i)?.text ?? '—'
+    : k === 'from' ? (isDerived(R, mode) ? fromCell(R) : '·')
+    : R.rpe != null && (!R.type || R.type === 'amrap') ? Math.round(R.rpe) : '—');
 
   return (
     <View style={styles.group}>
@@ -102,13 +173,13 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
           {rows.map((R, i) => {
             const on = sel === i, O = orig?.[i];
             return (
-              <View key={i}>
-                <Pressable style={[styles.line, styles.tr]} onPress={() => onSel(i)} accessibilityRole="button" accessibilityState={{ expanded: on }}>
-                  <Text style={[styles.ix, on && styles.ixOn]}>{i + 1}</Text>
+              <View key={i} style={on && styles.block}>
+                <Pressable style={[styles.line, styles.tr]} onPress={() => onSel(on ? -1 : i)} accessibilityRole="button" accessibilityState={{ expanded: on }}>
+                  <Text style={[styles.ix, on && styles.ixOn]}>{isDerived(R, mode) ? '↳' : i + 1}</Text>
                   {cols.map((k) => {
                     const chg = (O && ((k === 'sets' && O.sets !== R.sets) || (k === 'reps' && JSON.stringify(O.target) !== JSON.stringify(R.target)))) || (k === 'kg' && extra.kgChg(i));
                     const bad = k === 'rm' && extra.rm(i)?.bad;
-                    return <Text key={k} style={[styles.cellText, styles.cellCol, on && styles.cellOn, chg && styles.chg, bad && styles.bad]}>{cell(R, k, i)}</Text>;
+                    return <Text key={k} style={[styles.cellText, styles.cellCol, k === 'from' && styles.cellSmall, on && styles.cellOn, chg && styles.chg, bad && styles.bad]} numberOfLines={1}>{cell(R, k, i)}</Text>;
                   })}
                   <View style={styles.chCol}><Chevron open={on} color={on ? th.colors.text : th.colors.muted} /></View>
                 </Pressable>
@@ -125,9 +196,37 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
           })}
         </>
       )}
-      <Pressable style={styles.add} onPress={add} accessibilityRole="button">
+      <Pressable style={styles.add} onPress={typed ? () => setSheet('add') : add} accessibilityRole="button">
         <Text style={styles.addText}><Text style={styles.addPlus}>+</Text>{` ${t('exerciseEditor.rows.add')}`}</Text>
       </Pressable>
+
+      {/* La hoja de tipos (§20.6.1): nombre, frase y ejemplo; lo que no vale, en gris con su porqué. */}
+      <DragSheet
+        visible={sheet != null}
+        onClose={() => setSheet(null)}
+        title={t(sheet === 'add' ? 'exerciseEditor.rows.addTitle' : 'exerciseEditor.rows.type')}
+      >
+        <Section>
+          {ROW_TYPES.map((k) => {
+            const why = offWhy(k);
+            const cur = sheet !== 'add' && (rows[ix]?.type ?? 'normal') === k;
+            return (
+              <SheetRow
+                key={k}
+                label={t(`exerciseEditor.rows.t${KEY[k]}`)}
+                labelColor={cur ? th.colors.accent : undefined}
+                sub={why ?? t(`exerciseEditor.rows.d${KEY[k]}`)}
+                subLines={3}
+                disabled={!!why}
+                status={why ? null : <Text style={styles.example}>{EXAMPLE[k]}</Text>}
+                onPress={why ? undefined : () => pick(k)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: cur, disabled: !!why }}
+              />
+            );
+          })}
+        </Section>
+      </DragSheet>
     </View>
   );
 }
@@ -154,7 +253,16 @@ const makeStyles = (th) => StyleSheet.create({
   cellOn:  { color: th.colors.text },
   chg:     { color: th.colors.orange },
   bad:     { color: th.colors.redText },
-  sub:     { gap: spacing.xs, marginTop: spacing.xs },
+  sub:     { gap: spacing.xs },
+  // La fila abierta, un bloque (§20.6.3): aire alrededor y sus propias esquinas; dentro, el hueco fino.
+  block:   { marginVertical: spacing.sm, borderRadius: th.radius.md, overflow: 'hidden', gap: spacing.xs },
+  cellSmall: { ...textStyles.labelStrong },
+  // «Tipo de fila · Normal ›», como una fila de ajustes.
+  typeRow:   { minHeight: OPT_ROW_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  typeLabel: { ...textStyles.bodyStrong, color: th.colors.mutedLight },
+  typeValue: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  typeText:  { ...textStyles.bodyStrong, color: th.colors.text },
+  example:   { ...textStyles.labelStrong, color: th.colors.accent, fontVariant: ['tabular-nums'] },
   removeText: { ...textStyles.bodyStrong, color: th.tint.red50 },
   add: {
     backgroundColor: th.colors.surface, minHeight: 44, alignItems: 'center', justifyContent: 'center',

@@ -34,7 +34,7 @@
 
 import { epley1RM, workingE1rm, kgForRpe, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
-import { loOf, hiOf } from './editorRows';
+import { loOf, hiOf, isPlus, derivedKgs } from './editorRows';
 import { exSets, inputTypeOf, logExRx, migrateDefProgression, migrateExConfig, resolveRx, setsGiven } from './rx';
 
 // ── Public constants ──────────────────────────────────────────────────────────
@@ -275,6 +275,8 @@ export function stepDown(w, step, assist = false) {
  * como la meta (confirmó que la hizo). Una de las que se piden que no se hizo
  * impide subir, pero no es un fallo: saltarse una serie no baja el peso.
  * `wRows` = el mayor peso hecho en cada fila; `w`, el de la primera.
+ * Fila con RPE objetivo (`rpeT`, P24-17 §20.4): llegar a las reps pasándose de
+ * ese RPE es «cumplida pero dura» (`rpeOver`): no sube y no es fallo.
  */
 function judgeSets(ev, sets, { rows, timed }) {
   const key = timed ? 'time' : 'reps';
@@ -282,9 +284,9 @@ function judgeSets(ev, sets, { rows, timed }) {
   const n = exp.length;
   const items = loggedSets(sets).map((s, i) => {
     const row = s.row != null && rows[s.row] ? s.row : exp[Math.min(i, n - 1)] ?? 0;
-    const { floor, goal } = rows[row];
+    const { floor, goal, rpeT } = rows[row];
     const v = parseFloat(s[key]) || 0;
-    return { row, floor, goal, v: v > 0 ? v : (s.done ? goal : 0), weight: parseFloat(s.weight) || 0 };
+    return { row, floor, goal, rpeT, sRpe: parseFloat(s.rpe) || 0, v: v > 0 ? v : (s.done ? goal : 0), weight: parseFloat(s.weight) || 0 };
   });
   const vals = items.slice(0, n);
   const atGoal = vals.filter((x) => x.v >= x.goal).length;
@@ -294,7 +296,10 @@ function judgeSets(ev, sets, { rows, timed }) {
     ? atGoal >= need && vals.every((x) => x.goal === x.floor || x.v >= x.floor)
     : atGoal === n;
   const rpe = ev.mode === 'rpe' ? maxRpeOf(loggedSets(sets)) : null;
-  const rpeOver = rpe != null && rpe > ev.maxRpe;
+  const evOver = rpe != null && rpe > ev.maxRpe;
+  // Sin RPE apuntado se juzga solo por las reps.
+  const hard = vals.find((x) => x.rpeT > 0 && x.v >= x.goal && x.sRpe > x.rpeT);
+  const rpeOver = evOver || !!hard;
   const missing = vals.reduce((a, x) => a + Math.max(0, x.floor - x.v), 0);
   const floorSum = rows.reduce((a, r) => a + r.floor * r.sets, 0);
   const wRows = rows.map((_, r) => Math.max(0, ...items.filter((x) => x.row === r).map((x) => x.weight)));
@@ -303,7 +308,8 @@ function judgeSets(ev, sets, { rows, timed }) {
     total: vals.reduce((a, x) => a + x.v, 0),
     up: reached && !rpeOver,
     rpeOver: reached && rpeOver,
-    rpe, missing, need, atGoal,
+    rpe: evOver || !hard ? rpe : hard.sRpe, maxRpe: evOver || !hard ? ev.maxRpe : hard.rpeT,
+    missing, need, atGoal,
     big: floorSum > 0 && missing / floorSum > BIG_FAIL,
   };
 }
@@ -319,13 +325,15 @@ function rowsOfRx(lrx, today) {
   const lrows = lrx?.rows ?? [];
   const timed = lrx?.measure ? lrx.measure === 'time' : today.timed;
   const t0 = today.rows[0];
-  const bd = (target) => {
+  const bd = (target, plus = false) => {
     if (target == null) return { floor: t0.floor, goal: t0.goal };
     const [lo, hi] = Array.isArray(target) ? target : [target, target];
-    return { floor: lo, goal: lrx.goalFloor ? lo : hi };
+    return { floor: lo, goal: plus || lrx.goalFloor ? lo : hi };
   };
+  // «8+» (P24-17): suelo y meta son las reps mínimas; el RPE objetivo de cada fila, si lo pedía.
+  const rpeT = (r) => (lrx.rpe === 'target' && r.rpe > 0 ? { rpeT: r.rpe } : {});
   if (lrows.length && lrows.every((r) => r.sets > 0)) {
-    return { timed, rows: lrows.map((r) => ({ sets: r.sets, ...bd(r.target) })) };
+    return { timed, rows: lrows.map((r) => ({ sets: r.sets, ...bd(r.target, isPlus(r)), ...rpeT(r) })) };
   }
   return { timed, rows: [{ sets: today.rows.reduce((a, r) => a + r.sets, 0), ...bd(lrows[0]?.target) }] };
 }
@@ -496,7 +504,7 @@ function decideDouble(prog, doneSets, today, t, { assist, earlier, judges }, ctx
       why: t('progression.next.improving', { total: amount(cur.total), next: goalLine(false) }) };
   }
   return { ...base, type: 'hold', reason: cur.rpeOver ? 'rpe' : 'range', suggestedWeight: w || null,
-    why: cur.rpeOver ? t('progression.next.rpeOver', { rpe: Math.round(cur.rpe * 10) / 10, max: ev.maxRpe }) : cap(goalLine(false)) };
+    why: cur.rpeOver ? t('progression.next.rpeOver', { rpe: Math.round(cur.rpe * 10) / 10, max: cur.maxRpe }) : cap(goalLine(false)) };
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -677,7 +685,16 @@ export function progressionHistory(recent) {
  * @returns chip object | null. `rows: [{ kg, reps?, time? }]`: el peso (y en Reps/Tiempo
  *   lo que toca en cada serie) por fila; `suggestedWeight` es el de la primera.
  */
-export function getProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = null, lastRx = null, earlierRx = [], logs = null, at } = {}) {
+export function getProgression(exConfig, def, lastSets, t, opts = {}) {
+  const chip = rawProgression(exConfig, def, lastSets, t, opts);
+  // Las filas derivadas (P24-17 §20.3) no llevan regla: su peso sale de la anterior.
+  const rx = chip?.rows && resolveRx(exConfig, def);
+  if (!rx?.rows.some((r) => r.type)) return chip;
+  const kgs = derivedKgs(rx.rows, chip.rows.map((r) => r.kg), { step: rx.progression.step, mode: rx.mode });
+  return { ...chip, rows: chip.rows.map((r, i) => ({ ...r, kg: kgs[i] })) };
+}
+
+function rawProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = null, lastRx = null, earlierRx = [], logs = null, at } = {}) {
   const rx = resolveRx(exConfig, def);
   const prog = rx.progression;
   const exerciseId = exConfig?.exerciseId;
@@ -721,7 +738,10 @@ function chipProg(rx, given, doneSets, t, { earlier, lastGoal, lastRx, earlierRx
   // cuándo sube (§4.1). Tiempo + Peso (P61): lo mismo en segundos.
   const todayRows = rx.rows.map((r, i) => {
     const [lo, hi] = Array.isArray(r.target) ? r.target : [r.target, r.target];
-    return { sets: given || i > 0 ? r.sets : doneSets.length, floor: lo, goal: rx.goalFloor ? lo : hi };
+    return {
+      sets: given || i > 0 ? r.sets : doneSets.length, floor: lo, goal: isPlus(r) || rx.goalFloor ? lo : hi,
+      ...(rx.rpe === 'target' && r.rpe > 0 ? { rpeT: r.rpe } : {}),
+    };
   });
   const today = { timed, rows: todayRows };
 

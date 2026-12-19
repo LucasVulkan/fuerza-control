@@ -124,8 +124,9 @@ const EMPTY_LOG = [];
 function computeInitial(exConfig, def) {
   // `def.inputType`: un ejercicio propio de Tiempo lo trae del alta (P65).
   const rx = resolveRx(exConfig, def);
-  const rows0 = rx.rows.map(({ sets, target, pct, rpe }) => ({
+  const rows0 = rx.rows.map(({ sets, target, pct, rpe, type, from, rest }) => ({
     sets, target, ...(pct > 0 ? { pct } : {}), ...(rpe > 0 ? { rpe } : {}),
+    ...(type ? { type } : {}), ...(from != null ? { from } : {}), ...(rest != null ? { rest } : {}),
   }));
   const ctx = { def, sets: totalSets(rows0), metric: rx.measure, range: isRange(rows0) };
   // La hoja ya no tiene Esfuerzo: ahora es el modo RPE (`how` siempre 'rules').
@@ -175,7 +176,7 @@ function buildUpdates(s, def) {
     weighted: undefined,
     measure: s.measure,
     mode: s.mode,
-    rows: cleanRows(s.rows, { mode: s.mode, rpe }),
+    rows: cleanRows(s.rows, { mode: s.mode, rpe, measure: s.measure }),
     rpe,
     progression,
     oneRm: s.mode === 'pct' ? s.oneRm : undefined,
@@ -662,7 +663,7 @@ export default function ExerciseEditorInline({
         />
         <RowsEditor
           rows={rows} orig={initialRef.current.rows} mode={mode} rpeOn={rpeOn} timed={isTime}
-          startLabel={startOne} sel={r} onSel={setSel}
+          typed={!isTime && weighted} startLabel={startOne} sel={r} onSel={setSel}
           onRows={(next) => commitRows(next, measure)}
         />
         {/* Descanso: aparte, vale para todas las filas */}

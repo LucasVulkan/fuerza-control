@@ -26,11 +26,11 @@ import { useStore } from './useStore.js';
 import { resolveRx, rowOfSet, logExRx, logRx } from '../src/utils/rx.js';
 import { progressionChip, sessionMet, stepDown } from '../src/utils/progression.js';
 import { recentExerciseRefs, recentLinkedExercises, pickLinkedConfig } from '../src/utils/exerciseLinks.js';
-import { workingE1rm, kgForRpe, weightForReps } from '../src/utils/oneRm.js';
+import { workingE1rm, workingRm, kgForRpe, weightForReps, epley1RM } from '../src/utils/oneRm.js';
 import { planSet } from '../src/utils/setPlan.js';
 import { patchRows } from '../src/utils/prepare.js';
 import { headOf, headAt, isPrepared, stampForSend, dropConsumed, migrateOverrides } from '../src/utils/sessionOverride.js';
-import { nextKgs, cleanRows, loOf, hiOf, switchMode } from '../src/utils/editorRows.js';
+import { nextKgs, cleanRows, loOf, hiOf, switchMode, derivedKgs } from '../src/utils/editorRows.js';
 import { formatDone } from '../src/utils/sessionText.js';
 import { getPillVariant } from '../src/utils/setDisplay.js';
 
@@ -184,7 +184,10 @@ function screens({ exConfig, def, ownerLog, program, tid, overrideEx, now }) {
 // ── Oráculos ─────────────────────────────────────────────────────────────────
 function judge(ex, ev, timed) {
   const lrx = logExRx(ex);
-  const rows = lrx.rows.map((r) => ({ sets: r.sets, floor: loOf(r.target), goal: lrx.goalFloor ? loOf(r.target) : hiOf(r.target) }));
+  // P24-17 §20.4: «8+» tiene meta = mínimo; con RPE objetivo, cada fila con el suyo.
+  const plus = (r) => ['amrap', 'drop', 'rp'].includes(r.type);
+  const rows = lrx.rows.map((r) => ({ sets: r.sets, floor: loOf(r.target), goal: plus(r) || lrx.goalFloor ? loOf(r.target) : hiOf(r.target),
+    rpeT: lrx.rpe === 'target' && r.rpe > 0 ? r.rpe : 0 }));
   const n = rows.reduce((a, r) => a + r.sets, 0);
   const items = logged(ex.sets).map((s) => {
     const row = rows[s.row] ? s.row : 0;
@@ -198,7 +201,8 @@ function judge(ex, ev, timed) {
     ? atGoal >= need && vals.every((x) => rows[x.row].goal === rows[x.row].floor || x.v >= rows[x.row].floor)
     : atGoal === n;
   const rpes = items.map((x) => x.rpe).filter((v) => v > 0);
-  const rpeOver = ev.mode === 'rpe' && rpes.length > 0 && Math.max(...rpes) > ev.maxRpe;
+  const rpeOver = (ev.mode === 'rpe' && rpes.length > 0 && Math.max(...rpes) > ev.maxRpe)
+    || vals.some((x) => rows[x.row].rpeT > 0 && x.v >= rows[x.row].goal && x.rpe > rows[x.row].rpeT);
   const missing = vals.reduce((a, x) => a + Math.max(0, rows[x.row].floor - x.v), 0);
   const floorSum = rows.reduce((a, r) => a + r.floor * r.sets, 0);
   const wRows = rows.map((_, r) => Math.max(0, ...items.filter((x) => x.row === r).map((x) => x.w)));
@@ -901,6 +905,55 @@ describe('P24 · casos mínimos del simulador', () => {
     const chip = progressionChip(cfg, def, [logs[0].exercises[0]], t, { logs, at: T0 + 8 * DAY });
     expect(chip.rows[0].kg).toBeGreaterThan(95);                                 // 1RM 122,5 → 97,5
     expect(chip.type).toBe('up');                                                // antes: 'down'
+  });
+
+  // P24-17 (§20.3, §20.7.6-7): top + bajada por el camino real. El gris de la
+  // derivada sale de lo levantado en la fila anterior (como `ExerciseCard`), el
+  // log guarda el tipo y, antes de un drop set, no arranca el descanso.
+  it('P24-17 · top + bajada: la derivada sale de lo levantado', async () => {
+    const cfg = { mode: 'prog', rpe: 'log', progression: P(), rows: [{ sets: 2, target: 5 }, { sets: 3, target: 5, type: 'prev', from: -10 }, { sets: 1, target: 8, type: 'drop', from: -20 }] };
+    const { cid, tid, exConfig, def } = await oneSession('squat_barbell', cfg);
+    const rests = [];
+    useStore.setState({ startRestTimer: (sec) => rests.push(sec) });
+    vi.setSystemTime(T0 + DAY);
+    S().startSession(tid, { forClient: cid });
+    const rx = resolveRx(exConfig(), def);
+    const gray = (i) => {
+      const sets = S().activeSession.setsState.squat_barbell;
+      const kgs = derivedKgs(rx.rows, rx.rows.map(() => null), { sets, step: rx.weightStep, mode: rx.mode });
+      return planSet({ lastSets: [], rx, index: i, kgs }).weight.value;
+    };
+    const doSet = (i, w, r) => { S().updateSetField('squat_barbell', i, 'weight', String(w)); S().updateSetField('squat_barbell', i, 'reps', String(r)); S().toggleSetDone('squat_barbell', i); };
+    expect(gray(2)).toBe('');                       // sin peso en la anterior: lo apunta el cliente
+    doSet(0, 100, 5);
+    expect(gray(2)).toBe('90');
+    doSet(1, 105, 5);
+    expect(gray(2)).toBe('95');                     // el mayor levantado en la fila
+    for (const i of [2, 3, 4]) doSet(i, gray(i), 5);
+    expect(gray(5)).toBe('75');                     // 95 × 0,8 = 76 → 75, al escalón más cercano
+    expect(rests).toHaveLength(4);                  // la serie 4 va antes del drop set: sin descanso
+    doSet(5, gray(5), 10);
+    S().saveSession();
+    const lx = S().clientLogs[cid][0].exercises[0];
+    expect(lx.rx.rows.map((r) => r.type ?? null)).toEqual([null, 'prev', 'drop']);
+    expect(lx.rx.rows[2].from).toBe(-20);
+  });
+
+  // P24-17 (§20.5): «las que salgan» es al fallo: el 1RM sube sin RPE apuntado y es exacto.
+  it('P24-17 · «las que salgan»: el 1RM sube sin RPE apuntado', async () => {
+    const cfg = { mode: 'prog', rpe: 'off', progression: P(), rows: [{ sets: 2, target: 5 }, { sets: 1, target: 5, type: 'amrap' }] };
+    const { cid, tid } = await oneSession('squat_barbell', cfg);
+    const rms = [];
+    for (const [w, k] of [[100, 1], [105, 2]]) {
+      vi.setSystemTime(T0 + k * WEEK);
+      S().startSession(tid, { forClient: cid });
+      for (const i of [0, 1, 2]) { S().updateSetField('squat_barbell', i, 'weight', String(w)); S().updateSetField('squat_barbell', i, 'reps', i === 2 ? '8' : '5'); }
+      S().saveSession();
+      rms.push(workingRm(S().clientLogs[cid], 'squat_barbell', T0 + k * WEEK));
+    }
+    expect(rms[0]).toEqual({ e1rm: epley1RM(100, 8, 10), exact: true });
+    expect(rms[1].e1rm).toBeCloseTo(epley1RM(105, 8, 10));
+    expect(rms[1].e1rm).toBeGreaterThan(rms[0].e1rm);
   });
 });
 

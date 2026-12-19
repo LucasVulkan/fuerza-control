@@ -114,10 +114,14 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
   let e1rm = null;
   let exact = false;
   let best = null;
-  for (const { entry, sets } of upto) {
+  for (const { entry, ex, sets } of upto) {
     for (const s of sets) {
-      const v = epley1RM(s.weight, s.reps, s.rpe);
-      if (v !== null && entry.timestamp > from && (e1rm === null || v > e1rm)) { e1rm = v; exact = parseFloat(s.rpe) > 0; }
+      // Tipos de fila (P24-17 §20.5): «las que salgan» es al fallo (RPE 10 si no se
+      // apunta, exacto); drop set y descanso-pausa van fatigadas y no cuentan.
+      const type = ex.rx?.rows?.[s.row ?? 0]?.type;
+      const amrap = type === 'amrap' && !(parseFloat(s.rpe) > 0);
+      const v = type === 'drop' || type === 'rp' ? null : epley1RM(s.weight, s.reps, amrap ? 10 : s.rpe);
+      if (v !== null && entry.timestamp > from && (e1rm === null || v > e1rm)) { e1rm = v; exact = amrap || parseFloat(s.rpe) > 0; }
       // El récord es lo levantado, sin RPE: lo mismo más fácil no es récord (T12 §4.3).
       const pr = epley1RM(s.weight, s.reps);
       if (pr !== null && (best === null || pr > best.e1rm)) {

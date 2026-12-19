@@ -49,7 +49,8 @@ export default function PrepareExerciseCard({
   const { mode, measure } = rx;
   const timed = measure === 'time';
   const rpeOn = mode === 'rpe' || rx.rpe === 'target';
-  const r = Math.min(sel, rows.length - 1);
+  const open1 = Math.min(sel, rows.length - 1);   // −1: todas cerradas (P24-17)
+  const r = Math.max(0, open1);
   const live = rx.patchDropped ? { ...entry, rows: undefined } : entry;   // lo descartado no cuenta
 
   // Última vez, lo recomendado (con las filas ya cambiadas: cambiar reps no mueve el peso) y 1RM.
@@ -57,7 +58,7 @@ export default function PrepareExerciseCard({
   const exLog = useMemo(() => (log ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [log, exConfig.exerciseId]);
   const refs = recentExerciseRefs({ workoutLog: exLog, program, templateId, exConfig, getTemplate }, 3);
   const lastEx = refs[0]?.exercise ?? null;
-  const exNow = { ...exConfig, rows: cleanRows(rows, { mode, rpe: rx.rpe }) };
+  const exNow = { ...exConfig, rows: cleanRows(rows, { mode, rpe: rx.rpe, measure }) };
   const chip = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
   const wrm = useMemo(() => workingRm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
   const e1rm = wrm.e1rm;
@@ -131,7 +132,7 @@ export default function PrepareExerciseCard({
 
             <RowsEditor
               rows={rows} orig={base} mode={mode} rpeOn={rpeOn} timed={timed}
-              startLabel={rx.progression.up === 'reps' && !timed} sel={r} onSel={setSel}
+              typed={!timed && rx.weighted} startLabel={rx.progression.up === 'reps' && !timed} sel={open1} onSel={setSel}
               onRows={write} extra={extra}
             />
 

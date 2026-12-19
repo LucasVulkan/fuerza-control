@@ -13,6 +13,7 @@
  */
 
 import { rowOfSet } from './rx';
+import { isDerived } from './editorRows';
 
 const has = (v) => v != null && v !== '';
 
@@ -28,17 +29,22 @@ function ref(coach, last) {
  * @param {array}  p.lastSets  series de la última sesión
  * @param {object} p.rx        `resolveRx(…, { patch })`: lo preparado (`rx.prepared`) manda en gris→azul
  * @param {number} p.index     índice de la serie
+ * @param {array}  [p.kgs]     los kg de hoy por fila (`derivedKgs`): en una fila derivada
+ *                             (P24-17) el gris es ese, no la última vez
  * @returns {{ weight: Ref, reps: Ref, time: Ref, rpe: Ref }}  Ref = { value, source }
- *   source: 'coach' (azul) · 'last' (gris) · 'none'
+ *   source: 'coach' (azul) · 'last' / 'derived' (gris) · 'none'
  */
-export function planSet({ lastSets, rx, index }) {
+export function planSet({ lastSets, rx, index, kgs }) {
   const last = lastSets?.[index];
-  const row = rx?.prepared?.[rowOfSet(rx.rows, index)];
+  const ri = rowOfSet(rx?.rows ?? [], index);
+  const row = rx?.prepared?.[ri];
   // Un objetivo en rango no es un número que proponer: se queda la última vez.
   const fixed = Array.isArray(row?.target) ? undefined : row?.target;
   const timed = rx?.measure === 'time';
   return {
-    weight: ref(row?.kg, last?.weight),
+    weight: kgs && isDerived(rx.rows[ri], rx.mode) && !has(row?.kg)
+      ? (has(kgs[ri]) ? { value: String(kgs[ri]), source: 'derived' } : { value: '', source: 'none' })
+      : ref(row?.kg, last?.weight),
     reps:   ref(timed ? undefined : fixed, last?.reps),
     time:   ref(timed ? fixed : undefined, last?.time),
     rpe:    ref(row?.rpe),

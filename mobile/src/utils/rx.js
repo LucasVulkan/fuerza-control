@@ -6,7 +6,7 @@
  *   resolveRx(exConfig, def)   rx completa; acepta las dos formas
  *
  * Forma nueva guardada: `measure`, `weighted: false` (solo si no se apunta
- * peso), `mode` 'prog'|'pct'|'rpe', `rows: [{ sets, target, pct?, rpe? }]`, `rpe`
+ * peso), `mode` 'prog'|'pct'|'rpe', `rows: [{ sets, target, pct?, rpe?, type?, from?, rest? }]`, `rpe`
  * 'off'|'log'|'target', `progression: { up, evaluation, increment, down, … }`,
  * `deload`, `weightStep`. P24-05: ya no hay `effortWhen` ni `exact` (se descartan al migrar).
  *
@@ -158,7 +158,8 @@ export function shiftTarget(target, s) {
   return Array.isArray(target) ? [lo, hi] : lo;
 }
 
-const PATCH_KEYS = ['sets', 'target', 'pct', 'rpe'];
+// `type`, `from`, `rest`: el tipo de fila (P24-17); cambiarlo en el programa descarta lo preparado.
+const PATCH_KEYS = ['sets', 'target', 'pct', 'rpe', 'type', 'from', 'rest'];
 const sameVal = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // ¿Son `base` (las filas del programa al preparar) las filas de hoy?
 const sameRows = (base, rows) => Array.isArray(base) && base.length === rows.length
@@ -242,6 +243,10 @@ export function logRx(rx, { kgs, ref, goal } = {}) {
     measure: rx.measure, mode: rx.mode, rpe: rx.rpe,
     rows: rx.rows.map((r, i) => ({
       sets: r.sets, target: r.target,
+      // El tipo de fila (P24-17): lo leen el juicio y el 1RM.
+      ...(r.type ? { type: r.type } : {}),
+      ...(r.from != null ? { from: r.from } : {}),
+      ...(r.rest != null ? { rest: r.rest } : {}),
       ...(r.kg > 0 ? { kg: r.kg } : kgs?.[i] > 0 ? { kg: kgs[i] } : {}),
       ...(r.pct != null ? { pct: r.pct } : {}),
       ...(r.rpe != null ? { rpe: r.rpe } : {}),

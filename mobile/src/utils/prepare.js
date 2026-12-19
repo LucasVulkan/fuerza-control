@@ -15,7 +15,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * (iguales a `base` y sin `kg`), `{ rows: null, base: null }` y el store quita la clave.
  */
 export function patchRows(rows, base) {
-  const clean = ({ sets, target, pct, rpe }) => ({ sets, target, ...(pct != null ? { pct } : {}), ...(rpe != null ? { rpe } : {}) });
+  const clean = ({ sets, target, pct, rpe, type, from, rest }) => ({
+    sets, target, ...(pct != null ? { pct } : {}), ...(rpe != null ? { rpe } : {}),
+    // El tipo de fila (P24-17) viaja entero: `base` lo compara con el programa.
+    ...(type ? { type } : {}), ...(from != null ? { from } : {}), ...(rest != null ? { rest } : {}),
+  });
   const cleanBase = base.map(clean);
   if (!rows.some((r) => r.kg > 0) && same(rows.map(clean), cleanBase)) return { rows: null, base: null };
   return { rows: rows.map((r) => ({ ...clean(r), ...(r.kg > 0 ? { kg: r.kg } : {}) })), base: cleanBase };
@@ -49,7 +53,7 @@ export function summaryRows(rows, base, { kgs, timed, mode, rpeOn, fmt, num = St
       load,
       !multi && rpeOn && r.rpe > 0 ? `@${num(r.rpe)}` : null,
     ].filter(Boolean).join(' · ');
-    const changed = r.kg > 0 || !base[i] || ['sets', 'target', 'pct', 'rpe'].some((k) => !same(r[k], base[i][k]));
+    const changed = r.kg > 0 || !base[i] || ['sets', 'target', 'pct', 'rpe', 'type', 'from', 'rest'].some((k) => !same(r[k], base[i][k]));
     return { text, changed };
   });
 }
