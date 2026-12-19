@@ -16,7 +16,7 @@
 > Fase P24-11 · hecho · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
 > Fase P24-12 · hecho · % 1RM: la referencia no decae; 1RM fijo · §17.3
 > Fase P24-13 · hecho · Lo preparado guarda filas enteras · §17.4
-> Fase P24-14 · pendiente · El motor lee la forma nueva · §17.5
+> Fase P24-14 · hecho · El motor lee la forma nueva · §17.5
 > Fase P24-15 · hecho · «Próxima sesión» del editor es una vista previa · §18
 >
 > Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
@@ -701,7 +701,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-11 | El entreno guarda el peso de cada fila y el 1RM usado | P24-05 | S | |
 | P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |
 | P24-13 | Lo preparado guarda filas enteras | — (va antes que P24-15) | S–M | ✅ 7107a802 — `prepared` se deriva en `resolveRx`: el Workout no se tocó |
-| P24-14 | El motor lee la forma nueva | P24-12 | M | |
+| P24-14 | El motor lee la forma nueva | P24-12 | M | ✅ 5c69c13b — 68 líneas menos; ningún resultado del motor cambia |
 | P24-15 | «Próxima sesión» del editor es una vista previa | P24-13 | M | ✅ 61a52173 — con 1RM «como mínimo» la recámara es «N o más» y el RPE «≤ 10 − N» |
 
 **Antes de la publicidad a entrenadores**: P24-01 a P24-06 (cambian lo que se
@@ -994,6 +994,25 @@ nada en los tres modos, y que `resolveRx` deje de devolver los agregados de la
 primera fila (`sets`, `minReps`, `maxReps`): los lectores que los usan
 (Programa, editor de sesión, regla en una frase) pasan a `rowsLine`. Sin
 migración de datos.
+
+Hecho el 19-dic. `resolveProgressionConfig` devuelve `mode`, `up` y `deload`
+(ya no `type` ni `hold`); se borraron `legacyProg`, `legacyView`, `UP_OF_TYPE`,
+`LEGACY_TYPE_MAP` y `PROGRESSION_TYPES`. Lo que se ve distinto:
+
+- Programa, editor de sesión y la cabecera del Workout enseñan todas las filas
+  («2 × 8 / 2 × 5», en % con su «· 80 %»). En Programa el RPE objetivo sale
+  «@8» y un tiempo fijo «30 s» (antes «@RPE 8» y «30–30 s»).
+- Programa enseña siempre el descanso (90 s si ni la sesión ni la librería lo
+  dicen); antes no salía en ese caso.
+- La frase de la regla y la fila «Primera vez» del Workout siguen leyendo la
+  primera fila (se afinan en P24-09).
+
+**Probar P24-14**
+
+- [ ] Un ejercicio con 2×8 + 2×5 sale «2 × 8 / 2 × 5» en Programa, en el editor de la sesión y en la cabecera del Workout.
+- [ ] Un programa de antes: Programa, el editor y el Workout proponen los mismos pesos y enseñan las mismas series y reps que antes de actualizar.
+- [ ] Un ejercicio por RPE y uno en % siguen proponiendo el mismo peso que antes.
+- [ ] En Programa, un ejercicio sin descanso puesto enseña «90 s».
 
 ### 17.6 Fuera, apuntado
 

@@ -23,7 +23,7 @@ cierre, se apunta en la spec y se quita de aquí.
   - Workout por filas: `workout-filas-1..7.html` y `workout-apuntar-1..3.html`
     (**sin elegir**);
   - mapa de casos: `refactor-flujo-1.html`.
-- **Tests**: `npx vitest run` desde la raíz: 2778 en verde y 1 «error» suelto de
+- **Tests**: `npx vitest run` desde la raíz: 2779 en verde y 1 «error» suelto de
   `builderProgram.test.js` que ya estaba.
 
 ## 2. Hecho
@@ -37,6 +37,7 @@ cierre, se apunta en la spec y se quita de aquí.
 | P24-12 | En % la referencia no decae; 1RM fijo: una subida cada 7 días; descarga en % | hecho, por probar |
 | P24-13 | Lo preparado guarda filas enteras + `base`; se descarta con aviso si las filas del programa cambian | hecho, por probar |
 | P24-15 | «Próxima sesión» del editor es una vista previa (maqueta v7); 1RM «como mínimo» sin RPE apuntado, también en Preparar; RPE objetivo en enteros | hecho, por probar |
+| P24-14 | El motor decide con `mode` y `up`; `resolveRx` sin agregados; Programa, editor de sesión y cabecera del Workout enseñan todas las filas | hecho, por probar |
 
 ## 3. Decidido y sin pasar a ninguna fase
 
@@ -49,8 +50,6 @@ cierre, se apunta en la spec y se quita de aquí.
 
 De `revision-p24-fable.md` §1 (el número es el de allí):
 
-- **1.8 / 1.9** El motor decide con el idioma viejo (`type`) y varios lectores
-  leen solo la fila 0 («4 × 8» por 2×8 + 2×5). Es P24-14.
 - **1.10** menores: RPE sin RPE en la última sesión no calcula; el gris del
   Workout va por posición y no por fila (P24-09); una cabeza de la cola editada
   después de que el cliente entrenara se borra al bajar su historial (sin
@@ -63,7 +62,6 @@ De `revision-p24-fable.md` §1 (el número es el de allí):
    todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
    por fila, RPE pedido por serie, peso por fila del motor, `formatDone` en
    todos los sitios.
-3. **P24-14**, el motor lee la forma nueva (§17.5). Sin migración de datos.
 4. **Probar en el móvil** las casillas de P24-01 a 12 (y las nuevas) y fusionar
    en `entrenador`.
 5. Después, por valor: pesos de la nueva etapa, peso de partida en el
