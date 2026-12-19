@@ -88,7 +88,8 @@ export function templateChainIds(templateId, getTemplate) {
 /**
  * Las `n` últimas veces que se hizo `exerciseId` entre las plantillas dadas
  * (con series), la más reciente primero: `[{ timestamp, exercise }]`, donde
- * `exercise` es el objeto del log ({ exerciseId, sets, ... }).
+ * `exercise` es el objeto del log ({ exerciseId, sets, ... }) y `templateId` la
+ * sesión en la que se hizo.
  */
 export function recentLinkedExercises(workoutLog, templateIds, exerciseId, n = 1) {
   const ids = new Set(templateIds);
@@ -99,7 +100,7 @@ export function recentLinkedExercises(workoutLog, templateIds, exerciseId, n = 1
   for (const e of entries) {
     const ex = (e.exercises ?? []).find((x) => x.exerciseId === exerciseId);
     if (!ex?.sets?.length) continue;
-    out.push({ timestamp: e.timestamp, exercise: ex });
+    out.push({ timestamp: e.timestamp, exercise: ex, templateId: e.sessionTemplateId });
     if (out.length >= n) break;
   }
   return out;

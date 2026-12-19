@@ -3,7 +3,7 @@
  * (P24-07, §11.1.5): lo que hizo la última vez, lo que recomienda el programa,
  * el Próximo peso (lo preparado) y las cajas 1RM · Saldrá. Solo pinta; las
  * cuentas vienen de `utils/editorRows` (`nextCheck`) y del motor.
- * Preparar (P24-08) usará el mismo bloque (D6).
+ * Desde P24-15 solo lo usa Preparar (P24-08); el editor tiene `NextPreview`.
  *
  * Props (pesos en kg; aquí se muestran en la unidad del usuario):
  *   clientName · history (bool) · last { date, sets, rx } · row (la fila abierta) · multi
@@ -117,10 +117,10 @@ export default function NextSessionBlock({
             </View>
             <View style={styles.rule} />
             <View style={styles.right}>
-              {check.na ? (
+              {check.na || check.unknown ? (
                 <>
                   <Text style={styles.cap}>{k('willBe').toUpperCase()}</Text>
-                  <Text style={styles.noCalc}>{k('noCalc', { max: MAX_RELIABLE_REPS })}</Text>
+                  <Text style={styles.noCalc}>{check.unknown ? k('noRpeLoggedShort') : k('noCalc', { max: MAX_RELIABLE_REPS })}</Text>
                 </>
               ) : (
                 <>
@@ -129,9 +129,11 @@ export default function NextSessionBlock({
                     {check.want != null && <Text style={[styles.cap, check.miss && styles.redText]}>{k('ask', { rpe: num(check.want) }).toUpperCase()}</Text>}
                   </View>
                   <View style={styles.valRow}>
-                    <Text style={[styles.big, w && styles.redText]}>{check.bad ? k('rpeMax') : k('rpeEst', { rpe: num(check.est) })}</Text>
+                    <Text style={[styles.big, w && styles.redText]}>
+                      {check.bad ? k('rpeMax') : check.atLeast ? k('rpeAtMost', { rpe: 10 - check.rir }) : k('rpeEst', { rpe: num(check.est) })}
+                    </Text>
                     <Text style={[styles.rir, w && styles.redText]}>
-                      {check.bad ? k('short', { count: check.short }) : k('reserve', { n: check.rir })}
+                      {check.bad ? k('short', { count: check.short }) : check.atLeast ? k('reserveAtLeast', { n: check.rir }) : k('reserve', { n: check.rir })}
                     </Text>
                   </View>
                   <View style={styles.track}>

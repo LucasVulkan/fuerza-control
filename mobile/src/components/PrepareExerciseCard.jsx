@@ -18,7 +18,7 @@ import NextSessionBlock from './editor/NextSessionBlock';
 import { collapseOut, FOLD_MS } from './ui/collapseOut';
 import { resolveRx } from '../utils/rx';
 import { progressionChip } from '../utils/progression';
-import { workingE1rm } from '../utils/oneRm';
+import { workingRm } from '../utils/oneRm';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isPrepared } from '../utils/sessionOverride';
 import { nextCheck, nextKgs, cleanRows, loOf } from '../utils/editorRows';
@@ -59,7 +59,10 @@ export default function PrepareExerciseCard({
   const lastEx = refs[0]?.exercise ?? null;
   const exNow = { ...exConfig, rows: cleanRows(rows, { mode, rpe: rx.rpe }) };
   const chip = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
-  const e1rm = useMemo(() => workingE1rm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
+  const wrm = useMemo(() => workingRm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
+  const e1rm = wrm.e1rm;
+  // Sin RPE apuntado el 1RM es una cota baja (P24-15 §18.4); el fijo del entrenador es exacto.
+  const atLeast = !wrm.exact && !(mode === 'pct' && rx.oneRm?.kind === 'fixed');
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
   const pins = rows.map((_, k) => rx.prepared?.[k]?.kg ?? null);
   const kgs = rows.map((_, k) => pins[k] ?? recKgs[k] ?? lastKgs[k]);
@@ -67,7 +70,7 @@ export default function PrepareExerciseCard({
   const recKg = recKgs[r];
   const curKg = kgs[r];
   const check = lastEx && !timed && curKg > 0
-    ? nextCheck({ e1rm, kg: curKg, reps: loOf(rows[r].target), want: rpeOn ? rows[r].rpe : null, step })
+    ? nextCheck({ e1rm, kg: curKg, reps: loOf(rows[r].target), want: rpeOn ? rows[r].rpe : null, step, atLeast })
     : null;
 
   // Escribir = el parche de este ejercicio. Peso fijado igual a lo recomendado = sin fijar.
@@ -85,7 +88,7 @@ export default function PrepareExerciseCard({
 
   // En la tabla (varias filas): peso de cada fila y su % RM, rojo si las reps no salen.
   const rm = (i) => {
-    const c = timed || !(kgs[i] > 0) ? null : nextCheck({ e1rm, kg: kgs[i], reps: loOf(rows[i].target) });
+    const c = timed || !(kgs[i] > 0) ? null : nextCheck({ e1rm, kg: kgs[i], reps: loOf(rows[i].target), atLeast });
     return c ? { text: `${c.pct} %`, bad: !!c.bad } : null;
   };
   const extra = multi ? { kgLabel: unit, kg: (i) => (kgs[i] > 0 ? num(toDisplay(kgs[i])) : null), kgChg: (i) => pins[i] > 0, rm } : undefined;

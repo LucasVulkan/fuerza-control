@@ -81,14 +81,14 @@ export default function RowsEditor({ rows, orig, mode, rpeOn, timed, startLabel,
       out.push(box('pct', { label: t('exerciseEditor.rows.fieldPct'), value: R.pct ?? 75, min: 30, max: 100, step: 2.5, decimal: true, unit: '%', onChange: (v) => patch(i, { pct: v }) }));
     }
     if (rpeOn) {
-      out.push(box('rpe', { label: t('exerciseEditor.rows.fieldRpe'), value: R.rpe ?? 8, min: 6, max: 10, step: 0.5, decimal: true, onChange: (v) => patch(i, { rpe: v }) }));
+      out.push(box('rpe', { label: t('exerciseEditor.rows.fieldRpe'), value: Math.round(R.rpe ?? 8), min: 6, max: 10, step: 1, onChange: (v) => patch(i, { rpe: v }) }));
     }
     return out;
   }
 
   const cell = (R, k, i) => (k === 'sets' ? R.sets
     : k === 'reps' ? (Array.isArray(R.target) ? `${R.target[0]}–${R.target[1]}` : R.target)
-    : k === 'pct' ? R.pct : k === 'kg' ? extra.kg(i) ?? '—' : k === 'rm' ? extra.rm(i)?.text ?? '—' : R.rpe ?? '—');
+    : k === 'pct' ? R.pct : k === 'kg' ? extra.kg(i) ?? '—' : k === 'rm' ? extra.rm(i)?.text ?? '—' : R.rpe != null ? Math.round(R.rpe) : '—');
 
   return (
     <View style={styles.group}>

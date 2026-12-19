@@ -26,19 +26,20 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text, TextInput } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
 import { useStore } from '../../../store/useStore';
 import { progressionRule, progressionChip, DEFAULT_TARGET } from '../../utils/progression';
 import { resolveRx, newProg } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
 } from '../../utils/progressionForm';
-import { workingE1rm } from '../../utils/oneRm';
+import { workingRm } from '../../utils/oneRm';
 import {
-  STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, loOf, hiOf,
+  STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, pctForReps, loOf, hiOf,
 } from '../../utils/editorRows';
-import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs } from '../../utils/exerciseLinks';
-import { headOf } from '../../utils/sessionOverride';
-import { patchRows } from '../../utils/prepare';
+import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
+import { headOf, isPrepared } from '../../utils/sessionOverride';
+import { summaryRows } from '../../utils/prepare';
 import { warmupSteps } from '../../utils/warmup';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
@@ -57,7 +58,7 @@ import { GRID } from '../workout/grid';
 import DragSheet from '../DragSheet';
 import ProgressionSheet, { OneRmSheet, Bold } from './ProgressionSheet';
 import RowsEditor from './RowsEditor';
-import NextSessionBlock from './NextSessionBlock';
+import NextPreview from './NextPreview';
 
 // ─── WarmupStepRow ────────────────────────────────────────────────────────────
 
@@ -211,6 +212,7 @@ export default function ExerciseEditorInline({
 }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const navigation             = useNavigation();
   const { t, i18n }            = useTranslation();
   const { label: weightLabel, toDisplay } = useWeightUnit();
   const updateExerciseParams   = useStore((s) => s.updateExerciseParams);
@@ -222,7 +224,6 @@ export default function ExerciseEditorInline({
   const identityCheck          = useStore((s) => s.identityCheck);
   const changeExerciseIdentity = useStore((s) => s.changeExerciseIdentity);
   const showToast              = useStore((s) => s.showToast);
-  const setOverrideTarget      = useStore((s) => s.setOverrideTarget);
   const workoutLog             = useStore((s) => s.workoutLog);
   const clientLogs             = useStore((s) => s.clientLogs);
   // De quién es el programa: con un cliente, «Próxima sesión de {nombre}» (P24 §11.1.5).
@@ -400,35 +401,54 @@ export default function ExerciseEditorInline({
   const refs    = recentExerciseRefs({ workoutLog: log, program: ownerProgram, templateId, exConfig, getTemplate: getTpl }, 3);
   const lastEx  = refs[0]?.exercise ?? null;
   const exNow   = { ...exConfig, ...buildUpdates(cur, def) };
-  const chip    = refs.length ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
-  const e1rm    = useMemo(() => workingE1rm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
+  const chip    = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
+  const wrm     = useMemo(() => workingRm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
+  const e1rm    = wrm.e1rm;
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
-  const prepEntry = headOf(ovRaw)?.exercises?.[exConfig.exerciseId];
-  const prepared = resolveRx(exConfig, def, { patch: prepEntry }).prepared;   // null si se descartó (P24-13)
-  const pin     = prepared?.[r]?.kg ?? null;
-  const recKg   = recKgs[r];
-  const curKg   = pin ?? recKg ?? lastKgs[r];
-  const nextBlock = isClient && !!clientName ? {
-    last: refs.length ? {
-      date: new Date(refs[0].timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', ''),
-      sets: lastEx.sets, rx: lastEx.rx,
-    } : null,
-  } : null;
-  const nextSrc = mode === 'pct'
-    ? t('exerciseEditor.next.srcPct', { pct: rows[r].pct, rm: toDisplay(Math.round((chip?.oneRm ?? 0) * 2) / 2) })
-    : mode === 'rpe' ? t('exerciseEditor.next.srcRpe', { rpe: rows[r].rpe })
-      : t('exerciseEditor.next.srcProg');
-  const check = nextBlock?.last && !isTime && curKg > 0
-    ? nextCheck({ e1rm, kg: curKg, reps: loOf(rows[r].target), want: rpeOn ? rows[r].rpe : null, step: stepEff })
+
+  // La vista previa (P24-15, §18): lo que pedirá la sesión con la regla del borrador,
+  // sin lo preparado. En % el 1RM es el que usó el motor; fijo = exacto.
+  const weighted = resolveRx(exConfig, def).weighted;
+  const fixedRm  = mode === 'pct' && oneRm?.kind === 'fixed';
+  const atLeast  = !wrm.exact && !fixedRm;
+  const rmUsed   = (mode === 'pct' ? chip?.oneRm : null) ?? e1rm;
+  const numFmt   = (n) => String(Math.round(n * 100) / 100).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
+  const fmtKg    = (kg) => `${numFmt(toDisplay(kg))} ${weightLabel}`;
+  const lines = rows.map((row, i) => {
+    const cr  = chip?.rows?.[i];
+    const kg  = recKgs[i] ?? lastKgs[i];
+    // Lo que da el motor para esa fila (progresión por reps o tiempo) o el objetivo de la fila.
+    const v    = (isTime ? cr?.time : cr?.reps) ?? row.target;
+    const goal = Array.isArray(v) ? `${v[0]}–${v[1]}` : String(v);
+    const target = isTime ? t('exerciseEditor.next.secs', { n: goal })
+      : weighted ? goal
+        : Array.isArray(v) ? `${goal} ${t('exerciseEditor.next.reps', { count: 2 })}` : t('exerciseEditor.next.onlyReps', { count: v });
+    const check = !isTime && weighted && !chip?.assist && kg > 0 && rmUsed > 0
+      ? nextCheck({ e1rm: rmUsed, kg, reps: loOf(row.target), want: rpeOn ? row.rpe : null, step: stepEff, atLeast })
+      : null;
+    return { kg: kg > 0 ? kg : null, target, check, want: rpeOn ? row.rpe : null };
+  });
+  const badAt = mode === 'pct' ? lines.findIndex((l) => l.check?.bad) : -1;
+  const fix = badAt >= 0
+    ? { row: badAt, pct: pctForReps({ e1rm: rmUsed, reps: loOf(rows[badAt].target), step: stepEff, from: rows[badAt].pct }) }
     : null;
-  // Próximo peso = lo preparado de la próxima sesión (la misma entrada que Preparar).
-  function pinKg(kg) {
-    const programRows = resolveRx(exConfig, def).rows;
-    const eff = prepared ? resolveRx(exConfig, def, { patch: prepEntry }).rows : programRows;
-    const v = kg === recKg ? null : kg;
-    const p = patchRows(eff.map((row, k) => (k === r ? { ...row, kg: v } : row)), programRows);
-    setOverrideTarget(ownerId, templateId, exConfig.exerciseId, { rows: p.rows, base: p.base });
-  }
+  const lastTpl = refs[0]?.templateId;
+  const last = refs.length ? {
+    date: new Date(refs[0].timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', ''),
+    sets: lastEx.sets, rx: lastEx.rx,
+    // De otra sesión (vinculado, o el motor cogió la de otra del programa): se dice cuál.
+    session: lastTpl && !templateChainIds(templateId, getTpl).includes(lastTpl) ? (getTpl(lastTpl)?.label ?? getTpl(lastTpl)?.name) : null,
+  } : null;
+  // Lo preparado que vale: no se descartó (P24-13) y lleva algo. Solo se enseña, no se toca.
+  const prepEntry = headOf(ovRaw)?.exercises?.[exConfig.exerciseId];
+  const prepRx    = resolveRx(exNow, def, { patch: prepEntry });
+  const preparedText = !prepRx.patchDropped && isPrepared(prepEntry)
+    ? (prepRx.prepared
+      ? summaryRows(prepRx.rows, resolveRx(exNow, def).rows, {
+        kgs: prepRx.rows.map((x) => x.kg), timed: isTime, mode, rpeOn, fmt: fmtKg, num: numFmt,
+      }).map((x) => x.text).join(' + ')
+      : t('exerciseEditor.next.preparedSub', { name: lib[prepEntry.replaceWith]?.name ?? prepEntry.replaceWith }))
+    : null;
 
   // ── «Programar por» y «Series» ────────────────────────────────────────────
   function changeMode(m) {
@@ -646,21 +666,20 @@ export default function ExerciseEditorInline({
 
       {/* ══ PRÓXIMA SESIÓN DE {CLIENTE} (solo el programa de un cliente) ═════ */}
       {isClient && !!clientName && (
-        <NextSessionBlock
+        <NextPreview
           clientName={clientName}
-          history={!!nextBlock?.last}
-          last={nextBlock?.last}
-          row={r} multi={rows.length > 1}
-          src={nextSrc}
-          rec={recKg}
-          delta={mode === 'prog' && recKg != null ? Math.round((recKg - (lastKgs[r] ?? recKg)) * 100) / 100 : null}
-          cur={curKg ?? null}
-          pinned={pin != null && pin !== recKg}
-          check={check}
-          step={stepEff}
-          onKg={pinKg}
-          onUse={() => pinKg(recKg)}
-          onFix={pinKg}
+          last={last}
+          weighted={weighted}
+          lines={lines}
+          oneRm={rmUsed}
+          atLeast={atLeast}
+          why={chip?.why}
+          // Sin historial, el motor no da peso (salvo % con 1RM fijo): el texto en vez de la tarjeta
+          empty={refs.length || fixedRm ? null : t('exerciseEditor.next.empty', { name: clientName })}
+          fix={fix}
+          onFix={() => commitRows(rows.map((x, k) => (k === fix.row ? { ...x, pct: fix.pct } : x)), measure)}
+          preparedText={preparedText}
+          onPrepare={() => navigation.navigate('NextSession', { clientId: ownerId, templateId })}
         />
       )}
 

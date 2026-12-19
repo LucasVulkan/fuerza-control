@@ -75,7 +75,7 @@ export default function NextSessionScreen({ navigation, route }) {
   }, [activeProgram, templateIds, getEffectiveTemplate, clientLogs, clientId, t]);
 
   // Selected session — clamped during render so it stays valid without an effect.
-  const [selRaw, setSelRaw] = useState(null);
+  const [selRaw, setSelRaw] = useState(route.params?.templateId ?? null);   // el editor abre Preparar en su sesión
   const selectedId = (selRaw && templateIds.includes(selRaw)) ? selRaw : (nextId ?? templateIds[0] ?? null);
 
   const template = selectedId ? getEffectiveTemplate(selectedId) : null;

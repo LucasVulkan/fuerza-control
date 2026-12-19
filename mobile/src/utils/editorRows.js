@@ -73,20 +73,36 @@ export function rowsLine(rows, { mode, rpeOn, timed }) {
  *   - `ok`: cuadra con el RPE objetivo.
  * El botón solo sale si no cuadra y el peso cambia al menos un escalón.
  */
-export function nextCheck({ e1rm, kg, reps, want = null, step = 2.5 }) {
+export function nextCheck({ e1rm, kg, reps, want = null, step = 2.5, atLeast = false }) {
   if (!(e1rm > 0) || !(kg > 0) || !(reps > 0)) return null;
   const pct = Math.round((kg / e1rm) * 100);
   if (reps > MAX_RELIABLE_REPS) return { e1rm, kg, pct, na: true };
   const rir = Math.max(-reps, repsInReserve(e1rm, kg, reps));
   const est = estRpe(e1rm, kg, reps);
   const bad = rir < 0;
+  // 1RM «como mínimo» (sin RPE apuntado): si la cuenta no llega, no se sabe (§18.4)
+  if (atLeast && bad) return { e1rm, kg, pct, unknown: true };
   const ok = want != null && Math.abs(est - want) <= 1;
-  const miss = want != null && !ok;
+  const miss = !atLeast && want != null && !ok;
   const target = want ?? (bad ? 10 : null);
   const to = target == null ? null : kgForRpe(e1rm, reps, target, step);
   const delta = to == null ? 0 : to - kg;
   const fix = (bad || miss) && Math.abs(delta) >= step - 1e-9 ? to : null;
-  return { e1rm, kg, pct, reps, want, rir, est, bad, miss, ok, short: bad ? -rir : 0, fix, up: fix != null && fix > kg };
+  return { e1rm, kg, pct, reps, want, rir, est, bad, miss, ok, short: bad ? -rir : 0, fix, up: fix != null && fix > kg, ...(atLeast ? { atLeast } : {}) };
+}
+
+/**
+ * El mayor % (de 2,5 en 2,5 hacia abajo desde `from`, mínimo 30) cuyo peso
+ * deja salir `reps`; el peso se redondea al escalón más cercano, como el motor.
+ */
+export function pctForReps({ e1rm, reps, step = 2.5, from }) {
+  let pct = from;
+  while (pct > 30) {
+    const kg = Math.round((e1rm * pct) / 100 / step) * step;
+    if (kg > 0 && repsInReserve(e1rm, kg, reps) >= 0) return pct;
+    pct -= 2.5;
+  }
+  return Math.max(30, pct);
 }
 
 /**

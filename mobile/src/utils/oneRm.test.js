@@ -170,7 +170,7 @@ describe('I01-01 — huecos de mutación', () => {
 });
 
 // ── P24-02: un solo 1RM ──────────────────────────────────────────────────────
-import { exerciseState, repsInReserve, estRpe, kgForRpe, workingE1rm } from './oneRm';
+import { exerciseState, repsInReserve, estRpe, kgForRpe, workingE1rm, workingRm } from './oneRm';
 import { detectPRs } from './sessionRecap';
 import { sessionLoads } from './trainingLoad';
 import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
@@ -281,5 +281,22 @@ describe('workingE1rm — el 1RM con el que se calcula un peso', () => {
   });
   test('sin historial: null', () => {
     expect(workingE1rm([], 'sq', now)).toBeNull();
+  });
+});
+
+describe('exact y workingRm (P24-15 §18.4)', () => {
+  const now = 1_800_000_000_000;
+  const log = (rpe, daysAgo = 3) => [{ timestamp: now - daysAgo * 864e5, exercises: [{ exerciseId: 'sq', sets: [{ weight: '100', reps: '5', rpe, done: true }] }] }];
+  test('exact: la serie que da el 1RM tenía RPE apuntado', () => {
+    expect(exerciseState(log(8), 'sq', { at: now }).exact).toBe(true);
+    expect(exerciseState(log(undefined), 'sq', { at: now }).exact).toBe(false);
+  });
+  test('workingRm: e1rm y exact, con la misma marcha atrás que workingE1rm', () => {
+    expect(workingRm(log(8), 'sq', now).exact).toBe(true);
+    const back = workingRm(log(undefined, 35), 'sq', now);
+    expect(back.e1rm).toBeCloseTo(116.67, 1);
+    expect(back.exact).toBe(false);
+    expect(workingRm([], 'sq', now)).toEqual({ e1rm: null, exact: false });
+    expect(workingE1rm(log(8), 'sq', now)).toBe(workingRm(log(8), 'sq', now).e1rm);
   });
 });

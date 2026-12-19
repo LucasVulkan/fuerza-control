@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { switchMode, withRange, cleanRows, rowsLine, nextCheck, isRange, totalSets } from './editorRows';
+import { switchMode, withRange, cleanRows, rowsLine, nextCheck, pctForReps, isRange, totalSets } from './editorRows';
 
 const rows = [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }];
 
@@ -73,5 +73,33 @@ describe('nextCheck (§11.1.5)', () => {
   it('más de 12 reps, sin cálculo; sin 1RM, nada', () => {
     expect(nextCheck({ e1rm, kg: 60, reps: 15 }).na).toBe(true);
     expect(nextCheck({ e1rm: null, kg: 60, reps: 5 })).toBeNull();
+  });
+});
+
+describe('nextCheck con atLeast y pctForReps (P24-15 §18.4)', () => {
+  const e1rm = 123;
+  it('atLeast y no salen: unknown, sin bad ni fix', () => {
+    const c = nextCheck({ e1rm, kg: 110, reps: 8, atLeast: true });
+    expect(c.unknown).toBe(true);
+    expect(c.bad).toBeUndefined();
+    expect(c.fix).toBeUndefined();
+  });
+  it('atLeast y salen: atLeast, sin miss ni fix aunque haya RPE objetivo', () => {
+    const c = nextCheck({ e1rm, kg: 80, reps: 5, want: 9, atLeast: true });
+    expect(c.atLeast).toBe(true);
+    expect(c.bad).toBe(false);
+    expect(c.miss).toBe(false);
+    expect(c.fix).toBeNull();
+  });
+  it('sin atLeast, como siempre', () => {
+    expect(nextCheck({ e1rm, kg: 110, reps: 8 }).bad).toBe(true);
+    expect(nextCheck({ e1rm, kg: 80, reps: 5, want: 9 }).miss).toBe(true);
+  });
+  it('pctForReps: ya salen → el mismo %; si no, baja hasta que salen; mínimo 30', () => {
+    expect(pctForReps({ e1rm: 100, reps: 5, from: 80 })).toBe(80);
+    const p = pctForReps({ e1rm: 100, reps: 10, from: 90 });
+    expect(p).toBeLessThan(90);
+    expect(nextCheck({ e1rm: 100, kg: Math.round(100 * p / 100 / 2.5) * 2.5, reps: 10 }).bad).toBe(false);
+    expect(pctForReps({ e1rm: 100, reps: 80, from: 80 })).toBe(30);
   });
 });

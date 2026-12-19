@@ -205,6 +205,7 @@ describe('recentLinkedExercises / recentExerciseRefs (P56 §6.5)', () => {
     const r = recentLinkedExercises(log, ['tplA', 'tplB'], 'squat', 3);
     expect(r.map((x) => x.timestamp)).toEqual([300, 250, 100]);
     expect(r[0].exercise.sets[0].weight).toBe('90');
+    expect(r.map((x) => x.templateId)).toEqual(['tplB', 'tplA', 'tplA']);
     expect(recentLinkedExercises(log, ['tplA', 'tplB'], 'squat', 2)).toHaveLength(2);
     expect(recentLinkedExercises(log, ['tplA', 'tplB'], 'nada', 3)).toEqual([]);
   });

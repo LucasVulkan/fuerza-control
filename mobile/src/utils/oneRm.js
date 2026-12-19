@@ -112,11 +112,12 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
 
   const from = today - weeks * WEEK_MS;
   let e1rm = null;
+  let exact = false;
   let best = null;
   for (const { entry, sets } of upto) {
     for (const s of sets) {
       const v = epley1RM(s.weight, s.reps, s.rpe);
-      if (v !== null && entry.timestamp > from && (e1rm === null || v > e1rm)) e1rm = v;
+      if (v !== null && entry.timestamp > from && (e1rm === null || v > e1rm)) { e1rm = v; exact = parseFloat(s.rpe) > 0; }
       // El récord es lo levantado, sin RPE: lo mismo más fácil no es récord (T12 §4.3).
       const pr = epley1RM(s.weight, s.reps);
       if (pr !== null && (best === null || pr > best.e1rm)) {
@@ -125,7 +126,7 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
     }
   }
   const l = upto[upto.length - 1];
-  return { e1rm, best, last: { timestamp: l.entry.timestamp, date: l.entry.date, rx: l.ex.rx, sets: l.sets } };
+  return { e1rm, exact, best, last: { timestamp: l.entry.timestamp, date: l.entry.date, rx: l.ex.rx, sets: l.sets } };
 }
 
 /**
@@ -134,9 +135,13 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
  * que acaban en su último entreno. Sin esto, el cliente que vuelve se quedaba
  * sin peso. Progreso y Carga siguen con `exerciseState` tal cual.
  */
-export function workingE1rm(logs, exerciseId, at) {
-  return exerciseState(logs, exerciseId, { at }).e1rm ?? exerciseState(logs, exerciseId).e1rm;
+export function workingRm(logs, exerciseId, at) {
+  const now = exerciseState(logs, exerciseId, { at });
+  const s = now.e1rm != null ? now : exerciseState(logs, exerciseId);
+  return { e1rm: s.e1rm ?? null, exact: !!s.exact };
 }
+
+export const workingE1rm = (logs, exerciseId, at) => workingRm(logs, exerciseId, at).e1rm;
 
 /** Reps que quedaban en recámara con `kg` × `reps`, dado un 1RM (inversa de Epley). */
 export function repsInReserve(e1rm, kg, reps) {
