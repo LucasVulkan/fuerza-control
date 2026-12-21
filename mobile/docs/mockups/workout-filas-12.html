@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout por filas · P24-09 · v12</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* v2: la tarjeta se rehace. Solo las casillas (SetRow) se copian tal cual.
+   Tema formaFit (themes.js) y roles de textStyles (theme.js). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --btnFill:#3a3a3a; --border:#3a3a3a;
+  --text:#e6e6e6; --mutedLight:#949494; --muted:#585858; --muted2:#4d4d4d;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --a10:rgba(184,255,0,.1); --a50:rgba(184,255,0,.5); --o15:rgba(251,146,60,.15);
+  --page:#080808; --ink-dim:#8a8a8a; --inter:Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:1100px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 340px; max-width:540px; display:grid; gap:12px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0; letter-spacing:-.5px}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:8px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.notes b{color:var(--text)}
+.ctlrow{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.ctlrow > span{width:100%; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-top:4px}
+.ctl{font:800 11px var(--inter); letter-spacing:.6px; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.desc{font:500 12.5px/1.5 var(--inter); color:var(--ink-dim); margin-top:-2px}
+
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column; position:sticky; top:20px}
+.top{height:56px; margin-top:30px; display:flex; align-items:center; padding:0 15px; flex:none; font:900 22px var(--inter); letter-spacing:-.5px}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 15px 40px; display:flex; flex-direction:column; gap:10px; position:relative}
+.scroll::-webkit-scrollbar{display:none}
+.scroll > *{flex:none}
+
+/* ── Tarjeta ──────────────────────────────────────────────── */
+.card{background:var(--surface); border-radius:16px; overflow:hidden; border:1px solid transparent; transition:box-shadow .3s}
+.card.flash{box-shadow:0 0 0 2px var(--a50)}
+/* Cabecera: solo número + nombre (itemTitleQuiet) + nota. Sin banda de progresión. */
+.hd{display:flex; align-items:center; gap:10px; background:var(--surface2); padding:14px 12px 14px 16px}
+.numslot{min-width:22px; font:900 16px/22px var(--inter); letter-spacing:-.2px; color:var(--accent)}
+.name{flex:1; min-width:0; font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.notebtn{width:32px; height:32px; margin:-5px 0; display:grid; place-items:center; flex:none}
+.body{padding:12px 16px 14px}
+
+/* Bloque de una fila: OBJETIVO (lo que importa) + ÚLTIMA (debajo, apagada) */
+.goal{display:flex; align-items:center; gap:8px; min-height:24px}
+.goal .g{font:700 14px/20px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.goal .g .x{color:var(--mutedLight); font-weight:700}
+.goal .g .kg{color:var(--accent)}
+.goal .g .kg.chg{color:var(--orange)}
+.goal .g s{color:var(--muted); font-weight:700; margin-right:4px}
+.goal .g .at{color:var(--mutedLight)}
+.why{margin-left:auto; border-radius:6px; padding:3px 7px; font:800 12px var(--inter); white-space:nowrap; font-variant-numeric:tabular-nums; background:var(--surface2); color:var(--mutedLight)}
+.why.up{background:var(--a10); color:var(--accent)}
+.why.down{background:var(--o15); color:var(--orange)}
+.was{display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:6px}
+.was .lt{font:500 12px var(--inter); color:var(--mutedLight); margin-right:2px}
+.pill{background:var(--surface3); border-radius:6px; padding:4px 6px; font:500 12px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+
+.grp{display:flex; flex-direction:column; gap:8px}
+.grp > .sets{display:flex; flex-direction:column; gap:8px; margin-top:4px}
+.grps{display:flex; flex-direction:column; gap:18px}
+.colh{display:flex; align-items:center; gap:10px; margin:0 0 -2px}
+.colh .lw{width:26px; flex:none}
+.colh .bw{width:42px; flex:none}
+.colh .cl{flex:1; text-align:center; font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+
+/* Variante B: plan arriba, en tabla */
+.plan{display:grid; grid-template-columns:auto 1fr auto; column-gap:10px; row-gap:6px; align-items:baseline; background:var(--bg); border-radius:10px; padding:10px 12px; margin-bottom:14px}
+.plan .h{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase}
+.plan .g{font:700 14px var(--inter); color:var(--text); white-space:nowrap; font-variant-numeric:tabular-nums}
+.plan .w{display:flex; flex-wrap:wrap; gap:4px}
+.plan .pill{background:var(--surface)}
+.plan .why{margin-left:0; justify-self:end}
+.gap{height:10px}
+
+/* ── Casillas: SetRow tal cual ─────────────────────────────── */
+.srow{display:flex; align-items:center; gap:10px; position:relative}
+.sn{width:26px; flex:none; font:800 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums}
+.sn.on{color:var(--accent)}
+.cell{flex:1; min-width:0; height:44px; border-radius:11px; background:var(--bg); display:flex; align-items:center; justify-content:center; position:relative; font:800 16px var(--inter); letter-spacing:-.2px; color:var(--text); font-variant-numeric:tabular-nums; cursor:pointer}
+.cell.ghost{font-weight:700; color:var(--muted2)}
+.cell.ph0{font:700 16px var(--inter); color:var(--muted)}
+.cell.done{background:var(--a10); color:var(--accent)}
+.cell.cur{box-shadow:inset 0 0 0 .5px var(--a50)}
+.cell.cur::before,.cell.cur::after{content:''; position:absolute; top:50%; width:5px; height:9px; margin-top:-4.5px; background:var(--a50);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.28 7.14'%3E%3Cpath d='M3.5 3.57L.5 6.07v-.85l1.98-1.65L.5 1.91v-.84z'/%3E%3C/svg%3E") center/contain no-repeat}
+.cell.cur::before{left:5px; transform:scaleX(-1)}
+.cell.cur::after{right:5px}
+.cell.adj, .cell.adj.ghost{color:var(--orange)}
+.chk{width:42px; height:44px; flex:none; border-radius:11px; background:var(--btnFill); display:grid; place-items:center; font:900 16px var(--inter); color:var(--mutedLight)}
+.chk.next{color:var(--a50)}
+.chk.done{background:var(--accent); color:var(--onAccent)}
+/* Ajustar entre series: la única pieza nueva junto a las casillas */
+.chip{position:absolute; top:-9px; left:50%; transform:translateX(-50%); z-index:2; background:#3a2a1d; color:var(--orange); border-radius:6px; padding:1px 6px; font:800 12px var(--inter); white-space:nowrap; cursor:pointer}
+.add{display:flex; justify-content:center; align-items:center; gap:6px; padding:6px 0 2px; margin-top:12px; font:900 14px var(--inter); color:var(--mutedLight)}
+.add b{color:var(--accent)}
+
+/* ── Ficha al tocar la etiqueta (DragSheet) ────────────────── */
+.sheetbg{position:absolute; inset:0; background:rgba(0,0,0,.55); display:none; z-index:10}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--bg); border-radius:18px 18px 0 0; padding:10px 15px 28px; display:none; z-index:11}
+.phone.open .sheetbg, .phone.open .sheet{display:block}
+.sheet .grab{width:36px; height:4px; border-radius:2px; background:var(--btnFill); margin:0 auto 14px}
+.sheet .t{font:900 22px var(--inter); letter-spacing:-.5px; margin-bottom:12px}
+.sheet .box{background:var(--surface); border-radius:10px; padding:14px; display:grid; gap:6px; margin-bottom:6px}
+.sheet .cap{font:800 12px var(--inter); letter-spacing:1.6px; color:var(--mutedLight); text-transform:uppercase}
+.sheet .big{font:800 18px var(--inter); letter-spacing:-.2px}
+.sheet .big span{color:var(--mutedLight)}
+.sheet .p{font:500 14px/21px var(--inter); color:var(--mutedLight)}
+.phone{position:sticky}
+.phone .inner{position:relative; flex:1; display:flex; flex-direction:column; min-height:0}
+/* Ajustar entre series: aviso a lo ancho bajo la serie que lo provoca (44 de alto, como una casilla) */
+.adjbar{display:flex; align-items:center; gap:10px; min-height:44px; border-radius:11px; background:var(--o15); padding:0 6px 0 12px}
+.adjbar .tx{flex:1; min-width:0; font:500 12px/16px var(--inter); color:var(--text)}
+.adjbar .tx b{font-weight:800; color:var(--orange)}
+.adjbar .bt{height:34px; padding:0 12px; border-radius:8px; display:grid; place-items:center; font:900 14px var(--inter); white-space:nowrap; background:var(--orange); color:var(--onAccent)}
+.adjbar .bt.ghost{background:transparent; color:var(--mutedLight)}
+.lastu{display:flex; gap:10px; margin-top:-5px}
+.lastu .lw{width:26px; flex:none}
+.lastu .bw{width:42px; flex:none}
+.lastu .lc{flex:1; text-align:center; font:500 12px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums}
+.holdbt{height:24px; padding:0 8px; margin-right:2px; border-radius:6px; background:var(--btnFill); display:grid; place-items:center; font:800 12px var(--inter); color:var(--text); user-select:none; -webkit-user-select:none; touch-action:none}
+.holdbt.on{background:var(--text); color:var(--onAccent)}
+.cell.ghost.held{color:var(--mutedLight)}
+.cell.ghost.held::after,.cell.ghost.held::before{display:none}
+
+/* ── v7: franja de arriba = qué toca (nombre, notas del entrenador, Hoy | Última). Cuerpo = apuntar. ── */
+.band{background:var(--surface2)}
+.band .hd{background:none}
+.cn{display:flex; gap:8px; padding:0 16px 10px; align-items:flex-start}
+.cn .av{width:20px; height:20px; border-radius:10px; flex:none; background:var(--a10); color:var(--accent); display:grid; place-items:center; font:800 11px var(--inter)}
+.cn .ct{flex:1; min-width:0; font:500 14px/20px var(--inter); color:var(--text)}
+.cn .ct b{font-weight:700; color:var(--accent)}
+.cn.once .av{background:rgba(76,133,255,.15); color:var(--blue)}
+.cn.once .ct b{color:var(--blue)}
+.cn .tag{font:800 12px var(--inter); color:var(--blue); margin-left:4px; white-space:nowrap}
+.plan{display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:14px; row-gap:6px; align-items:center; padding:2px 16px 14px; background:none; border-radius:0; margin:0}
+.plan .ph{display:flex; align-items:center; gap:6px; min-height:22px; font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.plan .ph.l{color:var(--muted)}
+.plan .why{margin-left:0; letter-spacing:0; text-transform:none; background:var(--btnFill); color:var(--text)}
+.plan .why.up{background:var(--a10); color:var(--accent)}
+.plan .why.coach{background:rgba(76,133,255,.15); color:var(--blue)}
+.plan .g{font:700 14px/24px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.plan .g .x,.plan .g .at{color:var(--mutedLight)}
+.plan .g .kg{color:var(--accent)}
+.plan .g .kg.co{color:var(--blue)}
+.plan .g .kg.chg{color:var(--orange)}
+.plan .g s{color:var(--muted); margin-right:4px}
+.plan .g .sub{font:800 12px var(--inter); color:var(--mutedLight); margin-left:6px}
+.plan .g.dn, .plan .g.dn .kg{color:var(--muted)}
+.plan .w{display:flex; flex-wrap:wrap; gap:4px}
+.plan .pill{background:var(--btnFill)}
+.sets7{display:flex; flex-direction:column; gap:8px}
+.sets7 .newrow{margin-top:8px}
+.cell.ghost.co{color:var(--blue)}
+.mynote{display:flex; gap:8px; align-items:flex-start; margin-top:12px; font:500 14px/20px var(--inter); color:var(--mutedLight); width:100%}
+.mynote svg{flex:none; margin-top:1px}
+.notebtn{position:relative}
+.notebtn i{position:absolute; top:3px; right:3px; width:6px; height:6px; border-radius:3px; background:var(--accent)}
+/* ── v8: tipos de fila, formato de la última vez por peso, y todas las variantes ── */
+.capg{display:flex; flex-wrap:wrap; gap:4px}
+.cap2{display:inline-flex; align-items:center; background:var(--bg); border-radius:6px; overflow:hidden; font:800 12px/20px var(--inter); font-variant-numeric:tabular-nums; white-space:nowrap}
+.cap2 .kw{background:var(--btnFill); padding:1px 6px; color:var(--text)}
+.cap2 .kw u{text-decoration:none; font-weight:600; color:var(--mutedLight); margin-left:1px}
+.cap2 .rs{display:flex; gap:6px; padding:1px 7px; color:var(--text)}
+.cap2 .rs em{font:600 10px var(--inter); font-style:normal; color:#7a7a7a; margin-left:1px}
+.rowcap{display:flex; align-items:center; gap:6px; margin-top:8px; padding-left:36px; font:800 11px/16px var(--inter); letter-spacing:.4px; color:var(--mutedLight)}
+.rowcap b{color:var(--text); font-weight:800}
+.rowcap i{font-style:normal; color:var(--accent)}
+.plan .g .ty{font:800 11px var(--inter); color:var(--mutedLight); background:var(--btnFill); border-radius:5px; padding:2px 5px; margin-left:6px}
+.plan .g .lv{color:var(--mutedLight); font-weight:700}
+.why.hold{background:var(--btnFill); color:var(--text)}
+.why.down{background:var(--o15); color:var(--orange)}
+.why.first{background:var(--btnFill); color:var(--mutedLight)}
+.restbar{display:flex; align-items:center; gap:8px; min-height:30px; border-radius:9px; background:var(--surface2); padding:0 12px; font:700 12px var(--inter); color:var(--mutedLight)}
+.restbar b{color:var(--accent); font-weight:800}
+.first{font:500 12.5px/18px var(--inter); color:var(--mutedLight); padding:0 16px 14px}
+.groups{display:grid; gap:10px}
+.groups .gt{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:-4px}
+/* ── v9: nombre → objetivo del programa → notas → última → «hoy» por fila con su delta ── */
+.sec{padding:0 16px 12px; display:grid; grid-template-columns:76px minmax(0,1fr); column-gap:10px; row-gap:5px; align-items:center}
+.sec .lb{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); align-self:start; line-height:24px}
+.sec .g{font:700 14px/24px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.sec .g .x,.sec .g .at{color:var(--mutedLight)}
+.sec .g .ty{font:800 11px var(--inter); color:var(--mutedLight); background:var(--btnFill); border-radius:5px; padding:2px 5px; margin-left:6px}
+.sec .g.dn{color:var(--muted)}
+.sec .g.co{color:var(--blue)}
+.sec .none{font:500 13px/24px var(--inter); color:var(--mutedLight)}
+.nts{padding:0 16px 12px; display:grid; gap:6px}
+.nt{background:var(--bg); border-radius:10px; padding:9px 12px; font:500 13.5px/19px var(--inter); color:var(--text)}
+.nt b{font-weight:800; color:var(--mutedLight)}
+.nt.once b{color:var(--blue)}
+.today{display:flex; align-items:center; gap:8px; width:100%; min-height:28px; font:700 14px/20px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums}
+.today .tt{flex:1; min-width:0}
+.today b{font-weight:800; color:var(--accent)}
+.today b.co{color:var(--blue)} .today b.chg{color:var(--orange)}
+.today i{font-style:normal; color:var(--accent)}
+.today .dl{border-radius:6px; padding:3px 7px; font:800 12px var(--inter); white-space:nowrap}
+.today .dl.up{background:var(--a10); color:var(--accent)}
+.today .dl.dn{background:var(--o15); color:var(--orange)}
+.hr{height:1px; background:var(--border); opacity:.7; margin:8px 0 2px}
+/* ── v10: objetivos en línea sin etiqueta, última en línea, notas en el cuerpo ── */
+.goals{display:flex; flex-wrap:wrap; align-items:center; row-gap:4px; padding:0 16px 10px 48px; margin-top:-6px}
+.goals .g{font:700 14px/22px var(--inter); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.goals .g + .g{margin-left:9px; padding-left:9px; border-left:1px solid var(--border)}
+.goals .g .x,.goals .g .at{color:var(--mutedLight)}
+.goals .g .ty{font:800 11px var(--inter); color:var(--mutedLight); margin-left:5px}
+.goals .g.dn{color:var(--muted)} .goals .g.co{color:var(--blue)}
+.lastl{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:0 16px 12px 48px}
+.lastl .lb{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); margin-right:2px}
+.lastl .none{font:500 13px var(--inter); color:var(--mutedLight)}
+.body .nts{padding:0 0 10px}
+.body .nt{background:var(--surface2)}
+/* ── v11: estructura de la referencia. Cabecera grande centrada; por ejercicio:
+   nombre + objetivo del programa → progresión → última vez → OBJETIVO DE HOY en 3 columnas → series → notas ── */
+.sess{flex:none; text-align:center; padding:34px 15px 14px}
+.sess .t{font:900 28px/34px var(--inter); letter-spacing:-.6px}
+.sess .s{font:500 15px/20px var(--inter); color:var(--mutedLight); margin-top:2px}
+.scroll{gap:12px; padding-bottom:110px}
+.card{border-radius:18px}
+.ehd{display:flex; align-items:flex-start; gap:10px; padding:16px 12px 0 16px}
+.ehd .numslot{line-height:24px}
+.ehd .tx{flex:1; min-width:0}
+.ehd .nm{font:800 18px/24px var(--inter); letter-spacing:-.3px}
+.ehd .sb{font:500 14px/20px var(--inter); color:var(--mutedLight); margin-top:1px; font-variant-numeric:tabular-nums}
+.ehd .sb .ty{color:var(--mutedLight); font-weight:700}
+.ehd .notebtn{margin:-4px 0 0}
+.prog{display:flex !important; align-items:center; gap:12px; margin:12px 12px 0; padding:11px 12px; border-radius:12px; background:var(--surface2); width:calc(100% - 24px)}
+.prog .ic{width:30px; height:30px; flex:none; border-radius:9px; display:grid; place-items:center; background:var(--btnFill); color:var(--text)}
+.prog .pt{font:800 14px/19px var(--inter); color:var(--text)}
+.prog .ps{font:500 12.5px/17px var(--inter); color:var(--mutedLight)}
+.prog .pw{flex:1; min-width:0}
+.prog .cv{color:var(--mutedLight); font:700 18px var(--inter)}
+.prog.up{background:var(--a10)} .prog.up .ic{background:rgba(184,255,0,.16); color:var(--accent)} .prog.up .pt{color:var(--accent)}
+.prog.down{background:var(--o15)} .prog.down .ic{background:rgba(251,146,60,.2); color:var(--orange)} .prog.down .pt{color:var(--orange)}
+.prog.coach{background:rgba(76,133,255,.12)} .prog.coach .ic{background:rgba(76,133,255,.2); color:var(--blue)} .prog.coach .pt{color:var(--blue)}
+.lastv{display:flex; align-items:center; gap:12px; margin:8px 12px 0; padding:10px 12px; border-radius:12px; background:var(--surface2)}
+.lastv .ic{flex:none; color:var(--mutedLight); display:grid}
+.lastv .lw{flex:none}
+.lastv .pt{font:700 14px/19px var(--inter)}
+.lastv .ps{font:500 12.5px/17px var(--inter); color:var(--mutedLight)}
+.lastv .rt{flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:4px}
+.lastv .capg{justify-content:flex-end}
+.lastv .none{font:500 13px/18px var(--inter); color:var(--mutedLight); text-align:right}
+.body{padding:16px 12px 14px}
+.objhd{display:flex; align-items:center; gap:8px; min-height:24px; margin:0 4px 8px}
+.objhd .lb{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.objhd .rc{flex:1; min-width:0; font:600 12px var(--inter); color:var(--mutedLight); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.objhd .rc i{font-style:normal; color:var(--accent)}
+.objhd .dl{margin-left:auto; border-radius:6px; padding:3px 7px; font:800 12px var(--inter); white-space:nowrap; background:var(--btnFill); color:var(--text)}
+.objhd .dl.up{background:var(--a10); color:var(--accent)} .objhd .dl.dn{background:var(--o15); color:var(--orange)}
+.obj{display:grid !important; grid-auto-flow:column; grid-auto-columns:1fr; background:var(--bg); border-radius:12px; padding:11px 0 12px; margin-bottom:12px; width:100%}
+.obj .oc{padding:0 14px; min-width:0}
+.obj .oc + .oc{border-left:1px solid var(--border)}
+.obj .l{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.obj .v{font:800 24px/30px var(--inter); letter-spacing:-.5px; font-variant-numeric:tabular-nums; white-space:nowrap; margin-top:2px}
+.obj .v small{font:600 13px var(--inter); letter-spacing:0; color:var(--mutedLight); margin-left:3px}
+.obj .v s{font:700 13px var(--inter); color:var(--muted); margin-right:4px; letter-spacing:0}
+.obj .v.co{color:var(--blue)} .obj .v.chg{color:var(--orange)} .obj .v.ph{color:var(--muted)}
+.obj .u{font:600 11.5px/15px var(--inter); color:var(--mutedLight); margin-top:1px; white-space:nowrap}
+.rowblk.dn .objhd, .rowblk.dn .obj{opacity:.45}
+.rowblk + .rowblk{margin-top:16px; padding-top:16px; border-top:1px solid var(--border)}
+.rowblk .srows{display:flex; flex-direction:column; gap:8px}
+.notes11{margin-top:14px; display:grid; gap:8px}
+.notes11 .n{display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:var(--surface2)}
+.notes11 .n svg{flex:none; margin-top:1px}
+.notes11 .n .h{font:700 12px/16px var(--inter); color:var(--mutedLight)}
+.notes11 .n .b{font:500 14px/20px var(--inter); color:var(--text)}
+.notes11 .n.coach{background:rgba(76,133,255,.12)}
+.notes11 .n.coach .h{color:var(--blue)}
+.finish{position:absolute; left:15px; right:15px; bottom:18px; height:54px; border-radius:14px; background:var(--accent); color:var(--onAccent); display:grid; place-items:center; font:900 16px var(--inter); z-index:5; box-shadow:0 -14px 24px 10px var(--bg)}
+/* ── v12: progresión en una línea, objetivo en una línea por fila, última vez dentro de la casilla ── */
+.ehd .sb .ag{color:var(--muted)}
+.prog{gap:10px; margin:12px 12px 0; padding:0 10px 0 8px; height:40px; border-radius:11px}
+.prog .ic{width:26px; height:26px; border-radius:8px}
+.prog .ic svg{width:16px; height:16px}
+.prog .pt{flex:none; white-space:nowrap}
+.prog .ps{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.body{padding:14px 12px 14px}
+.gl{display:flex !important; align-items:center; gap:8px; width:100%; min-height:40px; border-radius:11px; background:var(--bg); padding:0 8px 0 12px; margin-bottom:10px}
+.gl .lb{font:800 12px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); min-width:44px; flex:none; white-space:nowrap}
+.gl .vv{font:800 16px var(--inter); letter-spacing:-.2px; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--text)}
+.gl .vv b{font-weight:800} .gl .vv b.co{color:var(--blue)} .gl .vv b.chg{color:var(--orange)} .gl .vv b.ph{color:var(--muted)}
+.gl .vv u{text-decoration:none; font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.gl .vv i{font-style:normal; font-weight:600; color:var(--mutedLight); margin:0 5px}
+.gl .vv s{font:700 12px var(--inter); color:var(--muted); margin-right:4px}
+.gl .tg{font:800 11px var(--inter); color:var(--mutedLight); background:var(--btnFill); border-radius:5px; padding:2px 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.gl .dl{margin-left:auto; flex:none; border-radius:6px; padding:3px 7px; font:800 12px var(--inter); white-space:nowrap; background:var(--btnFill); color:var(--text)}
+.gl .dl.up{background:var(--a10); color:var(--accent)} .gl .dl.dn{background:var(--o15); color:var(--orange)}
+.rowblk.dn .gl{opacity:.45}
+.rowblk + .rowblk{margin-top:14px; padding-top:14px}
+.cell{flex-direction:column}
+.cell .mv{line-height:18px}
+.cell .lv{font:600 10.5px/12px var(--inter); letter-spacing:0; color:var(--muted); margin-top:1px}
+.cell.done .lv{color:rgba(184,255,0,.45)}
+.colh{margin-bottom:-2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" id="phone">
+    <div class="sess"><div class="t">Sesión A</div><div class="s">Etapa Fuerza · semana 3 de 6</div></div>
+    <div class="inner">
+      <div class="scroll" id="scroll"></div>
+      <div class="finish">Terminar entreno</div>
+      <div class="sheetbg" id="sheetbg"></div>
+      <div class="sheet" id="sheet"></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h1>Workout por filas · v12</h1>
+    <div>Anteriores: <a href="workout-filas-10.html" style="color:var(--accent)">v10</a> · <a href="workout-filas-11.html" style="color:var(--accent)">v11</a>. Las secciones de la v11, más compactas. Se puede usar: ✓ en una serie vacía apunta el objetivo; toca una casilla para escribir; toca la progresión o el objetivo para ver de dónde sale.</div>
+    <div class="groups" id="groups"></div>
+    <h2>Qué cambia frente a la v11</h2>
+    <ul>
+      <li><b>Progresión en una línea</b> (40 de alto): qué hace y el motivo cortado con «…». La explicación entera, al tocarla.</li>
+      <li><b>Sin sección «Última vez»</b>: cuándo fue va en gris junto al objetivo del programa, bajo el nombre. Lo que hiciste va dentro de cada casilla, pequeño bajo el valor, serie a serie (S1 con S1). Con varios pesos ya no hay cápsulas que leer.</li>
+      <li><b>Casillas</b>: en gris, el objetivo (✓ lo apunta tal cual); debajo, la última vez. El azul del entrenador solo en la línea del objetivo, nunca en las casillas.</li>
+      <li><b>Objetivo en una línea por fila</b>: «HOY 102,5 kg × 5 @8» con el tipo de fila («−10 %», «drop · −20 %», «75 %») y el delta a la derecha. Con varias filas, «FILA 1/2/3».</li>
+    </ul>
+  </div>
+</div>
+<script>
+const STEP = 2.5;
+const epley = (w, r, rpe) => w * (1 + (r + (rpe > 0 ? 10 - Math.max(5, rpe) : 0)) / 30);
+const kgForRpe = (e1rm, reps, rpe, step) => Math.floor(e1rm / (1 + (reps + 10 - rpe) / 30) / step) * step;
+const n = (v) => String(Math.round(v * 100) / 100);
+const c = (v) => n(v).replace('.', ',');
+const S = (row, extra = {}) => ({ row, w: '', r: '', rpe: '', done: false, ...extra });
+const L = (arr) => arr.map(([w, r, rpe, row = 0]) => ({ w, r, rpe, row }));
+const setsOf = (rows) => rows.flatMap((r, i) => Array.from({ length: r.sets }, () => S(i)));
+const box = (title, lines) => ({ title, lines });
+
+function make() {
+  const E = [];
+  const add = (group, o) => E.push({ type: 'wr', rpeMode: 'log', unit: 'Reps', ...o, group, sets: o.sets ?? setsOf(o.rows) });
+
+  // ── Progresión ──
+  add('Progresión', { id: 'up', tag: 'Sube', name: 'Sentadilla', coach: [['Ana', 'Baja en 3 segundos y pausa abajo.']],
+    rows: [{ sets: 3, reps: 5, kg: 102.5 }], why: { k: 'up', t: '↑ +2,5 kg' },
+    sheet: box('Sube 2,5 kg', [['La última vez', 'Las 3 series a 5 reps con 100 kg.'], ['Hoy', '<b>102,5 kg</b> <span>= 100 + 2,5</span>'], ['La regla', 'Cuando todas las series llegan a sus reps, sube 2,5 kg.']]),
+    last: L([[100, 5, 7.5], [100, 5, 8], [100, 5, 8.5]]) });
+  add('Progresión', { id: 'range', tag: 'Rango', name: 'Press con mancuernas', rpeMode: 'off',
+    rows: [{ sets: 3, reps: [8, 12], kg: 28 }], why: { k: 'hold', t: '= Mantén' },
+    sheet: box('Mantén 28 kg', [['La última vez', '12, 11 y 9 reps: aún no llegan todas a 12.'], ['Hoy', '<b>28 kg</b> <span>· busca 12 en todas</span>'], ['La regla', 'Cuando las 3 series llegan a 12 reps, sube el peso.']]),
+    last: L([[28, 12], [28, 11], [28, 9]]) });
+  add('Progresión', { id: 'down', tag: 'Baja', name: 'Press militar',
+    rows: [{ sets: 3, reps: 5, kg: 45 }], why: { k: 'down', t: '↓ −10 %' },
+    sheet: box('Baja un 10 %', [['Las dos últimas', 'No salieron las reps dos veces seguidas con 50 kg.'], ['Hoy', '<b>45 kg</b> <span>= 50 − 10 %</span>'], ['La regla', 'Al segundo fallo seguido, baja y vuelve a subir.']]),
+    last: L([[50, 5, 9], [50, 4, 10], [50, 3, 10]]) });
+  add('Progresión', { id: 'changed', tag: 'Objetivo nuevo', name: 'Remo en polea',
+    rows: [{ sets: 3, reps: 8, kg: 60 }], why: { k: 'hold', t: 'Objetivo nuevo' },
+    sheet: box('Ha cambiado el objetivo', [['Antes', '3 × 5 con 60 kg.'], ['Hoy', '<b>3 × 8 · 60 kg</b> <span>· el mismo peso</span>'], ['Por qué', 'Con otras reps, el peso se mantiene hasta ver cómo sale.']]),
+    last: L([[60, 5, 8], [60, 5, 8], [60, 5, 8.5]]) });
+  add('Progresión', { id: 'deload', tag: 'Descarga', name: 'Peso muerto rumano',
+    rows: [{ sets: 2, reps: 8, kg: 80 }], why: { k: 'hold', t: 'Descarga' },
+    sheet: box('Semana de descarga', [['Hoy', '<b>2 × 8 · 80 kg</b> <span>· sin subir</span>'], ['Por qué', 'En descarga se mantiene el peso aunque sobre.']]),
+    last: L([[80, 8, 7], [80, 8, 7.5], [80, 8, 8]]) });
+  add('Progresión', { id: 'rows3', tag: 'Tres filas + RPE objetivo', name: 'Peso muerto', note: 'Con cinturón desde la fila de 5.', rpeMode: 'target',
+    rows: [{ sets: 2, reps: 8, kg: 95, rpe: 7 }, { sets: 2, reps: 5, kg: 102.5, rpe: 8 }, { sets: 1, reps: 3, kg: 110, rpe: 9 }], why: { k: 'up', t: '↑ +2,5 kg' },
+    sheet: box('Sube 2,5 kg cada fila', [['La última vez', 'Cumpliste las tres filas sin pasarte del RPE.'], ['Hoy', '<b>95 · 102,5 · 110 kg</b> <span>cada una +2,5</span>'], ['La regla', 'Si llegas a las reps pero te pasas del RPE pedido, no sube (y tampoco baja).']]),
+    last: L([[92.5, 8, 6.5, 0], [92.5, 8, 7, 0], [100, 5, 7.5, 1], [100, 5, 8, 1], [107.5, 3, 8.5, 2]]),
+    sets: [S(0, { w: 95, r: 8, rpe: 7, done: true }), S(0, { w: 95, r: 8, rpe: 7.5, done: true }), S(1), S(1), S(2)] });
+
+  // ── Tipos de fila ──
+  add('Tipos de fila', { id: 'back', tag: 'Top + bajada', name: 'Sentadilla frontal',
+    rows: [{ sets: 2, reps: 5, kg: 100 }, { sets: 3, reps: 5, type: 'prev', from: -10 }], why: { k: 'up', t: '↑ +2,5 kg' },
+    sheet: box('Serie top y bajada', [['Fila 1', '<b>2 × 5 · 100 kg</b> <span>· sube con la regla</span>'], ['Fila 2', '<b>−10 %</b> <span>de lo que levantes en la fila 1</span>'], ['En vivo', 'Si haces la fila 1 con otro peso, la fila 2 cambia sola.']]),
+    last: L([[97.5, 5, 8, 0], [97.5, 5, 8.5, 0], [87.5, 5, 7, 1], [87.5, 5, 7.5, 1], [87.5, 5, 8, 1]]) });
+  add('Tipos de fila', { id: 'ladder', tag: 'Escalera ascendente', name: 'Press banca',
+    rows: [{ sets: 1, reps: 8, kg: 70 }, { sets: 1, reps: 5, type: 'prev', from: 10 }, { sets: 1, reps: 3, type: 'prev', from: 10 }], why: { k: 'hold', t: '= Mantén' },
+    sheet: box('Escalera', [['Fila 1', '<b>1 × 8 · 70 kg</b>'], ['Filas 2 y 3', '<b>+10 %</b> <span>sobre la fila anterior, cada una</span>']]),
+    last: L([[70, 8, 7, 0], [77.5, 5, 8, 1], [85, 2, 10, 2]]) });
+  add('Tipos de fila', { id: 'amrap', rm: 100, tag: 'Las que salgan (5/3/1)', name: 'Press banca · 5/3/1',
+    rows: [{ sets: 1, reps: 5, kg: 65, pct: 65 }, { sets: 1, reps: 5, kg: 75, pct: 75 }, { sets: 1, reps: 5, kg: 85, pct: 85, type: 'amrap' }], why: { k: 'pct', t: '% 1RM' },
+    sheet: box('Un % de tu 1RM', [['Tu 1RM', '<b>100 kg</b> <span>· fijo, +2,5 cada 4 semanas</span>'], ['Hoy', '<b>65 · 75 · 85 %</b> <span>= 65 · 75 · 85 kg</span>'], ['La última serie', 'Las que salgan, con 5 como mínimo. Con ella se actualiza tu 1RM.']]),
+    last: L([[62.5, 5, null, 0], [72.5, 5, null, 1], [82.5, 8, null, 2]]) });
+  add('Tipos de fila', { id: 'drop', tag: 'Drop set', name: 'Curl de bíceps', rpeMode: 'off',
+    rows: [{ sets: 3, reps: 10, kg: 14 }, { sets: 1, reps: 8, type: 'drop', from: -20 }], why: { k: 'hold', t: '= Mantén' },
+    sheet: box('Con drop set', [['Fila 1', '<b>3 × 10 · 14 kg</b>'], ['Drop', '<b>−20 %</b> <span>sin descanso, las que salgan (8 como mínimo)</span>']]),
+    last: L([[14, 10, null, 0], [14, 10, null, 0], [14, 9, null, 0], [11, 9, null, 1]]),
+    sets: [S(0, { w: 14, r: 10, done: true }), S(0, { w: 14, r: 10, done: true }), S(0), S(1)] });
+  add('Tipos de fila', { id: 'rp', tag: 'Descanso-pausa', name: 'Extensión de cuádriceps', rpeMode: 'off',
+    rows: [{ sets: 1, reps: 12, kg: 50 }, { sets: 2, reps: 3, type: 'rp', rest: 15 }], why: { k: 'up', t: '↑ +2,5 kg' },
+    sheet: box('Con descanso-pausa', [['Fila 1', '<b>1 × 12 · 50 kg</b>'], ['Pausa', '<b>El mismo peso</b> <span>tras 15 s, las que salgan (3 como mínimo), dos veces</span>']]),
+    last: L([[47.5, 12, null, 0], [47.5, 5, null, 1], [47.5, 3, null, 1]]) });
+
+  // ── % 1RM y RPE ──
+  add('% 1RM y RPE', { id: 'pct', rm: 120, tag: '% 1RM', name: 'Press banca',
+    rows: [{ sets: 3, reps: 5, kg: 90, pct: 75 }, { sets: 2, reps: 3, kg: 102.5, pct: 85 }], why: { k: 'pct', t: '% 1RM' },
+    sheet: box('Un % de tu 1RM', [['Tu 1RM', '<b>120 kg</b> <span>· sale de lo que apuntas</span>'], ['Hoy', '<b>75 %</b> <span>de 120 =</span> <b>90 kg</b><br><b>85 %</b> <span>de 120 =</span> <b>102,5 kg</b>']]),
+    last: L([[87.5, 5, 7, 0], [87.5, 5, 7.5, 0], [87.5, 5, 8, 0], [100, 3, 8, 1], [100, 2, 9.5, 1]]) });
+  add('% 1RM y RPE', { id: 'rpe', tag: 'RPE + ajustar entre series', name: 'Press militar', rpeMode: 'target', between: true,
+    rows: [{ sets: 3, reps: 5, kg: 100, rpe: 8 }], why: { k: 'rpe', t: 'Por RPE' },
+    sheet: box('El peso para RPE 8', [['Tu 1RM', '<b>125 kg</b>'], ['Hoy', '<b>5 reps a RPE 8</b> <span>(2 en recámara) ≈</span> <b>100 kg</b>'], ['Entre series', 'Si una serie sale más dura o más fácil, te proponemos otro peso para las siguientes.']]),
+    last: L([[100, 5, 8], [100, 5, 8], [100, 4, 9]]),
+    sets: [S(0, { w: 100, r: 5, rpe: 9, done: true }), S(0), S(0)] });
+  add('% 1RM y RPE', { id: 'rpeno', tag: 'RPE sin RPE apuntado', name: 'Dominadas lastradas', rpeMode: 'target',
+    rows: [{ sets: 3, reps: 5, kg: 15, rpe: 8 }], why: { k: 'hold', t: '= Mantén' },
+    sheet: box('Falta el RPE', [['La última vez', 'No apuntaste el RPE.'], ['Hoy', '<b>15 kg</b> <span>· el mismo peso</span>'], ['Por qué', 'Sin RPE no se puede calcular el peso para RPE 8. Apúntalo hoy.']]),
+    last: L([[15, 5, null], [15, 5, null], [15, 5, null]]) });
+
+  // ── Entrenador y casos especiales ──
+  add('Entrenador y otros', { id: 'coach', tag: 'Preparado', name: 'Remo con barra', rpeMode: 'target', prepared: true,
+    coach: [['Ana', 'Agarre supino.'], ['Ana', 'Hoy más ligero: vienes de competir.', true]],
+    rows: [{ sets: 3, reps: 8, kg: 60, rpe: 7 }], why: { k: 'coach', t: 'Ana' },
+    sheet: box('Lo ha preparado Ana', [['Solo para hoy', 'Ana ha cambiado el objetivo de esta sesión.'], ['Hoy', '<b>3 × 8 · 60 kg</b> <span>@7</span>'], ['Después', 'La siguiente sesión vuelve a seguir la progresión.']]),
+    last: L([[70, 8, 8], [70, 8, 8.5], [70, 7, 9]]) });
+  add('Entrenador y otros', { id: 'first', today: ['Elige un peso con el que salgan 10 reps cómodas'], tag: 'Primera vez', name: 'Hip thrust',
+    rows: [{ sets: 3, reps: 10 }], why: { k: 'first', t: 'Primera vez' }, noLast: 'Aún no lo has hecho: elige un peso con el que salgan 10 reps cómodas.',
+    sheet: box('Primera vez', [['Hoy', '<b>3 × 10</b> <span>· el peso lo pones tú</span>'], ['Después', 'A partir de lo que apuntes, la app te propondrá el peso.']]),
+    last: [] });
+  add('Entrenador y otros', { id: 'reps', today: ['↑ Sube a <b>16 reps</b>', '+1 rep'], tag: 'Sin peso', name: 'Crunch', type: 'r', rpeMode: 'off',
+    rows: [{ sets: 3, reps: 16 }], why: { k: 'up', t: '↑ +1 rep' },
+    sheet: box('Sube 1 rep', [['La última vez', 'Las 3 series a 15 reps.'], ['Hoy', '<b>16 reps</b> <span>por serie</span>']]),
+    last: L([[0, 15], [0, 15], [0, 15]]) });
+  add('Entrenador y otros', { id: 'time', today: ['↑ Sube a <b>35 s</b>', '+5 s'], tag: 'Tiempo', name: 'Plancha', type: 'r', rpeMode: 'off', unit: 'Seg',
+    rows: [{ sets: 3, reps: 35 }], why: { k: 'up', t: '↑ +5 s' },
+    sheet: box('Sube 5 s', [['La última vez', 'Las 3 series a 30 s.'], ['Hoy', '<b>35 s</b> <span>por serie</span>']]),
+    last: L([[0, 30], [0, 30], [0, 30]]) });
+  return E;
+}
+let EX = make();
+
+// ── Tipos de fila ──
+const isPlus = (r) => r.type === 'amrap' || r.type === 'drop' || r.type === 'rp';
+const isDer = (r) => r.type === 'prev' || r.type === 'drop' || r.type === 'rp';
+const lifted = (ex, ri) => Math.max(0, ...ex.sets.filter((s) => s.row === ri && s.done).map((s) => +s.w || 0));
+function rowKg(ex, ri) {
+  const row = ex.rows[ri];
+  if (ex.adj?.[ri]?.applied) return ex.adj[ri].kg;
+  if (!isDer(row) || ri === 0) return row.kg;
+  const base = lifted(ex, ri - 1) || rowKg(ex, ri - 1);
+  if (!(base > 0)) return null;
+  return row.type === 'rp' ? base : Math.round((base * (1 + row.from / 100)) / STEP) * STEP;
+}
+const repsTxt = (row) => (Array.isArray(row.reps) ? `${row.reps[0]}–${row.reps[1]}` : `${row.reps}${isPlus(row) ? '+' : ''}`);
+const typeTag = (row) => ({ prev: `${row.from > 0 ? '+' : '−'}${Math.abs(row.from)} %`, amrap: 'las que salgan', drop: `drop · −${Math.abs(row.from ?? 0)} %`, rp: `pausa · ${row.rest} s` }[row.type]);
+const rowCap = (row) => ({
+  prev: `<i>↳</i> <b>${row.from > 0 ? '+' : '−'}${Math.abs(row.from)} %</b> sobre lo levantado arriba`,
+  amrap: '<b>Las que salgan</b> · mínimo ' + row.reps,
+  drop: `<i>↳</i> <b>Drop set</b> · sin descanso · las que salgan`,
+  rp: `<i>↳</i> <b>Descanso-pausa</b> · ${row.rest} s · las que salgan`,
+}[row.type]);
+
+function recompute(ex) {
+  if (!ex.between) return;
+  const prev = ex.adj ?? {};
+  ex.adj = {};
+  ex.sets.forEach((s, i) => {
+    if (!s.done || !(+s.rpe > 0) || !(+s.w > 0)) return;
+    const row = ex.rows[s.row];
+    if (!ex.sets.some((t, j) => j > i && t.row === s.row && !t.done)) return;
+    const kg = kgForRpe(epley(+s.w, +s.r, +s.rpe), row.reps, row.rpe, STEP);
+    if (kg === row.kg) { delete ex.adj[s.row]; return; }
+    const old = prev[s.row];
+    ex.adj[s.row] = { from: i, kg, rpe: +s.rpe, up: kg > row.kg, applied: old && old.from === i && old.kg === kg ? old.applied : false };
+  });
+}
+EX.forEach(recompute);
+
+const NOTE_ICON = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#949494" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>';
+
+// La última vez de una fila: una cápsula por peso, sus reps en fila, el RPE pequeño detrás.
+function lastCaps(ex, ri) {
+  const runs = [];
+  ex.last.filter((s) => s.row === ri).forEach((s) => {
+    const g = runs[runs.length - 1];
+    if (g && g.w === s.w) g.all.push(s); else runs.push({ w: s.w, all: [s] });
+  });
+  const u = ex.unit === 'Seg' ? ' s' : '';
+  return `<div class="capg">${runs.map((g) => `<span class="cap2">${g.w > 0 ? `<span class="kw">${c(g.w)}<u>kg</u></span>` : ''}<span class="rs">${g.all.map((s) => `<span>${s.r}${u}${s.rpe != null ? `<em>@${c(s.rpe)}</em>` : ''}</span>`).join('')}</span></span>`).join('')}</div>`;
+}
+function goalText(ex, ri) {
+  const row = ex.rows[ri], kg = rowKg(ex, ri), base = isDer(row) ? null : row.kg, chg = base != null && kg !== base;
+  const live = isDer(row) && lifted(ex, ri - 1) > 0;
+  return `${row.sets}<span class="x"> × </span>${repsTxt(row)}${ex.unit === 'Seg' ? ' s' : ''}`
+    + (kg ? `<span class="x"> · </span>${chg ? `<s>${c(base)}</s>` : ''}<span class="kg${chg ? ' chg' : ex.prepared ? ' co' : ''}">${c(kg)} kg</span>` : (ex.type === 'wr' ? '' : (ex.unit === 'Seg' ? '' : ' reps')))
+    + (row.rpe ? ` <span class="at">@${c(row.rpe)}</span>` : '')
+    + (row.pct ? `<span class="sub">${row.pct} %</span>` : '')
+    + (row.type ? `<span class="ty">${typeTag(row)}</span>` : '');
+}
+const activeIndex = (ex) => ex.sets.findIndex((s) => !s.done);
+
+// El gris: lo que toca hoy. Con rango, las reps de la última vez en esa serie.
+function ghostOf(ex, i, field) {
+  const s = ex.sets[i], row = ex.rows[s.row];
+  const k = ex.sets.slice(0, i).filter((t) => t.row === s.row).length;
+  const l = ex.last.filter((x) => x.row === s.row)[k];
+  if (field === 'w') { const a = ex.adj?.[s.row]; return (a?.applied && i > a.from ? a.kg : rowKg(ex, s.row)) ?? ''; }
+  if (field === 'r') return Array.isArray(row.reps) ? (l?.r ?? row.reps[0]) : row.reps;
+  return row.rpe ?? '';
+}
+function cellHtml(ex, i, field) {
+  const s = ex.sets[i], row = ex.rows[s.row], cur = i === activeIndex(ex);
+  let val = s[field], ghost = false, cls = '';
+  if (val === '' || val == null) { ghost = true; val = ghostOf(ex, i, field); }
+  const a = ex.adj?.[s.row];
+  if (field === 'w' && ghost && a?.applied && i > a.from && !s.done) cls += ' adj';
+  if (s.done) cls += ' done';
+  if (cur) cls += ' cur';
+  if (val === '' || val == null) cls += ' ph0'; else if (ghost) cls += ' ghost';
+  const plus = field === 'r' && ghost && isPlus(row) ? '+' : '';
+  const lv = lastOf(ex, i, field);
+  return `<div class="cell${cls}${lv ? ' two' : ''}" data-edit="${ex.id}:${i}:${field}"><span class="mv">${val === '' || val == null ? '–' : n(val) + plus}</span>${lv ? `<span class="lv">${lv}</span>` : ''}</div>`;
+}
+// v12: lo que hiciste en esta misma serie la última vez, pequeño bajo el valor.
+function lastOf(ex, i, field) {
+  const s = ex.sets[i], k = ex.sets.slice(0, i).filter((t) => t.row === s.row).length;
+  const l = ex.last.filter((x) => x.row === s.row)[k];
+  if (!l) return '';
+  if (field === 'w') return l.w > 0 ? c(l.w) : '';
+  if (field === 'r') return String(l.r);
+  return l.rpe != null ? c(l.rpe) : '';
+}
+function adjBar(ex, ri) {
+  const a = ex.adj[ri], row = ex.rows[ri];
+  const why = `<b>S${a.from + 1} salió a RPE ${c(a.rpe)}</b>, pedías ${c(row.rpe)}`;
+  return a.applied
+    ? `<div class="adjbar"><div class="tx">${why}: el resto a <b>${c(a.kg)} kg</b></div><button class="bt ghost" data-adj="${ex.id}:${ri}">Deshacer</button></div>`
+    : `<div class="adjbar"><div class="tx">${why}</div><button class="bt" data-adj="${ex.id}:${ri}">${a.up ? '↑ Subir' : '↓ Bajar'} a ${c(a.kg)} kg</button></div>`;
+}
+function setRowHtml(ex, i) {
+  const s = ex.sets[i], row = ex.rows[s.row], cur = i === activeIndex(ex);
+  const newrow = i > 0 && ex.sets[i - 1].row !== s.row;
+  let h = '';
+  // Tras marcar la serie anterior, lo que toca antes de una serie de drop o de pausa.
+  if (cur && i > 0 && (row.type === 'drop' || row.type === 'rp'))
+    h += `<div class="restbar">${row.type === 'drop' ? '<b>Sin descanso:</b> baja el peso y sigue' : `<b>Descanso ${row.rest} s</b> y sigue con el mismo peso`}</div>`;
+  if (i === 0) h += colHead(ex);
+  h +=`<div class="srow"><div class="sn${s.done || cur ? ' on' : ''}">S${i + 1}</div>`;
+  if (ex.type === 'wr') h += cellHtml(ex, i, 'w');
+  h += cellHtml(ex, i, 'r');
+  if (ex.rpeMode !== 'off') h += cellHtml(ex, i, 'rpe');
+  h += `<button class="chk${s.done ? ' done' : cur ? ' next' : ''}" data-done="${ex.id}:${i}">✓</button></div>`;
+  if (ex.adj?.[s.row]?.from === i) h += adjBar(ex, s.row);
+  return h;
+}
+const colHead = (ex) => `<div class="colh"><div class="lw"></div>${((ex.type === 'wr' ? ['Kg', ex.unit] : [ex.unit]).concat(ex.rpeMode !== 'off' ? ['RPE'] : [])).map((x) => `<div class="cl">${x}</div>`).join('')}<div class="bw"></div></div>`;
+
+// Objetivo del programa: series, reps y % o RPE. Sin kilos.
+const goalProg = (ex, row) => `${row.sets}<span class="x">×</span>${repsTxt(row)}${ex.unit === 'Seg' ? ' s' : ''}`
+  + (row.pct ? `<span class="x"> · </span>${row.pct}%` : '') + (row.rpe ? ` <span class="at">@${c(row.rpe)}</span>` : '')
+  + (row.type && row.type !== 'amrap' ? `<span class="ty">${typeTag(row)}</span>` : '');
+const verbOf = (ex, row) => ({ up: '↑ Sube a', down: '↓ Baja a', coach: 'Ana ha puesto', hold: ex.why.t === '= Mantén' ? '= Mantén' : `${ex.why.t} · mantén`,
+  pct: `${row.pct} % de ${ex.rm} kg =`, rpe: `Para RPE ${c(row.rpe ?? 0)} ≈` }[ex.why.k]);
+// «Hoy» de una fila: qué peso y por qué, con el delta frente a la última vez.
+function todayLine(ex, ri) {
+  const row = ex.rows[ri], kg = rowKg(ex, ri), a = ex.adj?.[ri];
+  const l = ex.last.find((x) => x.row === ri);
+  let tx, d = '';
+  if (ex.today) { tx = ex.today[0]; d = ex.today[1] ?? ''; }
+  else {
+    const K = `<b class="${a?.applied ? 'chg' : ex.prepared ? 'co' : ''}">${c(kg)} kg</b>`;
+    tx = row.type === 'prev' ? `<i>↳</i> ${typeTag(row)} de lo levantado arriba · ${K}`
+      : row.type === 'drop' ? `<i>↳</i> Drop set, sin descanso · ${K}`
+      : row.type === 'rp' ? `<i>↳</i> Pausa de ${row.rest} s, el mismo peso · ${K}`
+      : `${verbOf(ex, row)} ${K}`;
+    if (row.type === 'amrap') tx += ' · mín. ' + row.reps;
+    const diff = l?.w > 0 ? kg - l.w : 0;
+    if (diff) d = `${diff > 0 ? '+' : '−'}${c(Math.abs(diff))} kg`;
+  }
+  return `<button class="today" data-sheet="${ex.id}"><span class="tt">${tx}</span>${d ? `<span class="dl ${d[0] === '−' ? 'dn' : 'up'}">${d}</span>` : ''}</button>`;
+}
+// v12: objetivo de una fila en una línea: peso × reps @RPE, con su tipo y el delta.
+function goalBox(ex, ri) {
+  const row = ex.rows[ri], kg = rowKg(ex, ri), a = ex.adj?.[ri];
+  const base = isDer(row) ? null : row.kg, chg = (base != null && kg !== base) || a?.applied;
+  const l = ex.last.find((x) => x.row === ri);
+  const diff = kg && l?.w > 0 ? kg - l.w : 0;
+  const d = diff ? `${diff > 0 ? '+' : '−'}${c(Math.abs(diff))} kg` : (ex.today?.[1] ?? '');
+  const sec = ex.unit === 'Seg' ? '<u>s</u>' : '';
+  const w = ex.type !== 'wr' ? '' : kg
+    ? `<b class="${chg ? 'chg' : ex.prepared ? 'co' : ''}">${base != null && kg !== base ? `<s>${c(base)}</s>` : ''}${c(kg)}<u>kg</u></b><i>×</i>`
+    : `<b class="ph">? kg</b><i>×</i>`;
+  const r = `${repsTxt(row)}${sec}${ex.type === 'r' && !sec ? '<u>reps</u>' : ''}`;
+  const rpe = row.rpe ? `<i>@</i>${c(row.rpe)}` : '';
+  const tag = row.pct ? `${row.pct} %` : row.type ? typeTag(row) : '';
+  const lbl = ex.rows.length > 1 ? `Fila ${ri + 1}` : 'Hoy';
+  return `<button class="gl" data-sheet="${ex.id}"><span class="lb">${lbl}</span><span class="vv">${w}${r}${rpe}</span>${tag ? `<span class="tg">${tag}</span>` : ''}${d ? `<span class="dl ${d[0] === '−' ? 'dn' : d[0] === '+' ? 'up' : ''}">${d}</span>` : ''}</button>`;
+}
+const TREND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
+const CLOCK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>';
+const NOTE_S = (col) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>`;
+const AGO = { up: 'Hace 3 días', range: 'Hace 3 días', down: 'Hace 4 días', coach: 'Hace 5 días' };
+
+function cardHtml(ex, k) {
+  const sub = (ex.rows.length === 1 ? goalProg(ex, ex.rows[0]) : `${ex.rows.length} filas · ${ex.sets.length} series`)
+    + `<span class="ag"> · ${ex.last.length ? (AGO[ex.id] ?? 'hace 6 días').toLowerCase() : 'primera vez'}</span>`;
+  const kind = { up: 'up', down: 'down', coach: 'coach' }[ex.why.k] ?? '';
+  const prog = `<button class="prog ${kind}" data-sheet="${ex.id}"><span class="ic">${TREND}</span><span class="pt">${ex.sheet.title}</span><span class="ps">${ex.sheet.lines[0][1].replace(/<[^>]+>/g, '').replace(/\.$/, '')}</span><span class="cv">›</span></button>`;
+  const last = `<div class="lastv"><span class="ic">${CLOCK}</span><span class="lw"><div class="pt">Última vez</div><div class="ps">${ex.last.length ? AGO[ex.id] ?? 'Hace 6 días' : '—'}</div></span>
+    <span class="rt">${ex.last.length ? ex.rows.map((_, ri) => lastCaps(ex, ri)).join('') : `<span class="none">${ex.noLast ? 'Aún no lo has hecho' : '—'}</span>`}</span></div>`;
+  const blocks = ex.rows.map((_, ri) => {
+    const idx = ex.sets.map((s, i) => (s.row === ri ? i : -1)).filter((i) => i >= 0);
+    const dn = idx.length && idx.every((i) => ex.sets[i].done);
+    return `<div class="rowblk${dn ? ' dn' : ''}">${goalBox(ex, ri)}<div class="srows">${idx.map((i) => setRowHtml(ex, i)).join('')}</div></div>`;
+  }).join('');
+  const notes = (ex.note ? [['Mi nota', ex.note, false]] : []).concat((ex.coach ?? []).map(([who, tx, once]) => [once ? `Nota de ${who} · solo hoy` : `Nota de ${who}`, tx, true]));
+  const notesH = notes.length ? `<div class="notes11">${notes.map(([h, tx, co]) => `<div class="n${co ? ' coach' : ''}">${NOTE_S(co ? '#4c85ff' : '#949494')}<div><div class="h">${h}</div><div class="b">${tx}</div></div></div>`).join('')}</div>` : '';
+  return `<div class="card" id="card-${ex.id}">
+    <div class="ehd"><div class="numslot">${k + 1}</div><div class="tx"><div class="nm">${ex.name}</div><div class="sb">${sub}</div></div><div class="notebtn">${NOTE_ICON}</div></div>
+    ${prog}
+    <div class="body">${blocks}
+      <div class="add"><b>+</b> Añadir serie</div>${notesH}
+    </div>
+  </div>`;
+}
+function render() { document.getElementById('scroll').innerHTML = EX.map(cardHtml).join(''); }
+
+// Índice de variantes, por grupos.
+const gbox = document.getElementById('groups');
+[...new Set(EX.map((e) => e.group))].forEach((g) => {
+  const t = document.createElement('div'); t.className = 'gt'; t.textContent = g; gbox.appendChild(t);
+  const row = document.createElement('div'); row.className = 'ctlrow'; gbox.appendChild(row);
+  EX.filter((e) => e.group === g).forEach((ex) => {
+    const b = document.createElement('button');
+    b.className = 'ctl'; b.textContent = ex.tag;
+    b.onclick = () => {
+      const el = document.getElementById('card-' + ex.id);
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900);
+    };
+    row.appendChild(b);
+  });
+});
+const reset = document.createElement('button');
+reset.className = 'ctl'; reset.textContent = '↺ Reiniciar';
+reset.onclick = () => { EX = make(); EX.forEach(recompute); render(); };
+gbox.appendChild(reset);
+
+const phone = document.getElementById('phone');
+document.getElementById('sheetbg').onclick = () => phone.classList.remove('open');
+document.getElementById('scroll').addEventListener('click', (e) => {
+  const find = (id) => EX.find((x) => x.id === id);
+  const sh = e.target.closest('[data-sheet]');
+  if (sh) {
+    const ex = find(sh.dataset.sheet);
+    document.getElementById('sheet').innerHTML = `<div class="grab"></div><div class="t">${ex.sheet.title}</div>`
+      + ex.sheet.lines.map(([cap, p], i) => `<div class="box"><div class="cap">${cap}</div><div class="${i === 1 ? 'big' : 'p'}">${p}</div></div>`).join('');
+    phone.classList.add('open'); return;
+  }
+  const adj = e.target.closest('[data-adj]');
+  if (adj) { const [id, ri] = adj.dataset.adj.split(':'); const a = find(id).adj[ri]; a.applied = !a.applied; render(); return; }
+  const done = e.target.closest('[data-done]');
+  if (done) {
+    const [id, i] = done.dataset.done.split(':'); const ex = find(id); const s = ex.sets[i];
+    if (!s.done) ['w', 'r', 'rpe'].forEach((f) => { if (s[f] === '' && (f !== 'w' || ex.type === 'wr')) s[f] = ghostOf(ex, +i, f); });
+    s.done = !s.done; recompute(ex); render(); return;
+  }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) {
+    const [id, i, f] = ed.dataset.edit.split(':'); const ex = find(id); const s = ex.sets[i];
+    const v = prompt({ w: 'Peso (kg)', r: ex.unit, rpe: 'RPE' }[f], s[f] === '' ? '' : String(s[f]));
+    if (v == null) return;
+    s[f] = v.trim() === '' ? '' : parseFloat(v.replace(',', '.'));
+    recompute(ex); render();
+  }
+});
+render();
+</script>
+</body>
+</html>

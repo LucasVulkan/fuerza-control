@@ -20,8 +20,8 @@ cierre, se apunta en la spec y se quita de aquí.
   - editor: `editor-ejercicio-cliente-5.html`; bloque Próxima sesión:
     `proxima-sesion-1..7.html` (**vale la v7**);
   - Preparar: `planificador-pesos-8.html`;
-  - Workout por filas: `workout-filas-1..7.html` y `workout-apuntar-1..3.html`
-    (**sin elegir**);
+  - Workout por filas: `workout-filas-1..20.html` (**vale la v20**) y
+    `workout-apuntar-1..3.html`;
   - mapa de casos: `refactor-flujo-1.html`.
 - **Tests**: `npx vitest run` desde la raíz: 2819 en verde y 1 «error» suelto de
   `builderProgram.test.js` que ya estaba.
@@ -81,10 +81,8 @@ el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 
 1. **Probar en el móvil** las casillas de P24-01 a P24-18 y fusionar en
    `entrenador`.
-2. **P24-09, el Workout por filas**: ninguna maqueta convence al usuario
-   todavía (18-dic; `workout-filas-*`, `workout-apuntar-*`): otra ronda, completar §13 e implementar: gris
-   por fila, RPE pedido por serie, peso por fila del motor, `formatDone` en
-   todos los sitios.
+2. **P24-09, el Workout por filas**: maqueta elegida, `workout-filas-20.html`
+   (21-dic), y spec escrita (§13). Falta implementar.
 3. Después, por valor: pesos de la nueva etapa, peso de partida en el
    programa, pedido frente a hecho, serie AMRAP
    (spec §17.6 y revisión §3).
@@ -99,5 +97,5 @@ el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
   añadiendo líneas sin reformatear el JSON.
 - Las maquetas se hacen sobre los componentes reales de la pantalla.
 
-- **Maqueta del Workout (P24-09)**: `mockups/workout-filas-8.html` (19-dic), 18
-  variantes sobre la tarjeta de la v7; por revisar.
+- **Maqueta del Workout (P24-09)**: `mockups/workout-filas-20.html` (21-dic),
+  elegida; spec en §13.

@@ -22,7 +22,7 @@
 > Fase P24-17 · hecho · Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa · §20
 > Fase P24-18 · hecho · Quitar el dropset antiguo · §20.8
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 (P24-09 espera la maqueta del Workout). Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 y P24-10 a P24-18. P24-09 escrita el 21-dic sobre la maqueta `workout-filas-20.html` (§13), sin implementar. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -619,38 +619,274 @@ Cada ejercicio, una tarjeta plegable (abierta la primera):
 
 ## 13. P24-09 — El Workout y el formato de lo hecho
 
-**Necesita una ronda de maqueta del Workout antes de implementar** (filas,
-RPE objetivo por serie, % y el chip de entre series no tienen maqueta). Lo que
-ya está decidido:
+Maqueta de referencia, elegida el 21-dic tras veinte versiones:
+[`workout-filas-20.html`](../mockups/workout-filas-20.html). Se abre en el
+navegador y funciona: tiene las 18 variantes (subir, mantener, bajar, objetivo
+nuevo, descarga, tres filas con RPE, serie top + bajada, escalera, 5/3/1, drop
+set, descanso-pausa, % 1RM, RPE con ajuste entre series, RPE sin apuntar,
+preparado por el entrenador, primera vez, solo reps y tiempo). **Se sigue al pie
+de la letra**: orden, textos, colores y tamaños. Lo que la maqueta pinta con
+números sueltos va con los tokens que se dicen aquí (`spacing`, `radius`,
+`textStyles`, AGENTS.md).
 
-### 13.1 El Workout
+Lo que cambia, en una frase: la tarjeta deja de tener banda de progresión. Cada
+fila del programa tiene una línea con lo que toca hoy; la casilla gris es ese
+objetivo, no la última vez; la última vez sale al mantener pulsado el reloj de
+la cabecera; y el porqué de cada fila está en una hoja que se abre al tocarla.
 
-- Las series salen por filas, con el peso pedido de su fila (Progresión), su %
-  ya convertido a kg (%) o el calculado para su RPE (RPE). Al cliente le llega
-  siempre peso.
-- Con RPE objetivo, cada serie enseña el RPE pedido.
-- Ajustar entre series (§9.4): la serie siguiente aparece con el peso nuevo y un
-  chip pequeño «↓ RPE 9» (o «↑ RPE 7») al lado; el cliente lo puede cambiar.
+### 13.1 La cabecera de la sesión
 
-### 13.2 El formato de lo hecho
+La de hoy (`WorkoutScreen.jsx`): barra de 56, volver, ceja «SESIÓN A · 24:18»,
+nombre y `HeaderRule`. Cambia **solo la acción de la derecha**:
 
-Una función, `formatDone(sets, rx)` (en `sessionText.js`, con tests), y en
-todos los sitios que hoy escriben la última vez: Workout (la línea de la última
-vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
+- El icono de notas de la sesión sale y entra un **reloj** (icono de historial,
+  32×32, `mutedLight`). Las notas pasan a ser **solo por ejercicio** (decisión del
+  usuario): `NotesModal` de la sesión y su botón se quitan de la cabecera. Las
+  notas de sesión ya guardadas en el historial se siguen viendo donde se ven hoy.
+- **Mantener pulsado** el reloj (no tocar): mientras se mantiene, el reloj va
+  sobre `text` con el icono en `onAccent`, la ceja dice «ÚLTIMA VEZ · HACE 6 DÍAS»
+  en `text` (la fecha de la última vez de esta sesión, «hace N días» / «ayer» /
+  «hoy») y **todas las casillas de todos los ejercicios** enseñan lo que se hizo
+  en esa serie la última vez (§13.4). Al soltar (o si el gesto se cancela), todo
+  vuelve. `Pressable` con `onPressIn` / `onPressOut`; el estado vive en
+  `WorkoutScreen` y baja a cada `ExerciseCard` como prop (`showLast`).
+- Sin ninguna última vez en la sesión (sesión nueva o libre sin historial), el
+  reloj no sale.
 
-- Se agrupan series **seguidas** con las mismas reps y el mismo peso:
-  `3× 5 · 100 kg @7,5/8/8,5` (el `N×` solo si hay más de una; el `@` solo si
-  alguna tiene RPE, con el de cada serie separado por `/`).
-- Si cambian reps o peso, otra pastilla: `2× 5 · 100 kg @8/9` +
-  `4 · 100 kg @10`. Como máximo, una por serie.
-- Con filas, se agrupa dentro de cada fila, nunca entre filas.
-- En pantalla, pastillas (`surface2`, radio 6); en texto plano (WhatsApp),
-  separadas por ` + `.
+### 13.2 La tarjeta del ejercicio
 
-**Probar P24-09** (se completan con la maqueta del Workout)
+De arriba abajo:
 
-- [ ] Tres series de 5 con 100 kg a RPE 7,5, 8 y 8,5 salen como una pastilla «3× 5 · 100 kg @7,5/8/8,5» en el Workout, el editor, Preparar, el resumen y el texto de WhatsApp.
-- [ ] Si la tercera serie baja a 4 reps, sale en una pastilla aparte.
+1. **Cabecera** (sin banda de color): número «01» (pasa de `itemTitle` a
+   `heading`, 18; color `accent`, `blue` si el ejercicio lleva algo preparado por el entrenador), el
+   nombre a 6 de distancia (`itemTitleQuiet`) y el botón de nota a la derecha.
+   La variante sigue detrás del nombre como hoy. **La línea de objetivo de debajo
+   del nombre (`targetLabel`) se quita**: lo dicen las filas. «Principal» y el
+   tempo, si los hay, se quedan en esa línea, solos.
+2. **Notas**, antes de la primera fila (padding superior del cuerpo 10):
+   - Las fijas (la del programa, `trainerNote`, y la tuya, `clientNote`): sin
+     fondo, icono de nota de 18 en `mutedLight` y el texto en `body` / `text`.
+     Ya no se recortan a una línea.
+   - La del entrenador para hoy (`overrideEx.note`): caja `tint` azul al 12 %,
+     radio `md`, padding 9/12; arriba «Solo hoy · Ana» (`labelStrong`, `blue`) y
+     debajo el texto (`body`).
+3. **El calentamiento**, como hoy, si lo hay.
+4. **Un bloque por fila** del programa (`rx.rows`): su línea de objetivo (§13.3)
+   y debajo sus series (`SetRow`, 8 de separación). Entre bloques, raya de 1 px
+   `border` con 12 de aire arriba y abajo. La cabecera de columnas (KG · REPS ·
+   RPE) sale **una vez**, encima de la primera serie del ejercicio.
+5. **«+ Añadir serie»**, centrado. Se añade a la última fila.
+
+Se quitan: la banda de progresión (`progHead`, también la de «Objetivo del
+entrenador»), y con ella la ficha de la progresión de hoy (`progSheetOpen`), que
+pasa a ser la hoja de la fila (§13.5).
+
+Plegada (todas las series hechas) sigue igual, con las pastillas de
+`DonePills` (§13.8) en vez de `SetPills`.
+
+### 13.3 La línea de objetivo de una fila
+
+Un botón a todo lo ancho: fondo `surface2`, radio `md`, alto mínimo 38, padding
+6 / 8 / 6 / 12. Si el texto no cabe, parte en trozos enteros (nunca «3 ×» en una
+línea y «8 reps» en otra) y nunca se corta con puntos suspensivos.
+
+**Texto** (`bodyStrong`; las cifras en Inter 800, las unidades en `mutedLight`
+600), separados por un «·» en `muted`:
+
+`3 × 5 reps · 102,5 kg · RPE 8`
+
+- Las reps: el objetivo de la fila (`8–12` si es un rango; `5+` si es de «las que
+  salgan», drop o descanso-pausa). Con tiempo, `35 s`.
+- El peso: el de hoy de esa fila (`todayKgs[ri]`, ya calculado en la tarjeta: lo
+  preparado, el del motor o el derivado de lo levantado). Sin peso (primera vez,
+  sin carga) no sale.
+- El RPE: solo con RPE objetivo.
+
+**Hacia dónde va, frente a la última vez**: el número que cambia va en `accent`
+si sube y en `orange` si baja, con un triángulo pequeño delante (▲ / ▼, 8 px).
+**Sin cifra**: la cifra está en la hoja. Se compara el peso (o las reps, en
+ejercicios sin peso) con la primera serie de **esa misma fila** la última vez.
+Igual, sin color ni flecha.
+
+**Lo preparado por el entrenador**: cada cifra que lo preparado cambia respecto al
+programa (`rx.prepared[ri]`: `sets`, `target`, `kg`, `rpe`) va en `blue`, sin
+flecha. Nada más: ni etiqueta ni banda. El número del ejercicio también va en
+azul (§13.2).
+
+**La regla, a la derecha** (`label` 600, `mutedLight`, empujada al borde), solo
+cuando la fila no sale de la progresión normal:
+
+| Fila | Texto |
+|---|---|
+| % 1RM | `75 % 1RM` |
+| Sobre la anterior | `−10 % de la fila 1` |
+| Drop set | `drop −20 %` |
+| Descanso-pausa | `pausa 15 s` |
+| Primera fila en descarga | `descarga` |
+| Primera fila con objetivo nuevo (`reason: 'changed'`) | `objetivo nuevo` |
+| Sin última vez | `primera vez` |
+
+**Fila terminada** (todas sus series hechas): fondo `surface` y todo el texto en
+`muted`.
+
+Tocar la línea abre la hoja de esa fila (§13.5). En los ejercicios añadidos sobre
+la marcha (`onEditTarget`) abre su hoja de objetivo, como hoy.
+
+### 13.4 Las casillas
+
+`SetRow` no cambia de forma. Cambia **qué es el gris** (deshace P18 §5, «el gris
+es la última vez»: la última vez se ve ahora con el reloj):
+
+- **El gris es el objetivo de hoy de esa serie**: el peso de su fila
+  (`todayKgs[ri]`), sus reps (con rango, las que hiciste en esa serie la última
+  vez, y si no hay, el mínimo; con «las que salgan», el mínimo con `+`) y el RPE
+  objetivo. Lo preparado por el entrenador, en `blue` (`source: 'coach'`, como
+  hoy). ✓ en una serie vacía guarda lo que se ve, como hoy.
+- **La serie que toca** (`isActive`) pinta su gris en `mutedLight`; las demás, en
+  `muted`.
+- **Con el reloj pulsado** (`showLast`), cada casilla enseña lo de esa serie la
+  última vez: la serie con **la misma posición dentro de la misma fila** (arregla
+  el fallo 1.10 de la revisión: hoy va por posición en el ejercicio). Fondo
+  `surface3`, texto `text`, sin flechas de la casilla activa; «–» si no hay. Lo
+  apuntado hoy también se tapa mientras se mantiene.
+
+`planSet` (`utils/setPlan.js`) es la única fuente y se cambia ahí, con sus
+tests: `weight` = `kgs[ri]` (coach si lo preparado lo trae), `reps` / `time` = el
+objetivo de la fila según lo de arriba, `rpe` = el objetivo de la fila; y una
+función hermana `lastOfSet({ lastSets, rows, index })` para el reloj, que
+busca por fila y posición. `saveSession` usa la misma `planSet`: lo que se
+guarda con ✓ sigue siendo lo que se ve.
+
+**Antes de una serie de drop o de descanso-pausa**, cuando es la que toca, una
+barra de 30 de alto (fondo `surface2`, radio `md`, `labelStrong`):
+«**Sin descanso:** baja el peso y sigue» o «**Descanso 15 s** y sigue con el mismo
+peso» (lo destacado en `accent`).
+
+**Ajustar entre series** (§9.4, sustituye al chip pequeño que se había
+decidido): cuando una serie hecha de una fila con RPE objetivo y
+`rx.betweenSets` da otro peso para las que quedan de su fila (`betweenSetsKg`),
+debajo de esa serie sale una barra de 44 de alto (fondo naranja al 15 %, radio
+`md`):
+
+- Propuesta: «**S1 salió a RPE 9**, pedías 8» y un botón naranja «↓ Bajar a
+  97,5 kg» (o «↑ Subir a…»).
+- Aceptada: «**S1 salió a RPE 9**, pedías 8: el resto a **97,5 kg**» y un botón
+  sin fondo «Deshacer». Las casillas de peso vacías del resto de la fila enseñan
+  97,5 en `orange`, y ✓ guarda eso.
+
+Lo aceptado se guarda en la sesión en curso (`activeSession.betweenAdj[exerciseId][row]
+= { from, kg }`, con una acción del store), para que no se pierda al salir y
+volver. Si la serie que lo provocó se desmarca o cambia, la propuesta se rehace;
+si ya no hay propuesta, el ajuste se quita.
+
+### 13.5 La hoja de una fila
+
+`DragSheet` con el nombre del ejercicio de título y, debajo (`body`,
+`mutedLight`): «**Fila 2 de 3** · 3 × 5 reps · 90 kg · RPE 8» (sin «Fila…» si
+solo hay una).
+
+Si **esa fila** lleva algo preparado por el entrenador, primero una caja azul al
+12 % (radio `md`): «**Ajustado por Ana para hoy**» (`bodyStrong`, `blue`) y
+«En azul, lo que ha cambiado para esta sesión. El programa decía 72,5 kg · RPE 8.»
+
+Después, una caja `surface` (radio `md`) con apartados separados por una raya
+`surface2`, cada uno con su título en `caps` `mutedLight`, **siempre en este
+orden**:
+
+1. **Frente a la última vez**
+   - El cambio en grande (Inter 800 20): «▲ +2,5 kg» en `accent`, «▼ −5 kg» en
+     `orange`, «= Igual» o «Primera vez». En ejercicios sin peso, en reps o
+     segundos.
+   - El motivo (`body`, `text`) y debajo la regla (`body`, `mutedLight`), **los de
+     esa fila**:
+
+   | Fila | Motivo | Regla |
+   |---|---|---|
+   | Normal (la primera o cualquiera que no sea derivada ni %) | `progression.why` | la de `progressionRule(…, { parts: true })` |
+   | Sobre la anterior | «Sale de la fila de arriba: −10 % de 100 kg.» (+ «, lo que has levantado» si ya está apuntada) | «Si haces la de arriba con otro peso, esta cambia sola.» |
+   | Drop set | «Sin descanso tras la última serie: baja un 20 %. Las que salgan, con 8 como mínimo.» | — |
+   | Descanso-pausa | «Descansa 15 s y sigue con el mismo peso. Las que salgan, con 3 como mínimo.» | — |
+   | % 1RM | «85 % de tu 1RM (100 kg) = 85 kg.» (+ «Las que salgan, con 5 como mínimo.» si lo es) | con 1RM fijo, cuánto y cada cuánto sube (P24-16); si no, «Tu 1RM sale de lo que apuntas.» |
+   | Preparada por el entrenador | — (lo dice la caja azul) | — |
+   | Primera vez | «Elige un peso con el que salgan 10 reps cómodas.» (lo de hoy de `firstTimeRx`) | — |
+
+   **«= Igual» siempre lleva motivo**: si el motor no da uno, «Aún no toca
+   subir.» y la condición de la regla.
+2. **Última vez** — solo las series de esa fila, en cápsulas por peso (§13.8).
+   Sin ninguna: «Aún no lo has hecho.»
+3. **Tu 1RM** — solo con peso y si hay uno: «100 kg · fijo, del programa»,
+   «125 kg · estimado con lo que apuntas» (RPE) o «≈ 112,5 kg · estimado con la
+   última vez» (el de `exerciseState`, P24-02).
+
+### 13.6 Textos
+
+Todos en `es.json` y `en.json` (añadiendo líneas, sin reformatear). Los de la
+tabla de §13.3, los de §13.4 y §13.5, la ceja «Última vez · hace N días» y el
+`accessibilityLabel` del reloj («Mantén pulsado para ver la última vez»). Las
+claves de la banda de progresión y de su ficha que dejen de usarse se borran.
+
+### 13.7 Lo que no cambia
+
+Superseries, bloques de acondicionamiento, el calentamiento, el temporizador de
+descanso, la variante de hoy, el botón de terminar (es de T09) y cómo se guarda
+la sesión (salvo `betweenAdj`, que no se guarda en el historial: lo que cuenta es
+el peso apuntado).
+
+### 13.8 El formato de lo hecho
+
+Dos formatos, los dos ya escritos en parte:
+
+- **Pastillas** — `formatDone(sets, rx)` (`sessionText.js`, con tests) +
+  `DonePills`: se agrupan series **seguidas** con las mismas reps y el mismo peso,
+  dentro de la misma fila: `3× 5 · 100 kg @7,5/8/8,5`; si cambian reps o peso,
+  otra pastilla. En pantalla, `surface2` radio `sm`; en texto plano, separadas por
+  ` + `. Va en la tarjeta plegada del Workout, el editor, Preparar, el resumen,
+  el Historial y el texto de WhatsApp (hoy solo en el editor).
+- **Cápsulas por peso** — solo en la «Última vez» de la hoja (§13.5): una cápsula
+  por grupo de series seguidas con el mismo peso; a la izquierda el peso
+  (`btnFill`, «100 kg» con «kg» en 600 `mutedLight`) y a la derecha las reps de
+  cada serie en fila, con el RPE pequeño detrás («5@7,5  5@8  5@8,5»). Fondo
+  `bg`, radio `sm`. Componente nuevo junto a `DonePills`.
+
+### 13.9 Cambios en el código
+
+1. `utils/setPlan.js`: `planSet` con el objetivo de hoy (§13.4) y `lastOfSet`.
+   Tests en `setPlan.test.js`: fila fija, rango (reps de la última vez en esa
+   serie), «las que salgan», derivada, preparado, ajuste entre series, y
+   `lastOfSet` con dos filas de distinto número de series.
+2. `utils/` (junto a `progression.js`): `rowWhy(rx, ri, ctx)` → `{ delta, why,
+   rule }`, pura y con tests, para la hoja; la usa §13.5.
+3. `store`: `activeSession.betweenAdj` y su acción; se vacía al terminar o
+   descartar la sesión.
+4. `ExerciseCard.jsx`: §13.2 a §13.5. Sale `progHead`, `progSheetOpen` y su
+   ficha, `targetLabel` (salvo Principal y tempo) y `SetPills` en la plegada.
+5. `WorkoutScreen.jsx`: el reloj y `showLast` (§13.1); fuera el botón de notas
+   de la sesión.
+6. Componente de las cápsulas por peso (§13.8) y `DonePills` donde falta.
+7. `es.json` / `en.json`.
+
+Al acabar: `npx vitest run` desde la raíz entero en verde y `npx eslint` de los
+archivos tocados sin errores nuevos.
+
+**Probar P24-09**
+
+- [ ] Sentadilla 3 × 5 que sube: la línea dice «3 × 5 reps · ▲102,5 kg» con el peso en lima; las casillas grises enseñan 102,5 y 5; ✓ en una vacía apunta 102,5 × 5.
+- [ ] Un ejercicio que baja pinta el peso en naranja con ▼; uno que se mantiene, sin color ni flecha.
+- [ ] Peso muerto con tres filas: tres bloques separados por una raya, cada uno con su línea; KG · REPS · RPE sale una sola vez arriba; al terminar una fila, su línea se apaga.
+- [ ] Mantener pulsado el reloj de la cabecera: la ceja dice «Última vez · hace N días» y todas las casillas enseñan lo de la última vez de esa serie, también en la segunda fila; al soltar vuelve todo, también lo ya apuntado hoy.
+- [ ] Una sesión sin historial no tiene reloj; la cabecera ya no tiene el botón de notas de la sesión.
+- [ ] Tocar la segunda fila de una serie top + bajada: la hoja dice «Fila 2 de 2», «Sale de la fila de arriba: −10 % de 100 kg», y solo la última vez de esa fila.
+- [ ] Apuntar la primera fila con 105 kg: la segunda pasa a 95 en la línea y en las casillas, y la hoja dice «… de 105 kg, lo que has levantado».
+- [ ] 5/3/1: la tercera fila dice «85 % 1RM» a la derecha y «5+ reps»; su hoja, «85 % de tu 1RM (100 kg) = 85 kg. Las que salgan, con 5 como mínimo.»
+- [ ] Drop set y descanso-pausa: al llegar a esa serie sale la barra «Sin descanso…» o «Descanso 15 s…».
+- [ ] Press militar por RPE con ajustar entre series: S1 a RPE 9 cuando se pedía 8 → sale «S1 salió a RPE 9, pedías 8» con «↓ Bajar a 97,5 kg»; al pulsarlo, las casillas que quedan se ponen en 97,5 naranja y sale «Deshacer»; salir de la sesión y volver lo mantiene.
+- [ ] Sesión preparada por el entrenador: el número del ejercicio y las cifras cambiadas en azul, la nota de hoy en caja azul con «Solo hoy · Ana»; la hoja empieza por «Ajustado por Ana para hoy… El programa decía…».
+- [ ] La nota del programa y la tuya salen arriba, sin fondo y enteras.
+- [ ] Hoja de un ejercicio que se mantiene: «= Igual» siempre con un motivo debajo.
+- [ ] Hoja de un ejercicio con peso: «Tu 1RM» con «fijo, del programa» o «estimado».
+- [ ] Ejercicio sin peso (crunch) y con tiempo (plancha): la línea dice «3 × ▲16 reps» o «3 × ▲35 s», sin kg.
+- [ ] Tres series de 5 con 100 kg a RPE 7,5, 8 y 8,5 salen como una pastilla «3× 5 · 100 kg @7,5/8/8,5» en la tarjeta plegada, el editor, Preparar, el resumen, el Historial y el texto de WhatsApp; si la tercera baja a 4 reps, sale en una pastilla aparte.
+- [ ] En inglés no queda ningún texto en español.
 
 ## 14. Fuera de esta spec
 
@@ -699,7 +935,7 @@ vez), editor, Preparar, resumen, Historial, texto de WhatsApp.
 | P24-06 | Lo preparado como parche | P24-04 | M | |
 | P24-07 | Editor de ejercicio (+ `StepField boxed` y radio del segmentado) | P24-05, P24-06 | M–L | |
 | P24-08 | Preparar | P24-07 | M | |
-| P24-09 | Workout y formato de lo hecho | maqueta del Workout, P24-05 | M | |
+| P24-09 | Workout y formato de lo hecho | P24-05, P24-17 | M–L | |
 | P24-10 | El motor solo mira las sesiones con el objetivo de hoy | P24-05 | S | |
 | P24-11 | El entreno guarda el peso de cada fila y el 1RM usado | P24-05 | S | |
 | P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |
