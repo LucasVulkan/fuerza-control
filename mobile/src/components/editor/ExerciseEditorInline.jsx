@@ -430,9 +430,8 @@ export default function ExerciseEditorInline({
     ? { row: badAt, pct: pctForReps({ e1rm: rmUsed, reps: loOf(rows[badAt].target), step: stepEff, from: rows[badAt].pct }) }
     : null;
   // En % 1RM, cuántas reps caben a ese % hasta el fallo (Epley), sin hacer falta
-  // historial ni 1RM: avisa si se piden más (21-dic, usuario). Con la cuenta del
-  // cliente a la vista (`fix`), manda esa.
-  const tooMany = mode === 'pct' && !isTime && !fix
+  // historial ni 1RM: avisa SIEMPRE que se piden más (21-dic, usuario).
+  const tooMany = mode === 'pct' && !isTime
     ? rows.map((R, k) => ({ n: k + 1, pct: R.pct, want: loOf(R.target), max: R.pct > 0 ? repsInReserve(100, R.pct, 0) : null }))
       .find((x) => x.max != null && x.want > x.max)
     : null;

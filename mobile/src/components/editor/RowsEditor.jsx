@@ -19,7 +19,7 @@
  */
 import { useEffect, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
-import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing, FadeIn } from 'react-native-reanimated';
+import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing, FadeInDown, FadeOutUp, LinearTransition } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../ui/Text';
 import StepField from '../ui/StepField';
@@ -33,8 +33,15 @@ import { useTheme, useThemedStyles } from '../../useTheme';
 import { loOf, ROW_TYPES, isPlus, isDerived, fromText } from '../../utils/editorRows';
 
 const CHEVRON_MS = 200;
+// Abrir una fila baja un poco y cerrarla sube (21-dic, usuario): orienta. Las de
+// debajo se desplazan con el mismo tiempo en vez de saltar.
+const SUB_SHIFT = 8;
+const SUB_IN  = FadeInDown.duration(200).withInitialValues({ opacity: 0, transform: [{ translateY: -SUB_SHIFT }] });
+const SUB_OUT = FadeOutUp.duration(160);
+const ROW_MOVE = LinearTransition.duration(200);
 // El ejemplo de cada tipo en la hoja (§20.6.1), en lima.
 const EXAMPLE = { normal: '3 × 5', prev: '3 × 5 · −10 %', amrap: '1 × 5+', drop: '1 × 8+ · −20 %', rp: '2 × 3+ · 15 s' };
+const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 const KEY = { normal: 'Normal', prev: 'Prev', amrap: 'Amrap', drop: 'Drop', rp: 'Rp' };
 // La fila como normal: lo que queda primera, o sin tipos (Tiempo, sin peso).
 const asNormal = (r) => ({ sets: r.sets, target: r.target, ...(r.pct > 0 ? { pct: r.pct } : {}), ...(r.rpe > 0 ? { rpe: r.rpe } : {}) });
@@ -174,9 +181,9 @@ export default function RowsEditor({ rows: rowsIn, orig, mode, rpeOn, timed, typ
           {rows.map((R, i) => {
             const on = sel === i, O = orig?.[i];
             return (
-              <View key={i} style={on && styles.block}>
+              <Reanimated.View key={i} style={on && styles.block} layout={ROW_MOVE}>
                 <Pressable style={[styles.line, styles.tr]} onPress={() => onSel(on ? -1 : i)} accessibilityRole="button" accessibilityState={{ expanded: on }}>
-                  <Text style={[styles.ix, on && styles.ixOn]}>{isDerived(R, mode) ? '↳' : i + 1}</Text>
+                  <Text style={styles.ix}>{isDerived(R, mode) ? '↳' : i + 1}</Text>
                   {cols.map((k) => {
                     const chg = (O && ((k === 'sets' && O.sets !== R.sets) || (k === 'reps' && JSON.stringify(O.target) !== JSON.stringify(R.target)))) || (k === 'kg' && extra.kgChg(i));
                     const bad = k === 'rm' && extra.rm(i)?.bad;
@@ -185,21 +192,21 @@ export default function RowsEditor({ rows: rowsIn, orig, mode, rpeOn, timed, typ
                   <View style={styles.chCol}><Chevron open={on} color={on ? th.colors.text : th.colors.muted} /></View>
                 </Pressable>
                 {on && (
-                  <Reanimated.View entering={FadeIn.duration(180)} style={styles.sub}>
+                  <Reanimated.View entering={SUB_IN} exiting={SUB_OUT} style={styles.sub}>
                     {fields(i)}
                     <Pressable style={styles.stepRow} onPress={() => remove(i)} accessibilityRole="button">
                       <Text style={styles.removeText}>{t('exerciseEditor.rows.remove')}</Text>
                     </Pressable>
                   </Reanimated.View>
                 )}
-              </View>
+              </Reanimated.View>
             );
           })}
         </>
       )}
-      <Pressable style={styles.add} onPress={typed ? () => setSheet('add') : add} accessibilityRole="button">
+      <AnimatedPressable layout={ROW_MOVE} style={styles.add} onPress={typed ? () => setSheet('add') : add} accessibilityRole="button">
         <Text style={styles.addText}><Text style={styles.addPlus}>+</Text>{` ${t('exerciseEditor.rows.add')}`}</Text>
-      </Pressable>
+      </AnimatedPressable>
 
       {/* La hoja de tipos (§20.6.1): nombre, frase y ejemplo; lo que no vale, en gris con su porqué. */}
       <DragSheet
@@ -248,8 +255,8 @@ const makeStyles = (th) => StyleSheet.create({
   chCol:   { width: 20, alignItems: 'flex-end' },
   cellCol: { flex: 1, textAlign: 'center' },
   headText: { ...textStyles.caps, color: th.colors.muted },
-  ix:      { ...textStyles.indexGlyphSm, color: th.colors.muted, width: 28 },
-  ixOn:    { color: th.colors.accent },
+  // El número de fila, siempre lima: en gris se leía como un dato más (21-dic, usuario).
+  ix:      { ...textStyles.indexGlyphSm, color: th.colors.accent, width: 28 },
   cellText: { ...textStyles.heading, color: th.colors.mutedLight, fontVariant: ['tabular-nums'] },
   cellOn:  { color: th.colors.text },
   chg:     { color: th.colors.orange },

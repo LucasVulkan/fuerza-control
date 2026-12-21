@@ -146,6 +146,11 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   // dentro de la celda. Midiendo, el input se ajusta al número, la unidad queda
   // pegada y es el par "30 s" el que va centrado. Solo se mide si hay unidad.
   const [numW, setNumW] = useState(0);
+  // Escribiendo, la caja no encoge: la primera tecla tras seleccionarlo todo deja
+  // un dígito y el input se estrechaba con el foco puesto; en Android perdía el
+  // foco y el blur ajustaba ese dígito al mínimo (el «30» del % y del descanso,
+  // 21-dic). Solo crece; al salir vuelve a ajustarse al número.
+  const [focusW, setFocusW] = useState(0);
   // Con el input ajustado al número, tocarlo es tocar dos dígitos: la celda
   // entera se vuelve el área táctil y enfoca.
   const inputRef = useRef(null);
@@ -192,7 +197,11 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
     const body = (decimals ? v.replace(/[^0-9.]/g, '') : v.replace(/[^0-9]/g, ''));
     setDraft(signed && v.trim().startsWith('-') ? `-${body}` : body);
   }
+  const maxW = boxed ? BOX_INPUT_W : VALUE_INPUT_W;
+  const fitW = Math.min(numW + MEASURE_SLACK, maxW);
+  const inputW = Math.max(fitW, focusW);
   function handleBlur() {
+    setFocusW(0);
     const n = decimals ? parseFloat(draft) : parseInt(draft, 10);
     if (!isNaN(n)) {
       const c = steps ? steps[nearestIdx(steps, n)] : round(Math.min(max, Math.max(min, n)));
@@ -217,10 +226,11 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
         <TextInput
           ref={inputRef}
           style={[vText, sf.valueInput, boxed && sf.boxInput,
-            !!unit && numW > 0 && { width: Math.min(numW + MEASURE_SLACK, boxed ? BOX_INPUT_W : VALUE_INPUT_W) }]}
+            !!unit && numW > 0 && { width: inputW }]}
           keyboardType={decimals ? 'decimal-pad' : (signed ? 'numbers-and-punctuation' : 'numeric')}
           value={draft}
           onChangeText={handleChangeText}
+          onFocus={() => setFocusW(fitW)}
           onBlur={handleBlur}
           selectTextOnFocus
         />
