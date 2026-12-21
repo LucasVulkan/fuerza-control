@@ -19,15 +19,14 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
-import { useWeightUnit } from '../hooks/useWeightUnit';
 import { spacing, withOpacity, textStyles, lh, getCardRadii } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 import { formatDate } from '../utils/formatters';
 import { describeBlockScore } from '../utils/conditioningBlocks';
 import { recapStats } from '../utils/sessionRecap';
-import { buildSetLabel, groupSetsByWeight, getPillVariant } from '../utils/setDisplay';
+import DonePills from './ui/DonePills';
 import { isFreeEntry } from '../utils/freeSessions';
-import { exSets } from '../utils/rx';
+import { exSets, logExRx } from '../utils/rx';
 import { variantLabel, displayVariant } from '../utils/variants';
 
 import { showDialog } from './ui/dialog';
@@ -50,8 +49,6 @@ export default function SessionCard({ session, onDelete, volumeDelta = null, sty
   const { t, i18n } = useTranslation();
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const { fmt: fmtWeight, toDisplay, unit } = useWeightUnit();
-  const unitLabel = unit.charAt(0).toUpperCase() + unit.slice(1);
 
   const [open, setOpen] = useState(false);
 
@@ -87,13 +84,6 @@ export default function SessionCard({ session, onDelete, volumeDelta = null, sty
   const template = isFree ? null : getEffectiveTemplate(session.sessionTemplateId);
   const label    = template?.label ?? '?';
   const name     = session.sessionName ?? (isFree ? t('freeSession.historyLabel') : (template?.name ?? session.sessionTemplateId));
-
-  // exConfig lookup for pill range comparisons
-  const exConfigs = useMemo(() => {
-    const map = {};
-    (template?.exercises ?? []).forEach((ec) => { map[ec.exerciseId] = ec; });
-    return map;
-  }, [template]);
 
   const durationMin = session.duration ? Math.round(session.duration / 60000) : null;
   // Series hechas/planificadas: puro por entrada, sin recorrer el log.
@@ -154,8 +144,6 @@ export default function SessionCard({ session, onDelete, volumeDelta = null, sty
         );
         if (!hasSets) return null;
 
-        const exCfg = exConfigs[ex.exerciseId];
-
         return (
           <View key={ex.exerciseId} style={styles.exSection}>
             <Text style={styles.exName}>
@@ -164,59 +152,8 @@ export default function SessionCard({ session, onDelete, volumeDelta = null, sty
               {displayVariant(ex.variant, def) ? <Text style={styles.exVariant}>{` · ${variantLabel(ex.variant, t)}`}</Text> : null}
             </Text>
             <View style={styles.setPills}>
-              {/* Logged sets — grouped by consecutive weight runs: one
-                  weightless weight-pill followed by its reps/RPE pills */}
-              {groupSetsByWeight(ex.sets ?? []).map((group, gi) => (
-                <View key={`grp-${gi}`} style={styles.setGroup}>
-                  {group.weight ? (
-                    <View style={styles.weightPill}>
-                      <Text style={styles.weightPillText}>
-                        <Text style={styles.weightPillNum}>{toDisplay(group.weight)}</Text>
-                        <Text style={styles.weightPillUnit}>{unitLabel}</Text>
-                        <Text style={styles.weightPillX}>{' x'}</Text>
-                      </Text>
-                    </View>
-                  ) : null}
-                  {group.sets.map((s, i) => {
-                    const variant = getPillVariant(s, ex.rx ?? exCfg);
-                    const { main, rpeNum } = buildSetLabel(s, i, fmtWeight, true);
-                    return (
-                      <View
-                        key={`set-${gi}-${i}`}
-                        style={[
-                          styles.setPill,
-                          variant === 'done'    && styles.setPillDone,
-                          variant === 'partial' && styles.setPillPartial,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.setPillText,
-                            variant === 'done'    && styles.setPillTextDone,
-                            variant === 'partial' && styles.setPillTextPartial,
-                          ]}
-                        >
-                          {main}
-                          {rpeNum ? (
-                            <>
-                              <Text
-                                style={[
-                                  styles.setPillRpeAt,
-                                  variant === 'done'    && styles.setPillRpeAtDone,
-                                  variant === 'partial' && styles.setPillRpeAtPartial,
-                                ]}
-                              >
-                                @
-                              </Text>
-                              {rpeNum}
-                            </>
-                          ) : null}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              ))}
+              {/* Lo hecho, en pastillas por grupo de series iguales (P24-09 §13.8) */}
+              <DonePills sets={ex.sets ?? []} rx={logExRx(ex)} />
               {/* Planned but not started */}
               {Array.from({
                 length: Math.max(0, (ex.rx ? exSets(ex.rx) : ex.sets?.length ?? 0) - (ex.sets?.length ?? 0)),
@@ -460,60 +397,20 @@ const makeStyles = (th) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // Outer wrap — groups (weight-pill + its reps pills) wrap as a unit, with a
-  // bigger gap between groups than inside one.
+  // Las pastillas de `DonePills` (y las de series sin hacer) en una fila que parte.
   setPills: {
     flexDirection: 'row',
     flexWrap:      'wrap',
     gap:           spacing.sm,
   },
-  // One weight-run: the weight pill glued to its reps/RPE pills.
-  setGroup: {
-    flexDirection: 'row',
-    alignItems:    'center',
-    gap:           spacing.xs,
-  },
-
-  // Weight pill — no background, three colored spans ("80" / "Kg" / " x").
-  // pl-only (no pr) so the "x" sits glued to the following reps pill group.
-  weightPill: {
-    paddingLeft:     spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  weightPillText: {
-    ...textStyles.label,
-  },
-  weightPillNum:  { color: th.colors.accent },
-  weightPillUnit: { color: th.colors.text },
-  weightPillX:    { color: th.colors.mutedLight },
-
   // Pills — base (gray = not done). No border in Figma for any pill variant.
   setPill: {
     backgroundColor:   th.colors.surface2,
     borderRadius:      th.radius.xs,
     padding:           spacing.sm,
   },
-  // Accent — done and within range (FormaFit: no green here, accent instead)
-  setPillDone: {
-    backgroundColor: th.tint.accent10,
-  },
-  // Orange — done but below range
-  setPillPartial: {
-    backgroundColor: th.tint.orange30,
-  },
   setPillText: {
     ...textStyles.label,
     color: th.colors.mutedLight,
   },
-  setPillTextDone: {
-    color: th.colors.accent,
-  },
-  setPillTextPartial: {
-    color: th.colors.orange,
-  },
-  // The "@" glyph in "12@8" — dimmer than the surrounding numbers, which stay
-  // in the pill's solid variant color (Figma: only the "@" span is tinted).
-  setPillRpeAt:        { color: th.colors.mutedLight },
-  setPillRpeAtDone:    { color: th.tint.accent50 },
-  setPillRpeAtPartial: { color: th.tint.orange50 },
 });

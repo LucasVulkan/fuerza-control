@@ -9,14 +9,16 @@ import { useTranslation } from 'react-i18next';
 import { Text } from './Text';
 import { spacing, textStyles } from '../../theme';
 import { useThemedStyles } from '../../useTheme';
+import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { formatDone } from '../../utils/sessionText';
 
 export default function DonePills({ sets, rx, unit, dimRow = null }) {
   const styles = useThemedStyles(makeStyles);
   const { i18n } = useTranslation();
+  const { label, toDisplay } = useWeightUnit();
   return (
     <>
-      {formatDone(sets, rx, { unit, decimal: i18n.language?.startsWith('es') ? ',' : '.' }).map((p, i) => (
+      {formatDone(sets, rx, { unit: unit ?? label, toDisplay, decimal: i18n.language?.startsWith('es') ? ',' : '.' }).map((p, i) => (
         <View key={i} style={[styles.pill, dimRow != null && p.row !== dimRow && styles.dim]}>
           <Text style={styles.text}>
             {p.n > 1 ? <Text style={styles.strong}>{`${p.n}× `}</Text> : null}

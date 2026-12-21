@@ -100,11 +100,11 @@ describe('exerciseState (§20.5)', () => {
 describe('planSet en fila derivada (§20.7.5)', () => {
   const rx = resolveRx({ rows: [top, { sets: 3, target: 5, type: 'prev', from: -10 }] }, BB);
   const last = Array.from({ length: 5 }, () => set(70, 5, 0));
-  it('el gris de la derivada es el de hoy; el de la normal, la última vez', () => {
+  it('el gris de la derivada es el de hoy; el de la normal, el de su fila (P24-09)', () => {
     expect(planSet({ lastSets: last, rx, index: 3, kgs: [100, 90] }).weight).toEqual({ value: '90', source: 'derived' });
-    expect(planSet({ lastSets: last, rx, index: 0, kgs: [100, 90] }).weight).toEqual({ value: '70', source: 'last' });
-    // sin kgs, como siempre
-    expect(planSet({ lastSets: last, rx, index: 3 }).weight).toEqual({ value: '70', source: 'last' });
+    expect(planSet({ lastSets: last, rx, index: 0, kgs: [100, 90] }).weight).toEqual({ value: '100', source: 'plan' });
+    // sin kgs ya no se mira la última vez: el gris es el objetivo de hoy
+    expect(planSet({ lastSets: last, rx, index: 3 }).weight).toEqual({ value: '', source: 'none' });
   });
 });
 

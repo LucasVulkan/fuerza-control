@@ -38,11 +38,11 @@ export const SEP = ' · ';
  *
  * @param {object[]} sets  `{ weight, reps, time, rpe, done, row }`
  * @param {object} [rx]    la `rx` del entreno (su `rows` da la fila de una serie sin `row`)
- * @param {{ unit?: string, decimal?: string }} [opts]
+ * @param {{ unit?: string, decimal?: string, toDisplay?: (kg: number) => number }} [opts]  `toDisplay`: kg → la unidad del usuario
  * @returns {{ row: number, n: number, label: string, text: string }[]}
  *   `label` sin el `N×` (la pantalla pinta el `N×` aparte), `text` completo.
  */
-export function formatDone(sets, rx, { unit = 'kg', decimal = ',' } = {}) {
+export function formatDone(sets, rx, { unit = 'kg', decimal = ',', toDisplay } = {}) {
   const num = (v) => String(Math.round(v * 100) / 100).replace('.', decimal);
   const timed = rx?.measure === 'time';
   const groups = [];
@@ -58,7 +58,7 @@ export function formatDone(sets, rx, { unit = 'kg', decimal = ',' } = {}) {
   return groups.map((g) => {
     const label = [
       v0(g.v, timed, num),
-      g.kg > 0 ? `${num(g.kg)} ${unit}` : null,
+      g.kg > 0 ? `${num(toDisplay ? toDisplay(g.kg) : g.kg)} ${unit}` : null,
     ].filter(Boolean).join(SEP)
       + (g.rpe.some((r) => r != null) ? ` @${g.rpe.map((r) => (r == null ? '–' : num(r))).join('/')}` : '');
     const n = g.rpe.length;

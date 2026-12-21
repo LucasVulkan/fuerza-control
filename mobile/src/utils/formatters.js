@@ -16,3 +16,8 @@ export function formatSeconds(secs) {
   const s = secs % 60;
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
 }
+
+/** Un número en el idioma de la app: «102,5» en español, «102.5» en inglés (2 decimales como mucho). */
+export function numText(n, lang) {
+  return String(Math.round(n * 100) / 100).replace('.', lang?.startsWith('es') ? ',' : '.');
+}

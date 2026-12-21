@@ -1,18 +1,17 @@
-import { View, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet, Animated, PanResponder } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Pressable, KeyboardAvoidingView, Platform, StyleSheet, Animated, PanResponder } from 'react-native';
 import { Text, TextInput } from '../components/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useStore, ownerLogOf } from '../../store/useStore';
 import { useWeightUnit } from '../hooks/useWeightUnit';
-import ExerciseCard, { NoteIcon } from '../components/workout/ExerciseCard';
+import ExerciseCard from '../components/workout/ExerciseCard';
 import { HEADER_RULE_H, HeaderRule } from '../components/ui/ScreenHeader';
 import { ArrowIcon } from '../components/ui/EditorIcons';
 import SupersetBlock from '../components/workout/SupersetBlock';
 import ConditioningBlockCard from '../components/workout/ConditioningBlockCard';
-import NotesModal from '../components/workout/NotesModal';
 import DragSheet from '../components/DragSheet';
 import NavScrim from '../components/ui/NavScrim';
 import SheetRow from '../components/ui/SheetRow';
@@ -245,7 +244,9 @@ export default function WorkoutScreen() {
   const th         = useTheme();
   const styles     = useThemedStyles(makeStyles);
 
-  const [notesOpen, setNotesOpen] = useState(false);
+  // El reloj de la cabecera, mantenido: todas las casillas enseñan la última vez (P24 §13.1).
+  const [showLast, setShowLast] = useState(false);
+  const [now] = useState(() => Date.now());
   // Sesión libre: añadir/editar bloques sin pasar por el editor de sesión.
   const [addSheetOpen, setAddSheetOpen]   = useState(false);
   // Ejercicio ad-hoc cuya línea de objetivo se ha pulsado.
@@ -273,7 +274,6 @@ export default function WorkoutScreen() {
   const updateSetField        = useStore((s) => s.updateSetField);
   const toggleSetDone         = useStore((s) => s.toggleSetDone);
   const addSetToSession       = useStore((s) => s.addSetToSession);
-  const updateSessionNotes    = useStore((s) => s.updateSessionNotes);
   const saveSession           = useStore((s) => s.saveSession);
   const discardSession        = useStore((s) => s.discardSession);
   const stopRestTimer         = useStore((s) => s.stopRestTimer);
@@ -501,7 +501,12 @@ export default function WorkoutScreen() {
   const titleText       = isFree
     ? (activeSession.freeSessionName ?? '')
     : (isFreeTpl ? (template.name || t('freeSession.templateUnnamed')) : (template?.name ?? ''));
-  const hasSessionNotes = (activeSession.notes?.trim().length ?? 0) > 0;
+  // La fecha de la última vez de esta sesión: la del entreno más reciente de sus ejercicios.
+  // Sin ninguna (sesión nueva o libre sin historial), no hay reloj.
+  const lastTs = Math.max(0, ...exercises.map((e) => e.recentSessions?.[0]?.timestamp ?? 0));
+  const dayStart = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const lastDays = lastTs ? Math.max(0, Math.round((dayStart(now) - dayStart(lastTs)) / 864e5)) : 0;
+  const lastLabel = t(lastDays === 0 ? 'workout.row.lastToday' : lastDays === 1 ? 'workout.row.lastYesterday' : 'workout.row.lastAgo', { n: lastDays });
 
   // Cierre: series (o bloques, si la sesión solo tiene bloques) y lo que queda.
   const progress   = activeSessionProgress({ activeSession, sessionTemplates });
@@ -572,13 +577,17 @@ export default function WorkoutScreen() {
           </TouchableOpacity>
 
           <View style={styles.headerMid}>
-            <HeaderEyebrow
-              // Modo registro: sin reloj, que no mediría nada (§3.4).
-              startedAt={activeSession.logOnly ? null : activeSession.startedAt}
-              label={eyebrowLabel}
-              styles={styles}
-              style={clientName != null && { color: th.colors.blue }}
-            />
+            {showLast ? (
+              <Text style={[styles.eyebrowText, { color: th.colors.text }]} numberOfLines={1}>{lastLabel}</Text>
+            ) : (
+              <HeaderEyebrow
+                // Modo registro: sin reloj, que no mediría nada (§3.4).
+                startedAt={activeSession.logOnly ? null : activeSession.startedAt}
+                label={eyebrowLabel}
+                styles={styles}
+                style={clientName != null && { color: th.colors.blue }}
+              />
+            )}
             {isFree ? (
               <TextInput
                 style={styles.freeNameInputHeader}
@@ -594,9 +603,26 @@ export default function WorkoutScreen() {
             )}
           </View>
 
-          <TouchableOpacity onPress={() => setNotesOpen(true)} hitSlop={12} style={styles.headerAction}>
-            <NoteIcon size={22} active={hasSessionNotes} />
-          </TouchableOpacity>
+          {/* Mantener pulsado, no tocar: mientras dura, la ceja dice cuándo fue y las
+              casillas enseñan lo de la última vez; al soltar (o cancelarse) vuelve todo. */}
+          <View style={styles.headerAction}>
+            {lastTs ? (
+              <Pressable
+                onPressIn={() => setShowLast(true)}
+                onPressOut={() => setShowLast(false)}
+                hitSlop={8}
+                style={[styles.clockBtn, showLast && styles.clockBtnOn]}
+                accessibilityRole="button"
+                accessibilityLabel={t('workout.row.clock')}
+              >
+                <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={showLast ? th.colors.onAccent : th.colors.mutedLight} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+                  <Path d="M3 4v4h4" />
+                  <Path d="M12 8v4l3 2" />
+                </Svg>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         {/* La regla que cierra la cabecera lleva el progreso: un segmento por
@@ -635,6 +661,7 @@ export default function WorkoutScreen() {
                 lastExercise={lastExercise}
                 recentSessions={recentSessions}
                 overrideEx={overrideEx}
+                showLast={showLast}
                 // Superserie: mismo número de ejercicio, cambia la letra (03A / 03B).
                 groupLetter={isSuperset ? String.fromCharCode(65 + idx) : undefined}
                 orderNumber={orderNumber}
@@ -693,6 +720,7 @@ export default function WorkoutScreen() {
                 def={def}
                 setsState={adHoc.setsState}
                 lastExercise={null}
+                showLast={showLast}
                 orderNumber={String(workSlots.length + adHocIdx + 1).padStart(2, '0')}
                 activeSetIndex={activePointer?.exerciseId === adHoc.exerciseId ? activePointer.setIndex : -1}
                 onFieldChange={(setIdx, field, value) =>
@@ -769,17 +797,6 @@ export default function WorkoutScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* Notes modal */}
-      <NotesModal
-        visible={notesOpen}
-        title={t('workout.sessionNotes')}
-        value={activeSession.notes ?? ''}
-        onChange={updateSessionNotes}
-        onClose={() => setNotesOpen(false)}
-        placeholder={t('workout.notesPlaceholder')}
-        hint={t('workout.notesSavedWith')}
-      />
 
       {/* Hoja de "añadir" de la sesión libre — mismas opciones que el editor */}
       <DragSheet visible={addSheetOpen} onClose={() => setAddSheetOpen(false)} title={t('editor.addSheetTitle')}>
@@ -975,6 +992,9 @@ const makeStyles = (th) => StyleSheet.create({
   // el de la barra.
   headerMid:    { flex: 1, minWidth: 0, alignItems: 'center' },
   headerAction: { width: 32, alignItems: 'flex-end' },
+  // El reloj de la última vez: 32×32, sin fondo; pulsado, sobre `text` (P24 §13.1).
+  clockBtn:   { width: 32, height: 32, borderRadius: th.radius.md, alignItems: 'center', justifyContent: 'center' },
+  clockBtnOn: { backgroundColor: th.colors.text },
   // Misma ceja que `ScreenHeader`: `card-type` tal cual, en `accent`. Aquí lleva
   // además el reloj, que ya iba en accent y ahora se funde con ella en una sola
   // línea: lo que lo separa es la cifra tabular, no el color.

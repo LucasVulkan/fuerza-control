@@ -43,7 +43,7 @@ import { splitClientLogEntries, mergeClientLog, reidProgramFile, scopeFilterForU
 import { programsOf, ownerClient, assignActiveProgram, deassignProgram } from '../src/utils/programOwnership';
 import { linkGroupTemplateIds, recentExerciseRefs, pickLinkedConfig } from '../src/utils/exerciseLinks';
 import { progressionChip } from '../src/utils/progression';
-import { planSet } from '../src/utils/setPlan';
+import { planSet, todayKgs } from '../src/utils/setPlan';
 import { forTimeElapsed, blocksLogFrom } from '../src/utils/conditioningBlocks';
 import { normName } from '../src/utils/sessionText';
 import { presetFromEntry, freeTemplateFromPreset, isFreeEntry, programTemplateOf } from '../src/utils/freeSessions';
@@ -462,6 +462,9 @@ const INITIAL_ACTIVE_SESSION = {
   // Sin clave = la del programa; `{}` = hoy sin especificar.
   variants:      {},   // { [exerciseId]: { grip?, width? } }
   adHocExercises: [],
+  // «Ajustar entre series» aceptado (P24-09 §13.4): { [exerciseId]: { [fila]: { from, kg } } }.
+  // Solo vive en la sesión en curso: al historial va el peso apuntado, no esto.
+  betweenAdj: {},
   freeSessionName: '',
   freeBlocks: [],      // bloques creados DURANTE una sesión libre (no hay plantilla donde guardarlos)
   blockState: {},      // { [blockId]: { startedAt, finishedAt, rounds, extraReps, failed[], timeSec } }
@@ -2707,6 +2710,15 @@ export const useStore = create(
         }));
       },
 
+      // Pone (`adj` = { from, kg }) o quita (null) el ajuste entre series de una fila.
+      setBetweenAdj: (exerciseId, row, adj) => set((s) => {
+        const next = { ...(s.activeSession.betweenAdj ?? {}) };
+        const ex = { ...(next[exerciseId] ?? {}) };
+        if (adj) ex[row] = adj; else delete ex[row];
+        if (Object.keys(ex).length) next[exerciseId] = ex; else delete next[exerciseId];
+        return { activeSession: { ...s.activeSession, betweenAdj: next } };
+      }),
+
       updateSessionNotes: (notes) => {
         set((s) => ({ activeSession: { ...s.activeSession, notes } }));
       },
@@ -3054,8 +3066,12 @@ export const useStore = create(
             const lastSets = recent[0]?.sets ?? [];
             // El mismo chip que enseña la tarjeta (el texto no importa aquí).
             const chip = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, library[exerciseId], recent, () => '', { logs: workoutLog, at: savedAt });
+            // Lo mismo que enseña la tarjeta: los kg de hoy por fila, la meta por serie
+            // y el ajuste entre series aceptado.
+            const kgs = todayKgs({ rx, chip, lastSets, sets: setsData });
             const plan = (i) => planSet({
-              lastSets, rx, index: i,
+              lastSets, rx, index: i, kgs, perSet: chip?.volume ? chip.perSet : null,
+              adj: activeSession.betweenAdj?.[exerciseId],
             });
             const resolved = withRow(setsData.map((s, i) => resolveSet(s, plan(i))), rx.rows);
             const validSets = resolved.filter((s) => s.weight !== '' || s.reps !== '' || s.time !== '' || s.done);

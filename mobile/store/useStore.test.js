@@ -3142,11 +3142,11 @@ describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => 
   const DOUBLE = { type: 'double', increment: { type: 'fixed', value: 2.5 } };
 
   // P18 §8, caso 18: el check sin escribir guarda lo de la última vez, aunque toque subir.
-  it('P18 §5: ✓ sin escribir guarda lo de la última vez (60), aunque el chip pida 62.5', () => {
+  it('P24-09: ✓ sin escribir guarda lo que pide hoy el chip (62.5) y las reps de esa serie la última vez (12)', () => {
     const id = withProgression(DOUBLE);
     train(id, (i) => { f(i, 'weight', '60'); f(i, 'reps', '12'); }, 1_700_000_000_000);
     const sets = train(id, (i) => { f(i, 'done', true); }, 1_700_100_000_000);
-    expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '60', reps: '12', done: true })));
+    expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '62.5', reps: '12', done: true })));
   });
 
   it('P56: si no se cumplió, el gris es lo que hiciste (mantener)', () => {
@@ -3170,15 +3170,15 @@ describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => 
     expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '70', reps: '12' })));
   });
 
-  // P18 §8, caso 18: también en Por esfuerzo el gris (y el ✓) es lo de la última vez.
-  it('P18 §5: en Por esfuerzo, ✓ sin escribir guarda lo de la última vez (63), no el peso calculado', () => {
+  // P24-09: también en Por esfuerzo el gris (y el ✓) es el peso de hoy, el calculado.
+  it('P24-09: en Por esfuerzo, ✓ sin escribir guarda el peso calculado (107.5), no el de la última vez', () => {
     const id = withProgression({ type: 'effort', targetRpe: 8 }, { minReps: 5, maxReps: 5 });
     const eff = (w) => (i) => { f(i, 'weight', w); f(i, 'reps', '5'); f(i, 'rpe', '8'); };
     train(id, eff('57'), 1_700_000_000_000);
     train(id, eff('60'), 1_700_100_000_000);
     train(id, eff('63'), 1_700_200_000_000);
     const sets = train(id, (i) => { f(i, 'done', true); }, 1_700_300_000_000);
-    expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '63', reps: '5' })));
+    expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '107.5', reps: '5' })));
   });
 
   it('P56 §6.5: el log de una etapa de descarga lleva deload: true; el de una normal, no', () => {

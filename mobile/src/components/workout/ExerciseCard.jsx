@@ -24,57 +24,56 @@
  *   Sale de resolveRx (utils/rx.js).
  */
 
-import { View, TouchableOpacity, Pressable, StyleSheet, Animated, Easing } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
 import { Text, MAX_FONT_SCALE } from '../ui/Text';
 import Svg, { Path, Rect } from 'react-native-svg';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing as REasing } from 'react-native-reanimated';
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import SetRow from './SetRow';
-import SetPills from './SetPills';
+import DonePills from '../ui/DonePills';
+import RowGoalLine from './RowGoalLine';
+import RowSheet from './RowSheet';
+import { RestBar, AdjBar } from './RowBars';
 import { GRID } from './grid';
 import NotesModal from './NotesModal';
 import { useStore, ownerLogOf } from '../../../store/useStore';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
-import { progressionChip, progressionRule } from '../../utils/progression';
-import { resolveRx } from '../../utils/rx';
+import { progressionChip, progressionRule, betweenSetsKg } from '../../utils/progression';
+import { resolveRx, rowOfSet } from '../../utils/rx';
 import { isPrepared } from '../../utils/sessionOverride';
-import { planSet } from '../../utils/setPlan';
-import { derivedKgs } from '../../utils/editorRows';
+import { planSet, lastOfSet, todayKgs } from '../../utils/setPlan';
+import { isPlus, loOf, hiOf } from '../../utils/editorRows';
+import { rowWhy, rowDelta, rowRule, rmInfo } from '../../utils/rowWhy';
+import { exerciseState } from '../../utils/oneRm';
+import { numText } from '../../utils/formatters';
 import { warmupSteps, computeWarmupWeights, resolveWorkWeight } from '../../utils/warmup';
-import { targetLabel as buildTarget, firstTimeRx } from '../../utils/prescription';
+import { firstTimeRx } from '../../utils/prescription';
 import { DIM_ORDER, variantDims, isEmptyVariant, sameVariant, displayVariant } from '../../utils/variants';
 import VariantPicker from '../ui/VariantPicker';
 import AnimatedHeight from '../ui/AnimatedHeight';
 import DragSheet from '../DragSheet';
 import { isExerciseDone } from '../../utils/exerciseStatus';
-import { spacing, textStyles, withOpacity, lh } from '../../theme';
+import { spacing, textStyles, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 
 import { TwoToneIcon } from '../ui/TwoTone';
 import { RowIcon } from '../ui/MenuList';
 import { ROW_ICON } from '../ui/rowIcons';
 
-// Icono de nota delante de la nota del entrenador.
-const NOTE_ICON = 13;
+// Icono de nota delante de las notas fijas (P24 §13.2).
+const NOTE_ICON = 18;
 // ── Geometría del spec ────────────────────────────────────────────────────────
-// Radios: card 16 · celdas y botones grandes 11 · botones pequeños 9.
-const R_CARD  = 16;
+// Radios: botones pequeños 9 · esquina interior de una superserie 4. La tarjeta
+// usa `radius.lg` y las casillas el 11 de GRID.RADIUS (./grid.js).
 const R_SMALL = 9;
-// El radio de celdas y botones grandes (11) vive en GRID.RADIUS (./grid.js).
 // Esquina interior de un miembro de superserie — las dos cards del par se pegan
 // (gap 2, SupersetBlock) y aplanan las esquinas que se tocan.
 const R_INNER = 4;
 
-// Textos de la fila «Primera vez» y de su ficha, según qué se busca.
-const FIRST_LABEL = {
-  weight: 'workout.progression.firstWeight', effort: 'workout.progression.firstWeight',
-  bodyweight: 'workout.progression.firstBodyweight', time: 'workout.progression.firstTime',
-};
-const FIRST_TODAY = {
-  weight: 'workout.progSheet.firstWeight', effort: 'workout.progSheet.firstEffort',
-  bodyweight: 'workout.progSheet.firstBodyweight', time: 'workout.progSheet.firstTime',
-};
+// Las reps de una fila como se escriben: «5», «8–12», «5+» (las que salgan).
+const repsText = (row, timed) => (Array.isArray(row.target)
+  ? `${loOf(row.target)}–${hiOf(row.target)}` : `${row.target}${isPlus(row) && !timed ? '+' : ''}`);
 
 // ── NoteIcon — el icono de notas de la card y de la cabecera de sesión ───────
 // Icono de notas ÚNICO de la app (WorkoutScreen lo importa). Tiene estado: sin
@@ -129,6 +128,7 @@ export default function ExerciseCard({
   activeSetIndex = -1,
   hideAddSetBtn = false,   // superset: un único botón compartido debajo del grupo (WorkoutScreen)
   onEditTarget,            // solo los ad-hoc: la línea de objetivo abre su hoja (ver abajo)
+  showLast = false,        // el reloj de la cabecera, mantenido: las casillas enseñan la última vez (P24 §13.1)
 }) {
   const { t, i18n } = useTranslation();
   const th     = useTheme();
@@ -145,7 +145,6 @@ export default function ExerciseCard({
   // RPE column (opt-in per exercise from the program editor)
   const { inputType } = rx;
   const trackRpe = rx.rpe !== 'off';
-  const [noteExpanded, setNoteExpanded] = useState(false);
   // Client feedback note input visibility
   const [noteInputOpen, setNoteInputOpen] = useState(false);
   const hasClientNote = !!clientNote?.trim();
@@ -165,9 +164,12 @@ export default function ExerciseCard({
   const progression = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, def,
     recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
     { logs: exLog, at: now });
-  // Los kg de hoy por fila con las derivadas sacadas de lo levantado (P24-17 §20.3): el gris de `planSet`.
-  const todayKgs = derivedKgs(rx.rows, rx.rows.map((_, i) => rx.prepared?.[i]?.kg ?? progression?.rows?.[i]?.kg ?? null),
-    { sets: setsState, step: rx.weightStep, mode: rx.mode });
+  // Los kg de hoy por fila (lo preparado, el motor o la última vez; las derivadas
+  // sacadas de lo levantado, P24-17 §20.3): la línea de objetivo y el gris de `planSet`.
+  const lastSets = lastExercise?.sets;
+  const kgsToday = todayKgs({ rx, chip: progression, lastSets, sets: setsState });
+  const perSet = progression?.volume ? progression.perSet : null;
+  const timed = rx.measure === 'time';
 
   // ── Warmup (spec §4.3/§4.4) ───────────────────────────────────────────────
   // Informational only — NOT part of setsState, nothing is persisted. Purely
@@ -415,71 +417,95 @@ export default function ExerciseCard({
       onFieldChange(setIdx, 'time', String(prev.time));
   }
 
-  // ── ProgressionLine (spec §4.1) — solo tipografía: dir + destino + salto ────
-  // `dir` sale de progression.type. El detalle NO es un rango: "7.5 → 2.5 kg" no
-  // dice si bajas A 2.5 o RESTAS 2.5, y encima su flecha compite con la de `dir`.
-  // Se parte en dos: `target` es el peso al que vas (la instrucción) y `delta` es
-  // el salto respecto a la última sesión, en pastilla aparte y en gris para que no
-  // pelee con el acento. Sin sugerencia numérica cae al mensaje largo, y ahí el
-  // label pierde la preposición ("Subir", no "Subir a"). El porqué va en una
-  // segunda fila, en la banda de la cabecera (P18 §6, `progHead`).
-  const { progTarget, progDelta } = (() => {
-    if (!progression) return {};
-    const sets = lastExercise?.sets ?? [];
-    const signed = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
-    if (progression.suggestedWeight != null) {
-      // La fila 1 contra la fila 1 de la última vez (A6), no contra la más pesada.
-      const curKg = Math.max(0, ...sets.filter((s) => (s.row ?? 0) === 0).map((s) => parseFloat(s.weight) || 0));
-      const cur   = curKg > 0 ? toDisplay(curKg) : null;
-      const next  = toDisplay(progression.suggestedWeight);
-      return {
-        // Asistida que se mantiene: «Mantén 30 kg de ayuda» (P18 §6).
-        progTarget: progression.assist && progression.type === 'hold'
-          ? t('workout.progression.assistKg', { kg: `${next} ${weightLabel}` }) : `${next} ${weightLabel}`,
-        progDelta:  cur != null && cur !== next ? signed(Math.round((next - cur) * 100) / 100) : null,
-      };
-    }
-    // Reps y Tiempo (P18 §4): lo principal es la meta serie a serie
-    // («12 · 11 · 11 reps»); el total va en la segunda fila (`progWhy`).
-    if (progression.volume) {
-      const perSet = progression.perSet.join(' · ');
-      return {
-        progTarget: progression.timed ? `${perSet} s` : t('workout.progressionPerSetReps', { sets: perSet }),
-        progDelta: null,
-      };
-    }
-    return { progTarget: progression.msg, progDelta: null };
-  })();
-  const PROG_ARROW = { up: '↑', hold: '→', down: '↓' };
-  // "Subir a 62.5 kg" solo tiene sentido con un número detrás: con el mensaje
-  // largo de la progresión por reps vuelve al label sin preposición.
-  const progKey = (() => {
-    if (!progression) return null;
-    const base = progression.reason === 'deload' ? 'deload' : progression.type;
-    const numeric = progression.suggestedWeight != null || !!progression.volume;
-    // Por esfuerzo el número es SIEMPRE el peso de hoy, suba o no: «Peso
-    // objetivo» (P10-effort-progression.md §5.2). La flecha y el delta dicen si sube.
-    if (progression.effort && numeric) return 'effortTo';
-    // Asistido: el número es la ayuda. «Subir a 17,5» se leía como más ayuda.
-    if (progression.assist && numeric && base === 'up')   return 'assistLessTo';
-    if (progression.assist && numeric && base === 'down') return 'assistMoreTo';
-    return numeric && base !== 'hold' ? `${base}To` : base;
-  })();
-
-  // Con Reps o Tiempo la meta de hoy es un total y la dice la línea de
-  // progresión (P18 §4); la cabecera se queda con el inicio.
-  const targetLabel = buildTarget(def, exConfig, t)
-    + (hasWarmup ? t('workout.warmup.metaSuffix', { count: warmupStepsArr.length }) : '');
-
-  // Sin historial no hay chip: la fila «Primera vez» dice qué buscar leyendo la
-  // progresión de la config. No en los ejercicios añadidos sobre la marcha
-  // (`onEditTarget`): no tienen progresión que explicar.
-  const [progSheetOpen, setProgSheetOpen] = useState(false);
-  const firstTime = !lastExercise?.sets?.length && !hasCoachTarget && !onEditTarget
+  // Sin historial la hoja de la fila dice qué buscar (`firstTimeRx`). No en los
+  // ejercicios añadidos sobre la marcha (`onEditTarget`): no tienen progresión que explicar.
+  const firstTime = !lastSets?.length && !hasCoachTarget && !onEditTarget
     ? firstTimeRx(def, exConfig) : null;
-  const e1rmShown = progression?.effort && progression.e1rm != null
-    ? Math.round(toDisplay(progression.e1rm)) : null;
-  const sheetRule = progressionRule(exConfig, def, t, weightLabel, { parts: true });
+
+  // ── Las filas del programa (P24 §13.2) ──────────────────────────────────────
+  // Cada serie con su fila (la sesión en curso no la guarda hasta terminar).
+  const setsWithRow = setsState.map((s, i) => ({ ...s, row: rowOfSet(rx.rows, i) }));
+  const rowIndexes = rx.rows.map((_, ri) => setsWithRow.flatMap((s, i) => (s.row === ri ? [i] : [])));
+
+  // ── Ajustar entre series (§13.4) ────────────────────────────────────────────
+  // La propuesta de cada fila: la de la última serie apuntada con RPE que deja
+  // otro peso al resto de su fila. Lo aceptado vive en la sesión (`betweenAdj`) y
+  // solo vale mientras la propuesta siga siendo la misma; si no, se quita.
+  const storedAdj = useStore((s) => s.activeSession.betweenAdj?.[exConfig.exerciseId]);
+  const setBetweenAdj = useStore((s) => s.setBetweenAdj);
+  const proposals = {};
+  if (rx.betweenSets) {
+    setsWithRow.forEach((set_, i) => {
+      if (!set_.done) return;
+      const p = betweenSetsKg(rx, setsWithRow, i);
+      if (!p) return;
+      const base = kgsToday[set_.row];
+      if (p.kg === base) { delete proposals[set_.row]; return; }
+      proposals[set_.row] = { from: i, kg: p.kg, rpe: parseFloat(set_.rpe), up: p.kg > base };
+    });
+  }
+  const adj = {};
+  for (const [ri, a] of Object.entries(storedAdj ?? {})) {
+    const p = proposals[ri];
+    if (p && p.from === a.from && p.kg === a.kg) adj[ri] = a;
+  }
+  const adjKey = `${JSON.stringify(proposals)}|${JSON.stringify(storedAdj ?? {})}`;
+  useEffect(() => {
+    for (const ri of Object.keys(storedAdj ?? {})) {
+      if (!adj[ri]) setBetweenAdj(exConfig.exerciseId, ri, null);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adjKey]);
+
+  // ── La hoja de una fila (§13.5) ─────────────────────────────────────────────
+  const [sheetRi, setSheetRi] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const kgText = (kg) => `${numText(toDisplay(kg), i18n.language)} ${weightLabel}`;
+  const rowSummary = (ri) => {
+    const row = rx.rows[ri];
+    return [
+      `${row.sets} × ${repsText(row, timed)} ${timed ? t('workout.row.sec') : t('workout.row.reps')}`,
+      kgsToday[ri] > 0 ? kgText(kgsToday[ri]) : null,
+      row.rpe > 0 ? `${t('workout.row.rpe')} ${numText(row.rpe, i18n.language)}` : null,
+    ].filter(Boolean).join(' · ');
+  };
+  const rowSheet = (() => {
+    if (sheetRi == null || sheetRi >= rx.rows.length) return null;
+    const w = rowWhy(rx, sheetRi, {
+      t, fmt: kgText, chip: progression, kgs: kgsToday, sets: setsWithRow, lastSets, perSet,
+      assist: !!progression?.assist, firstTime,
+      rule: progressionRule(exConfig, def, t, weightLabel, { parts: true }),
+    });
+    const prep = rx.prepared?.[sheetRi];
+    let coach = null;
+    if (prep && Object.keys(prep).length) {
+      // Lo que decía el programa de lo que el entrenador cambió.
+      const base = overrideEx?.base?.[sheetRi];
+      const was = [
+        base && (prep.sets != null || prep.target != null) ? `${base.sets} × ${repsText(base, timed)} ${timed ? t('workout.row.sec') : t('workout.row.reps')}` : null,
+        prep.kg != null && progression?.rows?.[sheetRi]?.kg > 0 ? kgText(progression.rows[sheetRi].kg) : null,
+        prep.rpe != null && base?.rpe > 0 ? `${t('workout.row.rpe')} ${numText(base.rpe, i18n.language)}` : null,
+      ].filter(Boolean).join(' · ');
+      coach = { name: trainerName, was };
+    }
+    return (
+      <RowSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title={name}
+        summary={rowSummary(sheetRi)}
+        n={sheetRi + 1}
+        total={rx.rows.length}
+        delta={w.delta}
+        why={w.why}
+        rule={w.rule}
+        last={(lastSets ?? []).filter((s) => (s.row ?? 0) === sheetRi)}
+        rm={rx.weighted ? rmInfo({ rx, chip: progression, e1rm: exerciseState(exLog, exConfig.exerciseId, { at: now }).e1rm }) : null}
+        coach={coach}
+        timed={timed}
+      />
+    );
+  })();
 
   // ── Piezas compartidas del render ───────────────────────────────────────────
   // El header (num/check + nombre/target + notas) es PERSISTENTE: se pinta una
@@ -491,11 +517,11 @@ export default function ExerciseCard({
     <View style={styles.numSlot}>
       {animated ? (
         <>
-          <Animated.Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.num, { opacity: numOpacity }]}>{numLabel}</Animated.Text>
+          <Animated.Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.num, hasCoachTarget && styles.numCoach, { opacity: numOpacity }]}>{numLabel}</Animated.Text>
           <Animated.Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.num, styles.numOverlay, { opacity: checkProgress }]}>✓</Animated.Text>
         </>
       ) : (
-        <Text style={styles.num}>{numLabel}</Text>
+        <Text style={[styles.num, hasCoachTarget && styles.numCoach]}>{numLabel}</Text>
       )}
     </View>
   );
@@ -522,29 +548,12 @@ export default function ExerciseCard({
           ) : null}
         </Text>
       </View>
-      {/* "Principal" es metadato, no badge: como pastilla junto al nombre se
-          llevaba una fila entera en cuanto el nombre era largo. Va delante del
-          objetivo, en la misma línea, separado por punto medio. */}
-      {/* La línea de objetivo es el disparador de su propia edición cuando hay
-          algo que editar — que hoy son solo los ejercicios añadidos sobre la
-          marcha (`onEditTarget`). En los de plantilla sigue siendo texto: ahí
-          el plan es del programa y se cambia en el editor de sesión, no en
-          mitad del entreno. Misma regla que la etiqueta SEMANA de la tarjeta de programa: el
-          disparador es el dato, no un icono al lado. */}
-      {(targetLabel || exConfig.tempo || exConfig.isKey) ? (
-        <Text
-          style={[styles.target, onEditTarget && styles.targetEditable]}
-          numberOfLines={2}
-          onPress={onEditTarget}
-          suppressHighlighting={!onEditTarget}>
+      {/* Principal y el tempo, solos: la línea de objetivo está ahora en cada fila (§13.2). */}
+      {(exConfig.tempo || exConfig.isKey) ? (
+        <Text style={styles.target} numberOfLines={2}>
           {exConfig.isKey ? <Text style={styles.keyInline}>{t('common.keyExercise')}</Text> : null}
-          {exConfig.isKey && (targetLabel || exConfig.tempo) ? ' · ' : ''}
-          {targetLabel}
-          {targetLabel && exConfig.tempo
-            ? <Text style={styles.tempoInline}>{` · ${exConfig.tempo}`}</Text>
-            : exConfig.tempo
-              ? <Text style={styles.tempoInline}>{exConfig.tempo}</Text>
-              : null}
+          {exConfig.isKey && exConfig.tempo ? ' · ' : ''}
+          {exConfig.tempo ? <Text style={styles.tempoInline}>{exConfig.tempo}</Text> : null}
         </Text>
       ) : null}
     </>
@@ -582,69 +591,12 @@ export default function ExerciseCard({
     </View>
   );
 
-  // Resumen de series colapsado — `SetPills` (misma lógica/estilo que History).
+  // Resumen de lo hecho, plegada la tarjeta: una pastilla por grupo de series iguales (§13.8).
   const pillsBlock = (
     <View style={styles.collapsedPillsRow}>
-      <SetPills sets={setsState} exConfig={exConfig} />
+      <DonePills sets={setsWithRow} rx={rx} />
     </View>
   );
-
-  // La línea de progresión (P18 §6-7, variante A2): dentro de la banda de la
-  // cabecera, a todo lo ancho y separada del nombre por una raya. Dos filas:
-  // qué hacer (flecha, verbo, cifra y salto) y por qué. Va con el cuerpo, así
-  // que al plegar la tarjeta se oculta. La fila entera abre la ficha (§6.3).
-  // Por esfuerzo, el 1RM estimado va en la línea del porqué (§6).
-  const progWhy = progression && [
-    progression.volume ? (progression.timed ? t('workout.progressionTotalTime', { n: progression.goal.total })
-      : t('workout.progressionTotalReps', { count: progression.goal.total })) : null,
-    progression.why,
-    e1rmShown != null ? `${t('workout.e1rmShort')} ${e1rmShown} ${weightLabel}` : null,
-  ].filter(Boolean).join(' · ');
-  const progHead = hasCoachTarget ? (
-    <View style={styles.progHeadWrap}>
-      <View style={styles.progHead}>
-        <Text style={styles.progDirCoach}>{`◎ ${t('workout.coachTarget')}`}</Text>
-      </View>
-    </View>
-  ) : progression || firstTime ? (
-    <Pressable
-      style={({ pressed }) => [styles.progHeadWrap, pressed && styles.progLinePressed]}
-      onPress={() => setProgSheetOpen(true)}
-    >
-      <View style={styles.progHead}>
-      {progression ? (
-        <View style={styles.progLine}>
-          <Text style={[
-            styles.progDir,
-            progression.type === 'hold' && styles.progDirHold,
-            // La descarga no es un mantenimiento más: es una instrucción del
-            // bloque. Azul, nunca rojo (UI-MIGRATION §4.9).
-            progression.reason === 'deload' && styles.progDirDeload,
-          ]}>
-            <Text style={styles.progArrow}>{PROG_ARROW[progression.type] ?? '→'}</Text>
-            {` ${t(`workout.progression.${progKey}`, '')}`}
-          </Text>
-          {progTarget ? <Text style={styles.progDetail}>{progTarget}</Text> : null}
-          {progDelta ? (
-            <View style={styles.progDeltaPill}>
-              <Text style={styles.progDeltaText}>{progDelta}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : (
-        // Primera vez (§6.3) — misma anatomía, en `text`: qué buscar.
-        <View style={styles.progLine}>
-          <Text style={[styles.progDir, styles.progDirFirst]}>
-            <Text style={styles.progArrow}>◇</Text>
-            {` ${t(FIRST_LABEL[firstTime.kind])}`}
-          </Text>
-          <Text style={styles.progDetail}>{firstTime.value}</Text>
-        </View>
-      )}
-      {progWhy ? <Text style={styles.progWhy}>{progWhy}</Text> : null}
-      </View>
-    </Pressable>
-  ) : null;
 
   // Contenido del measurer (oculto): layout colapsado COMPLETO (header estático
   // + pills), así collapsedH ya cuenta con el header definitivo.
@@ -659,6 +611,159 @@ export default function ExerciseCard({
     : groupPos === 'mid'  ? styles.cardGroupMid
     : groupPos === 'last' ? styles.cardGroupLast
     : null;
+
+  // ── Un bloque por fila del programa (§13.2): su línea de objetivo y sus series ──
+  const colHeader = (
+    <View style={styles.colHeader}>
+      <View style={{ width: GRID.LABEL_W }} />
+      {inputType === 'reps' ? (
+        <Text style={styles.colLabel}>{t('workout.reps').toUpperCase()}</Text>
+      ) : inputType === 'time' ? (
+        <Text style={styles.colLabel}>{t('workout.timeSec').toUpperCase()}</Text>
+      ) : inputType === 'weight_time' ? (
+        <>
+          <Text style={styles.colLabel}>{weightLabel.toUpperCase()}</Text>
+          <Text style={styles.colLabel}>{t('workout.timeSec').toUpperCase()}</Text>
+        </>
+      ) : (
+        // weight_reps (default)
+        <>
+          <Text style={styles.colLabel}>{weightLabel.toUpperCase()}</Text>
+          <Text style={styles.colLabel}>{t('workout.reps').toUpperCase()}</Text>
+        </>
+      )}
+      {/* Play btn — header vacío */}
+      {hasTimer && <View style={{ width: GRID.BTN_W }} />}
+      {trackRpe && <Text style={styles.colLabel}>RPE</Text>}
+      {/* Check btn — header vacío */}
+      <View style={{ width: GRID.BTN_W }} />
+    </View>
+  );
+
+  const renderSet = (wi) => {
+    const set = setsState[wi];
+    const ri = setsWithRow[wi].row;
+    const row = rx.rows[ri];
+    // El gris es el objetivo de hoy de esa serie (`planSet`, §13.4), o lo del
+    // entrenador en azul. ✓ guarda lo que se ve, y `saveSession` usa la misma función.
+    const plan = planSet({ lastSets, rx, index: wi, kgs: kgsToday, perSet, adj: adj });
+    // `planSet` devuelve kg; la pantalla pinta en la unidad del usuario.
+    const weightRef = plan.weight.value !== ''
+      ? { ...plan.weight, value: String(toDisplay(plan.weight.value)) } : plan.weight;
+    // Con el reloj pulsado, lo de esa misma serie la última vez (misma fila y posición).
+    const l = showLast ? lastOfSet({ lastSets, rows: rx.rows, index: wi }) : null;
+    const held = showLast ? {
+      weight: l?.weight > 0 ? String(toDisplay(l.weight)) : '',
+      reps: l?.reps ?? '', time: l?.time ?? '', rpe: l?.rpe ?? '',
+    } : null;
+    const isActive = wi === activeSetIndex;
+    // Antes de una serie de drop o de descanso-pausa que es la que toca (§13.4).
+    const restBar = isActive && wi > 0 && (row.type === 'drop' || row.type === 'rp') ? (
+      row.type === 'drop'
+        ? <RestBar strong={t('workout.row.restDropStrong')} rest={t('workout.row.restDropRest')} />
+        : <RestBar strong={t('workout.row.restRpStrong', { sec: row.rest ?? 15 })} rest={t('workout.row.restRpRest')} />
+    ) : null;
+    const p = proposals[ri];
+    const adjBar = p && p.from === wi ? (
+      <AdjBar
+        why={t('workout.row.adjWhy', { n: wi + 1, rpe: numText(p.rpe, i18n.language) })}
+        want={t('workout.row.adjWant', { want: numText(row.rpe, i18n.language) })}
+        tail={t('workout.row.adjRest')}
+        kg={kgText(p.kg)}
+        applied={!!adj[ri]}
+        button={adj[ri] ? t('workout.row.adjUndo') : t(p.up ? 'workout.row.adjRaise' : 'workout.row.adjLower', { kg: kgText(p.kg) })}
+        onPress={() => setBetweenAdj(exConfig.exerciseId, ri, adj[ri] ? null : { from: p.from, kg: p.kg })}
+      />
+    ) : null;
+
+    return (
+      <Fragment key={wi}>
+        {restBar}
+        <SetRow
+          index={wi}
+          set={set}
+          inputType={inputType}
+          isActive={isActive}
+          held={held}
+          showRpe={trackRpe}
+          onRpeChange={(v) => {
+            if (v === '') { onFieldChange(wi, 'rpe', ''); return; }
+            const cleaned = String(v).replace(',', '.');
+            const n = parseFloat(cleaned);
+            if (isNaN(n)) return;
+            onFieldChange(wi, 'rpe', n > 10 ? '10' : n < 0 ? '0' : cleaned);
+          }}
+          onCopyPrev={wi > 0 ? () => handleCopyFromPrev(wi) : undefined}
+          weightDisplay={
+            set.weight !== '' && set.weight != null
+              ? String(toDisplay(set.weight))
+              : ''
+          }
+          prevWeightDisplay={weightRef.value}
+          prevReps={plan.reps.value}
+          prevTime={plan.time.value}
+          prevWeightSource={weightRef.source}
+          prevRepsSource={plan.reps.source}
+          prevRepsPlus={!!plan.reps.plus}
+          prevTimeSource={plan.time.source}
+          prevRpe={plan.rpe.value}
+          prevRpeSource={plan.rpe.source}
+          weightScrollStep={weightScrollStep}
+          showHint={isActive}
+          onWeightChange={(v) => {
+            onFieldChange(wi, 'weight', v !== '' ? String(toKg(parseFloat(v))) : '');
+          }}
+          onRepsChange={(v) => {
+            onFieldChange(wi, 'reps', v);
+          }}
+          onTimeChange={(v) => {
+            onFieldChange(wi, 'time', v);
+          }}
+          onToggleDone={() => {
+            if (!set.done) {
+              const needsWeight = inputType === 'weight_reps' || inputType === 'weight_time';
+              const needsReps   = inputType === 'weight_reps' || inputType === 'reps';
+              const needsTime   = inputType === 'time'        || inputType === 'weight_time';
+              // Lo mismo que se ve en gris (`plan`, en kg): el objetivo de hoy.
+              if (needsWeight && (set.weight === '' || set.weight == null) && plan.weight.value !== '') {
+                onFieldChange(wi, 'weight', plan.weight.value);
+              }
+              if (needsReps && (set.reps === '' || set.reps == null) && plan.reps.value !== '') {
+                onFieldChange(wi, 'reps', plan.reps.value);
+              }
+              if (needsTime && (set.time === '' || set.time == null) && plan.time.value !== '') {
+                onFieldChange(wi, 'time', plan.time.value);
+              }
+            }
+            onToggleDone(wi);
+          }}
+        />
+        {adjBar}
+      </Fragment>
+    );
+  };
+
+  const rowsBlock = rx.rows.map((row, ri) => {
+    const idxs = rowIndexes[ri];
+    return (
+      <View key={ri} style={ri > 0 && styles.rowDivider}>
+        <RowGoalLine
+          row={row}
+          prepared={rx.prepared?.[ri]}
+          kg={kgsToday[ri]}
+          timed={timed}
+          delta={rowDelta({ rx, ri, kgs: kgsToday, lastSets, perSet, assist: !!progression?.assist })}
+          rule={onEditTarget ? '' : rowRule(rx, ri, { t, chip: progression, lastSets })}
+          done={idxs.length > 0 && idxs.every((i) => setsState[i].done)}
+          onPress={onEditTarget ?? (() => { setSheetRi(ri); setSheetOpen(true); })}
+        />
+        <View style={styles.setList}>
+          {ri === 0 ? colHeader : null}
+          {idxs.map(renderSet)}
+        </View>
+      </View>
+    );
+  });
 
   // ── Animated.View root — maxHeight drives the height animation ──
   return (
@@ -709,37 +814,36 @@ export default function ExerciseCard({
       ) : (
 
         <>
-        {progHead}
         {/* ── Expanded view — Body (spec §4), padding 12 16 14 ── */}
         <View style={styles.body}>
 
-          {/* Trainer note — 1-line clamp, tap to expand */}
-          {trainerNote ? (
-            <TouchableOpacity
-              style={styles.trainerNote}
-              onPress={() => setNoteExpanded((v) => !v)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.trainerNoteRow}>
-                <View style={styles.trainerNoteIcon}>
-                  <RowIcon size={NOTE_ICON}>{ROW_ICON.text}</RowIcon>
+          {/* Notas, antes de la primera fila (§13.2): las fijas —la del programa y la
+              tuya— sin fondo y enteras; la del entrenador para hoy, en una caja azul. */}
+          {trainerNote || hasClientNote || coachNote ? (
+            <View style={styles.notes}>
+              {trainerNote ? (
+                <View style={styles.noteFixed}>
+                  <View style={styles.noteIcon}><RowIcon size={NOTE_ICON}>{ROW_ICON.text}</RowIcon></View>
+                  <Text style={styles.noteText}>
+                    {trainerName ? <Text style={styles.noteName}>{trainerName}: </Text> : null}
+                    {trainerNote}
+                  </Text>
                 </View>
-                <Text style={styles.trainerNoteText} numberOfLines={noteExpanded ? undefined : 1}>
-                  {trainerName ? <Text style={styles.trainerNoteName}>{trainerName}: </Text> : null}
-                  {trainerNote}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ) : null}
-
-          {/* Coach one-off note (this session) — additive with the program note */}
-          {coachNote ? (
-            <View style={styles.coachNote}>
-              <Text style={styles.coachNoteText}>
-                {trainerName ? <Text style={styles.coachNoteName}>{trainerName}: </Text> : null}
-                {coachNote}
-                <Text style={styles.coachNoteTag}>{`  · ${t('workout.thisSession')}`}</Text>
-              </Text>
+              ) : null}
+              {hasClientNote ? (
+                <View style={styles.noteFixed}>
+                  <View style={styles.noteIcon}><RowIcon size={NOTE_ICON}>{ROW_ICON.text}</RowIcon></View>
+                  <Text style={styles.noteText}>{clientNote.trim()}</Text>
+                </View>
+              ) : null}
+              {coachNote ? (
+                <View style={styles.noteToday}>
+                  <Text style={styles.noteTodayHead}>
+                    {trainerName ? t('workout.row.todayNote', { name: trainerName }) : t('workout.row.todayNoteNoName')}
+                  </Text>
+                  <Text style={styles.noteTodayText}>{coachNote}</Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -833,107 +937,7 @@ export default function ExerciseCard({
             <Text style={styles.sectionLabel}>{t('workout.setsSectionLabel').toUpperCase()}</Text>
           ) : null}
 
-          {/* SetsGrid — fila 0: headers de columna (§4.5) */}
-          <View style={styles.colHeader}>
-            <View style={{ width: GRID.LABEL_W }} />
-            {inputType === 'reps' ? (
-              <Text style={styles.colLabel}>{t('workout.reps').toUpperCase()}</Text>
-            ) : inputType === 'time' ? (
-              <Text style={styles.colLabel}>{t('workout.timeSec').toUpperCase()}</Text>
-            ) : inputType === 'weight_time' ? (
-              <>
-                <Text style={styles.colLabel}>{weightLabel.toUpperCase()}</Text>
-                <Text style={styles.colLabel}>{t('workout.timeSec').toUpperCase()}</Text>
-              </>
-            ) : (
-              // weight_reps (default)
-              <>
-                <Text style={styles.colLabel}>{weightLabel.toUpperCase()}</Text>
-                <Text style={styles.colLabel}>{t('workout.reps').toUpperCase()}</Text>
-              </>
-            )}
-            {/* Play btn — header vacío */}
-            {hasTimer && <View style={{ width: GRID.BTN_W }} />}
-            {trackRpe && <Text style={styles.colLabel}>RPE</Text>}
-            {/* Check btn — header vacío */}
-            <View style={{ width: GRID.BTN_W }} />
-          </View>
-
-          {/* Sets */}
-          <View style={styles.setList}>
-            {setsState.map((set, realIndex) => {
-              const wi = realIndex;
-              // El gris es lo de la última vez (P18 §5, `planSet`), o lo del
-              // entrenador en azul. ✓ guarda lo que se ve, y `saveSession` usa la
-              // misma función.
-              const plan = planSet({ lastSets: lastExercise?.sets, rx, index: wi, kgs: todayKgs });
-              // `planSet` devuelve kg; la pantalla pinta en la unidad del usuario.
-              const weightRef = plan.weight.value !== ''
-                ? { ...plan.weight, value: String(toDisplay(plan.weight.value)) } : plan.weight;
-
-              return (
-                <SetRow
-                  key={realIndex}
-                  index={realIndex}
-                  set={set}
-                  inputType={inputType}
-                  isActive={realIndex === activeSetIndex}
-                  showRpe={trackRpe}
-                  onRpeChange={(v) => {
-                    if (v === '') { onFieldChange(realIndex, 'rpe', ''); return; }
-                    const cleaned = String(v).replace(',', '.');
-                    const n = parseFloat(cleaned);
-                    if (isNaN(n)) return;
-                    onFieldChange(realIndex, 'rpe', n > 10 ? '10' : n < 0 ? '0' : cleaned);
-                  }}
-                  onCopyPrev={wi > 0 ? () => handleCopyFromPrev(realIndex) : undefined}
-                  weightDisplay={
-                    set.weight !== '' && set.weight != null
-                      ? String(toDisplay(set.weight))
-                      : ''
-                  }
-                  prevWeightDisplay={weightRef.value}
-                  prevReps={plan.reps.value}
-                  prevTime={plan.time.value}
-                  prevWeightSource={weightRef.source}
-                  prevRepsSource={plan.reps.source}
-                  prevTimeSource={plan.time.source}
-                  prevRpe={plan.rpe.value}
-                  prevRpeSource={plan.rpe.source}
-                  weightScrollStep={weightScrollStep}
-                  showHint={realIndex === activeSetIndex}
-                  onWeightChange={(v) => {
-                    onFieldChange(realIndex, 'weight', v !== '' ? String(toKg(parseFloat(v))) : '');
-                  }}
-                  onRepsChange={(v) => {
-                    onFieldChange(realIndex, 'reps', v);
-                  }}
-                  onTimeChange={(v) => {
-                    onFieldChange(realIndex, 'time', v);
-                  }}
-                  onToggleDone={() => {
-                    if (!set.done) {
-                      const needsWeight = inputType === 'weight_reps' || inputType === 'weight_time';
-                      const needsReps   = inputType === 'weight_reps' || inputType === 'reps';
-                      const needsTime   = inputType === 'time'        || inputType === 'weight_time';
-                      // Lo mismo que se ve en gris (`plan`, en kg): el objetivo del
-                      // entrenador o la última vez.
-                      if (needsWeight && (set.weight === '' || set.weight == null) && plan.weight.value !== '') {
-                        onFieldChange(realIndex, 'weight', plan.weight.value);
-                      }
-                      if (needsReps && (set.reps === '' || set.reps == null) && plan.reps.value !== '') {
-                        onFieldChange(realIndex, 'reps', plan.reps.value);
-                      }
-                      if (needsTime && (set.time === '' || set.time == null) && plan.time.value !== '') {
-                        onFieldChange(realIndex, 'time', plan.time.value);
-                      }
-                    }
-                    onToggleDone(realIndex);
-                  }}
-                />
-              );
-            })}
-          </View>
+          {rowsBlock}
 
           {/* AddSetLink (§4.6) — oculto en superset, el grupo comparte un único enlace */}
           {!hideAddSetBtn && (
@@ -981,54 +985,8 @@ export default function ExerciseCard({
         </DragSheet>
       )}
 
-      {/* La ficha de la recomendación (§6.3). U10-04: primero lo que pasó la
-          última vez (las series y una frase que lo resume), después la regla
-          con jerarquía: la acción grande, la condición y cuándo baja debajo. */}
-      {(progression || firstTime) && (
-        <DragSheet
-          visible={progSheetOpen}
-          onClose={() => setProgSheetOpen(false)}
-          title={name}
-        >
-          <View style={styles.progSheet}>
-            {progression ? (
-              <View style={styles.progSheetBox}>
-                <Text style={styles.progSheetCaption}>{t('workout.progSheet.lastTime').toUpperCase()}</Text>
-                {lastExercise?.sets?.length ? (
-                  <SetPills sets={lastExercise.sets} exConfig={exConfig} neutral />
-                ) : null}
-                <Text style={styles.progSheetVerdict}>
-                  <Text style={[
-                    styles.progSheetArrow,
-                    progression.type === 'hold' && styles.progDirHold,
-                    progression.reason === 'deload' && styles.progDirDeload,
-                  ]}>{`${PROG_ARROW[progression.type] ?? '→'}  `}</Text>
-                  {progression.why}
-                </Text>
-                {e1rmShown != null ? (
-                  <Text style={styles.progSheetMeta}>
-                    {t(progression.e1rmSessions > 1 ? 'workout.progSheet.e1rmMany' : 'workout.progSheet.e1rmOne',
-                      { count: progression.e1rmSessions, kg: `${e1rmShown} ${weightLabel}` })}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.progSheetBox}>
-                <Text style={styles.progSheetCaption}>{t('workout.progSheet.first').toUpperCase()}</Text>
-                <Text style={styles.progSheetVerdict}>{t(FIRST_TODAY[firstTime.kind], { what: firstTime.value })}</Text>
-              </View>
-            )}
-            {progression?.reason !== 'deload' ? (
-              <View style={styles.progSheetBox}>
-                <Text style={styles.progSheetCaption}>{t('workout.progSheet.rule').toUpperCase()}</Text>
-                <Text style={styles.progSheetAction}>{sheetRule.action}</Text>
-                {sheetRule.when ? <Text style={styles.progSheetWhen}>{sheetRule.when}</Text> : null}
-                {sheetRule.down ? <Text style={styles.progSheetDown}>{sheetRule.down}</Text> : null}
-              </View>
-            ) : null}
-          </View>
-        </DragSheet>
-      )}
+      {/* La hoja de una fila (P24 §13.5): el porqué, la última vez y el 1RM. */}
+      {rowSheet}
 
       {/* Nota del ejercicio — mismo modal que las notas de sesión, título = nombre del ejercicio */}
       {onClientNoteChange && (
@@ -1049,11 +1007,11 @@ export default function ExerciseCard({
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const makeStyles = (th) => StyleSheet.create({
-  // §2 — ExerciseCard (bg card, radius 16, overflow hidden). El marginBottom 14
+  // §2 — ExerciseCard (bg surface, radius lg, overflow hidden). El marginBottom 14
   // del spec lo aporta el `gap` del ScrollView (WorkoutScreen).
   card: {
     backgroundColor: th.colors.surface,
-    borderRadius:    R_CARD,
+    borderRadius:    th.radius.lg,
     overflow:        'hidden',
     // Borde transparente OBLIGATORIO (no decorativo): en Android, un View con
     // overflow:'hidden' + borderRadius NO recompone/pinta sus hijos de forma fiable
@@ -1069,28 +1027,27 @@ const makeStyles = (th) => StyleSheet.create({
   cardGroupMid:   { borderRadius: R_INNER },
   cardGroupLast:  { borderTopLeftRadius: R_INNER, borderTopRightRadius: R_INNER },
 
-  // §3 Header — bg cardHead, padding 14 12 14 16, gap 10, alignItems flex-start.
+  // §3 Header — sin banda (P24 §13.2): fila centrada, padding 14 12 0 16, gap 6.
   header: {
     flexDirection:   'row',
-    alignItems:      'flex-start',
-    gap:             10,
-    backgroundColor: th.colors.surface2,
+    alignItems:      'center',
+    gap:             spacing.sm,
     paddingTop:      14,
     paddingRight:    12,
-    paddingBottom:   14,
+    paddingBottom:   0,
     paddingLeft:     16,
   },
   // Hueco del número — el ✓ del estado colapsado hace crossfade encima, sin
   // desplazar el nombre.
-  numSlot: {
-    minWidth: 22,
-  },
+  numSlot: {},
   num: {
-    ...textStyles.itemTitle,
-    lineHeight:  22,
+    ...textStyles.heading,
+    lineHeight:  24,
     color:       th.colors.accent,
     fontVariant: ['tabular-nums'],
   },
+  // Lo preparado por el entrenador: el número, en azul (§13.2).
+  numCoach: { color: th.colors.blue },
   numOverlay: {
     position:  'absolute',
     left: 0, right: 0, top: 0,
@@ -1111,8 +1068,8 @@ const makeStyles = (th) => StyleSheet.create({
   // que es el dato que hay que cazar de un vistazo entre repetición y
   // repetición. El número se queda en Black — el contraste es el que ordena.
   name: {
-    ...textStyles.itemTitleQuiet,
-    lineHeight: 22,
+    ...textStyles.heading,
+    lineHeight: 24,
     color:      th.colors.text,
     flexShrink: 1,
   },
@@ -1146,7 +1103,6 @@ const makeStyles = (th) => StyleSheet.create({
   noteBtn: {
     width:          32,
     height:         32,
-    marginTop:      -5,
     borderRadius:   R_SMALL,
     alignItems:     'center',
     justifyContent: 'center',
@@ -1162,115 +1118,16 @@ const makeStyles = (th) => StyleSheet.create({
 
   // §4 Body — padding 12 16 14.
   body: {
-    paddingTop:    12,
+    paddingTop:    10,
     paddingBottom: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
-
-  // §4.1 ProgressionLine — solo tipografía, sin fondo ni chip. P18 §7 (A2): en
-  // la banda `surface2` de la cabecera, desde el borde bajo el número, con una
-  // raya fina que la separa del nombre (margen 0 12 0 16 como el header).
-  progHeadWrap: {
-    backgroundColor: th.colors.surface2,
-  },
-  progHead: {
-    marginLeft:     16,
-    marginRight:    12,
-    paddingTop:     10,
-    paddingBottom:  14,
+  // Un bloque por fila: del segundo en adelante, una raya con 12 de aire a cada lado.
+  rowDivider: {
+    marginTop:      12,
+    paddingTop:     12,
     borderTopWidth: 1,
     borderTopColor: th.colors.border,
-  },
-  // Fila 2: el porqué, apagado (P18 §6). En `body`: a 12 se leía mal entre serie
-  // y serie.
-  progWhy: {
-    ...textStyles.body,
-    color:     th.colors.mutedLight,
-    marginTop: 4,
-  },
-  progLine: {
-    flexDirection: 'row',
-    alignItems:    'baseline',
-    gap:           8,
-    paddingTop:    2,
-  },
-  progDir: {
-    ...textStyles.caps,
-    color:         th.colors.accent,
-    textTransform: 'uppercase',
-    // La flecha arrastra su propio hueco a la izquierda (side bearing), asi que
-    // el trazo arranca 2px dentro y la linea de motivo, que empieza a ras,
-    // parecia mas pegada al borde. Se compensa tirando de la fila, no metiendo
-    // sangria al motivo: asi las dos siguen colgando del mismo margen.
-    marginLeft:    -2,
-  },
-  // Flecha algo mas grande que el label: a 11px se perdia contra el texto en
-  // negra. Anidada, hereda el color del estado (acento / azul / gris).
-  progArrow: {
-    fontSize: 14,
-  },
-  progDirDeload: {
-    color: th.colors.blue,
-  },
-  progDirHold: {
-    color: th.colors.mutedLight,
-  },
-  // Primera vez: «◇ Busca tu peso», en `text` (ni acento ni gris: no hay nada
-  // que comparar todavía).
-  progDirFirst: {
-    color: th.colors.text,
-  },
-  progLinePressed: {
-    opacity: 0.7,
-  },
-  // La ficha de la recomendación: tres bloques, título pequeño + contenido.
-  // Ficha de la recomendación (U10-04): cada sección es una caja `surface`
-  // sobre el `bg` de la hoja, como las tarjetas sobre la pantalla.
-  progSheet:        { gap: spacing.sm, paddingBottom: spacing.sm },
-  progSheetBox: {
-    backgroundColor: th.colors.surface,
-    borderRadius:    th.radius.md,
-    padding:         14,
-    gap:             8,
-  },
-  progSheetCaption: { ...textStyles.caps, color: th.colors.mutedLight },
-  progSheetVerdict: { ...textStyles.bodyStrong, color: th.colors.text, lineHeight: lh(textStyles.bodyStrong.fontSize) },
-  progSheetArrow:   { color: th.colors.accent },
-  progSheetMeta:    { ...textStyles.label, color: th.colors.mutedLight },
-  progSheetAction:  { ...textStyles.itemTitle, color: th.colors.text },
-  progSheetWhen:    { ...textStyles.body, color: th.colors.mutedLight, marginTop: -4 },
-  progSheetDown: {
-    ...textStyles.label,
-    color:          th.colors.mutedLight,
-    borderTopWidth: 1,
-    borderTopColor: th.colors.border,
-    paddingTop:     8,
-    marginTop:      2,
-  },
-  progDirCoach: {
-    ...textStyles.caps,
-    color:         th.colors.blue,
-    textTransform: 'uppercase',
-  },
-  progDetail: {
-    ...textStyles.labelStrong,
-    flexShrink:  1,
-    color:       th.colors.text,
-    fontVariant: ['tabular-nums'],
-  },
-  // El salto va en pastilla gris, no en acento: dos amarillos en la misma línea
-  // se disputan la mirada y el destino deja de ser lo primero que se lee.
-  // Mismo gris que los ✓ (`btnFill`): `surface2` casi no se separaba de la tarjeta.
-  progDeltaPill: {
-    backgroundColor: th.colors.btnFill,
-    borderRadius:    999,
-    paddingHorizontal: 8,
-    paddingVertical:   2,
-  },
-  progDeltaText: {
-    ...textStyles.labelStrong,
-    color:       th.colors.text,
-    fontVariant: ['tabular-nums'],
   },
 
   // §4.2 SectionLabel — 10/700 uppercase, tracking 0.14em, muted2, mb 8.
@@ -1375,7 +1232,7 @@ const makeStyles = (th) => StyleSheet.create({
     flexDirection: 'row',
     alignItems:    'center',
     gap:           10,
-    marginBottom:  8,
+    marginBottom:  -2,
   },
   colLabel: {
     ...textStyles.caps,
@@ -1384,7 +1241,8 @@ const makeStyles = (th) => StyleSheet.create({
     textAlign: 'center',
   },
   setList: {
-    gap: 8,
+    gap:       8,
+    marginTop: 10,
   },
 
   // §4.6 AddSetLink — texto centrado, sin caja. padding 6 0 2, "+" con 6px de
@@ -1401,49 +1259,21 @@ const makeStyles = (th) => StyleSheet.create({
   addSetLink:  { marginTop: 12 },
   addSetPlus:  { color: th.colors.accent },
 
-  // Trainer note strip — sin borde (regla de identidad del spec), solo relleno.
-  trainerNote: {
-    backgroundColor:   th.tint.accent10,
-    borderRadius:      R_SMALL,
-    paddingHorizontal: 10,
-    paddingVertical:   6,
-    marginBottom:      12,
+  // Notas (P24 §13.2): columna de 8 antes de la primera fila. Las fijas, sin fondo.
+  notes:     { gap: spacing.sm2, marginBottom: 10 },
+  noteFixed: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm2, paddingHorizontal: spacing.xs2 },
+  noteIcon:  { marginTop: 1 },
+  noteText:  { ...textStyles.body, lineHeight: 20, flex: 1, color: th.colors.text },
+  noteName:  { ...textStyles.bodyStrong, color: th.colors.accent },
+  // La del entrenador para hoy: caja azul al 12 %.
+  noteToday: {
+    backgroundColor:   withOpacity(th.colors.blue, 0.12),
+    borderRadius:      th.radius.md,
+    paddingVertical:   9,
+    paddingHorizontal: 12,
   },
-  // El icono va en fila con el texto, que es el que se recorta/expande; el
-  // `marginTop` lo centra en la primera línea.
-  trainerNoteRow:  { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
-  trainerNoteIcon: { marginTop: (lh(textStyles.label.fontSize) - NOTE_ICON) / 2 },
-  trainerNoteText: {
-    flex: 1,
-    ...textStyles.label,
-    color:      th.colors.text,
-    lineHeight: lh(textStyles.label.fontSize),
-  },
-  trainerNoteName: {
-    fontFamily: 'Inter_700Bold',
-    color:      th.colors.accent,
-  },
-
-  // Coach one-off note strip
-  coachNote: {
-    backgroundColor:   withOpacity(th.colors.blue, 0.1),
-    borderRadius:      R_SMALL,
-    paddingHorizontal: 10,
-    paddingVertical:   6,
-    marginBottom:      12,
-  },
-  coachNoteText: {
-    ...textStyles.label,
-    color:      th.colors.text,
-    lineHeight: lh(textStyles.label.fontSize),
-  },
-  coachNoteName: {
-    fontFamily: 'Inter_700Bold',
-    color:      th.colors.blue,
-  },
-  coachNoteTag: {
-    color: th.colors.mutedLight,
-  },
+  noteTodayHead: { ...textStyles.labelStrong, lineHeight: 16, color: th.colors.blue },
+  noteTodayText: { ...textStyles.body, lineHeight: 20, color: th.colors.text, marginTop: 1 },
 
   // Hidden measurement view (absolutely positioned, opacity 0)
   collapsedMeasurer: {
@@ -1454,8 +1284,11 @@ const makeStyles = (th) => StyleSheet.create({
     top:      0,
   },
 
-  // Resumen de series colapsado — el hueco alrededor de `SetPills`.
+  // Resumen de series colapsado — el hueco alrededor de las pastillas de `DonePills`.
   collapsedPillsRow: {
+    flexDirection:     'row',
+    flexWrap:          'wrap',
+    gap:               spacing.sm,
     paddingHorizontal: 16,
     paddingTop:        12,
     paddingBottom:     14,

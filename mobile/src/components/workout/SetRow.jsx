@@ -107,7 +107,9 @@ function TimerButton({ onTime }) {
 function InputCell({
   value,
   prevValue  = '',
-  prevSource = 'last',   // 'last' / 'plan' (grey ghost) | 'coach' (blue, trainer target)
+  prevSource = 'plan',   // 'plan' / 'derived' (gris) | 'coach' (azul, objetivo del entrenador) | 'adj' (naranja, ajustado entre series)
+  prevPlus   = false,   // «las que salgan»: el gris lleva un «+» detrás
+  held,                 // con el reloj pulsado (P24 §13.1): lo de la última vez en esta serie, '' si no hay; undefined = normal
   onChangeText,
   keyboardType,
   scrollStep = 1,
@@ -378,6 +380,18 @@ function InputCell({
     })
   ).current;
 
+  // Con el reloj de la cabecera pulsado: la casilla enseña lo de la última vez y
+  // nada más (lo apuntado hoy se tapa), sin chevrones ni gestos.
+  if (held !== undefined) {
+    return (
+      <View style={styles.inputCell}>
+        <View style={[styles.input, styles.inputHeld]}>
+          <Text style={styles.valueTextHeld} numberOfLines={1}>{held !== '' && held != null ? String(held) : '–'}</Text>
+        </View>
+      </View>
+    );
+  }
+
   if (editing) {
     return (
       <View style={styles.inputCell}>
@@ -402,7 +416,7 @@ function InputCell({
 
   const displayStr = localValue !== '' ? localValue : '';
   const showPrev   = displayStr === '' && prevValue !== '';
-  const renderStr  = showPrev ? String(prevValue) : displayStr;
+  const renderStr  = showPrev ? `${prevValue}${prevPlus ? '+' : ''}` : displayStr;
 
   const dotIdx = renderStr.indexOf('.');
   const intStr = renderStr ? (dotIdx >= 0 ? renderStr.slice(0, dotIdx) : renderStr) : '';
@@ -411,7 +425,9 @@ function InputCell({
   // el usuario prefiere el gris original (muted2) — la lima competía demasiado con
   // las series ya completadas. El objetivo del entrenador conserva su azul.
   const ghostStyle = showPrev
-    ? (prevSource === 'coach' ? styles.valueTextCoach : styles.valueTextGhost)
+    ? (prevSource === 'coach' ? styles.valueTextCoach
+      : prevSource === 'adj' ? styles.valueTextAdj
+        : showHint ? styles.valueTextGhostActive : styles.valueTextGhost)
     : null;
   // La celda ACTIVA mantiene la lógica y el look previos (borde accent-50 +
   // chevrones) — excepción explícita a la regla "sin bordes" del spec.
@@ -505,11 +521,13 @@ export default function SetRow({
   prevWeightDisplay,
   prevReps,
   prevTime,
-  prevWeightSource = 'last',
-  prevRepsSource   = 'last',
-  prevTimeSource   = 'last',
+  prevWeightSource = 'plan',
+  prevRepsSource   = 'plan',
+  prevTimeSource   = 'plan',
   prevRpe,
-  prevRpeSource    = 'last',
+  prevRpeSource    = 'plan',
+  prevRepsPlus     = false,
+  held,                // { weight, reps, time, rpe } de la última vez (reloj pulsado), o null
   onWeightChange,
   onRepsChange,
   onTimeChange,
@@ -580,6 +598,7 @@ export default function SetRow({
             value={weightDisplay}
             prevValue={prevWeightDisplay ?? ''}
             prevSource={prevWeightSource}
+            held={held ? (held.weight ?? '') : undefined}
             onChangeText={onWeightChange}
             keyboardType="decimal-pad"
             scrollStep={weightScrollStep ?? 0.5}
@@ -592,6 +611,8 @@ export default function SetRow({
             value={set.reps ?? ''}
             prevValue={prevReps ?? ''}
             prevSource={prevRepsSource}
+            prevPlus={prevRepsPlus}
+            held={held ? (held.reps ?? '') : undefined}
             onChangeText={onRepsChange}
             keyboardType="numeric"
             scrollStep={1}
@@ -608,6 +629,8 @@ export default function SetRow({
           value={set.reps ?? ''}
           prevValue={prevReps ?? ''}
           prevSource={prevRepsSource}
+          prevPlus={prevRepsPlus}
+          held={held ? (held.reps ?? '') : undefined}
           onChangeText={onRepsChange}
           keyboardType="numeric"
           scrollStep={1}
@@ -624,6 +647,7 @@ export default function SetRow({
             value={set.time ?? ''}
             prevValue={prevTime ?? ''}
             prevSource={prevTimeSource}
+            held={held ? (held.time ?? '') : undefined}
             onChangeText={onTimeChange}
             keyboardType="numeric"
             scrollStep={5}
@@ -642,6 +666,7 @@ export default function SetRow({
             value={weightDisplay}
             prevValue={prevWeightDisplay ?? ''}
             prevSource={prevWeightSource}
+            held={held ? (held.weight ?? '') : undefined}
             onChangeText={onWeightChange}
             keyboardType="decimal-pad"
             scrollStep={weightScrollStep ?? 0.5}
@@ -654,6 +679,7 @@ export default function SetRow({
             value={set.time ?? ''}
             prevValue={prevTime ?? ''}
             prevSource={prevTimeSource}
+            held={held ? (held.time ?? '') : undefined}
             onChangeText={onTimeChange}
             keyboardType="numeric"
             scrollStep={5}
@@ -671,6 +697,7 @@ export default function SetRow({
           value={set.rpe ?? ''}
           prevValue={prevRpe ?? ''}
           prevSource={prevRpeSource}
+          held={held ? (held.rpe ?? '') : undefined}
           onChangeText={onRpeChange}
           keyboardType="decimal-pad"
           isDone={set.done}
@@ -793,7 +820,19 @@ const makeStyles = (th) => StyleSheet.create({
   valueTextDone: {
     color: th.colors.accent,
   },
-  valueTextGhost: { fontFamily: 'Inter_700Bold', color: th.colors.muted2 },
+  // El gris es el objetivo de hoy (P24 §13.4): `muted`, y `mutedLight` en la serie que toca.
+  valueTextGhost: { fontFamily: 'Inter_700Bold', color: th.colors.muted },
+  valueTextGhostActive: { fontFamily: 'Inter_700Bold', color: th.colors.mutedLight },
+  valueTextAdj: { fontFamily: 'Inter_700Bold', color: th.colors.orange },
+  // Con el reloj pulsado: la última vez, en el texto y sobre `surface3`.
+  inputHeld: { backgroundColor: th.colors.surface3 },
+  valueTextHeld: {
+    ...textStyles.itemTitle,
+    fontFamily:  'Inter_700Bold',
+    color:       th.colors.text,
+    textAlign:   'center',
+    fontVariant: ['tabular-nums'],
+  },
   valueTextCoach: { fontFamily: 'Inter_700Bold', color: th.colors.blue },
   placeholder: {
     ...textStyles.itemTitleQuiet,
