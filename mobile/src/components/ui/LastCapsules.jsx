@@ -36,7 +36,7 @@ export default function LastCapsules({ sets, timed = false }) {
             <View style={styles.kg}>
               <Text style={styles.kgText}>
                 {num(toDisplay(g.kg))}
-                <Text style={styles.unit}>{` ${label}`}</Text>
+                <Text style={styles.unit}>{`\u200A${label}`}</Text>
               </Text>
             </View>
           ) : null}
@@ -61,10 +61,10 @@ export default function LastCapsules({ sets, timed = false }) {
 const makeStyles = (th) => StyleSheet.create({
   wrap:   { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
   cap:    { flexDirection: 'row', backgroundColor: th.colors.bg, borderRadius: th.radius.sm, overflow: 'hidden' },
-  kg:     { backgroundColor: th.colors.btnFill, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
+  kg:     { backgroundColor: th.colors.btnFill, paddingVertical: 1, paddingHorizontal: spacing.sm },
   kgText: { ...textStyles.labelStrong, lineHeight: 20, color: th.colors.text },
   unit:   { ...textStyles.label, color: th.colors.mutedLight },
-  reps:   { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingHorizontal: 7 },
+  reps:   { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 1, paddingHorizontal: 7 },
   repText: { ...textStyles.labelStrong, lineHeight: 20, color: th.colors.text },
   rpe:    { ...textStyles.micro, color: th.colors.mutedLight },
 });

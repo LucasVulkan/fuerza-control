@@ -82,7 +82,7 @@ el estimado no se toca. El número del 1RM pasará al cliente (spec §17.6).
 1. **Probar en el móvil** las casillas de P24-01 a P24-18 y fusionar en
    `entrenador`.
 2. **P24-09, el Workout por filas**: maqueta elegida, `workout-filas-20.html`
-   (21-dic), y spec escrita (§13). Falta implementar.
+   (21-dic), spec (§13) e implementación hechas el 21-dic (9011f582), por probar.
 3. Después, por valor: pesos de la nueva etapa, peso de partida en el
    programa, pedido frente a hecho, serie AMRAP
    (spec §17.6 y revisión §3).

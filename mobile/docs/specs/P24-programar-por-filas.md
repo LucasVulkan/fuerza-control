@@ -3,6 +3,7 @@
 > Tema: programas
 > En corto: Rehace cómo se guarda y se calcula lo que pide cada ejercicio. Pasa a guardarse por filas de series (2×10 + 2×5 + 2×3), y se programa por progresión, por % del 1RM o por RPE. El 1RM se calcula de una sola manera, el entreno guarda lo que se pidió ese día, y lo que prepara el entrenador tiene la misma forma que el programa. Incluye el editor de ejercicio y Preparar nuevos.
 > Inicio: 2026-12-17
+> Fin: 2026-12-21
 > Fase P24-01 · hecho · Tres fallos de hoy · §5
 > Fase P24-02 · hecho · Un solo 1RM · §6
 > Fase P24-03 · hecho · La forma nueva: filas, modo y resolveRx · §7
@@ -11,7 +12,7 @@
 > Fase P24-06 · hecho · Lo preparado como parche, en cola · §10
 > Fase P24-07 · hecho · El editor de ejercicio · §11
 > Fase P24-08 · hecho · Preparar · §12
-> Fase P24-09 · pendiente · El Workout y el formato de lo hecho · §13
+> Fase P24-09 · hecho · El Workout y el formato de lo hecho · §13
 > Fase P24-10 · hecho · El motor solo mira las sesiones con el objetivo de hoy · §17.1
 > Fase P24-11 · hecho · El entreno guarda el peso de cada fila y el 1RM usado · §17.2
 > Fase P24-12 · hecho · % 1RM: la referencia no decae; 1RM fijo · §17.3
@@ -22,7 +23,7 @@
 > Fase P24-17 · hecho · Tipos de fila: sobre la anterior, las que salgan, drop set, descanso-pausa · §20
 > Fase P24-18 · hecho · Quitar el dropset antiguo · §20.8
 >
-> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 y P24-10 a P24-18. P24-09 escrita el 21-dic sobre la maqueta `workout-filas-20.html` (§13), sin implementar. Sale del análisis de
+> Estado: **en implementación** (17-dic-2026), rama `claude/p24-programar-por-filas-485590` sobre `entrenador`. Hecho: P24-01 a P24-08 y P24-10 a P24-18. P24-09 hecha el 21-dic sobre la maqueta `workout-filas-20.html` (§13), por probar. Sale del análisis de
 > [`docs/programacion.md`](../programacion.md) (16-dic) y de dos rondas de
 > maqueta con el usuario (16 y 17-dic). Maquetas de referencia, que se abren en
 > el navegador y funcionan:
@@ -659,7 +660,7 @@ De arriba abajo:
 
 1. **Cabecera** (sin banda de color): número «01» (pasa de `itemTitle` a
    `heading`, 18; color `accent`, `blue` si el ejercicio lleva algo preparado por el entrenador), el
-   nombre a 6 de distancia (`itemTitleQuiet`) y el botón de nota a la derecha.
+   nombre a 6 de distancia (`heading`, como la maqueta) y el botón de nota a la derecha.
    La variante sigue detrás del nombre como hoy. **La línea de objetivo de debajo
    del nombre (`targetLabel`) se quita**: lo dicen las filas. «Principal» y el
    tempo, si los hay, se quedan en esa línea, solos.
@@ -691,7 +692,7 @@ Un botón a todo lo ancho: fondo `surface2`, radio `md`, alto mínimo 38, paddin
 línea y «8 reps» en otra) y nunca se corta con puntos suspensivos.
 
 **Texto** (`bodyStrong`; las cifras en Inter 800, las unidades en `mutedLight`
-600), separados por un «·» en `muted`:
+600), separados por un punto en `muted`, algo más grande que el de la maqueta (círculo de 4, decisión del usuario del 21-dic):
 
 `3 × 5 reps · 102,5 kg · RPE 8`
 
@@ -935,7 +936,7 @@ archivos tocados sin errores nuevos.
 | P24-06 | Lo preparado como parche | P24-04 | M | |
 | P24-07 | Editor de ejercicio (+ `StepField boxed` y radio del segmentado) | P24-05, P24-06 | M–L | |
 | P24-08 | Preparar | P24-07 | M | |
-| P24-09 | Workout y formato de lo hecho | P24-05, P24-17 | M–L | |
+| P24-09 | Workout y formato de lo hecho | P24-05, P24-17 | M–L | ✅ 9011f582 — el gris es el objetivo de hoy también al guardar; Historial y tarjeta plegada con `DonePills` (y en libras); el resumen y el texto de WhatsApp no pintan lo hecho |
 | P24-10 | El motor solo mira las sesiones con el objetivo de hoy | P24-05 | S | |
 | P24-11 | El entreno guarda el peso de cada fila y el 1RM usado | P24-05 | S | |
 | P24-12 | % 1RM: la referencia no decae; 1RM fijo | P24-11 | S | |

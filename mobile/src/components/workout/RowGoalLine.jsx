@@ -66,7 +66,7 @@ export default function RowGoalLine({ row, prepared, kg, timed, delta, rule, don
   const chunks = [
     <View key="reps" style={styles.chunk}>
       <Text style={[styles.text, { color: tone('', 'sets') }]}>{row.sets}</Text>
-      <Text style={[styles.text, styles.times, { color: unitColor }]}>×</Text>
+      <Text style={[styles.text, styles.times, { color: done ? th.colors.muted : th.colors.text }]}>×</Text>
       {num('reps', 'target', reps)}
       <Text style={[styles.text, styles.unit, { color: unitColor }]}>{timed ? t('workout.row.sec') : t('workout.row.reps')}</Text>
     </View>,
@@ -126,7 +126,7 @@ const makeStyles = (th) => StyleSheet.create({
   text:     { ...textStyles.bodyStrong, lineHeight: 20, fontVariant: ['tabular-nums'] },
   times:    { marginHorizontal: spacing.xs2 },
   unit:     { marginLeft: 3 },
-  rpeNum:   { marginLeft: 3 },
+  rpeNum:   { marginLeft: spacing.xs },
   // El punto entre trozos: un círculo de 4, centrado con el texto.
   dot:      { width: 4, height: 4, borderRadius: 2, backgroundColor: th.colors.muted, marginHorizontal: spacing.sm },
   rule:     { ...textStyles.label, color: th.colors.mutedLight, marginLeft: 'auto', paddingLeft: spacing.md },

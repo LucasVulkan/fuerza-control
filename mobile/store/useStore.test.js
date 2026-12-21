@@ -3085,7 +3085,9 @@ describe('unilateral y ejercicio aparte — P09-exercise-variants.md P44', () =>
 });
 
 describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
+  // Log limpio: el % y el RPE leen el 1RM de TODO el log del ejercicio, y los
+  // entrenos de otros tests se colaban (107,5 en vez de 62,5).
+  beforeEach(() => { vi.useFakeTimers(); useStore.setState({ workoutLog: [] }); });
   afterEach(() => { vi.useRealTimers(); });
 
   const S = () => useStore.getState();
@@ -3171,14 +3173,14 @@ describe('saveSession — lo que se ve en gris se da por hecho (QA P48)', () => 
   });
 
   // P24-09: también en Por esfuerzo el gris (y el ✓) es el peso de hoy, el calculado.
-  it('P24-09: en Por esfuerzo, ✓ sin escribir guarda el peso calculado (107.5), no el de la última vez', () => {
+  it('P24-09: en Por esfuerzo, ✓ sin escribir guarda el peso calculado (62.5), no el de la última vez (63)', () => {
     const id = withProgression({ type: 'effort', targetRpe: 8 }, { minReps: 5, maxReps: 5 });
     const eff = (w) => (i) => { f(i, 'weight', w); f(i, 'reps', '5'); f(i, 'rpe', '8'); };
     train(id, eff('57'), 1_700_000_000_000);
     train(id, eff('60'), 1_700_100_000_000);
     train(id, eff('63'), 1_700_200_000_000);
     const sets = train(id, (i) => { f(i, 'done', true); }, 1_700_300_000_000);
-    expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '107.5', reps: '5' })));
+    expect(sets).toEqual([0, 1].map(() => expect.objectContaining({ weight: '62.5', reps: '5' })));
   });
 
   it('P56 §6.5: el log de una etapa de descarga lleva deload: true; el de una normal, no', () => {
