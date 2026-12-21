@@ -61,9 +61,10 @@ describe('activeSessionProgress', () => {
         templateId: 'a',
         setsState: {
           x: [{ done: true, weight: '100', reps: '5' }, { done: true, weight: '100', reps: '5' }],
-          y: [{ done: true, weight: '', reps: '10' }, { done: false }, { done: false }],
+          // Vacías de verdad (con '' en cada campo, como las crea la sesión): con un dato contarían como hechas.
+          y: [{ done: true, weight: '', reps: '10' }, { done: false, weight: '', reps: '', time: '' }, { done: false, weight: '', reps: '', time: '' }],
         },
-        adHocExercises: [{ exerciseId: 'z', setsState: [{ done: false }] }],
+        adHocExercises: [{ exerciseId: 'z', setsState: [{ done: false, weight: '', reps: '', time: '' }] }],
       },
       sessionTemplates: { a: { exercises: [{ exerciseId: 'x' }, { exerciseId: 'y' }] } },
     });
@@ -75,6 +76,18 @@ describe('activeSessionProgress', () => {
       { kind: 'ex', id: 'z', done: 0, total: 1 },
     ]);
     expect(p.allDone).toBe(false);
+  });
+
+  it('sin terminar: una serie con datos y sin ✓ cuenta como hecha', () => {
+    const p = activeSessionProgress({
+      activeSession: {
+        templateId: 'a',
+        setsState: { x: [{ done: true, weight: '100', reps: '5' }, { done: false, weight: '', reps: '6' }] },
+      },
+      sessionTemplates: { a: { exercises: [{ exerciseId: 'x' }] } },
+    });
+    expect(p.pending).toEqual([]);
+    expect(p.allDone).toBe(true);
   });
 
   it('los bloques cuentan aparte, también los de la sesión libre', () => {

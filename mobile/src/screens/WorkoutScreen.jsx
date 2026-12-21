@@ -2,7 +2,7 @@ import { View, ScrollView, TouchableOpacity, Pressable, KeyboardAvoidingView, Pl
 import { Text, TextInput } from '../components/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useStore, ownerLogOf } from '../../store/useStore';
@@ -324,21 +324,26 @@ export default function WorkoutScreen() {
   // quedaban obsoletas hasta remontar la pantalla. El ternario va DENTRO del
   // selector para que el hook se llame siempre.
   const ownerProgram = useStore((s) => (template?.programId ? s.programs[template.programId] : null));
-  const getEffectiveTemplate = (tid) => sessionTemplates[tid];
 
-  const exercises = (template?.exercises ?? []).map((exConfig) => {
-    // Vinculado → el histórico del grupo; si no, el de esta sesión Y el de las
-    // etapas de las que desciende: entrar en una etapa nueva no puede dejar al
-    // cliente sin chip ni sin pesos de referencia (spec stage-planner §4.1).
-    // Las tres últimas: la primera es la de hoy; Por esfuerzo promedia las tres
-    // (progresion-clara §6.5).
-    const recentSessions = recentExerciseRefs({
+  // Vinculado → el histórico del grupo; si no, el de esta sesión Y el de las
+  // etapas de las que desciende: entrar en una etapa nueva no puede dejar al
+  // cliente sin chip ni sin pesos de referencia (spec stage-planner §4.1).
+  // Las tres últimas: la primera es la de hoy; Por esfuerzo promedia las tres
+  // (progresion-clara §6.5). Memo: recorre el log entero por ejercicio y antes se
+  // rehacía en cada render (cada tecla, el reloj de la última vez); además deja
+  // `recentSessions` estable para el memo de la tarjeta.
+  const recentById = useMemo(() => Object.fromEntries((template?.exercises ?? []).map((exConfig) => [
+    exConfig.exerciseId,
+    recentExerciseRefs({
       workoutLog,
       program:    ownerProgram,
       templateId: activeSession.templateId,
       exConfig,
-      getTemplate: getEffectiveTemplate,
-    }, 3);
+      getTemplate: (tid) => sessionTemplates[tid],
+    }, 3),
+  ])), [template, workoutLog, ownerProgram, activeSession.templateId, sessionTemplates]);
+  const exercises = (template?.exercises ?? []).map((exConfig) => {
+    const recentSessions = recentById[exConfig.exerciseId] ?? [];
     return {
       exConfig,
       def:         allExercises[exConfig.exerciseId],
@@ -677,6 +682,7 @@ export default function WorkoutScreen() {
                   handleFieldChange(exConfig.exerciseId, setIdx, field, value)
                 }
                 onToggleDone={(setIdx) => handleToggleDone(exConfig.exerciseId, setIdx)}
+                onActivateSet={(setIdx) => { if (!setsState[setIdx]?.done) setActivePointer({ exerciseId: exConfig.exerciseId, setIndex: setIdx }); }}
                 onAddSet={() => addSetToSession(exConfig.exerciseId)}
                 trainerName={template?.trainerName}
                 clientNote={activeSession.exerciseNotes?.[exConfig.exerciseId] ?? ''}
@@ -727,6 +733,7 @@ export default function WorkoutScreen() {
                   handleAdHocFieldChange(adHoc.exerciseId, setIdx, field, value)
                 }
                 onToggleDone={(setIdx) => handleAdHocToggleDone(adHoc.exerciseId, setIdx)}
+                onActivateSet={(setIdx) => { if (!adHoc.setsState[setIdx]?.done) setActivePointer({ exerciseId: adHoc.exerciseId, setIndex: setIdx }); }}
                 onAddSet={() => addAdHocSet(adHoc.exerciseId)}
                 onEditTarget={() => setEditingAdHoc(adHoc.exerciseId)}
                 clientNote={activeSession.exerciseNotes?.[adHoc.exerciseId] ?? ''}

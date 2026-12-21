@@ -57,9 +57,6 @@ import { isExerciseDone } from '../../utils/exerciseStatus';
 import { spacing, textStyles, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 
-import { TwoToneIcon } from '../ui/TwoTone';
-import { RowIcon } from '../ui/MenuList';
-import { ROW_ICON } from '../ui/rowIcons';
 
 // Icono de nota delante de las notas fijas (P24 §13.2).
 const NOTE_ICON = 18;
@@ -84,16 +81,15 @@ const repsText = (row, timed) => (Array.isArray(row.target)
 // El spec lo fija en 17×17; subido a 21 a petición del usuario (se quedaba
 // pequeño dentro del botón de 32).
 
-export function NoteIcon({ size = 21, active = false }) {
+// El de la maqueta del Workout (P24-09, 21-dic, usuario): hoja con tres líneas, a
+// un color. El punto lima de la cabecera dice si hay nota; las notas fijas lo usan a 18.
+export function NoteIcon({ size = 21 }) {
   const th = useTheme();
   return (
-    <TwoToneIcon
-      size={size}
-      color={active ? th.colors.mutedLight : th.colors.muted}
-      rest={!active}
-      g={<Path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5" />}
-      a={<Path d="M9 13h6M9 17h4" />}
-    />
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={th.colors.mutedLight} strokeWidth={1.7} strokeLinecap="round">
+      <Rect x={5} y={3.5} width={14} height={17} rx={2.5} />
+      <Path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" />
+    </Svg>
   );
 }
 
@@ -118,6 +114,7 @@ export default function ExerciseCard({
   recentSessions,          // las 3 últimas veces, [{ timestamp, exercise }], la más reciente primero (la 1ª es lastExercise)
   onFieldChange,
   onToggleDone,
+  onActivateSet,           // (i) al empezar a deslizar una casilla de la serie i: pasa a ser la que toca
   onAddSet,
   groupLetter,             // superserie: "A"/"B"… — se concatena al número ("03A")
   orderNumber,             // "01"/"02"… posición del ejercicio en la sesión (WorkoutScreen)
@@ -162,9 +159,14 @@ export default function ExerciseCard({
   // el RPE recorren el log para el 1RM. Filtrado una vez, solo cuando cambia el log.
   const exLog = useMemo(() => (workoutLog ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [workoutLog, exConfig.exerciseId]);
   const [now] = useState(() => useStore.getState().activeSession.loggedAt ?? Date.now());
-  const progression = progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, def,
+  // Memo: recorre el log (el 1RM del % y del RPE) y antes se rehacía en CADA render
+  // de la pantalla, también al mantener el reloj de la última vez (21-dic).
+  const progression = useMemo(() => progressionChip(rx.prepared ? { ...exConfig, rows: rx.rows.map((r) => ({ ...r, kg: undefined })) } : exConfig, def,
     recentSessions?.length ? recentSessions.map((r) => r.exercise) : [lastExercise], t,
-    { logs: exLog, at: now });
+    { logs: exLog, at: now }),
+  // `rx` sale de exConfig + def + overrideEx en cada render: esas son sus dependencias.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [exConfig, def, overrideEx, recentSessions, lastExercise, exLog, now, t]);
   // Los kg de hoy por fila (lo preparado, el motor o la última vez; las derivadas
   // sacadas de lo levantado, P24-17 §20.3): la línea de objetivo y el gris de `planSet`.
   const lastSets = lastExercise?.sets;
@@ -549,14 +551,6 @@ export default function ExerciseCard({
           ) : null}
         </Text>
       </View>
-      {/* Principal y el tempo, solos: la línea de objetivo está ahora en cada fila (§13.2). */}
-      {(exConfig.tempo || exConfig.isKey) ? (
-        <Text style={styles.target} numberOfLines={2}>
-          {exConfig.isKey ? <Text style={styles.keyInline}>{t('common.keyExercise')}</Text> : null}
-          {exConfig.isKey && exConfig.tempo ? ' · ' : ''}
-          {exConfig.tempo ? <Text style={styles.tempoInline}>{exConfig.tempo}</Text> : null}
-        </Text>
-      ) : null}
     </>
   );
 
@@ -569,7 +563,7 @@ export default function ExerciseCard({
       hitSlop={8}
       activeOpacity={0.7}
     >
-      <NoteIcon active={hasClientNote || noteInputOpen} />
+      <NoteIcon />
       {hasClientNote ? <View style={styles.noteDot} /> : null}
     </TouchableOpacity>
   ) : null;
@@ -577,8 +571,19 @@ export default function ExerciseCard({
   // Header persistente. Tap sobre el título = expandir (si colapsado) o colapsar
   // (si se reabrió a mano, manualOpen); en una card en curso no hace nada. El icono
   // de notas queda fuera del área táctil del título (su propio onPress).
+  // Principal y el tempo, ENCIMA de «01 Nombre» y alineados con el número (21-dic, usuario).
+  const keyLine = (exConfig.tempo || exConfig.isKey) ? (
+    <Text style={styles.keyLine} numberOfLines={1}>
+      {exConfig.isKey ? <Text style={styles.keyInline}>{t('common.keyExercise')}</Text> : null}
+      {exConfig.isKey && exConfig.tempo ? ' · ' : ''}
+      {exConfig.tempo ? <Text style={styles.tempoInline}>{exConfig.tempo}</Text> : null}
+    </Text>
+  ) : null;
+
   const renderHeader = (animated) => (
-    <View style={styles.header}>
+    <>
+    {keyLine}
+    <View style={[styles.header, keyLine && styles.headerAfterKey]}>
       {numSlot(animated)}
       <TouchableOpacity
         style={styles.headerNameTap}
@@ -590,6 +595,7 @@ export default function ExerciseCard({
       </TouchableOpacity>
       {noteBtn}
     </View>
+    </>
   );
 
   // Resumen de lo hecho, plegada la tarjeta: una pastilla por grupo de series iguales (§13.8).
@@ -720,6 +726,7 @@ export default function ExerciseCard({
           onTimeChange={(v) => {
             onFieldChange(wi, 'time', v);
           }}
+          onActivate={onActivateSet ? () => onActivateSet(wi) : undefined}
           onToggleDone={() => {
             if (!set.done) {
               const needsWeight = inputType === 'weight_reps' || inputType === 'weight_time';
@@ -824,7 +831,7 @@ export default function ExerciseCard({
             <View style={styles.notes}>
               {trainerNote ? (
                 <View style={styles.noteFixed}>
-                  <View style={styles.noteIcon}><RowIcon size={NOTE_ICON}>{ROW_ICON.text}</RowIcon></View>
+                  <View style={styles.noteIcon}><NoteIcon size={NOTE_ICON} /></View>
                   <Text style={styles.noteText}>
                     {trainerName ? <Text style={styles.noteName}>{trainerName}: </Text> : null}
                     {trainerNote}
@@ -833,7 +840,7 @@ export default function ExerciseCard({
               ) : null}
               {hasClientNote ? (
                 <View style={styles.noteFixed}>
-                  <View style={styles.noteIcon}><RowIcon size={NOTE_ICON}>{ROW_ICON.text}</RowIcon></View>
+                  <View style={styles.noteIcon}><NoteIcon size={NOTE_ICON} /></View>
                   <Text style={styles.noteText}>{clientNote.trim()}</Text>
                 </View>
               ) : null}
@@ -1093,12 +1100,15 @@ const makeStyles = (th) => StyleSheet.create({
     textDecorationStyle:      'dotted',
     textDecorationColor:      th.tint.accent50,
   },
-  // "3 × 12-14 reps" — la prescripción, que es lo que se lee entre serie y serie.
-  target: {
-    ...textStyles.bodyStrong,
+  // Principal · tempo: encima de la cabecera, con el número (padding izquierdo 16).
+  keyLine: {
+    ...textStyles.labelStrong,
     color:       th.colors.mutedLight,
-    fontVariant: ['tabular-nums'],
+    paddingTop:  12,
+    paddingLeft: 16,
+    paddingRight: 12,
   },
+  headerAfterKey: { paddingTop: 2 },
   tempoInline: { color: th.colors.muted },
   // NoteButton — 32×32, radius 9, sin fondo, marginTop −5 (alinea ópticamente
   // con la 1ª línea del nombre).

@@ -927,7 +927,7 @@
       "sheetOf": "Row {{n}} of {{m}}",
       "coachTitle": "Adjusted by {{name}} for today", "coachTitleNoName": "Adjusted by your trainer for today",
       "coachBodyA": "In ", "coachBlue": "blue", "coachBodyB": ", what changed for this session.", "coachWas": " The program said {{was}}.",
-      "vsLast": "Compared with last time", "lastTime": "Last time", "rm": "Your 1RM",
+      "vsLast": "Progression", "lastTime": "Last time", "rm": "Your 1RM",
       "same": "= Same", "firstBig": "First time", "noLast": "You haven't done it yet.",
       "rmFixed": "{{kg}} · fixed, from the program", "rmNoted": "{{kg}} · estimated from what you log", "rmLast": "≈ {{kg}} · estimated from last time",
       "todayNote": "Today only · {{name}}", "todayNoteNoName": "Today only",
@@ -935,11 +935,9 @@
       "clock": "Press and hold to see last time",
       "min": "As many as you get, with {{n}} as a minimum.",
       "prev": "Comes from the row above: {{from}} of {{kg}}.", "prevLifted": "Comes from the row above: {{from}} of {{kg}}, what you lifted.",
-      "prevRule": "If you do the one above with another weight, this one changes by itself.",
       "drop": "No rest after the last set: drop {{pct}} %.", "rp": "Rest {{sec}} s and go on with the same weight.",
       "pct": "{{pct}} % of your 1RM ({{rm}}) = {{kg}}.",
       "pctFixedUp_one": "Your 1RM goes up {{kg}} every week.", "pctFixedUp_other": "Your 1RM goes up {{kg}} every {{count}} weeks.",
-      "pctEst": "Your 1RM comes from what you log.",
       "hold": "Not time to go up yet."
     },
     "warmup": {

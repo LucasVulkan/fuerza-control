@@ -927,7 +927,7 @@
       "sheetOf": "Fila {{n}} de {{m}}",
       "coachTitle": "Ajustado por {{name}} para hoy", "coachTitleNoName": "Ajustado por tu entrenador para hoy",
       "coachBodyA": "En ", "coachBlue": "azul", "coachBodyB": ", lo que ha cambiado para esta sesión.", "coachWas": " El programa decía {{was}}.",
-      "vsLast": "Frente a la última vez", "lastTime": "Última vez", "rm": "Tu 1RM",
+      "vsLast": "Progresión", "lastTime": "Última vez", "rm": "Tu 1RM",
       "same": "= Igual", "firstBig": "Primera vez", "noLast": "Aún no lo has hecho.",
       "rmFixed": "{{kg}} · fijo, del programa", "rmNoted": "{{kg}} · estimado con lo que apuntas", "rmLast": "≈ {{kg}} · estimado con la última vez",
       "todayNote": "Solo hoy · {{name}}", "todayNoteNoName": "Solo hoy",
@@ -935,11 +935,9 @@
       "clock": "Mantén pulsado para ver la última vez",
       "min": "Las que salgan, con {{n}} como mínimo.",
       "prev": "Sale de la fila de arriba: {{from}} de {{kg}}.", "prevLifted": "Sale de la fila de arriba: {{from}} de {{kg}}, lo que has levantado.",
-      "prevRule": "Si haces la de arriba con otro peso, esta cambia sola.",
       "drop": "Sin descanso tras la última serie: baja un {{pct}} %.", "rp": "Descansa {{sec}} s y sigue con el mismo peso.",
       "pct": "{{pct}} % de tu 1RM ({{rm}}) = {{kg}}.",
       "pctFixedUp_one": "Tu 1RM sube {{kg}} cada semana.", "pctFixedUp_other": "Tu 1RM sube {{kg}} cada {{count}} semanas.",
-      "pctEst": "Tu 1RM sale de lo que apuntas.",
       "hold": "Aún no toca subir."
     },
     "warmup": {

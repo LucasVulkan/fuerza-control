@@ -68,12 +68,19 @@ export default function RowSheet({ visible, onClose, title, summary, n, total, d
   }
 
   return (
-    <DragSheet visible={visible} onClose={onClose} title={title}>
-      <View style={styles.body}>
+    <DragSheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      subtitle={(
+        // El objetivo de la fila, pegado al nombre (21-dic, usuario).
         <Text style={styles.summary}>
           {total > 1 ? <Text style={styles.summaryStrong}>{`${t('workout.row.sheetOf', { n, m: total })} · `}</Text> : null}
           {summary}
         </Text>
+      )}
+    >
+      <View style={styles.body}>
         {coach ? (
           <View style={styles.coach}>
             <Text style={styles.coachTitle}>
@@ -97,7 +104,7 @@ export default function RowSheet({ visible, onClose, title, summary, n, total, d
 
 const makeStyles = (th) => StyleSheet.create({
   body:          { paddingBottom: spacing.sm },
-  summary:       { ...textStyles.body, color: th.colors.mutedLight, marginBottom: 12 },
+  summary:       { ...textStyles.body, color: th.colors.mutedLight },
   summaryStrong: { ...textStyles.bodyStrong, color: th.colors.text },
   coach: {
     backgroundColor: withOpacity(th.colors.blue, 0.12),

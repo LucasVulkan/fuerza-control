@@ -84,15 +84,18 @@ export function activeSessionProgress(state) {
   const pending = [];
   for (const ex of exercises) {
     const done = ex.sets.filter((s) => s.done);
+    const logged = doneSets(ex).length;  // lo que guarda el recap: marcadas o con datos
     setsDone  += done.length;
-    setsLogged += doneSets(ex).length;   // lo que guarda el recap: marcadas o con datos
+    setsLogged += logged;
     setsTotal += ex.sets.length;
     for (const s of done) {
       const w = parseFloat(s.weight), r = parseFloat(s.reps);
       if (w > 0 && r > 0) volumeKg += w * r;
     }
     if (isExerciseDone(ex.sets)) exercisesDone += 1;
-    else pending.push({ kind: 'ex', id: ex.id, done: done.length, total: ex.sets.length });
+    // «Sin terminar» al guardar: una serie con un solo dato apuntado cuenta como hecha
+    // aunque no tenga ✓, porque así la guarda el recap (21-dic, usuario).
+    if (logged < ex.sets.length) pending.push({ kind: 'ex', id: ex.id, done: logged, total: ex.sets.length });
   }
   const blocksDone = blocks.filter(blockDone).length;
   for (const b of blocks) if (!blockDone(b)) pending.push({ kind: 'block', id: b.id });

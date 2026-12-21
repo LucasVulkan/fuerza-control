@@ -663,7 +663,9 @@ De arriba abajo:
    nombre a 6 de distancia (`heading`, como la maqueta) y el botón de nota a la derecha.
    La variante sigue detrás del nombre como hoy. **La línea de objetivo de debajo
    del nombre (`targetLabel`) se quita**: lo dicen las filas. «Principal» y el
-   tempo, si los hay, se quedan en esa línea, solos.
+   tempo, si los hay, van en una línea ENCIMA de «01 Nombre», alineados con el
+   número (21-dic). El número va siempre con la primera línea del nombre;
+   tarjeta a radio 16; el icono de nota es el de la maqueta (hoja con tres líneas).
 2. **Notas**, antes de la primera fila (padding superior del cuerpo 10):
    - Las fijas (la del programa, `trainerNote`, y la tuya, `clientNote`): sin
      fondo, icono de nota de 18 en `mutedLight` y el texto en `body` / `text`.
@@ -794,7 +796,7 @@ Después, una caja `surface` (radio `md`) con apartados separados por una raya
 `surface2`, cada uno con su título en `caps` `mutedLight`, **siempre en este
 orden**:
 
-1. **Frente a la última vez**
+1. **Progresión** (antes «Frente a la última vez», 21-dic)
    - El cambio en grande (Inter 800 20): «▲ +2,5 kg» en `accent`, «▼ −5 kg» en
      `orange`, «= Igual» o «Primera vez». En ejercicios sin peso, en reps o
      segundos.
@@ -811,6 +813,10 @@ orden**:
    | Preparada por el entrenador | — (lo dice la caja azul) | — |
    | Primera vez | «Elige un peso con el que salgan 10 reps cómodas.» (lo de hoy de `firstTimeRx`) | — |
 
+   **Solo el motivo del dato y el objetivo para subir** (la condición de la regla), sin
+   cuánto sube, cuándo baja ni de dónde sale el 1RM (21-dic): en las filas derivadas,
+   drop y descanso-pausa no hay segunda línea; en % solo si el 1RM fijo sube.
+   El objetivo de la fila va pegado al nombre, como subtítulo de la hoja.
    **«= Igual» siempre lleva motivo**: si el motor no da uno, «Aún no toca
    subir.» y la condición de la regla.
 2. **Última vez** — solo las series de esa fila, en cápsulas por peso (§13.8).

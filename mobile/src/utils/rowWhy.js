@@ -90,7 +90,7 @@ export function rowWhy(rx, ri, ctx) {
   if (row.type === 'prev') {
     const above = lifted(ri - 1);
     const from = `${row.from > 0 ? '+' : '−'}${Math.abs(row.from ?? 0)} %`;
-    return { delta, why: t(above ? 'workout.row.prevLifted' : 'workout.row.prev', { from, kg: fmt(above || kgs?.[ri - 1] || 0) }), rule: t('workout.row.prevRule') };
+    return { delta, why: t(above ? 'workout.row.prevLifted' : 'workout.row.prev', { from, kg: fmt(above || kgs?.[ri - 1] || 0) }), rule: '' };
   }
   if (row.type === 'drop' && isDerived(row, rx.mode)) return { delta, why: t('workout.row.drop', { pct: Math.abs(row.from ?? 0) }) + min, rule: '' };
   if (row.type === 'rp') return { delta, why: t('workout.row.rp', { sec: row.rest ?? 15 }) + min, rule: '' };
@@ -100,18 +100,20 @@ export function rowWhy(rx, ri, ctx) {
     return {
       delta,
       why: t('workout.row.pct', { pct: row.pct, rm: fmt(ref), kg: fmt(kg ?? 0) }) + min,
-      rule: o?.kind === 'fixed'
-        ? (o.upOnSuccess > 0 ? t('workout.row.pctFixedUp', { kg: fmt(o.upOnSuccess), count: o.upEvery || 1 }) : '')
-        : t('workout.row.pctEst'),
+      // Solo el motivo y, si lo hay, lo que hace subir (21-dic, usuario): el «de dónde
+      // sale el 1RM» ya lo dice «Tu 1RM».
+      rule: o?.kind === 'fixed' && o.upOnSuccess > 0
+        ? t('workout.row.pctFixedUp', { kg: fmt(o.upOnSuccess), count: o.upEvery || 1 }) : '',
     };
   }
   if (rx.prepared?.[ri] && Object.keys(rx.prepared[ri]).length) return { delta, why: '', rule: '' };
   if (delta.dir === 'first' && firstTime) return { delta, why: t(FIRST_TODAY[firstTime.kind], { what: firstTime.value }), rule: '' };
 
-  const parts = rule ?? {};
-  // «= Igual» siempre lleva motivo: sin el del motor, «Aún no toca subir.» y la condición de la regla.
+  // Solo el motivo del dato y el objetivo que hace subir (la condición de la regla),
+  // sin cuánto sube ni cuándo baja (21-dic, usuario). «= Igual» siempre lleva motivo.
   const why = chip?.why || (delta.dir === 'same' ? t('workout.row.hold') : '');
-  return { delta, why, rule: joinRule(parts) };
+  const when = rule?.when ? rule.when.charAt(0).toUpperCase() + rule.when.slice(1) : '';
+  return { delta, why, rule: joinRule({ when }) };
 }
 
 /**

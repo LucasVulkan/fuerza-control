@@ -103,7 +103,8 @@ function SheetCard({ style, header, footer, bodyRef, children }) {
  * navegación (el CTA que no puede perderse al desplazar una lista larga). Va
  * en el `bg` de la hoja; sin él la hoja se pinta como siempre.
  */
-export default function DragSheet({ visible, onClose, title, action, doneLabel, onBack, footer, tall, children }) {
+// `subtitle` (nodo): una línea pegada bajo el título (la hoja de una fila del Workout, P24-09).
+export default function DragSheet({ visible, onClose, title, subtitle, action, doneLabel, onBack, footer, tall, children }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { t }  = useTranslation();
@@ -244,7 +245,14 @@ export default function DragSheet({ visible, onClose, title, action, doneLabel, 
                         <ArrowIcon size={15} color={th.colors.accent} back />
                       </TouchableOpacity>
                     )}
-                    <Text style={styles.title} numberOfLines={1}>{title}</Text>
+                    {subtitle != null ? (
+                      <View style={styles.titleCol}>
+                        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+                        {subtitle}
+                      </View>
+                    ) : (
+                      <Text style={styles.title} numberOfLines={1}>{title}</Text>
+                    )}
                   </View>
                   <TouchableOpacity onPress={action ? action.onPress : close} hitSlop={8}>
                     <Text style={styles.done}>{action ? action.label : (doneLabel ?? t('common.close'))}</Text>
@@ -327,5 +335,6 @@ const makeStyles = (th) => StyleSheet.create({
     justifyContent:  'center',
   },
   title: { ...textStyles.heading, color: th.colors.text, flexShrink: 1 },
+  titleCol: { flexShrink: 1, gap: spacing.xs },
   done:  { ...textStyles.button, color: th.colors.accent },
 });

@@ -29,10 +29,10 @@ describe('rowDelta', () => {
 
 describe('rowWhy', () => {
   const base = { t, kgs: [100, 90], lastSets: [...last(0, '100', [5]), ...last(1, '90', [8])] };
-  it('normal: el motivo del motor y la regla en una frase', () => {
+  it('normal: el motivo del motor y solo la condición para subir', () => {
     const r = rowWhy(rxOf([{ sets: 3, target: 5 }]), 0, { ...base, chip: { why: 'Salió bien' }, rule: { action: 'Sube 2,5 kg', when: 'cuando todas lleguen a 5', down: 'Si falla, baja' } });
     expect(r.why).toBe('Salió bien');
-    expect(r.rule).toBe('Sube 2,5 kg cuando todas lleguen a 5. Si falla, baja.');
+    expect(r.rule).toBe('Cuando todas lleguen a 5.');
   });
   it('«= Igual» siempre lleva motivo', () => {
     const r = rowWhy(rxOf([{ sets: 3, target: 5 }]), 0, { ...base, kgs: [100], chip: {}, rule: { action: 'Sube 2,5 kg' } });
@@ -46,7 +46,7 @@ describe('rowWhy', () => {
     const done = rowWhy(rx, 1, { ...base, sets: [{ weight: '105', done: true }, {}] });
     expect(done.why).toContain('workout.row.prevLifted');
     expect(done.why).toContain('105 kg');
-    expect(done.rule).toBe('workout.row.prevRule');
+    expect(done.rule).toBe('');
   });
   it('drop y descanso-pausa llevan «las que salgan»', () => {
     const rx = rxOf([{ sets: 1, target: 5 }, { sets: 1, target: 8, type: 'drop', from: -20 }, { sets: 1, target: 3, type: 'rp', rest: 15 }]);
@@ -54,13 +54,13 @@ describe('rowWhy', () => {
     expect(rowWhy(rx, 2, base).why).toBe('workout.row.rp {"sec":15} workout.row.min {"n":3}');
     expect(rowWhy(rx, 1, base).rule).toBe('');
   });
-  it('% 1RM: con 1RM fijo dice cuánto sube; sin él, que sale de lo que apuntas', () => {
+  it('% 1RM: con 1RM fijo dice cuánto sube; sin él, nada (lo dice «Tu 1RM»)', () => {
     const rx = rxOf([{ sets: 1, target: 5, pct: 85, type: 'amrap' }], { mode: 'pct', oneRm: { kind: 'fixed', kg: 100, upOnSuccess: 2.5, upEvery: 4 } });
     const r = rowWhy(rx, 0, { ...base, kgs: [85], chip: { oneRm: 100 } });
     expect(r.why).toContain('"pct":85');
     expect(r.why).toContain('workout.row.min');
     expect(r.rule).toContain('workout.row.pctFixedUp');
-    expect(rowWhy(rxOf([{ sets: 1, target: 5, pct: 85 }], { mode: 'pct' }), 0, { ...base, kgs: [85] }).rule).toBe('workout.row.pctEst');
+    expect(rowWhy(rxOf([{ sets: 1, target: 5, pct: 85 }], { mode: 'pct' }), 0, { ...base, kgs: [85] }).rule).toBe('');
   });
   it('preparada por el entrenador: sin motivo ni regla', () => {
     const patch = { rows: [{ sets: 3, target: 5, kg: 70 }], base: [{ sets: 3, target: 5 }] };

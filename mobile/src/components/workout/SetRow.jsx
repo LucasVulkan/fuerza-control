@@ -532,6 +532,7 @@ export default function SetRow({
   onRepsChange,
   onTimeChange,
   onToggleDone,
+  onActivate,          // al empezar a deslizar una casilla: esta pasa a ser la serie que toca
   showHint,
   weightScrollStep,
   isActive,
@@ -561,7 +562,8 @@ export default function SetRow({
     clearTimeout(closeTimer.current);
     scrubId.current += 1;
     setScrub({ id: scrubId.current, ...info, edge: 0, cancel: false, closing: false });
-  }, []);
+    onActivate?.();
+  }, [onActivate]);
   // `patch` trae solo lo que cambia: { value, ruler, edge, cancel }.
   const onScrubMove = useCallback((patch) => {
     setScrub((sc) => (sc && !sc.closing ? { ...sc, ...patch } : sc));
