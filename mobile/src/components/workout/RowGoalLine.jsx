@@ -66,7 +66,7 @@ export default function RowGoalLine({ row, prepared, kg, timed, delta, rule, don
   const chunks = [
     <View key="reps" style={styles.chunk}>
       <Text style={[styles.text, { color: tone('', 'sets') }]}>{row.sets}</Text>
-      <Text style={[styles.text, styles.times, { color: done ? th.colors.muted : th.colors.text }]}>×</Text>
+      <Text style={[styles.text, styles.times, { color: unitColor }]}>×</Text>
       {num('reps', 'target', reps)}
       <Text style={[styles.text, styles.unit, { color: unitColor }]}>{timed ? t('workout.row.sec') : t('workout.row.reps')}</Text>
     </View>,

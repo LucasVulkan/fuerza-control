@@ -939,7 +939,7 @@
       "drop": "Sin descanso tras la última serie: baja un {{pct}} %.", "rp": "Descansa {{sec}} s y sigue con el mismo peso.",
       "pct": "{{pct}} % de tu 1RM ({{rm}}) = {{kg}}.",
       "pctFixedUp_one": "Tu 1RM sube {{kg}} cada semana.", "pctFixedUp_other": "Tu 1RM sube {{kg}} cada {{count}} semanas.",
-      "pctFixed": "Tu 1RM es fijo, el del programa.", "pctEst": "Tu 1RM sale de lo que apuntas.",
+      "pctEst": "Tu 1RM sale de lo que apuntas.",
       "hold": "Aún no toca subir."
     },
     "warmup": {

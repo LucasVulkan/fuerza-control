@@ -66,6 +66,7 @@ const NOTE_ICON = 18;
 // ── Geometría del spec ────────────────────────────────────────────────────────
 // Radios: botones pequeños 9 · esquina interior de una superserie 4. La tarjeta
 // usa `radius.lg` y las casillas el 11 de GRID.RADIUS (./grid.js).
+const R_CARD  = 16;
 const R_SMALL = 9;
 // Esquina interior de un miembro de superserie — las dos cards del par se pegan
 // (gap 2, SupersetBlock) y aplanan las esquinas que se tocan.
@@ -1011,7 +1012,8 @@ const makeStyles = (th) => StyleSheet.create({
   // del spec lo aporta el `gap` del ScrollView (WorkoutScreen).
   card: {
     backgroundColor: th.colors.surface,
-    borderRadius:    th.radius.lg,
+    // 16 y no `radius.lg` (18): decisión del usuario, 21-dic.
+    borderRadius:    R_CARD,
     overflow:        'hidden',
     // Borde transparente OBLIGATORIO (no decorativo): en Android, un View con
     // overflow:'hidden' + borderRadius NO recompone/pinta sus hijos de forma fiable
@@ -1030,7 +1032,8 @@ const makeStyles = (th) => StyleSheet.create({
   // §3 Header — sin banda (P24 §13.2): fila centrada, padding 14 12 0 16, gap 6.
   header: {
     flexDirection:   'row',
-    alignItems:      'center',
+    // El número va con la PRIMERA línea del nombre (mismo lineHeight, 24).
+    alignItems:      'flex-start',
     gap:             spacing.sm,
     paddingTop:      14,
     paddingRight:    12,
@@ -1094,7 +1097,6 @@ const makeStyles = (th) => StyleSheet.create({
   target: {
     ...textStyles.bodyStrong,
     color:       th.colors.mutedLight,
-    marginTop:   3,
     fontVariant: ['tabular-nums'],
   },
   tempoInline: { color: th.colors.muted },
@@ -1107,6 +1109,8 @@ const makeStyles = (th) => StyleSheet.create({
     alignItems:     'center',
     justifyContent: 'center',
     flexShrink:     0,
+    // Cabecera alineada arriba: el botón (32) centrado con la 1.ª línea (24).
+    marginTop:      -4,
   },
   noteDot: {
     position:        'absolute',

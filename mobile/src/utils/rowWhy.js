@@ -101,7 +101,7 @@ export function rowWhy(rx, ri, ctx) {
       delta,
       why: t('workout.row.pct', { pct: row.pct, rm: fmt(ref), kg: fmt(kg ?? 0) }) + min,
       rule: o?.kind === 'fixed'
-        ? (o.upOnSuccess > 0 ? t('workout.row.pctFixedUp', { kg: fmt(o.upOnSuccess), count: o.upEvery || 1 }) : t('workout.row.pctFixed'))
+        ? (o.upOnSuccess > 0 ? t('workout.row.pctFixedUp', { kg: fmt(o.upOnSuccess), count: o.upEvery || 1 }) : '')
         : t('workout.row.pctEst'),
     };
   }

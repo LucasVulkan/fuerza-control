@@ -939,7 +939,7 @@
       "drop": "No rest after the last set: drop {{pct}} %.", "rp": "Rest {{sec}} s and go on with the same weight.",
       "pct": "{{pct}} % of your 1RM ({{rm}}) = {{kg}}.",
       "pctFixedUp_one": "Your 1RM goes up {{kg}} every week.", "pctFixedUp_other": "Your 1RM goes up {{kg}} every {{count}} weeks.",
-      "pctFixed": "Your 1RM is fixed, the program's.", "pctEst": "Your 1RM comes from what you log.",
+      "pctEst": "Your 1RM comes from what you log.",
       "hold": "Not time to go up yet."
     },
     "warmup": {

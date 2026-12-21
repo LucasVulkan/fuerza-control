@@ -1,13 +1,14 @@
 import { describe, test, expect } from 'vitest';
 import {
-  scrubRuler, scrubXOf, scrubValueAt, scrubTicks, SCRUB_PAD, MIN_NUMBER_GAP,
+  scrubRuler, scrubXOf, scrubValueAt, scrubTicks, SCRUB_PAD,
   scrubDiffText, scrubEdge, scrubPanDir, scrubPanMs, scrubPan,
   SCRUB_EDGE_FAR, SCRUB_EDGE_NEAR, SCRUB_PAN_SLOW_MS, SCRUB_PAN_FAST_MS,
   scrubTape, scrubTapeAt, scrubTapeWindow, SCRUB_TAPE_DIR, SCRUB_TAPE_MAGNET, SCRUB_TAPE_HOLD,
 } from './scrubScale';
 
-// Fila de 312 dp → 280 dp de regla: 8.75 dp por paso en kg (32), 5.09 en lb (55),
-// 23.33 en reps (12), 31.11 en RPE (9).
+// Fila de 312 dp → 280 dp de regla: 11.67 dp por paso en kg (24 pasos de 0,5 = 12 kg),
+// 23.33 en lb (12), en reps (12) y en RPE (12): todos con la separación de las reps.
+const KG_PX = 280 / 24;
 const W = 312;
 const MID = W / 2;
 
@@ -16,29 +17,29 @@ describe('scrubRuler · peso (anclada al dedo)', () => {
     const r = scrubRuler('weight', 60, 120, W);
     expect(r.start).toBe(60);
     expect(r.originX).toBe(120);
-    expect(r.px).toBe(8.75);
+    expect(r.px).toBeCloseTo(KG_PX);
     expect(scrubXOf(r, 60)).toBe(120);
     expect(scrubValueAt(r, 120)).toBe(60);
   });
 
   test('lo que cabe a cada lado depende de dónde esté el dedo', () => {
-    // dedo a 120: 104/8.75 = 11,9 pasos a la izquierda, 176/8.75 = 20,1 a la derecha
+    // dedo a 120: 104/11.67 = 8,9 pasos a la izquierda (8 = 4 kg), 176/11.67 = 15,1 a la derecha (15 = 7,5 kg)
     const r = scrubRuler('weight', 60, 120, W);
-    expect(r.min).toBe(54.5);
-    expect(r.max).toBe(70);
+    expect(r.min).toBe(56);
+    expect(r.max).toBe(67.5);
   });
 
   test('derecha es más, un paso por px', () => {
     const r = scrubRuler('weight', 60, MID, W);
-    expect(scrubValueAt(r, MID + 8.75)).toBe(60.5);
-    expect(scrubValueAt(r, MID - 17.5)).toBe(59);
-    expect(scrubValueAt(r, MID + 4.3)).toBe(60);
-    expect(scrubValueAt(r, MID + 4.5)).toBe(60.5);
+    expect(scrubValueAt(r, MID + KG_PX)).toBeCloseTo(60.5);
+    expect(scrubValueAt(r, MID - 2 * KG_PX)).toBe(59);
+    expect(scrubValueAt(r, MID + KG_PX * 0.49)).toBe(60);
+    expect(scrubValueAt(r, MID + KG_PX * 0.51)).toBe(60.5);
   });
 
   test('suelo 0 justo en el margen: sigue anclada, el 0 cae en PAD', () => {
-    const r = scrubRuler('weight', 8, MID, W);   // 16 pasos a la izquierda del dedo = 8 kg
-    expect(r).toMatchObject({ originX: MID, min: 0, start: 8 });
+    const r = scrubRuler('weight', 6, MID, W);   // 12 pasos a la izquierda del dedo = 6 kg
+    expect(r).toMatchObject({ originX: MID, min: 0, start: 6 });
     expect(scrubXOf(r, 0)).toBeCloseTo(SCRUB_PAD);
   });
 
@@ -70,12 +71,12 @@ describe('scrubRuler · peso (anclada al dedo)', () => {
     expect(r.max % 0.5).toBe(0);
   });
 
-  test('kg: marcas grandes cada 2, medianas cada 1, 16 kg a lo ancho con dos y con tres cifras', () => {
+  test('kg: número en todos los kg, medianas cada 1, 12 kg a lo ancho con dos y con tres cifras, alternando', () => {
     const r = scrubRuler('weight', 60, MID, W);
-    expect(r).toMatchObject({ step: 0.5, tickEvery: 1, labelEvery: 2 });
-    expect(r.max - r.min).toBe(16);
-    expect(scrubRuler('weight', 100, MID, W).px).toBe(8.75);
-    expect(scrubRuler('weight', 100, MID, W).max - scrubRuler('weight', 100, MID, W).min).toBe(16);
+    expect(r).toMatchObject({ step: 0.5, tickEvery: 1, labelEvery: 1, numberEvery: 1, alternate: true });
+    expect(r.max - r.min).toBe(12);
+    expect(scrubRuler('weight', 100, MID, W).px).toBeCloseTo(KG_PX);
+    expect(scrubRuler('weight', 100, MID, W).max - scrubRuler('weight', 100, MID, W).min).toBe(12);
   });
 
   test('NaN o negativo cuentan como 0', () => {
@@ -87,14 +88,14 @@ describe('scrubRuler · peso (anclada al dedo)', () => {
 describe('scrubRuler · el 0 nunca queda dentro de la fila', () => {
   test('0 kg con el dedo a mitad de fila: regla absoluta, el valor es el de bajo el dedo', () => {
     const r = scrubRuler('weight', 0, MID, W);
-    expect(r).toMatchObject({ originX: SCRUB_PAD, originValue: 0, min: 0, max: 16 });
-    expect(r.start).toBe(8);                          // (156−16)/8.75 = 16 pasos
+    expect(r).toMatchObject({ originX: SCRUB_PAD, originValue: 0, min: 0, max: 12 });
+    expect(r.start).toBe(6);                          // (156−16)/11.67 = 12 pasos
     expect(scrubXOf(r, 0)).toBe(SCRUB_PAD);
-    expect(scrubValueAt(r, W)).toBe(16);
+    expect(scrubValueAt(r, W)).toBe(12);
   });
 
-  test('con el dedo en la casilla KG, a la izquierda, salta a unos 2-3 kg', () => {
-    expect(scrubRuler('weight', 0, 60, W).start).toBe(2.5);
+  test('con el dedo en la casilla KG, a la izquierda, salta a unos 2 kg', () => {
+    expect(scrubRuler('weight', 0, 60, W).start).toBe(2);
   });
 
   test('peso bajo (5 kg) con hueco a la izquierda: absoluta; sin hueco: anclada', () => {
@@ -109,8 +110,8 @@ describe('scrubRuler · el 0 nunca queda dentro de la fila', () => {
     expect(scrubValueAt(r, 9999)).toBe(12);
   });
 
-  test('libras: 55 lb a lo ancho', () => {
-    expect(scrubRuler('weight', 0, MID, W, { unit: 'lb' })).toMatchObject({ originX: SCRUB_PAD, min: 0, max: 55 });
+  test('libras: 12 lb a lo ancho', () => {
+    expect(scrubRuler('weight', 0, MID, W, { unit: 'lb' })).toMatchObject({ originX: SCRUB_PAD, min: 0, max: 12 });
   });
 
   test('el caso normal (kLeft limitado por el dedo) no cambia el valor', () => {
@@ -120,13 +121,13 @@ describe('scrubRuler · el 0 nunca queda dentro de la fila', () => {
 });
 
 describe('scrubRuler · libras', () => {
-  test('paso 1, marcas grandes cada 5 y medianas cada 1; 55 pasos, 36 con tres cifras', () => {
-    expect(scrubRuler('weight', 60, MID, W, { unit: 'lb' }).px).toBeCloseTo(280 / 55);
+  test('paso 1, número en todas; 12 pasos a lo ancho, también con tres cifras', () => {
+    expect(scrubRuler('weight', 60, MID, W, { unit: 'lb' }).px).toBeCloseTo(280 / 12);
     const r = scrubRuler('weight', 225, MID, W, { unit: 'lb' });
-    expect(r).toMatchObject({ step: 1, tickEvery: 1, labelEvery: 5 });
-    expect(r.px).toBeCloseTo(280 / 36);
-    expect(r.max - r.min).toBeGreaterThanOrEqual(35);
-    expect(r.max - r.min).toBeLessThanOrEqual(36);
+    expect(r).toMatchObject({ step: 1, tickEvery: 1, labelEvery: 1, numberEvery: 1, alternate: true });
+    expect(r.px).toBeCloseTo(280 / 12);
+    expect(r.max - r.min).toBeGreaterThanOrEqual(11);
+    expect(r.max - r.min).toBeLessThanOrEqual(12);
     expect(scrubValueAt(r, MID + r.px)).toBe(226);
   });
 });
@@ -150,36 +151,35 @@ describe('scrubRuler · reps (anclada al dedo)', () => {
 describe('scrubRuler · RPE (fija y absoluta)', () => {
   const r = scrubRuler('rpe', 8, MID, W);
 
-  test('1..10 a lo ancho, origen en el margen', () => {
+  test('1..10 con la separación de las reps (12 a lo ancho), origen en el margen', () => {
     expect(r).toMatchObject({ min: 1, max: 10, step: 1, originX: SCRUB_PAD, originValue: 1 });
-    expect(r.px).toBeCloseTo(280 / 9);
-    expect(scrubXOf(r, 10)).toBeCloseTo(W - SCRUB_PAD);
+    expect(r.px).toBeCloseTo(280 / 12);
+    expect(scrubXOf(r, 10)).toBeCloseTo(SCRUB_PAD + 9 * 280 / 12);   // el 10 ya no llega al otro margen
   });
 
   test('el valor es el de la x del dedo: izquierda del todo → 1, derecha → 10', () => {
     expect(scrubValueAt(r, 0)).toBe(1);
     expect(scrubValueAt(r, W)).toBe(10);
-    expect(scrubValueAt(r, MID)).toBe(6);        // (156−16)/31.1 = 4.5 → 5 pasos → 6
+    expect(scrubValueAt(r, MID)).toBe(7);        // (156−16)/23.33 = 6 pasos → 7
   });
 
   test('arranca con el valor bajo el dedo, sea cual sea el de la casilla', () => {
     expect(scrubRuler('rpe', 0, SCRUB_PAD, W).start).toBe(1);
     expect(scrubRuler('rpe', 8, W - SCRUB_PAD, W).start).toBe(10);
-    expect(scrubRuler('rpe', 8, MID, W).start).toBe(6);
+    expect(scrubRuler('rpe', 8, MID, W).start).toBe(7);
   });
 });
 
 describe('numberEvery', () => {
-  test(`el menor múltiplo de las marcas grandes con ≥ ${MIN_NUMBER_GAP.two} dp (${MIN_NUMBER_GAP.three} con tres cifras) entre números`, () => {
-    // 5.9 dp por paso: cada 2 kg = 23.6 dp cabe
-    expect(scrubRuler('weight', 100, MID, 2 * SCRUB_PAD + 50 * 5.9).numberEvery).toBe(2);
-    expect(scrubRuler('weight', 100, MID, W).numberEvery).toBe(2);
-    // más estrecha (3.4 dp por paso): cada 2 kg = 13.6 no cabe, cada 4 kg sí
-    expect(scrubRuler('weight', 100, MID, 2 * SCRUB_PAD + 50 * 3.4).numberEvery).toBe(4);
+  test('el peso numera todos los kg, con dos y con tres cifras y también en una fila más estrecha', () => {
+    expect(scrubRuler('weight', 100, MID, 2 * SCRUB_PAD + 50 * 5.9).numberEvery).toBe(1);
+    expect(scrubRuler('weight', 100, MID, W).numberEvery).toBe(1);
+    expect(scrubRuler('weight', 60, MID, W).numberEvery).toBe(1);
+    expect(scrubRuler('weight', 100, MID, 2 * SCRUB_PAD + 50 * 3.4).numberEvery).toBe(1);
   });
 
-  test('libras: cada 5 lb = 25.5 dp caben', () => {
-    expect(scrubRuler('weight', 225, MID, W, { unit: 'lb' }).numberEvery).toBe(5);
+  test('libras: número en todas', () => {
+    expect(scrubRuler('weight', 225, MID, W, { unit: 'lb' }).numberEvery).toBe(1);
   });
 
   test('reps y RPE: todos los números', () => {
@@ -189,23 +189,24 @@ describe('numberEvery', () => {
 });
 
 describe('scrubTicks', () => {
-  test('múltiplos absolutos aunque el valor de partida no lo sea; | . : . | y números en todas las grandes', () => {
-    const r = scrubRuler('weight', 87.3, MID, W);     // 75 … 99.5
+  test('múltiplos absolutos aunque el valor de partida no lo sea; | . : . | y número en todos los kg, alternando blanco/gris', () => {
+    const r = scrubRuler('weight', 87.3, MID, W);     // 81.5 … 93.5
     const t = scrubTicks(r);
     expect(t.every((x) => Math.abs(x.value * 2 - Math.round(x.value * 2)) < 1e-9)).toBe(true);
     expect(t.find((x) => x.value === 84)).toEqual({ value: 84, major: true, dot: false, numbered: true, bright: true });
     expect(t.find((x) => x.value === 84.5)).toEqual({ value: 84.5, major: false, dot: true, numbered: false, bright: false });
-    expect(t.find((x) => x.value === 85)).toEqual({ value: 85, major: false, dot: false, numbered: false, bright: false });
-    expect(t.find((x) => x.value === 86)).toEqual({ value: 86, major: true, dot: false, numbered: true, bright: false });
+    expect(t.find((x) => x.value === 85)).toEqual({ value: 85, major: true, dot: false, numbered: true, bright: false });
+    expect(t.find((x) => x.value === 86)).toEqual({ value: 86, major: true, dot: false, numbered: true, bright: true });
     expect(t.every((x) => x.value >= r.min && x.value <= r.max)).toBe(true);
   });
 
-  test('libras: grandes cada 5, medianas cada 1 (sin puntos), números en todas las grandes', () => {
+  test('libras: número en todas (sin puntos), alternando blanco/gris', () => {
     const t = scrubTicks(scrubRuler('weight', 225, MID, W, { unit: 'lb' }));
     expect(t.some((x) => x.dot)).toBe(false);
-    expect(t.find((x) => x.value === 222)).toEqual({ value: 222, major: false, dot: false, numbered: false, bright: false });
+    expect(t.find((x) => x.value === 222)).toEqual({ value: 222, major: true, dot: false, numbered: true, bright: true });
     expect(t.find((x) => x.value === 225)).toEqual({ value: 225, major: true, dot: false, numbered: true, bright: false });
     expect(t.find((x) => x.value === 230)).toEqual({ value: 230, major: true, dot: false, numbered: true, bright: true });
+    expect(t.find((x) => x.value === 231)).toEqual({ value: 231, major: true, dot: false, numbered: true, bright: false });
   });
 
   test('RPE: 1..10, todas con número', () => {
@@ -276,7 +277,7 @@ describe('scrubPan', () => {
   });
 
   test('baja y se para cuando min llega a 0', () => {
-    let r = scrubRuler('weight', 9, MID, W);                 // min = 1
+    let r = scrubRuler('weight', 7, MID, W);                 // min = 1
     r = scrubPan(r, -1);
     expect(r.min).toBe(0.5);
     r = scrubPan(r, -1);
@@ -344,7 +345,7 @@ describe('scrubTape · regla que corre', () => {
     expect(r).toMatchObject({ originX: 100, originValue: 60, start: 60 });
     expect(scrubTapeAt(r, 0).value).toBe(60);
     expect(scrubTapeAt(r, 4).value).toBe(60);                         // menos de medio paso
-    expect(scrubTapeAt(r, 8.75 * 4).value).toBe(60 + SCRUB_TAPE_DIR * 2);
+    expect(scrubTapeAt(r, r.px * 4).value).toBe(60 + SCRUB_TAPE_DIR * 2);
   });
 
   test('tiempo y RPE: mismo arrastre, con su paso (5 s · 1)', () => {
@@ -372,7 +373,7 @@ describe('scrubTape · regla que corre', () => {
 
   test.skipIf(SCRUB_TAPE_MAGNET === 0)('imán: cerca de una marca la regla se queda clavada; entre dos, sin saltos', () => {
     const r = scrubTape('weight', 60, 100, W);
-    const at = (steps) => scrubTapeAt(r, SCRUB_TAPE_DIR * steps * 8.75);
+    const at = (steps) => scrubTapeAt(r, SCRUB_TAPE_DIR * steps * r.px);
     expect(at(1 + SCRUB_TAPE_MAGNET / 2).pos).toBe(60.5);   // dentro del imán → clavada
     expect(at(1.5 - 1e-6).pos).toBeCloseTo(60.75);   // a medio camino, ya en la frontera
     expect(at(1.5 + 1e-6).pos).toBeCloseTo(60.75);
@@ -380,7 +381,7 @@ describe('scrubTape · regla que corre', () => {
 
   test('holgura: el valor no cambia hasta pasar la frontera con margen', () => {
     const r = scrubTape('weight', 60, 100, W);
-    const at = (steps, held) => scrubTapeAt(r, SCRUB_TAPE_DIR * steps * 8.75, held).value;
+    const at = (steps, held) => scrubTapeAt(r, SCRUB_TAPE_DIR * steps * r.px, held).value;
     const H = SCRUB_TAPE_HOLD;
     expect(at(1.5 + H / 2, 60.5)).toBe(60.5);   // pasada la frontera, dentro del margen: se mantiene
     expect(at(1.5 + H + 0.05, 60.5)).toBe(61);

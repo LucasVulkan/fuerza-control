@@ -24,9 +24,12 @@ export const SCRUB_PAD = 16;
 // el peso son 16 kg (32 de 0,5) o 55 lb (55 de 1). `steps3` = la escala cuando
 // la regla llega a 100 (números de tres cifras): menos números y más separados.
 // En kg es la misma: es una herramienta de ajuste fino, con un dedo, entrenando.
+// 21-dic (usuario): el peso como las reps — todos los kg con número, a la misma
+// separación que las reps (12 a lo ancho), el punto en los 0,5 y los números
+// alternando blanco y gris (`alternate`).
 const WEIGHT = {
-  kg: { step: 0.5, tickEvery: 1, labelEvery: 2, steps: 32, steps3: 32 },
-  lb: { step: 1,   tickEvery: 1, labelEvery: 5, steps: 55, steps3: 36 },
+  kg: { step: 0.5, tickEvery: 1, labelEvery: 1, numberEvery: 1, steps: 24, steps3: 24, alternate: true },
+  lb: { step: 1,   tickEvery: 1, labelEvery: 1, numberEvery: 1, steps: 12, steps3: 12, alternate: true },
 };
 // Reps y segundos: anclados al dedo como el peso, todos los números a la vista
 // (numberEvery fijo). Segundos de 5 en 5, 50 s a lo ancho: ~28 dp por paso, y
@@ -35,7 +38,8 @@ const FIELDS = {
   reps: { step: 1, tickEvery: 1, labelEvery: 1, numberEvery: 1, steps: 12 },
   time: { step: 5, tickEvery: 5, labelEvery: 5, numberEvery: 5, steps: 10 },
 };
-const RPE_STEPS  = 9;
+// El RPE, con la separación de las reps (21-dic, usuario): de 1 a 10 no llena la fila.
+const RPE_STEPS  = FIELDS.reps.steps;
 const RPE = { min: 1, max: 10 };
 
 // ── Bordes que desplazan la regla y cancelar (U10-10 §2.6.4-5) ───────────────
@@ -121,7 +125,7 @@ function rulerFor(field, start, fingerX, rowWidth, steps, wt, threeDigits = fals
   if (px > 0 && s / step + EPS < (fx0 - SCRUB_PAD) / px) {
     const r = {
       min: 0, max: round2(steps * step), step, px, originX: SCRUB_PAD, originValue: 0,
-      tickEvery, labelEvery, numberEvery,
+      tickEvery, labelEvery, numberEvery, alternate: !!f.alternate,
     };
     return { ...r, start: scrubValueAt(r, fingerX) };
   }
@@ -132,7 +136,7 @@ function rulerFor(field, start, fingerX, rowWidth, steps, wt, threeDigits = fals
     min: Math.max(0, round2(Math.ceil(lo / step - EPS) * step)),
     max: round2(Math.floor(hi / step + EPS) * step), step, px,
     originX: fx0, originValue: s,
-    tickEvery, labelEvery, numberEvery,
+    tickEvery, labelEvery, numberEvery, alternate: !!f.alternate,
     start: s,
   };
 }
@@ -154,7 +158,7 @@ export function scrubTicks(r) {
     const numbered = isMult(value, r.numberEvery);
     out.push({
       value, major: isMult(value, r.labelEvery), dot: !isMult(value, r.tickEvery), numbered,
-      bright: numbered && (r.numberEvery === 1 || isMult(value, 2 * r.numberEvery)),
+      bright: numbered && ((r.numberEvery === 1 && !r.alternate) || isMult(value, 2 * r.numberEvery)),
     });
   }
   return out;
