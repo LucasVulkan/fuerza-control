@@ -33,7 +33,7 @@ import { resolveRx } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
 } from '../../utils/progressionForm';
-import { workingRm } from '../../utils/oneRm';
+import { workingRm, repsInReserve } from '../../utils/oneRm';
 import {
   STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, pctForReps, loOf, hiOf,
 } from '../../utils/editorRows';
@@ -429,6 +429,13 @@ export default function ExerciseEditorInline({
   const fix = badAt >= 0
     ? { row: badAt, pct: pctForReps({ e1rm: rmUsed, reps: loOf(rows[badAt].target), step: stepEff, from: rows[badAt].pct }) }
     : null;
+  // En % 1RM, cuántas reps caben a ese % hasta el fallo (Epley), sin hacer falta
+  // historial ni 1RM: avisa si se piden más (21-dic, usuario). Con la cuenta del
+  // cliente a la vista (`fix`), manda esa.
+  const tooMany = mode === 'pct' && !isTime && !fix
+    ? rows.map((R, k) => ({ n: k + 1, pct: R.pct, want: loOf(R.target), max: R.pct > 0 ? repsInReserve(100, R.pct, 0) : null }))
+      .find((x) => x.max != null && x.want > x.max)
+    : null;
   const lastTpl = refs[0]?.templateId;
   const last = refs.length ? {
     date: new Date(refs[0].timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', ''),
@@ -660,7 +667,16 @@ export default function ExerciseEditorInline({
           rows={rows} orig={initialRef.current.rows} mode={mode} rpeOn={rpeOn} timed={isTime}
           typed={!isTime && weighted} startLabel={startOne} sel={r} onSel={setSel}
           onRows={(next) => commitRows(next, measure)}
+          rmFixed={mode === 'pct' && oneRm?.kind === 'fixed'}
         />
+        {tooMany ? (
+          <Text style={styles.warnHint}>
+            {(() => {
+              const s = t('exerciseEditor.rows.tooMany', { pct: numFmt(tooMany.pct), max: tooMany.max, want: tooMany.want });
+              return rows.length > 1 ? t('exerciseEditor.rows.rowN', { n: tooMany.n }) + s : s.charAt(0).toUpperCase() + s.slice(1);
+            })()}
+          </Text>
+        ) : null}
         {/* Descanso: aparte, vale para todas las filas */}
         <View style={styles.optGroup}>
           <View style={styles.stepRow}>
@@ -1119,7 +1135,8 @@ const makeStyles = (th) => StyleSheet.create({
 
   hint: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
   // La línea gris bajo «Programar por»: 12 en la maqueta (P24-07).
-  modeHint: { ...textStyles.label, color: th.colors.mutedLight },
+  // Pegada al segmentado (21-dic, usuario): el `gap` del bloque la separaba de más.
+  modeHint: { ...textStyles.label, color: th.colors.mutedLight, marginTop: -spacing.sm },
   // Aviso de fiabilidad de Por esfuerzo: el naranja de `optRowWarn` (EditorRows).
   warnHint: { ...textStyles.body, color: th.colors.orange, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
 

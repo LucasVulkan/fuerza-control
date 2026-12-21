@@ -476,7 +476,7 @@ export default function ExerciseCard({
     if (sheetRi == null || sheetRi >= rx.rows.length) return null;
     const w = rowWhy(rx, sheetRi, {
       t, fmt: kgText, chip: progression, kgs: kgsToday, sets: setsWithRow, lastSets, perSet,
-      assist: !!progression?.assist, firstTime,
+      assist: !!progression?.assist, firstTime, timed,
       rule: progressionRule(exConfig, def, t, weightLabel, { parts: true }),
     });
     const prep = rx.prepared?.[sheetRi];

@@ -928,7 +928,7 @@
       "coachTitle": "Ajustado por {{name}} para hoy", "coachTitleNoName": "Ajustado por tu entrenador para hoy",
       "coachBodyA": "En ", "coachBlue": "azul", "coachBodyB": ", lo que ha cambiado para esta sesión.", "coachWas": " El programa decía {{was}}.",
       "vsLast": "Progresión", "lastTime": "Última vez", "rm": "Tu 1RM",
-      "same": "= Igual", "firstBig": "Primera vez", "noLast": "Aún no lo has hecho.",
+      "same": "= Mantener", "firstBig": "Primera vez", "noLast": "Aún no lo has hecho.",
       "rmFixed": "{{kg}} · fijo, del programa", "rmNoted": "{{kg}} · estimado con lo que apuntas", "rmLast": "≈ {{kg}} · estimado con la última vez",
       "todayNote": "Solo hoy · {{name}}", "todayNoteNoName": "Solo hoy",
       "lastToday": "Última vez · hoy", "lastYesterday": "Última vez · ayer", "lastAgo": "Última vez · hace {{n}} días",
@@ -938,7 +938,11 @@
       "drop": "Sin descanso tras la última serie: baja un {{pct}} %.", "rp": "Descansa {{sec}} s y sigue con el mismo peso.",
       "pct": "{{pct}} % de tu 1RM ({{rm}}) = {{kg}}.",
       "pctFixedUp_one": "Tu 1RM sube {{kg}} cada semana.", "pctFixedUp_other": "Tu 1RM sube {{kg}} cada {{count}} semanas.",
-      "hold": "Aún no toca subir."
+      "hold": "Aún no toca subir.",
+      "whyRange": "Estás dentro del rango de repeticiones.", "whyRangeTime": "Estás dentro del rango de tiempo.",
+      "whyUp": "Cumpliste el objetivo la última vez.", "whyImproving": "Vas mejorando, pero aún no llegas al objetivo.",
+      "whyStreak": "Llevas {{count}} de {{of}} veces seguidas.",
+      "upWhen": "Sube {{when}}", "assistWhen": "Quita ayuda {{when}}"
     },
     "warmup": {
       "blockLabel": "Calentamiento",
@@ -2097,6 +2101,9 @@
       "dPrev": "El peso sale del que se levantó en la fila anterior, más o menos un %.",
       "tAmrap": "Las que salgan",
       "dAmrap": "Hasta el fallo, con un mínimo. Actualiza el 1RM.",
+      "dAmrapFixed": "Hasta el fallo, con un mínimo. Con el 1RM fijo, no lo cambia.",
+      "rowN": "Fila {{n}}: ",
+      "tooMany": "a un {{pct}} % del 1RM caben unas {{max}} reps hasta el fallo y pides {{want}}.",
       "tDrop": "Drop set",
       "dDrop": "Menos peso, sin descanso, las que salgan.",
       "tRp": "Descanso-pausa",
@@ -2195,8 +2202,8 @@
       "log": "Apunta",
       "target": "Objetivo",
       "hintOff": "No se pide",
-      "hintLog": "El cliente lo apunta",
-      "hintTarget": "Pides un RPE en cada fila",
+      "hintLog": "Permite registrar RPE. Ayuda a calcular el 1RM.",
+      "hintTarget": "Asigna un RPE objetivo para cada serie.",
       "hintPct": "Siempre en % 1RM: mueve el 1RM",
       "hintRpeMode": "Va en las series: programas por RPE"
     },

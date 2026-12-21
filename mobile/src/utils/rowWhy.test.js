@@ -32,7 +32,9 @@ describe('rowWhy', () => {
   it('normal: el motivo del motor y solo la condición para subir', () => {
     const r = rowWhy(rxOf([{ sets: 3, target: 5 }]), 0, { ...base, chip: { why: 'Salió bien' }, rule: { action: 'Sube 2,5 kg', when: 'cuando todas lleguen a 5', down: 'Si falla, baja' } });
     expect(r.why).toBe('Salió bien');
-    expect(r.rule).toBe('Cuando todas lleguen a 5.');
+    expect(r.rule).toBe('workout.row.upWhen {"when":"cuando todas lleguen a 5"}.');
+    // En rango, el motivo solo (la meta va en la regla, no dos veces).
+    expect(rowWhy(rxOf([{ sets: 3, target: '12-15' }]), 0, { ...base, chip: { reason: 'range', why: 'Llega a 15…' } }).why).toContain('workout.row.whyRange');
   });
   it('«= Igual» siempre lleva motivo', () => {
     const r = rowWhy(rxOf([{ sets: 3, target: 5 }]), 0, { ...base, kgs: [100], chip: {}, rule: { action: 'Sube 2,5 kg' } });

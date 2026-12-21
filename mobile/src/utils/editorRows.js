@@ -84,7 +84,8 @@ export function switchMode(rows, mode, { kgs = [], e1rm = null } = {}) {
       const pct = kgs[i] > 0 && e1rm > 0 ? Math.round((kgs[i] / e1rm) * 100 / 2.5) * 2.5 : DEFAULT_PCT;
       out.push({ ...r, pct: Math.min(100, Math.max(40, pct)) });
     });
-    return out;
+    // En % lo razonable son reps fijas (21-dic, usuario); el rango se puede poner luego.
+    return withRange(out, false);
   }
   if (mode === 'rpe') return withRpe(withRange(rows, false));
   return rows;

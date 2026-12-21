@@ -63,7 +63,8 @@ export function Chevron({ open, color }) {
   return <Reanimated.View style={style}><ArrowIcon size={11} color={color} /></Reanimated.View>;
 }
 
-export default function RowsEditor({ rows: rowsIn, orig, mode, rpeOn, timed, typed, startLabel, sel, onSel, onRows, extra }) {
+// `rmFixed`: el 1RM es fijo, así que «Las que salgan» no lo toca (su frase lo calla).
+export default function RowsEditor({ rows: rowsIn, orig, mode, rpeOn, timed, typed, startLabel, sel, onSel, onRows, extra, rmFixed }) {
   const { t }  = useTranslation();
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -215,7 +216,7 @@ export default function RowsEditor({ rows: rowsIn, orig, mode, rpeOn, timed, typ
                 key={k}
                 label={t(`exerciseEditor.rows.t${KEY[k]}`)}
                 labelColor={cur ? th.colors.accent : undefined}
-                sub={why ?? t(`exerciseEditor.rows.d${KEY[k]}`)}
+                sub={why ?? t(`exerciseEditor.rows.d${KEY[k]}${k === 'amrap' && rmFixed ? 'Fixed' : ''}`)}
                 subLines={3}
                 disabled={!!why}
                 status={why ? null : <Text style={styles.example}>{EXAMPLE[k]}</Text>}

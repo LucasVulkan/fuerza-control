@@ -56,6 +56,9 @@ export function rowRule(rx, ri, { t, chip, lastSets }) {
   return '';
 }
 
+// Motivos cuyo `why` del motor repite la meta: en la hoja, el motivo solo.
+const WHY_OF = { range: 'whyRange', up: 'whyUp', improving: 'whyImproving', streak: 'whyStreak' };
+
 // «Normal» y «las demás»: las piezas de la regla, en una frase.
 function joinRule({ action, when, down }) {
   const s = [action, when, down].filter(Boolean).reduce((acc, p) => (acc ? `${acc}${/^\p{Ll}/u.test(p) ? ' ' : '. '}${p}` : p), '');
@@ -109,11 +112,16 @@ export function rowWhy(rx, ri, ctx) {
   if (rx.prepared?.[ri] && Object.keys(rx.prepared[ri]).length) return { delta, why: '', rule: '' };
   if (delta.dir === 'first' && firstTime) return { delta, why: t(FIRST_TODAY[firstTime.kind], { what: firstTime.value }), rule: '' };
 
-  // Solo el motivo del dato y el objetivo que hace subir (la condición de la regla),
-  // sin cuánto sube ni cuándo baja (21-dic, usuario). «= Igual» siempre lleva motivo.
-  const why = chip?.why || (delta.dir === 'same' ? t('workout.row.hold') : '');
-  const when = rule?.when ? rule.when.charAt(0).toUpperCase() + rule.when.slice(1) : '';
-  return { delta, why, rule: joinRule({ when }) };
+  // Una línea con el motivo y otra con el objetivo que hace subir, sin cuánto sube
+  // ni cuándo baja (21-dic, usuario). El `why` del motor en estos casos ya lleva la
+  // meta dentro («Llega a 15 reps…»): aquí va solo el motivo, la meta es la regla.
+  const k = WHY_OF[chip?.reason];
+  const why = k ? t(`workout.row.${k}${k === 'whyRange' && ctx.timed ? 'Time' : ''}`, { count: chip.streak?.count, of: chip.streak?.of })
+    : chip?.why || (delta.dir === 'same' ? t('workout.row.hold') : '');
+  const when = rule?.when ?? '';
+  // «cuando todas…» / «al completar…» → «Sube cuando todas…»; el de RPE ya empieza por «Sube».
+  const goal = !when ? '' : /^\p{Ll}/u.test(when) ? t(assist ? 'workout.row.assistWhen' : 'workout.row.upWhen', { when }) : when;
+  return { delta, why, rule: joinRule({ when: goal }) };
 }
 
 /**

@@ -928,7 +928,7 @@
       "coachTitle": "Adjusted by {{name}} for today", "coachTitleNoName": "Adjusted by your trainer for today",
       "coachBodyA": "In ", "coachBlue": "blue", "coachBodyB": ", what changed for this session.", "coachWas": " The program said {{was}}.",
       "vsLast": "Progression", "lastTime": "Last time", "rm": "Your 1RM",
-      "same": "= Same", "firstBig": "First time", "noLast": "You haven't done it yet.",
+      "same": "= Hold", "firstBig": "First time", "noLast": "You haven't done it yet.",
       "rmFixed": "{{kg}} · fixed, from the program", "rmNoted": "{{kg}} · estimated from what you log", "rmLast": "≈ {{kg}} · estimated from last time",
       "todayNote": "Today only · {{name}}", "todayNoteNoName": "Today only",
       "lastToday": "Last time · today", "lastYesterday": "Last time · yesterday", "lastAgo": "Last time · {{n}} days ago",
@@ -938,7 +938,11 @@
       "drop": "No rest after the last set: drop {{pct}} %.", "rp": "Rest {{sec}} s and go on with the same weight.",
       "pct": "{{pct}} % of your 1RM ({{rm}}) = {{kg}}.",
       "pctFixedUp_one": "Your 1RM goes up {{kg}} every week.", "pctFixedUp_other": "Your 1RM goes up {{kg}} every {{count}} weeks.",
-      "hold": "Not time to go up yet."
+      "hold": "Not time to go up yet.",
+      "whyRange": "You're within the rep range.", "whyRangeTime": "You're within the time range.",
+      "whyUp": "You hit the goal last time.", "whyImproving": "You're improving, but not at the goal yet.",
+      "whyStreak": "{{count}} of {{of}} times in a row.",
+      "upWhen": "Goes up {{when}}", "assistWhen": "Less assistance {{when}}"
     },
     "warmup": {
       "blockLabel": "Warmup",
@@ -2097,6 +2101,9 @@
       "dPrev": "The weight comes from what was lifted in the previous row, plus or minus a %.",
       "tAmrap": "As many as possible",
       "dAmrap": "To failure, with a minimum. Updates the 1RM.",
+      "dAmrapFixed": "To failure, with a minimum. With a fixed 1RM, it doesn't change it.",
+      "rowN": "Row {{n}}: ",
+      "tooMany": "at {{pct}} % of 1RM about {{max}} reps fit to failure and you ask for {{want}}.",
       "tDrop": "Drop set",
       "dDrop": "Less weight, no rest, as many as possible.",
       "tRp": "Rest-pause",
@@ -2195,8 +2202,8 @@
       "log": "Logs it",
       "target": "Target",
       "hintOff": "Not asked",
-      "hintLog": "The client logs it",
-      "hintTarget": "You ask for an RPE on each row",
+      "hintLog": "Lets you log RPE. Helps estimate the 1RM.",
+      "hintTarget": "Sets a target RPE for each set.",
       "hintPct": "Always in % 1RM: it moves the 1RM",
       "hintRpeMode": "It goes in the sets: you program by RPE"
     },
