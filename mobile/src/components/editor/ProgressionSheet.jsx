@@ -500,12 +500,12 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
  * El cuerpo de la hoja «1RM de referencia» (P24-07 §11.2): de dónde sale el 1RM
  * del que cada fila toma su %. `oneRm` = { kind: 'est' } | { kind: 'fixed', kg,
  * setAt, upOnSuccess, upEvery?, onFail? }; `onChange(oneRm)`. `start` = el kg con el que arranca Fijo
- * (el 1RM estimado de hoy, si lo hay). Cambiar el kg guarda `setAt` = hoy.
+ * (el 1RM estimado de hoy, si lo hay); `est` = { text, from } lo estimado y su serie. Cambiar el kg guarda `setAt` = hoy.
  */
-export function OneRmSheet({ oneRm, step, start, onChange }) {
+export function OneRmSheet({ oneRm, step, start, est, onChange }) {
   const styles = useThemedStyles(makeStyles);
   const th     = useTheme();
-  const { t }  = useTranslation();
+  const { t, i18n } = useTranslation();
   const { label: weightLabel, toDisplay, toKg } = useWeightUnit();
   const fixed = oneRm?.kind === 'fixed';
   const k = (key, o) => t(`exerciseEditor.oneRm.${key}`, o);
@@ -514,6 +514,8 @@ export function OneRmSheet({ oneRm, step, start, onChange }) {
     else if (!fixed) onChange({ kind: 'fixed', kg: start > 0 ? start : 100, setAt: new Date().toISOString(), upOnSuccess: 0 });
   };
   const up = oneRm?.upOnSuccess ?? 0;
+  const num  = (n) => String(Math.round(n * 100) / 100).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
+  const from = est?.from;
   return (
     <AnimatedHeight>
       <View style={styles.body}>
@@ -530,7 +532,19 @@ export function OneRmSheet({ oneRm, step, start, onChange }) {
             );
           })}
         </View>
-        <Bold text={k(fixed ? 'sayFixed' : 'sayEst')} style={styles.say0} boldStyle={styles.sayBold} />
+        {fixed ? <Bold text={k('sayFixed')} style={styles.say0} boldStyle={styles.sayBold} /> : (
+          <View style={styles.next}>
+            {est ? <Text style={styles.rmBig}>{est.text}</Text> : null}
+            <Bold
+              text={from ? k(from.rpe > 0 ? 'fromRpe' : 'from', {
+                kg: `${num(toDisplay(from.weight))} ${weightLabel}`, reps: from.reps, rpe: num(from.rpe ?? 0),
+                date: new Date(from.timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', ''),
+              }) : k('noLogs')}
+              style={styles.say0} boldStyle={styles.sayBold}
+            />
+            {est ? <Text style={[styles.say0, styles.nextRule]}>{k('sayEst')}</Text> : null}
+          </View>
+        )}
         {fixed && (
           <View style={styles.group}>
             <View style={styles.oneRow}>
@@ -539,6 +553,7 @@ export function OneRmSheet({ oneRm, step, start, onChange }) {
                 value={toDisplay(oneRm.kg)} min={toDisplay(10)} max={toDisplay(600)} step={toDisplay(step)} decimal
                 onChange={(v) => onChange({ ...oneRm, kg: toKg(v), setAt: new Date().toISOString() })}
               />
+              {est ? <Text style={styles.hint}>{k('appSays', { kg: est.text })}</Text> : null}
             </View>
             <View style={[styles.oneRow, styles.oneRowStack]}>
               <Text style={styles.timesLabel}>{k('upTitle')}</Text>
@@ -569,6 +584,7 @@ export function OneRmSheet({ oneRm, step, start, onChange }) {
             </>)}
           </View>
         )}
+        <Text style={[styles.hint, styles.foot]}>{k('foot')}</Text>
       </View>
     </AnimatedHeight>
   );
@@ -578,6 +594,8 @@ const makeStyles = (th) => StyleSheet.create({
   body: { gap: spacing.xl, paddingBottom: spacing.sm },
   // 1RM de referencia: texto de la hoja, casillas a su alto y las dos filas de Fijo.
   say0: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
+  rmBig: { ...textStyles.title, color: th.colors.text, fontVariant: ['tabular-nums'] },
+  foot: { marginTop: 0 },
   oneTileFace: { alignItems: 'center', justifyContent: 'center', height: 44 },
   oneRow: {
     backgroundColor: th.colors.surface, borderRadius: th.radius.xxs, minHeight: 58,

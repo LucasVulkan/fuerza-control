@@ -1702,7 +1702,7 @@
     "idProgram": "Program",
     "idSession": "Session {{label}}",
     "idSessionStage": "Session {{label}} · Stage {{n}}",
-    "idExercise": "Exercise {{n}} · {{where}}",
+    "idExercise": "{{n}} · {{where}}",
     "idBlock": "Block {{n}} · {{where}}",
     "idBlockFree": "Block",
     "idWeeks_one": "week",
@@ -2048,8 +2048,6 @@
     "fieldMaxReps": "Max reps",
     "substituteBtn": "Replace",
     "unilateralLabel": "Unilateral",
-    "isKeyLabel": "Key exercise",
-    "isKeyHint": "The main lift of the day. Stage rules can treat it differently from accessories.",
     "metricReps": "Reps",
     "metricTime": "Time",
     "tempoLabel": "Tempo",
@@ -2071,13 +2069,15 @@
     "fieldStartReps": "Starting reps",
     "fieldStartTime": "Starting time",
     "fieldFixedReps": "Reps",
+    "sectionMore": "More settings", "rangeToFixed": "Ranges changed to fixed reps", "supersetNextHint": "Alternates with “{{name}}”; the rest comes after both",
     "programBy": "Program by",
     "programByOpt": { "prog": "Progression", "pct": "% 1RM", "rpe": "RPE" },
     "programByHint": {
-      "prog": "Weight goes up when the reps are met.",
-      "pct": "The weight comes from each day's 1RM.",
-      "rpe": "The recommended weight adjusts to the target RPE."
+      "prog": "A heavier weight will be suggested when the progression goals are met. When the reps change, the weight is recalculated from the starting RPE.",
+      "pct": "The weight will be suggested from the chosen % of the 1RM.",
+      "rpe": "The weight will be suggested from the 1RM, to reach the chosen RPE and reps."
     },
+    "quickKey": "Main lift", "quickLog": "Log RPE", "quickLogs": "Logs RPE", "quickRows": "RPE per row", "quickWarm": "Warm-up", "warmNone": "No", "warmAuto": "Auto ×{{n}}", "warmCustom": "Custom",
     "sectionSeries": "Sets",
     "cardRule": {
       "pct": "The weight is **a % of the 1RM** of each day",
@@ -2168,27 +2168,29 @@
       "onlyReps_other": "{{count}} reps",
       "secs": "{{n}} s"
     },
+    "ruleStart": "starts at RPE {{rpe}}", "ruleBrake": "RPE {{rpe}} cap",
     "ruleSub": { "all": "all hit", "part": "most hit", "times": "{{count}} sessions" },
     "oneRm": {
       "title": "Reference 1RM",
       "est": "Estimated",
       "fixed": "Fixed",
-      "subEst": "The app estimates it from the sets · only goes up with demanding sets",
-      "subFixed": "{{kg}} {{unit}}",
-      "subFixedUp": "{{kg}} {{unit}} · +{{up}} {{unit}} on success",
-      "subFixedEvery": "{{kg}} {{unit}} · +{{up}} {{unit}} every {{count}} weeks",
-      "say": "Each row's weight is **its % of this 1RM**. The weight goes up when the 1RM does.",
-      "sayEst": "**Goes up by itself** with what's logged: the reps and RPE of each set. That's why RPE is always logged in %.",
+      "subEst": "estimated · last 4 weeks",
+      "none": "No data yet", "subNone": "tap to set it",
+      "subUp_one": "fixed · +{{up}} {{unit}} every week if completed", "subUp_other": "fixed · +{{up}} {{unit}} every {{count}} weeks if completed",
+      "subFixed": "fixed",
+      "say": "It is the number used to **work out the weights** for this exercise.",
+      "sayEst": "It is recalculated with every workout, prepared ones included. It is more accurate when RPE is logged.",
       "sayFixed": "**You set it**: a test or a training max. It only changes if you change it, or with the raise below.",
+      "from": "Best set of the last 4 weeks: **{{kg}} × {{reps}}** · {{date}}", "fromRpe": "Best set of the last 4 weeks: **{{kg}} × {{reps}} at RPE {{rpe}}** · {{date}}", "noLogs": "No workouts with this exercise yet. It will be estimated from the first one, or you can set it.", "appSays": "The app estimates {{kg}}", "foot": "There is one per exercise: it applies to all its sessions, however they are programmed.",
       "rowKg": "1RM",
-      "upTitle": "When all sets are met",
-      "upHint": "The 1RM goes up for the next one",
+      "upTitle": "When every set is completed",
+      "upHint": "With the reps asked for, in % 1RM or RPE. The 1RM goes up for next time.",
       "upNone": "No raise",
       "upBy": "+{{kg}} {{unit}}",
       "every": "At most every",
       "weeks_one": "{{count}} week",
       "weeks_other": "{{count}} weeks",
-      "onFail": "If not met twice in a row",
+      "onFail": "If not completed twice in a row",
       "failNone": "Nothing",
       "failUndo": "Undo the raise",
       "failDrop": "Drop 10 %"
@@ -2199,17 +2201,6 @@
       "on": "If a set comes out above or below the RPE, the next one changes weight"
     },
     "stepRow": { "title": "Weight step", "lib": "The library's", "changed": "Library: {{kg}} {{unit}}" },
-    "rpeOpt": {
-      "title": "RPE",
-      "off": "No",
-      "log": "Logs it",
-      "target": "Target",
-      "hintOff": "Not asked",
-      "hintLog": "Lets you log RPE. Helps estimate the 1RM.",
-      "hintTarget": "Sets a target RPE for each set.",
-      "hintPct": "Always in % 1RM: it moves the 1RM",
-      "hintRpeMode": "It goes in the sets: you program by RPE"
-    },
     "repsMode": { "range": "Range", "fixed": "Fixed reps" },
     "progTitle": {
       "none": "No progression",
@@ -2233,7 +2224,6 @@
     "effortFailure": "To failure",
     "effortUnreliable": "Above {{max}} reps, counting reps in reserve, the weight calculation is no longer reliable",
     "supersetLabel": "In superset with the next exercise",
-    "supersetHint": "Alternates with the next exercise, no rest in between. This exercise's own rest won't be used.",
     "linkLabel": "Cross-session link",
     "linkHint": "Shares configuration and history with the same exercise in other sessions. Editing one edits all.",
     "linkNone": "None",
@@ -2361,10 +2351,7 @@
       "noTimer": "no timer",
       "addStep": "Add step",
       "summaryCount": "W×{{n}}",
-      "rampStep": "{{pct}}% × {{reps}}",
-      "restShort": "{{s}}s",
-      "rowAutoSub": "{{sets}} sets · {{rest}}",
-      "rowCustomSub": "{{n}} steps · {{rest}}"
+      "rampStep": "{{pct}}% × {{reps}}"
     }
   },
   "variants": {

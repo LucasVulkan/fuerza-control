@@ -7,7 +7,7 @@
 > Fase P25-02 · hecho · Un 1RM por ejercicio, estimado o fijo, en los tres modos · §6
 > Fase P25-03 · hecho · Progresión: peso de partida con su RPE · §7
 > Fase P25-04 · hecho · Editor: rendimiento y fallos · §8
-> Fase P25-05 · pendiente · Editor: la estructura nueva · §9
+> Fase P25-05 · hecho · Editor: la estructura nueva · §9
 > Fase P25-06 · pendiente · Editor: filas en hoja y el único aviso · §10
 > Fase P25-07 · pendiente · Editor: Próxima sesión plegada · §11
 > Fase P25-08 · pendiente · Preparar: tarjetas plegadas y el peso como un campo más · §12

@@ -28,7 +28,7 @@ import { Text, TextInput } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from '../../../store/useStore';
-import { progressionRule, progressionChip, DEFAULT_TARGET } from '../../utils/progression';
+import { progressionRule, progressionChip, referenceRm, DEFAULT_TARGET } from '../../utils/progression';
 import { resolveRx } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
@@ -45,7 +45,7 @@ import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import SegmentedControl from '../ui/SegmentedControl';
-import { ArrowIcon, ProgressionIcon, VariantIcon, WarmupIcon, LockIcon, CloseIcon, LinkIcon } from '../ui/EditorIcons';
+import { ArrowIcon, ProgressionIcon, VariantIcon, LockIcon, CloseIcon, LinkIcon } from '../ui/EditorIcons';
 import EditorIdentityCard from './EditorIdentityCard';
 import { deepEqual } from '../../utils/editorDraft';
 import VariantPicker from '../ui/VariantPicker';
@@ -53,7 +53,7 @@ import AnimatedHeight from '../ui/AnimatedHeight';
 import { variantLabel, cleanVariant, variantDims } from '../../utils/variants';
 import { decompose, compose, canBeUnilateral } from '../../utils/exerciseIdentity';
 import StepField from '../ui/StepField';
-import { OptionRow, ToggleRow, NavRow, NoteRow, CHEVRON_GREY, GROUPED_ROW_H } from '../ui/EditorRows';
+import { OptionRow, ToggleRow, NavRow, NoteRow, QuickChip, CHEVRON_GREY, GROUPED_ROW_H } from '../ui/EditorRows';
 import { GRID } from '../workout/grid';
 import DragSheet from '../DragSheet';
 import ProgressionSheet, { OneRmSheet, Bold } from './ProgressionSheet';
@@ -306,7 +306,7 @@ function defTarget(measure, range, def) {
 // la ceja que arma la pantalla, el hueco de la esquina para el botón de lista
 // de P16-04 y la medida que pliega la cabecera.
 export default function ExerciseEditorInline({
-  templateId, exConfig, def, hasNextExercise, onSubstitute, onDelete, onIdentityChange,
+  templateId, exConfig, def, nextName, onSubstitute, onDelete, onIdentityChange,
   eyebrow, corner, onCardLayout,
 }) {
   const th     = useTheme();
@@ -510,12 +510,15 @@ export default function ExerciseEditorInline({
   // La vista previa (P24-15, §18): lo que pedirá la sesión con la regla del borrador,
   // sin lo preparado. En % el 1RM es el que usó el motor; fijo = exacto.
   const weighted = useMemo(() => resolveRx(exConfig, def).weighted, [exConfig, def]);
-  const fixedRm  = oneRm?.kind === 'fixed';
+  const rmRef    = useMemo(() => referenceRm(resolveRx(exNow, def), log, { exerciseId: exConfig.exerciseId, at: now }), [exNow, def, log, exConfig.exerciseId, now]);
+  const fixedRm  = rmRef.fixed;
   const atLeast  = !wrm.exact && !fixedRm;
-  const rmUsed   = chip?.oneRm ?? (fixedRm ? oneRm.kg : e1rm);
+  const rmUsed   = rmRef.ref;
   const rmPrefix = fixedRm ? '' : atLeast ? '≥ ' : '≈ ';
   const numFmt   = (n) => String(Math.round(n * 100) / 100).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
   const fmtKg    = (kg) => `${numFmt(toDisplay(kg))} ${weightLabel}`;
+  // «≈ 123 kg»: el estimado, sin decimales; el fijo, tal cual.
+  const fmtRm    = (kg, prefix) => `${prefix}${numFmt(prefix ? Math.round(toDisplay(kg)) : toDisplay(kg))} ${weightLabel}`;
   const lines = rows.map((row, i) => {
     const cr  = chip?.rows?.[i];
     const kg  = recKgs[i] ?? lastKgs[i];
@@ -563,8 +566,15 @@ export default function ExerciseEditorInline({
   function changeMode(m) {
     if (m === mode) return;
     const kgs = rows.map((_, k) => recKgs[k] ?? lastKgs[k]);
+    const next = switchMode(rows, m, { kgs, e1rm });
     setMode(m);
-    commitRows(switchMode(rows, m, { kgs, e1rm }), measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {},
+    if (range && !isRange(next)) {
+      // Deshacer lo devuelve todo como estaba, no solo las reps.
+      showToast(t('exerciseEditor.rangeToFixed'), 5000, 'neutral', {
+        label: t('editor.toastUndo'), onPress: () => { setMode(mode); setRows(rows); setRpe(rpe); setProg(prog); },
+      });
+    }
+    commitRows(next, measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {},
       m === 'rpe' ? 'target' : m === 'pct' || rpe === 'target' ? 'log' : rpe);
   }
   // Rango · Reps fijas · Tiempo; pasar entre Reps y Tiempo recuerda las filas de cada una.
@@ -598,7 +608,7 @@ export default function ExerciseEditorInline({
     // El 1RM del ejercicio, redondeado como la cápsula de la vista previa: fijo
     // tal cual, estimado «≈», cota baja «≥».
     weighted && rmUsed > 0
-      ? `${t('exerciseEditor.next.rmChip')} ${rmPrefix}${numFmt(Math.round(toDisplay(rmUsed)))} ${weightLabel}`
+      ? `${t('exerciseEditor.next.rmChip')} ${fmtRm(rmUsed, rmPrefix)}`
       : null,
   ].filter(Boolean).join(' · ');
 
@@ -617,31 +627,20 @@ export default function ExerciseEditorInline({
   const ruleNav = prog.up === 'weight' && !assist
     ? {
       strong: prog.incType === 'pct' ? `+${prog.incPct} %` : `+${prog.incValue} ${weightLabel}`,
-      sub: [t(`exerciseEditor.ruleSub.${prog.when === 'part' ? 'part' : 'all'}`), times > 1 ? t('exerciseEditor.ruleSub.times', { count: times }) : null].filter(Boolean).join(' · '),
+      sub: [t(`exerciseEditor.ruleSub.${prog.when === 'part' ? 'part' : 'all'}`), times > 1 ? t('exerciseEditor.ruleSub.times', { count: times }) : null,
+        isTime ? null : t('exerciseEditor.ruleStart', { rpe: prog.startRpe }),
+        prog.when === 'rpe' ? t('exerciseEditor.ruleBrake', { rpe: prog.maxRpe }) : null].filter(Boolean).join(' · '),
     }
     : { strong: progTitle, sub: ruleShort };
-  const oneRmNav = oneRm?.kind === 'fixed'
-    ? {
-      strong: t('exerciseEditor.oneRm.fixed'),
-      // La regla entera (P24-16): cuánto, cada cuánto y qué pasa si no cumple.
-      sub: oneRm.upOnSuccess > 0
-        ? [t(`exerciseEditor.oneRm.${oneRm.upEvery > 1 ? 'subFixedEvery' : 'subFixedUp'}`,
-          { kg: toDisplay(oneRm.kg), up: String(oneRm.upOnSuccess).replace('.', ','), unit: weightLabel, count: oneRm.upEvery }),
-        oneRm.onFail ? t(`exerciseEditor.oneRm.${oneRm.onFail === 'undo' ? 'failUndo' : 'failDrop'}`).toLowerCase() : null,
-        ].filter(Boolean).join(' · ')
-        : t('exerciseEditor.oneRm.subFixed', { kg: toDisplay(oneRm.kg), unit: weightLabel }),
-    }
-    : { strong: t('exerciseEditor.oneRm.est'), sub: t('exerciseEditor.oneRm.subEst') };
-
-  const warmupRestTxt = warmupRestSec > 0
-    ? t('exerciseEditor.warmup.restShort', { s: warmupRestSec })
-    : t('exerciseEditor.warmup.noTimer');
-  // «Ninguno» ya lo dice todo en la ficha.
-  const warmupRowSub = warmupMode === 'none'
-    ? null
-    : warmupMode === 'auto'
-      ? t('exerciseEditor.warmup.rowAutoSub',   { sets: warmupSets, rest: warmupRestTxt })
-      : t('exerciseEditor.warmup.rowCustomSub', { n: warmupCustomSteps.length, rest: warmupRestTxt });
+  const oneRmNav = !(rmUsed > 0)
+    ? { strong: t('exerciseEditor.oneRm.none'), sub: t('exerciseEditor.oneRm.subNone') }
+    : {
+      strong: fmtRm(rmUsed, rmPrefix),
+      sub: !fixedRm ? t('exerciseEditor.oneRm.subEst')
+        : oneRm.upOnSuccess > 0
+          ? t('exerciseEditor.oneRm.subUp', { count: oneRm.upEvery ?? 1, up: numFmt(oneRm.upOnSuccess), unit: weightLabel })
+          : t('exerciseEditor.oneRm.subFixed'),
+    };
 
   // «Vinculado con la sesión C · cambia en las dos» (solo las otras sesiones del grupo).
   const myTpl     = getTpl(templateId);
@@ -720,7 +719,23 @@ export default function ExerciseEditorInline({
         ) : null}
       </EditorIdentityCard>
 
-      {/* ══ PROGRAMAR POR (P24-07): de qué depende el peso ═══════════════════ */}
+      {/* ══ AJUSTES RÁPIDOS (P25-05) ═════════════════════════════════════════ */}
+      <View style={styles.quickRow}>
+        <QuickChip label={`★ ${t('exerciseEditor.quickKey')}`} on={isKey} onPress={() => setIsKey(!isKey)} />
+        <QuickChip
+          label={t(`exerciseEditor.${mode === 'rpe' ? 'quickRows' : mode === 'pct' ? 'quickLogs' : 'quickLog'}`)}
+          on={mode !== 'prog' || rpe !== 'off'}
+          locked={mode !== 'prog' || lockRpe}
+          onPress={() => setRpe(rpe === 'off' ? 'log' : 'off')}
+        />
+        <QuickChip
+          label={t('exerciseEditor.quickWarm')}
+          value={t(`exerciseEditor.${{ none: 'warmNone', auto: 'warmAuto', custom: 'warmCustom' }[warmupMode]}`, { n: warmupSets })}
+          onPress={() => setWarmupSheetOpen(true)}
+        />
+      </View>
+
+      {/* ══ PROGRAMAR POR (P25-05): de qué depende el peso ═══════════════════ */}
       <View style={styles.block}>
         <Text style={styles.secLabel}>{t('exerciseEditor.programBy').toUpperCase()}</Text>
         <SegmentedControl
@@ -730,6 +745,37 @@ export default function ExerciseEditorInline({
           value={mode}
           onChange={changeMode}
         />
+        <View style={styles.optGroup}>
+          {mode === 'prog' && (
+            <NavRow
+              grouped
+              icon={<ProgressionIcon size={15} color={th.colors.accent} />}
+              title={t('exerciseEditor.sectionProgression')}
+              strong={ruleNav.strong}
+              subtitle={ruleNav.sub}
+              onPress={() => setSheetOpen(true)}
+            />
+          )}
+          {rpeOn && (
+            <ToggleRow
+              label={t('exerciseEditor.between.title')}
+              hint={t(`exerciseEditor.between.${betweenSets ? 'on' : 'off'}`)}
+              alwaysHint
+              value={betweenSets}
+              onChange={setBetweenSets}
+            />
+          )}
+          {weighted && (
+            <NavRow
+              grouped
+              icon={<ProgressionIcon size={15} color={th.colors.accent} />}
+              title={t('exerciseEditor.oneRm.title')}
+              strong={oneRmNav.strong}
+              subtitle={oneRmNav.sub}
+              onPress={() => setOneRmOpen(true)}
+            />
+          )}
+        </View>
         <Text style={styles.modeHint}>{t(`exerciseEditor.programByHint.${mode}`)}</Text>
       </View>
 
@@ -788,41 +834,10 @@ export default function ExerciseEditorInline({
         />
       )}
 
-      {/* ══ PROGRAMACIÓN (P64 — maqueta link-exercises §1A) ═════════════════
-          Un grupo de fichas: título = nombre de la ficha, meta = valor en
-          negrita · resto en gris. Las hojas que abren no cambian. */}
+      {/* ══ MÁS AJUSTES (P25-05) ═════════════════════════════════════════════ */}
       <View style={styles.block}>
-        <Text style={styles.secLabel}>{t('exerciseEditor.sectionProgramming').toUpperCase()}</Text>
+        <Text style={styles.secLabel}>{t('exerciseEditor.sectionMore').toUpperCase()}</Text>
         <View style={styles.optGroup}>
-          {mode === 'prog' && (
-            <NavRow
-              grouped
-              icon={<ProgressionIcon size={15} color={th.colors.accent} />}
-              title={t('exerciseEditor.sectionProgression')}
-              strong={ruleNav.strong}
-              subtitle={ruleNav.sub}
-              onPress={() => setSheetOpen(true)}
-            />
-          )}
-          {mode === 'pct' && (
-            <NavRow
-              grouped
-              icon={<ProgressionIcon size={15} color={th.colors.accent} />}
-              title={t('exerciseEditor.oneRm.title')}
-              strong={oneRmNav.strong}
-              subtitle={oneRmNav.sub}
-              onPress={() => setOneRmOpen(true)}
-            />
-          )}
-          {rpeOn && (
-            <ToggleRow
-              label={t('exerciseEditor.between.title')}
-              hint={t(`exerciseEditor.between.${betweenSets ? 'on' : 'off'}`)}
-              alwaysHint
-              value={betweenSets}
-              onChange={setBetweenSets}
-            />
-          )}
           {/* Escalón de peso: − / + entre 0,5 · 1 · 1,25 · 2 · 2,5 · 5; cambiado, en naranja */}
           <OptionRow
             label={t('exerciseEditor.stepRow.title')}
@@ -836,14 +851,6 @@ export default function ExerciseEditorInline({
               />
             )}
           />
-          <NavRow
-            grouped
-            icon={<WarmupIcon size={15} color={th.colors.accent} />}
-            title={t('exerciseEditor.warmup.title')}
-            strong={t(`exerciseEditor.warmup.${warmupMode}`)}
-            subtitle={warmupRowSub}
-            onPress={() => setWarmupSheetOpen(true)}
-          />
           {showVariantRow && (
             <NavRow
               grouped
@@ -854,69 +861,33 @@ export default function ExerciseEditorInline({
               onPress={() => setVariantSheetOpen(true)}
             />
           )}
-        </View>
-      </View>
-
-      {/* ══ OPCIONES (Option blocks, 176:1902 + 176:1952) ════════════════════ */}
-      <Text style={styles.secLabel}>{t('exerciseEditor.sectionOptions').toUpperCase()}</Text>
-
-      <View style={styles.optGroup}>
-        {/* Marca el ejercicio como básico del día. Además de leerse de un
-            vistazo en la lista de la sesión, es lo que permite que una regla de
-            etapa distinga keys de accesorios (P06-stage-planner.md §5). */}
-        <ToggleRow
-          label={t('exerciseEditor.isKeyLabel')}
-          hint={t('exerciseEditor.isKeyHint')}
-          value={isKey}
-          onChange={setIsKey}
-        />
-        {/* RPE: No · Apunta · Objetivo (D4: el segmentado en su fila). En % siempre
-            se apunta; en modo RPE va en las series y no hay selector. */}
-        {mode === 'rpe' ? (
-          <OptionRow label={t('exerciseEditor.rpeOpt.title')} hint={t('exerciseEditor.rpeOpt.hintRpeMode')} />
-        ) : (
-          <View style={styles.segRow}>
-            <View style={styles.segMeta}>
-              <Text style={styles.optRowLabel}>{t('exerciseEditor.rpeOpt.title')}</Text>
-              <Text style={styles.optRowHint}>
-                {t(mode === 'pct' ? 'exerciseEditor.rpeOpt.hintPct'
-                  : `exerciseEditor.rpeOpt.${rpe === 'off' ? 'hintOff' : 'hintLog'}`)}
-              </Text>
-            </View>
-            <SegmentedControl
-              options={(mode === 'pct' ? ['log'] : ['off', 'log']).map((id) => ({
-                id, label: t(`exerciseEditor.rpeOpt.${id}`), disabled: id === 'off' && lockRpe,
-              }))}
-              value={rpe}
-              onChange={setRpe}
+          {!!nextName && (
+            <ToggleRow
+              label={t('exerciseEditor.supersetLabel')}
+              hint={t('exerciseEditor.supersetNextHint', { name: nextName })}
+              alwaysHint
+              value={supersetWithNext}
+              onChange={setSupersetWithNext}
             />
-          </View>
-        )}
-        {hasNextExercise && (
-          <ToggleRow
-            label={t('exerciseEditor.supersetLabel')}
-            hint={t('exerciseEditor.supersetHint')}
-            value={supersetWithNext}
-            onChange={setSupersetWithNext}
-          />
-        )}
-        <OptionRow
-          label={t('exerciseEditor.tempoLabel')}
-          onPress={() => setTempoSheetOpen(true)}
-          right={(
-            <View style={styles.tempoValueRow}>
-              <Text style={styles.tempoValue}>{tempo || '—'}</Text>
-              <ArrowIcon size={9.23} color={CHEVRON_GREY} />
-            </View>
           )}
-        />
-        <NoteRow
-          label={t('exerciseEditor.trainerNoteLabel')}
-          value={trainerNote}
-          onChangeText={setTrainerNote}
-          placeholder={t('exerciseEditor.trainerNotePlaceholder')}
-          hint={t('exerciseEditor.trainerNoteHint')}
-        />
+          <OptionRow
+            label={t('exerciseEditor.tempoLabel')}
+            onPress={() => setTempoSheetOpen(true)}
+            right={(
+              <View style={styles.tempoValueRow}>
+                <Text style={styles.tempoValue}>{tempo || '—'}</Text>
+                <ArrowIcon size={9.23} color={CHEVRON_GREY} />
+              </View>
+            )}
+          />
+          <NoteRow
+            label={t('exerciseEditor.trainerNoteLabel')}
+            value={trainerNote}
+            onChangeText={setTrainerNote}
+            placeholder={t('exerciseEditor.trainerNotePlaceholder')}
+            hint={t('exerciseEditor.trainerNoteHint')}
+          />
+        </View>
       </View>
 
       {/* Vinculación entre sesiones — solo si el ejercicio existe en más sesiones */}
@@ -1096,7 +1067,7 @@ export default function ExerciseEditorInline({
         />
       </DragSheet>
 
-      {/* ══ HOJA: 1RM de referencia (modo %) ═════════════════════════════════ */}
+      {/* ══ HOJA: 1RM de referencia ═══════════════════════════════════════════ */}
       <DragSheet
         visible={oneRmOpen}
         onClose={() => setOneRmOpen(false)}
@@ -1107,6 +1078,7 @@ export default function ExerciseEditorInline({
           oneRm={oneRm}
           step={stepEff}
           start={e1rm > 0 ? Math.round(e1rm / stepEff) * stepEff : null}
+          est={e1rm > 0 ? { text: fmtRm(e1rm, wrm.exact ? '≈ ' : '≥ '), from: wrm.from } : null}
           onChange={setOneRm}
         />
       </DragSheet>
@@ -1155,17 +1127,16 @@ const makeStyles = (th) => StyleSheet.create({
 
 
   hint: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
-  // La línea gris bajo «Programar por»: 12 en la maqueta (P24-07).
-  // Pegada al segmentado (21-dic, usuario): el `gap` del bloque la separaba de más.
-  modeHint: { ...textStyles.label, color: th.colors.mutedLight, marginTop: -spacing.sm },
+  // Lo que hace el modo, bajo el grupo de «Programar por» (P25-05).
+  modeHint: { ...textStyles.label, color: th.colors.mutedLight },
+  quickRow: { flexDirection: 'row', gap: spacing.sm },
   // Aviso de fiabilidad de Por esfuerzo: el naranja de `optRowWarn` (EditorRows).
   warnHint: { ...textStyles.body, color: th.colors.orange, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
 
   // NavRow/OptionRow/ToggleRow/NoteRow viven en `ui/EditorRows.jsx` (compartidos
-  // con el alta de ejercicio). `optRowLabel`/`optRowHint` se quedan aquí: se
+  // con el alta de ejercicio). `optRowHint` se queda aquí: se
   // reutilizan sueltos fuera de esos componentes (hint de vinculación, fila de
   // incremento mínimo).
-  optRowLabel: { ...textStyles.bodyStrong, color: th.colors.text },
   optRowHint:  { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
 
   // El contenedor recorta: por eso las filas solo llevan `radius/xxs` y las
@@ -1184,16 +1155,6 @@ const makeStyles = (th) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     justifyContent:    'center',
   },
-
-  // Una opción con su segmentado en su propia fila bajo el título (D4).
-  segRow: {
-    backgroundColor:   th.colors.surface,
-    borderRadius:      th.radius.xxs,
-    paddingHorizontal: spacing.lg,
-    paddingVertical:   spacing.md,
-    gap:               spacing.md,
-  },
-  segMeta: { gap: spacing.xs },
 
   tempoValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tempoValue:    { ...textStyles.bodyStrong, color: th.colors.mutedLight },

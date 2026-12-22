@@ -77,9 +77,8 @@ export default function ExerciseEditorScreen({ navigation, route }) {
   if (!exConfig) return null;
 
   const def     = allExercises[exerciseId];
-  const hasNext = index < exercises.length - 1;
   const many    = exercises.length > 1;
-  // «Ejercicio 01 · Sesión A»: el número es el que lleva en la lista de la sesión.
+  // «01 · Sesión A»: el número es el que lleva en la lista de la sesión.
   const eyebrow = t('editor.idExercise', { n: slotNumber(template, { exerciseId }) ?? '', where: sessionTag(template, t) });
 
   return (
@@ -117,7 +116,7 @@ export default function ExerciseEditorScreen({ navigation, route }) {
                       templateId={templateId}
                       exConfig={exConfig}
                       def={def}
-                      hasNextExercise={hasNext}
+                      nextName={nextId ? nameOf(nextId) : null}
                       eyebrow={eyebrow}
                       onCardLayout={onCardLayout}
                       // Botón de lista en la esquina de la tarjeta: la lista cuelga justo debajo.

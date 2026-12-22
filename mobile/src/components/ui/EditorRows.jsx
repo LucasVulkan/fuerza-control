@@ -10,7 +10,7 @@ import { Text, TextInput } from './Text';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, interpolate, interpolateColor, Easing,
 } from 'react-native-reanimated';
-import { spacing, textStyles, lh, LINE } from '../../theme';
+import { spacing, textStyles, lh, LINE, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import { ArrowIcon } from './EditorIcons';
 
@@ -144,6 +144,27 @@ export function NavRow({ icon, title, subtitle, strong, grouped = false, onPress
   );
 }
 
+// Cápsula de ajuste rápido bajo la tarjeta del ejercicio (P25-05): interruptor
+// (`on`) o, con `value`, lo elegido y un chevron a su hoja. `locked`: no se toca.
+export function QuickChip({ label, value, on = false, locked = false, onPress }) {
+  const styles = useThemedStyles(makeStyles);
+  const th     = useTheme();
+  const nav    = value != null;
+  return (
+    <TouchableOpacity
+      style={[styles.quick, on && styles.quickOn, locked && styles.quickLocked]}
+      onPress={onPress} disabled={locked} activeOpacity={0.7}
+      accessibilityRole={nav ? 'button' : 'switch'}
+      accessibilityState={nav ? undefined : { checked: on, disabled: locked }}
+    >
+      <Text style={[styles.quickText, on && styles.quickTextOn]} numberOfLines={1}>
+        {label}{nav ? <Text style={styles.quickValue}>{` ${value}`}</Text> : null}
+      </Text>
+      {nav ? <ArrowIcon size={9} color={th.colors.muted} /> : null}
+    </TouchableOpacity>
+  );
+}
+
 // Última fila de un grupo de opciones: label + textarea. Usada por la nota del
 // entrenador (editor) y las notas de ejecución (alta de ejercicio).
 export function NoteRow({ label, value, onChangeText, placeholder, hint, maxLength = 280 }) {
@@ -186,6 +207,17 @@ const makeStyles = (th) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical:   spacing.sm,
   },
+
+  // ── Ajustes rápidos (P25-05) ──────────────────────────────────────────────
+  quick: {
+    flexGrow: 1, flexShrink: 1, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs2,
+    paddingHorizontal: spacing.sm, borderRadius: th.radius.md, backgroundColor: th.colors.surface,
+  },
+  quickOn:     { backgroundColor: withOpacity(th.colors.accent, 0.14) },
+  quickLocked: { opacity: 0.75 },
+  quickText:   { ...textStyles.bodyStrong, color: th.colors.mutedLight, flexShrink: 1 },
+  quickTextOn: { color: th.colors.accent },
+  quickValue:  { color: th.colors.text },
 
   // ── Lista agrupada de opciones (176:1902) ─────────────────────────────────
   optRow: {

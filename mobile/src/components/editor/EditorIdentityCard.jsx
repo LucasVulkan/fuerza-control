@@ -53,6 +53,9 @@ export default function EditorIdentityCard({
   const [open, setOpen]   = useState(false);
   const [draft, setDraft] = useState('');
 
+  // Lo que ceja y nombre dejan libre para el botón de la esquina.
+  const room = { marginRight: onRename ? PENCIL_ROOM : corner ? CORNER_ROOM : 0 };
+
   function openSheet() { setDraft(name ?? ''); setOpen(true); }
   function commit() {
     setOpen(false);
@@ -63,13 +66,13 @@ export default function EditorIdentityCard({
   return (
     <View style={styles.card} onLayout={onLayout}>
       <View style={styles.top}>
-      <Text style={styles.eyebrow} numberOfLines={1}>
+      <Text style={[styles.eyebrow, room]} numberOfLines={1}>
         {eyebrow ?? ''}
         {clientName ? <Text style={styles.client}>{` · ${clientName}`}</Text> : null}
       </Text>
 
       <Text
-        style={[styles.name, { marginRight: onRename ? PENCIL_ROOM : corner ? CORNER_ROOM : 0 }]}
+        style={[styles.name, room]}
         numberOfLines={2}
       >
         {name || emptyName || ''}

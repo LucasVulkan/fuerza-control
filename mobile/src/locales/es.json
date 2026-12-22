@@ -1702,7 +1702,7 @@
     "idProgram": "Programa",
     "idSession": "Sesión {{label}}",
     "idSessionStage": "Sesión {{label}} · Etapa {{n}}",
-    "idExercise": "Ejercicio {{n}} · {{where}}",
+    "idExercise": "{{n}} · {{where}}",
     "idBlock": "Bloque {{n}} · {{where}}",
     "idBlockFree": "Bloque",
     "idWeeks_one": "semana",
@@ -2048,8 +2048,6 @@
     "fieldMaxReps": "Reps máx",
     "substituteBtn": "Sustituir",
     "unilateralLabel": "Unilateral",
-    "isKeyLabel": "Ejercicio principal",
-    "isKeyHint": "El básico del día. Las reglas de etapa pueden tratarlo distinto de los accesorios.",
     "metricReps": "Reps",
     "metricTime": "Tiempo",
     "tempoLabel": "Tempo",
@@ -2071,13 +2069,15 @@
     "fieldStartReps": "Reps de inicio",
     "fieldStartTime": "Tiempo de inicio",
     "fieldFixedReps": "Reps",
+    "sectionMore": "Más ajustes", "rangeToFixed": "Rangos pasados a reps fijas", "supersetNextHint": "Se alterna con «{{name}}» y el descanso va tras los dos",
     "programBy": "Programar por",
     "programByOpt": { "prog": "Progresión", "pct": "% 1RM", "rpe": "RPE" },
     "programByHint": {
-      "prog": "Sube el peso cuando cumple las reps.",
-      "pct": "El peso sale del 1RM de cada día.",
-      "rpe": "El peso recomendado se ajusta al RPE objetivo."
+      "prog": "Se recomendará subir de peso al cumplir los objetivos de la progresión. Al cambiar las reps, el peso se recalcula con el RPE de partida.",
+      "pct": "Se recomendará el peso según el % del 1RM elegido.",
+      "rpe": "Se recomendará el peso, partiendo del 1RM, para llegar al RPE y las reps elegidos."
     },
+    "quickKey": "Principal", "quickLog": "Apuntar RPE", "quickLogs": "Apunta RPE", "quickRows": "RPE por fila", "quickWarm": "Calent.", "warmNone": "No", "warmAuto": "Auto ×{{n}}", "warmCustom": "A mano",
     "sectionSeries": "Series",
     "cardRule": {
       "pct": "El peso es **un % del 1RM** de cada día",
@@ -2168,27 +2168,29 @@
       "onlyReps_other": "{{count}} reps",
       "secs": "{{n}} s"
     },
+    "ruleStart": "parte de RPE {{rpe}}", "ruleBrake": "freno RPE {{rpe}}",
     "ruleSub": { "all": "todas llegan", "part": "la mayoría llega", "times": "{{count}} sesiones" },
     "oneRm": {
       "title": "1RM de referencia",
       "est": "Estimado",
       "fixed": "Fijo",
-      "subEst": "La app lo estima de sus series · solo sube con series exigentes",
-      "subFixed": "{{kg}} {{unit}}",
-      "subFixedUp": "{{kg}} {{unit}} · +{{up}} {{unit}} al cumplir",
-      "subFixedEvery": "{{kg}} {{unit}} · +{{up}} {{unit}} cada {{count}} semanas",
-      "say": "El peso de cada fila es **su % de este 1RM**. El peso sube cuando sube el 1RM.",
-      "sayEst": "**Sube solo** con lo que apunta: las reps y el RPE de cada serie. Por eso en % el RPE siempre se apunta.",
+      "subEst": "estimado · últimas 4 semanas",
+      "none": "Sin datos todavía", "subNone": "toca para fijarlo",
+      "subUp_one": "fijo · +{{up}} {{unit}} cada semana si cumple", "subUp_other": "fijo · +{{up}} {{unit}} cada {{count}} semanas si cumple",
+      "subFixed": "fijo",
+      "say": "Es el número con el que **se calculan los pesos** de este ejercicio.",
+      "sayEst": "Se recalcula solo con cada entreno, también con los preparados. Con el RPE apuntado es más preciso.",
       "sayFixed": "**Lo pones tú**: un test o un training max. Solo cambia si lo cambias tú, o con la subida de abajo.",
+      "from": "Mejor serie de las últimas 4 semanas: **{{kg}} × {{reps}}** · {{date}}", "fromRpe": "Mejor serie de las últimas 4 semanas: **{{kg}} × {{reps}} a RPE {{rpe}}** · {{date}}", "noLogs": "Aún no hay entrenos de este ejercicio. Se estimará con el primero, o fíjalo tú.", "appSays": "La app estima {{kg}}", "foot": "Es uno por ejercicio: vale en todas sus sesiones y en cualquier forma de programar.",
       "rowKg": "1RM",
-      "upTitle": "Cuando cumple todas las series",
-      "upHint": "El 1RM sube para la próxima",
+      "upTitle": "Cuando completa todas las series",
+      "upHint": "Con las reps pedidas, en % 1RM o RPE. El 1RM sube para la próxima.",
       "upNone": "No sube",
       "upBy": "+{{kg}} {{unit}}",
       "every": "Como mucho cada",
       "weeks_one": "{{count}} semana",
       "weeks_other": "{{count}} semanas",
-      "onFail": "Si no cumple dos veces seguidas",
+      "onFail": "Si no las completa dos veces seguidas",
       "failNone": "Nada",
       "failUndo": "Deshace la subida",
       "failDrop": "Baja un 10 %"
@@ -2199,17 +2201,6 @@
       "on": "Si una serie sale por encima o por debajo del RPE, la siguiente cambia de peso"
     },
     "stepRow": { "title": "Escalón de peso", "lib": "El de la librería", "changed": "Librería: {{kg}} {{unit}}" },
-    "rpeOpt": {
-      "title": "RPE",
-      "off": "No",
-      "log": "Apunta",
-      "target": "Objetivo",
-      "hintOff": "No se pide",
-      "hintLog": "Permite registrar RPE. Ayuda a calcular el 1RM.",
-      "hintTarget": "Asigna un RPE objetivo para cada serie.",
-      "hintPct": "Siempre en % 1RM: mueve el 1RM",
-      "hintRpeMode": "Va en las series: programas por RPE"
-    },
     "repsMode": { "range": "Rango", "fixed": "Reps fijas" },
     "progTitle": {
       "none": "Sin progresión",
@@ -2233,7 +2224,6 @@
     "effortFailure": "Hasta el fallo",
     "effortUnreliable": "Con más de {{max}} reps, contando las de recámara, el cálculo del peso deja de ser fiable",
     "supersetLabel": "En superserie con el siguiente",
-    "supersetHint": "Se alternará con el siguiente ejercicio, sin descanso entre ambos. El descanso de este ejercicio no se usará.",
     "linkLabel": "Vinculación entre sesiones",
     "linkHint": "Comparte configuración e historial con el mismo ejercicio en otras sesiones. Editar uno edita todos.",
     "linkNone": "Ninguna",
@@ -2361,10 +2351,7 @@
       "noTimer": "sin temporizador",
       "addStep": "Añadir paso",
       "summaryCount": "C×{{n}}",
-      "rampStep": "{{pct}}% × {{reps}}",
-      "restShort": "{{s}}s",
-      "rowAutoSub": "{{sets}} series · {{rest}}",
-      "rowCustomSub": "{{n}} pasos · {{rest}}"
+      "rampStep": "{{pct}}% × {{reps}}"
     }
   },
   "variants": {
