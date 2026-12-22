@@ -6,7 +6,7 @@
 > Fase P25-01 · hecho · RPE objetivo solo en el modo RPE · §5
 > Fase P25-02 · hecho · Un 1RM por ejercicio, estimado o fijo, en los tres modos · §6
 > Fase P25-03 · hecho · Progresión: peso de partida con su RPE · §7
-> Fase P25-04 · pendiente · Editor: rendimiento y fallos · §8
+> Fase P25-04 · hecho · Editor: rendimiento y fallos · §8
 > Fase P25-05 · pendiente · Editor: la estructura nueva · §9
 > Fase P25-06 · pendiente · Editor: filas en hoja y el único aviso · §10
 > Fase P25-07 · pendiente · Editor: Próxima sesión plegada · §11
@@ -435,7 +435,8 @@ más dos cosas concretas, que se arreglan igualmente:
 - **`DragSheet.jsx:208`**: el fondo de la hoja ya cierra al tocarlo mientras la
   tarjeta aún está entrando (empieza en `translateY: 900`). Un segundo toque de
   impaciencia la cierra antes de verla. El fondo no debe cerrar hasta que acabe
-  la entrada (un `ref` `entered` que pone a `true` el final del `spring`).
+  la entrada: 350 ms desde que se abre (el final del `spring` tarda más de lo que
+  se ve, y dejaría el fondo sin responder).
 - **Interruptores**: con el hilo ocupado, dos toques seguidos se anulan. Se va
   solo con §8.2.
 

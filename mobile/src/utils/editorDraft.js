@@ -57,10 +57,18 @@ export function restoreEditorDraft(state, draft) {
   return out;
 }
 
-// ¿Hay algo que descartar? Selector del store.
+// ¿Hay algo que descartar? Selector del store: corre en cada cabecera y en cada
+// cambio del store, así que recuerda la última respuesta mientras el borrador, el
+// programa y las sesiones sean los mismos objetos (P25-04).
+let last = [];
 export const selectEditorDirty = (state) => {
   const d = state.ui?._editorDraft;
-  return !!d && !deepEqual(d.snapshot, captureEditable(state, d.kind, d.id));
+  if (!d) return false;
+  const program = d.kind === 'program' ? state.programs[d.id] : null;
+  if (last[0] !== d || last[1] !== program || last[2] !== state.sessionTemplates) {
+    last = [d, program, state.sessionTemplates, !deepEqual(d.snapshot, captureEditable(state, d.kind, d.id))];
+  }
+  return last[3];
 };
 
 // ── Marcas «editada» (P16-05) ────────────────────────────────────────────────

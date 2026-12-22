@@ -46,6 +46,16 @@ describe('borrador del editor (P16-01)', () => {
   });
 });
 
+describe('selectEditorDirty recuerda la respuesta (P25-04)', () => {
+  it('con los mismos objetos no vuelve a comparar; con otros, sí', () => {
+    const s = withDraft(base(), 'program', 'p1');
+    expect(selectEditorDirty(s)).toBe(false);
+    s.programs.p1.name = 'Otro';                 // mutado sin cambiar de objeto: responde lo recordado
+    expect(selectEditorDirty({ ...s })).toBe(false);
+    expect(selectEditorDirty({ ...s, programs: { ...s.programs, p1: { ...s.programs.p1 } } })).toBe(true);
+  });
+});
+
 describe('marcas «editada» (P16-05)', () => {
   const d = makeEditorDraft(base(), 'program', 'p1');
   const a = d.snapshot.templates.a;

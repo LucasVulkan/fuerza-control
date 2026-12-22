@@ -186,9 +186,14 @@ export default function DragSheet({ visible, onClose, title, subtitle, action, d
     return () => { show.remove(); hide.remove(); };
   }, []);
 
+  // Un segundo toque de impaciencia caía en el fondo y la cerraba antes de verla
+  // (P25-04): mientras entra, el fondo no cierra.
+  const openedAt = useRef(0);
+
   // Slide-in al abrir
   useEffect(() => {
     if (visible) {
+      openedAt.current = Date.now();
       translateY.setValue(900);
       Animated.spring(translateY, {
         toValue: 0, useNativeDriver: true, tension: 65, friction: 11,
@@ -207,7 +212,7 @@ export default function DragSheet({ visible, onClose, title, subtitle, action, d
       <SafeAreaProvider>
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} pointerEvents="box-none">
         <View style={StyleSheet.absoluteFillObject} {...panResponder.panHandlers}>
-          <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={close} />
+          <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={() => { if (Date.now() - openedAt.current > 350) close(); }} />
         </View>
       </Animated.View>
       {/* KAV como carcasa inferior (misma solución que `workout/NotesModal`): el

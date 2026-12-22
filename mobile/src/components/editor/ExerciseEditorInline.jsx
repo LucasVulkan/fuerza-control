@@ -115,6 +115,105 @@ function WarmupStepRow({ index, step, onChange, onRemove }) {
   );
 }
 
+/**
+ * El cuerpo de la hoja Variante. Va aparte para montarse solo al abrirla:
+ * `identityCheck` junta la librería entera y se llamaba dos veces por toque (P25-04).
+ */
+function VariantSheetBody({ templateId, exerciseId, def, lib, ident, dims, showUni, variant, onVariant, onIdentity }) {
+  const th     = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const { t }  = useTranslation();
+  const identityCheck = useStore((s) => s.identityCheck);
+  const rootDef = lib[ident.root];
+  const apartOn = !!ident.variant;
+  const chosen  = cleanVariant(variant, def);
+  const baseOf  = (uni) => {
+    const c = compose({ root: ident.root, uni, variant: null }, lib);
+    return (c.def ?? lib[c.id])?.name ?? c.id;
+  };
+  // Encender unilateral con aparte puesto: la variante fija pierde la anchura.
+  const uniVariant = ident.variant && !ident.uni
+    ? (ident.variant.grip ? { grip: ident.variant.grip } : null)
+    : ident.variant;
+  const uniTarget   = { root: ident.root, uni: !ident.uni, variant: uniVariant };
+  const apartTarget = { root: ident.root, uni: ident.uni, variant: apartOn ? null : chosen };
+  const uniCheck    = showUni ? identityCheck(templateId, exerciseId, uniTarget) : null;
+  const apartCheck  = apartOn || chosen ? identityCheck(templateId, exerciseId, apartTarget) : null;
+  const showApart   = dims.length > 0 || apartOn;
+  const blockedHint = (check) => t(check.linked ? 'variants.blockedLinked' : 'variants.blocked', { name: check.name });
+
+  return (
+    <AnimatedHeight>
+      <View style={styles.sheetBody}>
+        {/* Arriba lo que solo informa; con «Ejercicio aparte» es fija. */}
+        {apartOn ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text style={styles.groupCaption}>{t('variants.fixedTitle').toUpperCase()}</Text>
+            <View style={styles.optGroup}>
+              <OptionRow
+                label={variantLabel(ident.variant, t)}
+                hint={t('variants.fixedHint')}
+                right={<LockIcon size={14} color={th.colors.mutedLight} />}
+              />
+            </View>
+          </View>
+        ) : dims.length > 0 ? (
+          <View>
+            {/* Pasos con SegmentedControl, como la hoja de Progresión (QA P44). */}
+            <VariantPicker def={def} value={variant} onChange={onVariant} />
+            <Text style={[styles.hint, styles.variantHint]}>
+              {ident.uni && rootDef?.variants?.width && !def?.variants?.width
+                ? `${t('variants.howHint')} ${t('variants.widthNA')}`
+                : t('variants.howHint')}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Abajo lo que cambia el ejercicio: otro historial, otra progresión. */}
+        {showUni || ident.natural || showApart ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text style={styles.groupCaption}>{t('variants.identityTitle').toUpperCase()}</Text>
+            <View style={styles.optGroup}>
+              {ident.natural ? (
+                <OptionRow label={t('variants.oneHand')} hint={t('variants.alreadyUnilateral')} />
+              ) : showUni ? (
+                <ToggleRow
+                  label={t('variants.unilateral')}
+                  hint={uniCheck?.blocked ? blockedHint(uniCheck) : t('variants.unilateralHint')}
+                  value={ident.uni}
+                  alwaysHint
+                  warn={!!uniCheck?.blocked}
+                  disabled={!!uniCheck?.blocked}
+                  onChange={() => onIdentity(uniTarget)}
+                />
+              ) : null}
+              {showApart ? (
+                <ToggleRow
+                  label={t('variants.apart')}
+                  hint={
+                    apartCheck?.blocked ? blockedHint(apartCheck)
+                      : apartOn ? t('variants.apartHintOn', { base: baseOf(ident.uni) })
+                        : chosen ? t('variants.apartHintOff', { name: apartCheck.name, base: baseOf(ident.uni) })
+                          : t('variants.apartNeedsVariant')
+                  }
+                  value={apartOn}
+                  alwaysHint
+                  warn={!!apartCheck?.blocked}
+                  disabled={!!apartCheck?.blocked || (!apartOn && !chosen)}
+                  onChange={() => onIdentity(
+                    apartTarget,
+                    apartOn ? null : t('variants.toastApart', { name: apartCheck.name }),
+                  )}
+                />
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </AnimatedHeight>
+  );
+}
+
 // ─── ExerciseEditorInline ─────────────────────────────────────────────────────
 
 // Editor state derived from an exConfig — used at mount and to re-sync after
@@ -217,25 +316,23 @@ export default function ExerciseEditorInline({
   const { label: weightLabel, toDisplay } = useWeightUnit();
   const updateExerciseParams   = useStore((s) => s.updateExerciseParams);
   const setExerciseLinkGroup   = useStore((s) => s.setExerciseLinkGroup);
-  const programs               = useStore((s) => s.programs);
   const sessionTemplatesAll    = useStore((s) => s.sessionTemplates);
   const exerciseLibrary        = useStore((s) => s.exerciseLibrary);
   const customExercises        = useStore((s) => s.customExercises);
-  const identityCheck          = useStore((s) => s.identityCheck);
   const changeExerciseIdentity = useStore((s) => s.changeExerciseIdentity);
   const showToast              = useStore((s) => s.showToast);
-  const workoutLog             = useStore((s) => s.workoutLog);
-  const clientLogs             = useStore((s) => s.clientLogs);
   // De quién es el programa: con un cliente, «Próxima sesión de {nombre}» (P24 §11.1.5).
-  const ownerId    = programs[sessionTemplatesAll[templateId]?.programId]?.owner ?? 'me';
+  // Solo su programa y su historial (P25-04): los de los demás no repintan el editor.
+  const ownerProgram = useStore((s) => s.programs[s.sessionTemplates[templateId]?.programId]);
+  const ownerId    = ownerProgram?.owner ?? 'me';
   const isClient   = ownerId !== 'me';
   const clientName = useStore((s) => s.clients[ownerId]?.name);
   const ovRaw      = useStore((s) => s.clients[ownerId]?.nextOverrides?.[templateId]);
+  const fullLog    = useStore((s) => (isClient ? s.clientLogs[ownerId] : s.workoutLog) ?? EMPTY_LOG);
   const lib = useMemo(() => ({ ...exerciseLibrary, ...customExercises }), [exerciseLibrary, customExercises]);
 
-  const initialRef = useRef(computeInitial(exConfig, def));
-
-  const i = initialRef.current;
+  // Perezoso: `useRef(computeInitial(…))` lo recalculaba en cada repintado (P25-04).
+  const [i] = useState(() => computeInitial(exConfig, def));
 
   const [rows,           setRows]           = useState(i.rows);
   const [measure,        setMeasure]        = useState(i.measure);
@@ -277,6 +374,12 @@ export default function ExerciseEditorInline({
     warmupMode, warmupSets, warmupCustomSteps, warmupRestSec,
   };
   stateRef.current = cur;
+  // La configuración que saldría de aquí, una vez por cambio (P25-04): de ella
+  // salen las filas resueltas, el chip, la regla y lo preparado.
+  const exNow = useMemo(() => ({ ...exConfig, ...buildUpdates(cur, def) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exConfig, def, rows, measure, mode, rpe, oneRm, betweenSets, restSec, isKey, variant, tempo, trainerNote,
+      prog, supersetWithNext, warmupMode, warmupSets, warmupCustomSteps, warmupRestSec]);
 
   // Lo que se escribe en el store a partir del estado del editor: la
   // configuración entera y normalizada.
@@ -315,10 +418,9 @@ export default function ExerciseEditorInline({
   }, []);
 
   // ── Cross-session linking ───────────────────────────────────────────────────
-  const getTpl       = (tid) => sessionTemplatesAll[tid];
-  const ownerProgram = programs[getTpl(templateId)?.programId];
-  const linkGroups   = exerciseLinkGroups(ownerProgram, exConfig.exerciseId, getTpl);
-  const showLinking  = exerciseInstanceCount(ownerProgram, exConfig.exerciseId, getTpl) > 1;
+  const getTpl       = useCallback((tid) => sessionTemplatesAll[tid], [sessionTemplatesAll]);
+  const linkGroups   = useMemo(() => exerciseLinkGroups(ownerProgram, exConfig.exerciseId, getTpl), [ownerProgram, exConfig.exerciseId, getTpl]);
+  const showLinking  = useMemo(() => exerciseInstanceCount(ownerProgram, exConfig.exerciseId, getTpl) > 1, [ownerProgram, exConfig.exerciseId, getTpl]);
   const currentGroup = exConfig.linkGroup ?? null;
 
   function applyValues(v) {
@@ -395,19 +497,19 @@ export default function ExerciseEditorInline({
   // ── La próxima sesión del cliente: su historial, lo recomendado y lo preparado ─
   // Solo los entrenos con este ejercicio, filtrados una vez: cada toque repinta el
   // editor y recorrer el historial entero varias veces por toque lo hacía lento.
-  const fullLog = isClient ? (clientLogs[ownerId] ?? EMPTY_LOG) : workoutLog;
   const log     = useMemo(() => fullLog.filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [fullLog, exConfig.exerciseId]);
-  const refs    = recentExerciseRefs({ workoutLog: log, program: ownerProgram, templateId, exConfig, getTemplate: getTpl }, 3);
+  const refs    = useMemo(() => recentExerciseRefs({ workoutLog: log, program: ownerProgram, templateId, exConfig, getTemplate: getTpl }, 3),
+    [log, ownerProgram, templateId, exConfig, getTpl]);
   const lastEx  = refs[0]?.exercise ?? null;
-  const exNow   = { ...exConfig, ...buildUpdates(cur, def) };
-  const chip    = progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now });
+  const chip    = useMemo(() => progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }),
+    [exNow, def, refs, t, log, now]);
   const wrm     = useMemo(() => workingRm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
   const e1rm    = wrm.e1rm;
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
 
   // La vista previa (P24-15, §18): lo que pedirá la sesión con la regla del borrador,
   // sin lo preparado. En % el 1RM es el que usó el motor; fijo = exacto.
-  const weighted = resolveRx(exConfig, def).weighted;
+  const weighted = useMemo(() => resolveRx(exConfig, def).weighted, [exConfig, def]);
   const fixedRm  = oneRm?.kind === 'fixed';
   const atLeast  = !wrm.exact && !fixedRm;
   const rmUsed   = chip?.oneRm ?? (fixedRm ? oneRm.kg : e1rm);
@@ -447,14 +549,15 @@ export default function ExerciseEditorInline({
   } : null;
   // Lo preparado que vale: no se descartó (P24-13) y lleva algo. Solo se enseña, no se toca.
   const prepEntry = headOf(ovRaw)?.exercises?.[exConfig.exerciseId];
-  const prepRx    = resolveRx(exNow, def, { patch: prepEntry });
-  const preparedText = !prepRx.patchDropped && isPrepared(prepEntry)
-    ? (prepRx.prepared
-      ? summaryRows(prepRx.rows, resolveRx(exNow, def).rows, {
-        kgs: prepRx.rows.map((x) => x.kg), timed: isTime, mode, rpeOn, fmt: fmtKg, num: numFmt,
-      }).map((x) => x.text).join(' + ')
-      : t('exerciseEditor.next.preparedSub', { name: lib[prepEntry.replaceWith]?.name ?? prepEntry.replaceWith }))
-    : null;
+  const preparedText = (() => {
+    if (!isPrepared(prepEntry)) return null;
+    const prepRx = resolveRx(exNow, def, { patch: prepEntry });
+    if (prepRx.patchDropped) return null;
+    if (!prepRx.prepared) return t('exerciseEditor.next.preparedSub', { name: lib[prepEntry.replaceWith]?.name ?? prepEntry.replaceWith });
+    return summaryRows(prepRx.rows, resolveRx(exNow, def).rows, {
+      kgs: prepRx.rows.map((x) => x.kg), timed: isTime, mode, rpeOn, fmt: fmtKg, num: numFmt,
+    }).map((x) => x.text).join(' + ');
+  })();
 
   // ── «Programar por» y «Series» ────────────────────────────────────────────
   function changeMode(m) {
@@ -501,12 +604,11 @@ export default function ExerciseEditorInline({
 
   // La frase de la regla sale del mismo motor que decide (§5.2): la tarjeta, la
   // fila y la hoja dicen lo mismo.
-  const ruleCfg = { ...exConfig, ...buildUpdates(cur, def) };
   // La tarjeta dice solo cuándo sube (P16-03, D10): `parts` ya no trae la cola «baja si…».
-  const rulePieces = progressionRule(ruleCfg, def, t, weightLabel, { parts: true });
+  const rulePieces = progressionRule(exNow, def, t, weightLabel, { parts: true });
   const ruleSep    = rulePieces.when && rulePieces.when[0] === rulePieces.when[0].toUpperCase() ? ' · ' : ' ';
   // La ficha de PROGRAMACIÓN tiene una línea: la frase entera ya está en la tarjeta.
-  const ruleShort = progressionRule(ruleCfg, def, t, weightLabel, { short: true });
+  const ruleShort = progressionRule(exNow, def, t, weightLabel, { short: true });
   const progTitle = prog.up === 'none'
     ? t('exerciseEditor.progTitle.none')
     : t(`exerciseEditor.progTitle.${prog.up === 'weight' ? (assist ? 'assist' : 'weight') : prog.up}`);
@@ -553,25 +655,10 @@ export default function ExerciseEditorInline({
   // Los dos interruptores cambian el ejercicio (otro historial); la variante de
   // arriba solo informa.
   const dims    = variantDims(def);
-  const ident   = decompose(exConfig.exerciseId, lib);
+  const ident   = useMemo(() => decompose(exConfig.exerciseId, lib), [exConfig.exerciseId, lib]);
   const rootDef = lib[ident.root];
   const apartOn = !!ident.variant;
   const showUni = !ident.natural && (ident.uni || canBeUnilateral(rootDef, lib));
-  const chosen  = cleanVariant(variant, def);
-  const baseOf  = (uni) => {
-    const c = compose({ root: ident.root, uni, variant: null }, lib);
-    return (c.def ?? lib[c.id])?.name ?? c.id;
-  };
-  // Encender unilateral con aparte puesto: la variante fija pierde la anchura.
-  const uniVariant = ident.variant && !ident.uni
-    ? (ident.variant.grip ? { grip: ident.variant.grip } : null)
-    : ident.variant;
-  const uniTarget   = { root: ident.root, uni: !ident.uni, variant: uniVariant };
-  const apartTarget = { root: ident.root, uni: ident.uni, variant: apartOn ? null : chosen };
-  const uniCheck    = showUni ? identityCheck(templateId, exConfig.exerciseId, uniTarget) : null;
-  const apartCheck  = apartOn || chosen ? identityCheck(templateId, exConfig.exerciseId, apartTarget) : null;
-  const showApart   = dims.length > 0 || apartOn;
-  const blockedHint = (check) => t(check.linked ? 'variants.blockedLinked' : 'variants.blocked', { name: check.name });
 
   function applyIdentity(target, toast) {
     // Lo pendiente del autoguardado va al ejercicio de ahora, antes de cambiarlo.
@@ -661,7 +748,7 @@ export default function ExerciseEditorInline({
           onChange={selectSeries}
         />
         <RowsEditor
-          rows={rows} orig={initialRef.current.rows} mode={mode} rpeOn={rpeOn} timed={isTime}
+          rows={rows} orig={i.rows} mode={mode} rpeOn={rpeOn} timed={isTime}
           typed={!isTime && weighted} startLabel={startOne} sel={r} onSel={setSel}
           onRows={(next) => commitRows(next, measure)}
           rmFixed={mode === 'pct' && oneRm?.kind === 'fixed'}
@@ -890,74 +977,10 @@ export default function ExerciseEditorInline({
         onClose={() => setVariantSheetOpen(false)}
         title={t('variants.title')}
       >
-        <AnimatedHeight>
-          <View style={styles.sheetBody}>
-            {/* Arriba lo que solo informa; con «Ejercicio aparte» es fija. */}
-            {apartOn ? (
-              <View style={{ gap: spacing.sm }}>
-                <Text style={styles.groupCaption}>{t('variants.fixedTitle').toUpperCase()}</Text>
-                <View style={styles.optGroup}>
-                  <OptionRow
-                    label={variantLabel(ident.variant, t)}
-                    hint={t('variants.fixedHint')}
-                    right={<LockIcon size={14} color={th.colors.mutedLight} />}
-                  />
-                </View>
-              </View>
-            ) : dims.length > 0 ? (
-              <View>
-                {/* Pasos con SegmentedControl, como la hoja de Progresión (QA P44). */}
-                <VariantPicker def={def} value={variant} onChange={setVariant} />
-                <Text style={[styles.hint, styles.variantHint]}>
-                  {ident.uni && rootDef?.variants?.width && !def?.variants?.width
-                    ? `${t('variants.howHint')} ${t('variants.widthNA')}`
-                    : t('variants.howHint')}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Abajo lo que cambia el ejercicio: otro historial, otra progresión. */}
-            {showUni || ident.natural || showApart ? (
-              <View style={{ gap: spacing.sm }}>
-                <Text style={styles.groupCaption}>{t('variants.identityTitle').toUpperCase()}</Text>
-                <View style={styles.optGroup}>
-                  {ident.natural ? (
-                    <OptionRow label={t('variants.oneHand')} hint={t('variants.alreadyUnilateral')} />
-                  ) : showUni ? (
-                    <ToggleRow
-                      label={t('variants.unilateral')}
-                      hint={uniCheck?.blocked ? blockedHint(uniCheck) : t('variants.unilateralHint')}
-                      value={ident.uni}
-                      alwaysHint
-                      warn={!!uniCheck?.blocked}
-                      disabled={!!uniCheck?.blocked}
-                      onChange={() => applyIdentity(uniTarget)}
-                    />
-                  ) : null}
-                  {showApart ? (
-                    <ToggleRow
-                      label={t('variants.apart')}
-                      hint={
-                        apartCheck?.blocked ? blockedHint(apartCheck)
-                          : apartOn ? t('variants.apartHintOn', { base: baseOf(ident.uni) })
-                            : chosen ? t('variants.apartHintOff', { name: apartCheck.name, base: baseOf(ident.uni) })
-                              : t('variants.apartNeedsVariant')
-                      }
-                      value={apartOn}
-                      alwaysHint
-                      warn={!!apartCheck?.blocked}
-                      disabled={!!apartCheck?.blocked || (!apartOn && !chosen)}
-                      onChange={() => applyIdentity(
-                        apartTarget,
-                        apartOn ? null : t('variants.toastApart', { name: apartCheck.name }),
-                      )}
-                    />
-                  ) : null}
-                </View>
-              </View>
-            ) : null}
-          </View>
-        </AnimatedHeight>
+        <VariantSheetBody
+          templateId={templateId} exerciseId={exConfig.exerciseId} def={def} lib={lib}
+          ident={ident} dims={dims} showUni={showUni} variant={variant} onVariant={setVariant} onIdentity={applyIdentity}
+        />
       </DragSheet>
 
       {/* ══ HOJA: calentamiento ══════════════════════════════════════════════ */}
