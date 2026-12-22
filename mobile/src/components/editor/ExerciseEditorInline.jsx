@@ -178,7 +178,8 @@ function buildUpdates(s, def) {
     rows: cleanRows(s.rows, { mode: s.mode, measure: s.measure }),
     rpe,
     progression,
-    oneRm: s.mode === 'pct' ? s.oneRm : undefined,
+    // Uno por ejercicio, en los tres modos (P25-02); estimado = sin guardar.
+    oneRm: s.oneRm?.kind === 'fixed' ? s.oneRm : undefined,
     betweenSets: s.betweenSets && rpe === 'target' ? true : undefined,
     // Solo si difiere del escalón de la librería (§5.5); null lo deja a ella.
     weightStep,
@@ -399,7 +400,7 @@ export default function ExerciseEditorInline({
   const refs    = recentExerciseRefs({ workoutLog: log, program: ownerProgram, templateId, exConfig, getTemplate: getTpl }, 3);
   const lastEx  = refs[0]?.exercise ?? null;
   const exNow   = { ...exConfig, ...buildUpdates(cur, def) };
-  const chip    = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now }) : null;
+  const chip    = progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: log, at: now });
   const wrm     = useMemo(() => workingRm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
   const e1rm    = wrm.e1rm;
   const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
@@ -407,9 +408,10 @@ export default function ExerciseEditorInline({
   // La vista previa (P24-15, §18): lo que pedirá la sesión con la regla del borrador,
   // sin lo preparado. En % el 1RM es el que usó el motor; fijo = exacto.
   const weighted = resolveRx(exConfig, def).weighted;
-  const fixedRm  = mode === 'pct' && oneRm?.kind === 'fixed';
+  const fixedRm  = oneRm?.kind === 'fixed';
   const atLeast  = !wrm.exact && !fixedRm;
-  const rmUsed   = (mode === 'pct' ? chip?.oneRm : null) ?? e1rm;
+  const rmUsed   = chip?.oneRm ?? (fixedRm ? oneRm.kg : e1rm);
+  const rmPrefix = fixedRm ? '' : atLeast ? '≥ ' : '≈ ';
   const numFmt   = (n) => String(Math.round(n * 100) / 100).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
   const fmtKg    = (kg) => `${numFmt(toDisplay(kg))} ${weightLabel}`;
   const lines = rows.map((row, i) => {
@@ -493,7 +495,7 @@ export default function ExerciseEditorInline({
     // El 1RM del ejercicio, redondeado como la cápsula de la vista previa: fijo
     // tal cual, estimado «≈», cota baja «≥».
     weighted && rmUsed > 0
-      ? `${t('exerciseEditor.next.rmChip')} ${fixedRm ? '' : atLeast ? '≥ ' : '≈ '}${numFmt(Math.round(toDisplay(rmUsed)))} ${weightLabel}`
+      ? `${t('exerciseEditor.next.rmChip')} ${rmPrefix}${numFmt(Math.round(toDisplay(rmUsed)))} ${weightLabel}`
       : null,
   ].filter(Boolean).join(' · ');
 
@@ -1067,6 +1069,7 @@ export default function ExerciseEditorInline({
           minTime={loOf(rows[0].target)}
           maxTime={hiOf(rows[0].target)}
           onPatch={patchProg}
+          oneRm={weighted && rmUsed > 0 ? { kg: rmUsed, prefix: rmPrefix } : null}
         />
       </DragSheet>
 

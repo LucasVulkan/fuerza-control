@@ -213,12 +213,12 @@ describe('Probar P24-06', () => {
     const chip = progressionChip(ex, BB, [entry(rx, 85, [12, 12, 12])], t);
     expect(chip.suggestedWeight).toBe(87.5);
   });
-  test('preparas 3×5 en un 3×8–12 y lo cumple: se juzga contra 3×5 y la siguiente no baja', () => {
+  test('preparas 3×5 en un 3×8–12 y lo cumple: se juzga contra 3×5 y la siguiente sale de su 1RM', () => {
     const rx = resolveRx(ex, BB, { patch: { base: [{ sets: 3, target: [8, 12] }], rows: [{ sets: 3, target: 5 }] } });
     const log = entry(rx, 80, [5, 5, 5]);
     expect(sessionMet(log).met).toBe(true);
     const chip = progressionChip(ex, BB, [log], t);
-    expect(chip.type).not.toBe('down');
-    expect(chip.suggestedWeight).toBeGreaterThanOrEqual(80);
+    // Sin ninguna a 8–12: peso de partida (P25-03), 80×5 → 1RM 93,3 → 8 a RPE 8.
+    expect(chip).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 70 });
   });
 });

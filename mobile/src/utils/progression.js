@@ -32,7 +32,7 @@
  * antiguos se leen aquí como su equivalente.
  */
 
-import { epley1RM, workingE1rm, kgForRpe, weightForReps } from './oneRm';
+import { epley1RM, workingRm, kgForRpe, startKg, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
 import { loOf, hiOf, isPlus, derivedKgs } from './editorRows';
 import { exSets, inputTypeOf, logExRx, migrateDefProgression, migrateExConfig, resolveRx, setsGiven } from './rx';
@@ -166,6 +166,8 @@ export function resolveProgressionConfig(exConfig, def) {
       pct:   inc.pct ?? 5,
     },
     down:       p?.down ?? null,
+    // El RPE del peso de partida: sin peso anterior para las reps de hoy (P25-03).
+    startRpe:   p?.startRpe ?? 8,
     targetRpe:  (own ? ec.rows[0]?.rpe : p?.targetRpe) ?? 8,
     // La descarga la escribe `applyRx` con la progresión: sin la suya, no hay.
     deload:     own && !!ec.deload,
@@ -523,10 +525,15 @@ const maxByRow = (sets, n) => Array.from({ length: n }, (_, r) =>
 /**
  * RPE (P24 §9.3, antes «Por esfuerzo»): el peso de cada fila es el que da
  * `rpe` a sus reps según el 1RM del ejercicio (`exerciseState`: el mejor Epley,
- * con RPE, de las últimas semanas), siempre hacia abajo al escalón (`kgForRpe`).
- * Sin RPE apuntado en la última sesión no hay cálculo: mantiene y lo pide.
+ * con RPE, de las últimas semanas, o el fijo del entrenador: `referenceRm`),
+ * siempre hacia abajo al escalón (`kgForRpe`). Con el estimado, sin RPE apuntado
+ * en la última sesión no hay cálculo: mantiene y lo pide. La primera vez, con
+ * 1RM ya hay peso; sin él, null.
  */
-function chipEffort(prog, rows, doneSets, t, { exerciseId, earlier, logs, at }) {
+function chipEffort(rx, doneSets, t, { exerciseId, earlier, logs, at }) {
+  const prog = rx.progression;
+  const { rows } = rx;
+  const first = !doneSets.length;
   const maxes = maxByRow(doneSets, rows.length);
   const hold = (why, extra = {}) => ({
     effort: true, type: 'hold', icon: '→', msg: t('progression.effort_noWeight'), why: t(why),
@@ -535,37 +542,42 @@ function chipEffort(prog, rows, doneSets, t, { exerciseId, earlier, logs, at }) 
     noRpe: why === 'progression.why_effortNoRpe',
     rows: maxes.map((kg) => ({ kg: kg || null })), ...extra,
   });
-  const e1rm = doneSets.some((s) => parseFloat(s.rpe) > 0)
-    ? workingE1rm(logsFor(exerciseId, doneSets, earlier, logs), exerciseId, at) : null;
-  if (e1rm == null) return hold('progression.why_effortNoRpe');
+  const { ref: e1rm, fixed } = referenceRm(rx, logsFor(exerciseId, doneSets, earlier, logs), { exerciseId, at });
+  if (first && e1rm == null) return null;
+  if (e1rm == null || !(fixed || first || doneSets.some((s) => parseFloat(s.rpe) > 0))) return hold('progression.why_effortNoRpe');
 
   const reps = (r) => (Array.isArray(r.target) ? r.target[0] : r.target);
   const rpeOf = (r) => r.rpe ?? prog.targetRpe;
   const kgs = rows.map((r) => kgForRpe(e1rm, reps(r), rpeOf(r), prog.step));
-  if (kgs[0] === null) return hold('progression.why_effortUnreliable');
+  if (kgs[0] === null) return first ? null : hold('progression.why_effortUnreliable');
 
-  const type = kgs[0] > maxes[0] ? 'up' : kgs[0] < maxes[0] ? 'down' : 'hold';
-  const why = { up: 'why_effortEasier', down: 'why_effortHarder', hold: 'why_effortOnTarget' }[type];
+  const type = first ? 'hold' : kgs[0] > maxes[0] ? 'up' : kgs[0] < maxes[0] ? 'down' : 'hold';
+  const why = first || fixed ? 'why_effortRm' : { up: 'why_effortEasier', down: 'why_effortHarder', hold: 'why_effortOnTarget' }[type];
   return {
     // `effort`: la tarjeta lo rotula «Peso objetivo» sea cual sea la dirección.
     effort: true,
     type, icon: { up: '⬆', down: '⬇', hold: '→' }[type],
-    msg: t('progression.effort_noWeight'), why: t(`progression.${why}`),
+    ...(first ? { reason: 'start' } : {}),
+    msg: t('progression.effort_noWeight'), why: t(`progression.${why}`, ...(why === 'why_effortRm' ? [{ rpe: rpeOf(rows[0]) }] : [])),
     suggestedWeight: kgs[0], suggestedTime: null,
-    e1rm, raw: weightForReps(e1rm, reps(rows[0]), rpeOf(rows[0])), e1rmSessions: 1,
-    rows: kgs.map((kg) => ({ kg })),
+    e1rm, oneRm: e1rm, raw: weightForReps(e1rm, reps(rows[0]), rpeOf(rows[0])), e1rmSessions: 1,
+    rows: kgs.map((kg) => ({ kg, ...(first ? { start: true } : {}) })),
   };
 }
 
 /**
- * % 1RM (P24 §9.2): el peso de cada fila es su % del 1RM de referencia,
- * redondeado al escalón MÁS CERCANO. Referencia `est`: el 1RM del ejercicio
- * (`exerciseState`); `fixed`: el que puso el entrenador más su regla (§19.3:
+ * El 1RM con el que se calculan los pesos de hoy (P25-02), el mismo en los tres
+ * modos. `fixed`: el que puso el entrenador más su regla (P24 §19.3:
  * `upOnSuccess` como mucho cada `upEvery` semanas, `onFail`), contado en los
- * entrenos en modo % desde `setAt` (`sessionMet`), sin estado. Sin 1RM no hay peso: lo apunta el cliente.
+ * entrenos en % o RPE desde `setAt` (`sessionMet`), sin estado; manda siempre, la
+ * app no lo corrige. `est`: el del ejercicio (`workingRm`); en % no baja sin fallo.
+ *
+ * @param {object} rx     `resolveRx(...)`
+ * @param {object[]} all  los entrenos (workoutLog)
+ * @returns {{ ref: number|null, exact: boolean, fixed: boolean, from: object|null }}
+ *   exact: fijo o con RPE apuntado; si no, es una cota baja. from: la serie del estimado.
  */
-function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
-  const all = logsFor(exerciseId, lastSets, earlier, logs);
+export function referenceRm(rx, all, { exerciseId, at } = {}) {
   const o = rx.oneRm ?? { kind: 'est' };
   let ref;
   if (o.kind === 'fixed') {
@@ -576,7 +588,7 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
     if (ref && o.upOnSuccess > 0) {
       const period = (o.upEvery || 1) * 7 * 864e5;
       const runs = all.filter((e) => (from == null || e.timestamp >= from) && (at == null || e.timestamp <= at))
-        .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct')
+        .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode !== 'prog')
           .map((ex) => ({ ts: e.timestamp, res: sessionMet(ex, { evaluation: { mode: 'all_complete' } }) })))
         .sort((a, b) => a.ts - b.ts);
       let lastUp = null;
@@ -595,15 +607,29 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
         } else streak = 0;
       }
     }
-  } else {
+    return { ref, exact: true, fixed: true, from: null };
+  }
+  const est = workingRm(all, exerciseId, at);
+  ref = est.e1rm;
+  if (rx.mode === 'pct') {
     // P24-12: la referencia solo baja si el último entreno en % falló (no por antigüedad).
     const last = all.filter((e) => at == null || e.timestamp <= at)
       .flatMap((e) => (e.exercises ?? []).filter((ex) => ex.exerciseId === exerciseId && logExRx(ex).mode === 'pct').map((ex) => ({ ex, ts: e.timestamp })))
       .sort((a, b) => b.ts - a.ts)[0];
     const res = last && sessionMet(last.ex, { evaluation: { mode: 'all_complete' } });
     const held = res && res.reason !== 'missing' && res.reason !== 'bigFail' ? logExRx(last.ex).ref : null;
-    ref = Math.max(workingE1rm(all, exerciseId, at) ?? 0, held ?? 0) || null;
+    ref = Math.max(ref ?? 0, held ?? 0) || null;
   }
+  return { ref: ref ?? null, exact: est.exact, fixed: false, from: est.from };
+}
+
+/**
+ * % 1RM (P24 §9.2): el peso de cada fila es su % del 1RM de referencia
+ * (`referenceRm`), redondeado al escalón MÁS CERCANO. Sin 1RM no hay peso: lo
+ * apunta el cliente.
+ */
+function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
+  const { ref } = referenceRm(rx, logsFor(exerciseId, lastSets, earlier, logs), { exerciseId, at });
   const step = rx.progression.step;
   const rows = rx.rows.map((r) => ({
     kg: ref > 0 && r.pct > 0 ? round2(Math.round((ref * r.pct) / 100 / step) * step) : null,
@@ -699,15 +725,15 @@ function rawProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = n
   const prog = rx.progression;
   const exerciseId = exConfig?.exerciseId;
   const doneSets = loggedSets(lastSets);
-  // En % el peso sale del 1RM: no hace falta que haya una última vez.
-  if (prog.mode !== 'pct' && (!doneSets.length || prog.up === 'none')) return null;
+  if (prog.mode !== 'pct' && prog.up === 'none') return null;
+  const ctx = { exerciseId, earlier, logs, at };
   const pct = () => chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at });
 
   // Descarga, antes que nada: la progresión se suspende sin mirar el rendimiento.
   // Da igual lo bien que saliera la sesión — el bloque pide mantener. `reason`
   // deja el `type` en 'hold' y permite a la tarjeta pintarlo distinto. En %, el
   // peso de su % (P24-12).
-  if (prog.deload) {
+  if (prog.deload && (doneSets.length || prog.mode === 'pct')) {
     if (prog.mode === 'pct') return { ...pct(), type: 'hold', icon: '→', reason: 'deload', why: t('progression.why_deload') };
     // Cada fila mantiene SU peso (A5); la primera es `suggestedWeight`.
     const maxes = maxByRow(doneSets, rx.rows.length);
@@ -723,14 +749,35 @@ function rawProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = n
 
   switch (prog.mode) {
     case 'pct': return pct();
-    case 'rpe': return chipEffort(prog, rx.rows, doneSets, t, { exerciseId, earlier, logs, at });
-    default:    return chipProg(rx, setsGiven(exConfig, def), doneSets, t, { earlier, lastGoal, lastRx, earlierRx });
+    case 'rpe': return chipEffort(rx, doneSets, t, ctx);
+    default:    return chipProg(rx, setsGiven(exConfig, def), doneSets, t, { ...ctx, lastGoal, lastRx, earlierRx });
   }
 }
 
+/**
+ * Peso de partida (P25-03, §7): sin una sesión con las reps de hoy, el peso sale
+ * del 1RM de referencia para llegar a `startRpe`, hacia abajo al escalón. Sin el
+ * tope de 12 reps de `weightForReps`: aquí se baja desde un 1RM conocido, no se
+ * estima uno. Solo se usa una vez; después manda la regla. `keep[i]` > 0 = la
+ * fila sigue con ese peso. null si no es Peso por reps o no hay 1RM.
+ */
+function startChip(rx, keep, t, { exerciseId, lastSets = [], earlier = [], logs, at }) {
+  const { up, direction, step, startRpe } = rx.progression;
+  if (up !== 'weight' || direction === 'decrease' || rx.measure === 'time' || !rx.weighted) return null;
+  const { ref } = referenceRm(rx, logsFor(exerciseId, lastSets, earlier, logs), { exerciseId, at });
+  if (!(ref > 0)) return null;
+  const rows = rx.rows.map((r, i) => (keep[i] > 0 ? { kg: keep[i] }
+    : { kg: startKg(ref, loOf(r.target), startRpe, step), start: true }));
+  return { type: 'hold', icon: '→', reason: 'start', why: t('progression.next.start', { rpe: startRpe }),
+    suggestedWeight: rows[0].kg, suggestedTime: null, oneRm: ref, startRpe, rows };
+}
+
 /** Modo Progresión: sube el peso (Peso · por reglas) o el total (Reps · Tiempo). */
-function chipProg(rx, given, doneSets, t, { earlier, lastGoal, lastRx, earlierRx }) {
+function chipProg(rx, given, doneSets, t, ctx) {
+  const { earlier, lastGoal, lastRx, earlierRx } = ctx;
   const prog = rx.progression;
+  // La primera vez solo hay peso si lo da el 1RM (peso de partida, P25-03).
+  if (!doneSets.length) return startChip(rx, [], t, ctx);
   const timed = rx.measure === 'time';
   // Las filas de hoy con su suelo y su meta. Sin series ni en la sesión ni en la
   // librería, las que se hicieron. Lo guardado como `goalFloor` (reps fijas, sin
@@ -773,7 +820,13 @@ function chipProg(rx, given, doneSets, t, { earlier, lastGoal, lastRx, earlierRx
   const kept = [{ sets: doneSets, rx: lastRx }, ...earlier.map((sets, i) => ({ sets, rx: earlierRx[i] }))]
     .filter((s) => sameGoal(s.rx));
   if (!kept.length) {
-    // Han cambiado las reps: repite el peso de la última vez, por fila (la que no lo tiene, el de la anterior).
+    // La fila que pide lo mismo que la última vez sigue con su peso; las demás, el de partida.
+    const was = rowsOfRx(lastRx, today).rows;
+    const keep = maxByRow(doneSets, todayRows.length)
+      .map((kg, i) => (was[i]?.floor === todayRows[i].floor && was[i]?.goal === todayRows[i].goal ? kg : 0));
+    const start = startChip(rx, keep, t, { ...ctx, lastSets: doneSets });
+    if (start) return start;
+    // Han cambiado las reps y no hay 1RM: repite el peso de la última vez, por fila (la que no lo tiene, el de la anterior).
     const maxes = maxByRow(doneSets, todayRows.length);
     let prev = null;
     const rows = maxes.map((kg) => { if (kg > 0) prev = kg; return { kg: prev }; });
@@ -805,10 +858,8 @@ export function progressionChip(exConfig, def, recent, t, ctx = {}) {
     const kept = recent.filter((ex) => !logExRx(ex).deload);
     if (kept.length) recent = kept;
   }
-  const last = recent?.[0]?.sets;
   try {
-    if (!last?.length && prog.mode !== 'pct') return null;
-    return getProgression(exConfig, def, last ?? [], t, { ...progressionHistory(recent), ...ctx });
+    return getProgression(exConfig, def, recent[0]?.sets ?? [], t, { ...progressionHistory(recent), ...ctx });
   } catch { return null; }
 }
 

@@ -74,7 +74,6 @@ const v0 = (v, timed, num) => (v > 0 ? (timed ? `${num(v)} s` : num(v)) : '–')
  */
 export function todayWeight(exConfig, def, recent, t, ctx) {
   const sets = recent?.[0]?.sets ?? [];
-  if (!sets.length) return null;
   const chip = progressionChip(exConfig, def, recent, t, ctx);
   const w = chip?.suggestedWeight ?? Math.max(0, ...sets.map((s) => parseFloat(s.weight) || 0));
   return w > 0 ? w : null;

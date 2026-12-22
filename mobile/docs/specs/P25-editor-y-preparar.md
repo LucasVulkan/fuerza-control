@@ -2,9 +2,10 @@
 
 > Tema: programas
 > En corto: Rehace el editor de ejercicio y la pantalla Preparar para que se entienda de dónde sale cada peso. En el editor el peso siempre lo calcula la app (por progresión, por % del 1RM o por RPE) y solo queda un aviso; el 1RM es un dato del ejercicio con su propia hoja; la progresión tiene un RPE de partida. Para pedir un peso concreto está Preparar, donde el peso es un campo más. También arregla la lentitud y los toques perdidos del editor.
+> Inicio: 2026-12-22
 > Fase P25-01 · hecho · RPE objetivo solo en el modo RPE · §5
-> Fase P25-02 · pendiente · Un 1RM por ejercicio, estimado o fijo, en los tres modos · §6
-> Fase P25-03 · pendiente · Progresión: peso de partida con su RPE · §7
+> Fase P25-02 · hecho · Un 1RM por ejercicio, estimado o fijo, en los tres modos · §6
+> Fase P25-03 · hecho · Progresión: peso de partida con su RPE · §7
 > Fase P25-04 · pendiente · Editor: rendimiento y fallos · §8
 > Fase P25-05 · pendiente · Editor: la estructura nueva · §9
 > Fase P25-06 · pendiente · Editor: filas en hoja y el único aviso · §10
@@ -101,7 +102,7 @@ Decidido con el usuario antes de implementar:
 - **Lastre**: sin caso especial, se calcula con el lastre apuntado.
 - **Sustituir** un ejercicio suelta el 1RM fijo del anterior; si el nuevo tiene
   uno en otra sesión del programa, lo coge.
-- **La hoja de una fila del Workout** dice también «Peso de partida» (§7.7).
+- **La hoja de una fila del Workout** dice también «Peso de partida» (§7.6).
 - Sin compatibilidad con datos de P24 (no ha salido de la rama): ni la tolerancia
   de `rpe` en lo preparado ni `programOneRm` al leer.
 - El `ref` del historial sigue solo en % y RPE: en Progresión nadie lo lee.
@@ -252,7 +253,7 @@ solo devuelve `best`, que es el récord de siempre, no el de las 4 semanas.
 
 ### 6.5 Tests
 
-`progression.p25-02.test.js`: 1RM fijo en modo RPE da peso sin historial y sin
+`progression.p25.test.js`: 1RM fijo en modo RPE da peso sin historial y sin
 RPE apuntado; la subida del fijo cuenta una sesión en modo RPE cumplida;
 `referenceRm` da lo mismo que daba `chipPct` en los casos de
 `progression.p24-12.test.js` (que tienen que seguir en verde). Store: cambiar el
@@ -290,7 +291,8 @@ reps):
    kg = ref / (1 + (lo(fila.target) + 10 − startRpe) / 30)   // hacia abajo al escalón, sin tope de reps
    ```
 
-   con `ref` de `referenceRm` (§6.3). Sin `ref`, lo de hoy: repite el peso de la última vez, y la primera vez
+   con `ref` de `referenceRm` (§6.3). Con varias filas, la que pide lo mismo que
+   la última vez sigue con su peso; solo parten las que han cambiado. Sin `ref`, lo de hoy: repite el peso de la última vez, y la primera vez
    no hay peso.
 
 El RPE de partida **no es un objetivo que se mantenga**: se usa una vez. Después
@@ -348,7 +350,7 @@ nada abre otra hoja). Dos añadidos, solo con `isWeight && !assist && !isTime`:
 La fila **Freno** ya existe (`rows.push({ id: 'brake' … })`) y no cambia. Al
 encenderla, el editor enciende «Apuntar RPE» (ya lo hace `needsRpe`).
 
-### 7.7 La hoja de una fila del Workout
+### 7.6 La hoja de una fila del Workout
 
 `rowWhy.js`: con `reason: 'start'`, la regla corta dice «peso de partida» y el
 motivo «Peso de partida: calculado con tu 1RM (≈ 123 kg) para N reps a RPE 8.»,
@@ -356,9 +358,9 @@ también la primera vez. `rmInfo` enseña el número que usó el motor (el fijo 
 sus subidas). Los demás casos ya tienen su texto: sube, repite, baja, %, RPE,
 descarga, preparado y primera vez.
 
-### 7.6 Tests
+### 7.7 Tests
 
-`progression.p25-03.test.js`: (a) reps cambiadas de 5 a 8 con historial a 100×5
+`progression.p25.test.js`: (a) reps cambiadas de 5 a 8 con historial a 100×5
 RPE 8 → `kgForRpe(123,3; 8; 8)`; (b) `startRpe: 9` da más peso que 8; (c) última
 sesión preparada a 8 reps y la anterior a 5 con el programa en 5 → sigue desde
 la de 5, sin partida; (d) preparada con las mismas reps y otro peso → sigue

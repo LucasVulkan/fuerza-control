@@ -41,7 +41,7 @@ import { EXERCISE_LIBRARY } from '../src/data/exerciseLibrary';
 import { generateId } from '../src/utils/formatters';
 import { splitClientLogEntries, mergeClientLog, reidProgramFile, scopeFilterForUpload, programTemplateIds } from '../src/utils/clientLogs';
 import { programsOf, ownerClient, assignActiveProgram, deassignProgram } from '../src/utils/programOwnership';
-import { linkGroupTemplateIds, recentExerciseRefs, pickLinkedConfig } from '../src/utils/exerciseLinks';
+import { linkGroupTemplateIds, recentExerciseRefs, pickLinkedConfig, programOneRm, withOneRm } from '../src/utils/exerciseLinks';
 import { progressionChip } from '../src/utils/progression';
 import { planSet, todayKgs } from '../src/utils/setPlan';
 import { forTimeElapsed, blocksLogFrom } from '../src/utils/conditioningBlocks';
@@ -1589,17 +1589,16 @@ export const useStore = create(
               exercises: tpl.exercises.map((ex) => ex.exerciseId === exerciseId ? merged : ex),
             };
           }
-          // P24-16 (§19.4): el 1RM fijo es uno por ejercicio en el programa. Se
-          // copia entero a las demás sesiones con ese ejercicio en % y 1RM fijo.
-          if (updates.oneRm?.kind === 'fixed') {
+          // P25-02: el 1RM es uno por ejercicio en el programa. Fijarlo o volver al
+          // estimado se copia a todas sus sesiones, se programen como se programen.
+          if ('oneRm' in updates) {
             for (const tid of programTemplateIds(get().programs[template.programId])) {
               const tpl = next[tid];
               const ex = tid !== templateId && tpl?.exercises?.find((e) => e.exerciseId === exerciseId);
-              if (!ex || ex.mode !== 'pct' || ex.oneRm?.kind !== 'fixed'
-                || JSON.stringify(ex.oneRm) === JSON.stringify(updates.oneRm)) continue;
+              if (!ex || JSON.stringify(ex.oneRm) === JSON.stringify(updates.oneRm)) continue;
               next[tid] = {
                 ...tpl,
-                exercises: tpl.exercises.map((e) => e.exerciseId === exerciseId ? { ...e, oneRm: updates.oneRm } : e),
+                exercises: tpl.exercises.map((e) => e.exerciseId === exerciseId ? withOneRm(e, updates.oneRm) : e),
               };
             }
           }
@@ -1668,6 +1667,8 @@ export const useStore = create(
         if (check.id === exerciseId) return { id: exerciseId };
         const newDef = check.def ?? get().getEffectiveLibrary()[check.id];
         const fixed  = isEmptyVariant(target.variant) ? null : target.variant;
+        // Otro ejercicio, otro 1RM: el fijo no se hereda (P25-02).
+        const rm = programOneRm(get().programs[get().getEffectiveTemplate(templateId)?.programId], check.id, get().getEffectiveTemplate);
         set((s) => {
           const sessionTemplates = { ...s.sessionTemplates };
           for (const tid of check.tids) {
@@ -1677,7 +1678,7 @@ export const useStore = create(
               ...tpl,
               exercises: tpl.exercises.map((ex) => {
                 if (ex.exerciseId !== exerciseId) return ex;
-                const next = { ...ex, exerciseId: check.id, progressionOverride: null };
+                const next = { ...withOneRm(ex, rm), exerciseId: check.id, progressionOverride: null };
                 // Aparte: la variante es la fija. Si no, la que había, limpia
                 // contra el ejercicio nuevo (una mano no tiene anchura).
                 const variant = fixed ?? cleanVariant(ex.variant, newDef);
@@ -1703,9 +1704,11 @@ export const useStore = create(
         // no lo contaba.
         if (template.exercises.some((ex) => ex.exerciseId === newExerciseId)) return;
         const newDef = get().getEffectiveLibrary()[newExerciseId];
+        // El 1RM fijo era del otro: coge el suyo si está en otra sesión, o ninguno (P25-02).
+        const rm = programOneRm(get().programs[template.programId], newExerciseId, get().getEffectiveTemplate);
         const updatedExercises = template.exercises.map((ex) => {
           if (ex.exerciseId !== oldExerciseId) return ex;
-          const next = { ...ex, exerciseId: newExerciseId, progressionOverride: null };
+          const next = { ...withOneRm(ex, rm), exerciseId: newExerciseId, progressionOverride: null };
           // Un agarre de jalón no tiene sentido en un press (P09-exercise-variants.md §4.5).
           const variant = cleanVariant(ex.variant, newDef);
           if (variant) next.variant = variant; else delete next.variant;
@@ -2009,12 +2012,12 @@ export const useStore = create(
         // ofrece; esto es la invariante donde se escribe. Si algún día hacen
         // falta (circuitos), la salida es `instanceId`, no relajar esto.
         if (template.exercises.some((ex) => ex.exerciseId === exerciseId)) return;
-        const newExConfig = migrateExConfig({
+        const newExConfig = withOneRm(migrateExConfig({
           exerciseId, isKey: false, sets: exDef.sets ?? 3,
           restSec: exDef.restSec ?? 90,
           progressionOverride: null, limitationNote: null,
           order: template.exercises.length + 1,
-        }, exDef);
+        }, exDef), programOneRm(get().programs[template.programId], exerciseId, get().getEffectiveTemplate));
         set((s) => ({
           sessionTemplates: {
             ...s.sessionTemplates,

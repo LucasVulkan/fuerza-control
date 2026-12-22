@@ -296,7 +296,8 @@ describe('exact y workingRm (P24-15 §18.4)', () => {
     const back = workingRm(log(undefined, 35), 'sq', now);
     expect(back.e1rm).toBeCloseTo(116.67, 1);
     expect(back.exact).toBe(false);
-    expect(workingRm([], 'sq', now)).toEqual({ e1rm: null, exact: false });
+    expect(workingRm([], 'sq', now)).toEqual({ e1rm: null, exact: false, from: null });
+    expect(workingRm(log(8), 'sq', now).from).toEqual({ weight: 100, reps: 5, rpe: 8, timestamp: now - 3 * 864e5 });
     expect(workingE1rm(log(8), 'sq', now)).toBe(workingRm(log(8), 'sq', now).e1rm);
   });
 });

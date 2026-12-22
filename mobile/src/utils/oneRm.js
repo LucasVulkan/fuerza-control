@@ -89,7 +89,8 @@ const E1RM_WEEKS = 4; // I01 §13.5: igual que performanceWeekly
  *   - `weeks`: ventana del 1RM (4). Solo Carga pasa 6 (`REF_WEEKS`), pendiente de unificar.
  *   - `at`: «hoy» (timestamp). Por defecto, el último entreno del ejercicio. La
  *     utilidad no lee el reloj: quien necesite «ahora» pasa `Date.now()`.
- * @returns {{ e1rm: number|null, last: object|null, best: object|null }}
+ * @returns {{ e1rm: number|null, from: object|null, last: object|null, best: object|null }}
+ *   - from: la serie de la que sale `e1rm`: `{ weight, reps, rpe, timestamp }`;
  *   - e1rm: mejor Epley (con RPE) de las 4 semanas hasta `at`, incluida;
  *   - last: último entreno hasta `at`: `{ timestamp, date, rx, sets }`;
  *   - best: mejor serie hasta `at`: `{ weight, reps, rpe, e1rm, timestamp }`.
@@ -110,7 +111,8 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
   const upto  = hist.filter((h) => h.entry.timestamp <= today);
   if (!upto.length) return { e1rm: null, last: null, best: null };
 
-  const from = today - weeks * WEEK_MS;
+  const since = today - weeks * WEEK_MS;
+  let from = null;
   let e1rm = null;
   let exact = false;
   let best = null;
@@ -121,7 +123,10 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
       const type = ex.rx?.rows?.[s.row ?? 0]?.type;
       const amrap = type === 'amrap' && !(parseFloat(s.rpe) > 0);
       const v = type === 'drop' || type === 'rp' ? null : epley1RM(s.weight, s.reps, amrap ? 10 : s.rpe);
-      if (v !== null && entry.timestamp > from && (e1rm === null || v > e1rm)) { e1rm = v; exact = amrap || parseFloat(s.rpe) > 0; }
+      if (v !== null && entry.timestamp > since && (e1rm === null || v > e1rm)) {
+        e1rm = v; exact = amrap || parseFloat(s.rpe) > 0;
+        from = { weight: parseFloat(s.weight), reps: parseInt(s.reps, 10), rpe: parseFloat(s.rpe) || null, timestamp: entry.timestamp };
+      }
       // El récord es lo levantado, sin RPE: lo mismo más fácil no es récord (T12 §4.3).
       const pr = epley1RM(s.weight, s.reps);
       if (pr !== null && (best === null || pr > best.e1rm)) {
@@ -130,7 +135,7 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
     }
   }
   const l = upto[upto.length - 1];
-  return { e1rm, exact, best, last: { timestamp: l.entry.timestamp, date: l.entry.date, rx: l.ex.rx, sets: l.sets } };
+  return { e1rm, exact, from, best, last: { timestamp: l.entry.timestamp, date: l.entry.date, rx: l.ex.rx, sets: l.sets } };
 }
 
 /**
@@ -142,7 +147,7 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
 export function workingRm(logs, exerciseId, at) {
   const now = exerciseState(logs, exerciseId, { at });
   const s = now.e1rm != null ? now : exerciseState(logs, exerciseId);
-  return { e1rm: s.e1rm ?? null, exact: !!s.exact };
+  return { e1rm: s.e1rm ?? null, exact: !!s.exact, from: s.from ?? null };
 }
 
 export const workingE1rm = (logs, exerciseId, at) => workingRm(logs, exerciseId, at).e1rm;
@@ -155,6 +160,11 @@ export function repsInReserve(e1rm, kg, reps) {
 /** RPE estimado de `kg` × `reps` con ese 1RM. */
 export function estRpe(e1rm, kg, reps) {
   return Math.min(10, 10 - repsInReserve(e1rm, kg, reps));
+}
+
+/** Peso de partida (P25-03): `reps` a `rpe` con ese 1RM, hacia abajo al escalón y sin tope de reps. */
+export function startKg(e1rm, reps, rpe, step) {
+  return Math.round(Math.floor(e1rm / (1 + (reps + 10 - rpe) / 30) / step + 1e-9) * step * 100) / 100;
 }
 
 /** `weightForReps` redondeado HACIA ABAJO al escalón (al más cercano se come la recámara). */

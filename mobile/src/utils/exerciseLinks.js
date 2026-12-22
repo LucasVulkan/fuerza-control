@@ -170,6 +170,20 @@ export function exerciseLinkGroups(program, exerciseId, getTemplate) {
   return [...groups.values()];
 }
 
+/** El 1RM fijo del ejercicio en el programa (uno para todas sus sesiones, P25-02); undefined si es estimado. */
+export function programOneRm(program, exerciseId, getTemplate) {
+  for (const tid of programTemplateIds(program)) {
+    const rm = getTemplate(tid)?.exercises?.find((e) => e.exerciseId === exerciseId)?.oneRm;
+    if (rm?.kind === 'fixed') return rm;
+  }
+  return undefined;
+}
+
+/** `ex` con ese 1RM fijo, o sin ninguno (estimado). */
+export function withOneRm({ oneRm, ...ex }, rm) { // eslint-disable-line no-unused-vars
+  return rm ? { ...ex, oneRm: rm } : ex;
+}
+
 /** How many sessions of the program contain this exercise. */
 export function exerciseInstanceCount(program, exerciseId, getTemplate) {
   return programTemplateIds(program).filter((tid) =>

@@ -169,13 +169,12 @@ function screens({ exConfig, def, ownerLog, program, tid, overrideEx, now }) {
   const chip = progressionChip(chipCfg, def, recent.length ? recent : [null], t, { logs: exLog, at: now });
   const proposed = rx.rows.map((_, i) => rx.prepared?.[i]?.kg ?? chip?.rows?.[i]?.kg ?? null);
   // Editor (ExerciseEditorInline ~399-430), con el borrador = el programa guardado
-  const mode = resolveRx(exConfig, def).mode;
-  const edChip = refs.length || mode === 'pct' ? progressionChip(exConfig, def, recent, t, { logs: exLog, at: now }) : null;
+  const edChip = progressionChip(exConfig, def, recent, t, { logs: exLog, at: now });
   const edRows = resolveRx(exConfig, def).rows;
   const ed = nextKgs(edRows, recent[0]?.sets, edChip?.rows);
   // Preparar (PrepareExerciseCard ~46-68)
-  const exNow = { ...exConfig, rows: cleanRows(rx.rows, { mode: rx.mode, rpe: rx.rpe }) };
-  const prChip = refs.length || rx.mode === 'pct' ? progressionChip(exNow, def, recent, t, { logs: exLog, at: now }) : null;
+  const exNow = { ...exConfig, rows: cleanRows(rx.rows, { mode: rx.mode }) };
+  const prChip = progressionChip(exNow, def, recent, t, { logs: exLog, at: now });
   const pr = nextKgs(rx.rows, recent[0]?.sets, prChip?.rows);
   const prKgs = rx.rows.map((_, k) => rx.prepared?.[k]?.kg ?? pr.recKgs[k] ?? pr.lastKgs[k]);
   return { refs, recent, exLog, rx, chip, proposed, ed, edChip, prChip, prKgs, pr };
@@ -211,7 +210,7 @@ function judge(ex, ev, timed) {
 }
 const carry = (arr, n) => { let last = null; return Array.from({ length: n }, (_, i) => { if (arr[i] > 0) last = arr[i]; return last; }); };
 
-function oracleProg(rx, chip, recent, ctx) {
+function oracleProg(rx, chip, recent, ctx, { exLog, exerciseId, now }) {
   const prog = rx.progression;
   if (rx.mode !== 'prog' || prog.up !== 'weight' || prog.deload || !recent.length) return;
   if (!chip) { fail('I2-noChip', 'Progresión por peso con historial y sin chip', ctx); return; }
@@ -232,6 +231,21 @@ function oracleProg(rx, chip, recent, ctx) {
   const kgs = (chip.rows ?? []).map((r) => r.kg);
   if (!kept.length) {
     const lastMax = carry(rx.rows.map((_, r) => Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === r).map((s) => parseFloat(s.weight) || 0))), rx.rows.length);
+    // P25-03: con 1RM (y peso por reps), peso de partida a RPE 8; la fila que no cambia sigue con el suyo.
+    const o = rx.oneRm;
+    const ref = o?.kind === 'fixed' ? chip.oneRm : workingE1rm(exLog, exerciseId, now);
+    if (ref > 0 && !timed && !assist && rx.weighted) {
+      check(chip.reason === 'start', 'I2-start', `objetivo cambiado con 1RM y reason=${chip.reason}`, ctx);
+      const was = logExRx(last).rows;
+      rx.rows.forEach((r, i) => {
+        const keep = Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === i).map((s) => parseFloat(s.weight) || 0));
+        const plus = (x) => ['amrap', 'drop', 'rp'].includes(x?.type);
+        const same = was[i] && loOf(was[i].target) === today[i].floor && (plus(was[i]) ? loOf(was[i].target) : hiOf(was[i].target)) === (plus(r) ? today[i].floor : today[i].goal);
+        const want = same && keep > 0 ? keep : round2(Math.floor(ref / (1 + (today[i].floor + 2) / 30) / step + 1e-9) * step);
+        if (!r.type || r.type === 'amrap') check(kgs[i] === want, 'I2-startKg', `fila ${i}: partida ${kgs[i]} ≠ ${want} (1RM ${ref})`, ctx);
+      });
+      return;
+    }
     check(chip.reason === 'changed', 'I2-changed', `objetivo cambiado y reason=${chip.reason} (esperado changed)`, ctx);
     check(JSON.stringify(kgs) === JSON.stringify(lastMax), 'I2-changedKg', `objetivo cambiado: kgs ${JSON.stringify(kgs)} ≠ última vez ${JSON.stringify(lastMax)}`, ctx);
     return;
@@ -293,7 +307,7 @@ function oraclePct(rx, chip, exLog, exerciseId, now, ctx) {
   const o = rx.oneRm ?? { kind: 'est' };
   const step = rx.progression.step;
   const pctEntries = exLog.filter((e) => e.timestamp <= now)
-    .flatMap((e) => (e.exercises ?? []).filter((x) => x.exerciseId === exerciseId && logExRx(x).mode === 'pct').map((x) => ({ x, ts: e.timestamp })))
+    .flatMap((e) => (e.exercises ?? []).filter((x) => x.exerciseId === exerciseId && logExRx(x).mode !== 'prog').map((x) => ({ x, ts: e.timestamp })))
     .sort((a, b) => b.ts - a.ts);
   let ref;
   if (o.kind === 'fixed') {
@@ -319,7 +333,7 @@ function oraclePct(rx, chip, exLog, exerciseId, now, ctx) {
     check(ref <= o.kg + (o.upOnSuccess || 0) * (Math.floor((now - from) / (every * WEEK)) + 1), 'I4-fixedRate', `1RM fijo sube más de una vez por periodo (${ref})`, ctx);
     rx.rows.forEach((r, i) => check(chip.rows?.[i]?.kg > 0, 'I4-fixedNoKg', `1RM fijo sin peso en la fila ${i}`, ctx));
   } else {
-    const lastP = pctEntries[0];
+    const lastP = pctEntries.find((p) => logExRx(p.x).mode === 'pct');
     const held = lastP && !judge(lastP.x, { mode: 'all_complete' }, false).failedAny ? logExRx(lastP.x).ref : null;
     ref = Math.max(workingE1rm(exLog, exerciseId, now) ?? 0, held ?? 0) || null;
     check(Math.abs((chip.oneRm ?? 0) - (ref ?? 0)) < 1e-6, 'I4-estRef', `1RM est ${chip.oneRm} ≠ ${ref}`, ctx);
@@ -337,11 +351,13 @@ function oracleRpe(rx, chip, recent, exLog, exerciseId, now, ctx) {
   const last = recent[0];
   const has = logged(last.sets).some((s) => parseFloat(s.rpe) > 0);
   const maxW = Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === 0).map((s) => parseFloat(s.weight) || 0));
-  if (!has) {
+  const fixed = rx.oneRm?.kind === 'fixed';   // P25-02: el fijo manda también en RPE
+  if (!has && !fixed) {
     check(chip.noRpe && chip.suggestedWeight === (maxW || null), 'I5-invent', `sin RPE apuntado propone ${chip.suggestedWeight} (última ${maxW})`, ctx);
     return;
   }
-  const e = workingE1rm(exLog, exerciseId, now);
+  const e = fixed ? chip.oneRm : workingE1rm(exLog, exerciseId, now);
+  if (fixed) check(e >= rx.oneRm.kg * 0.8, 'I5-fixedRef', `RPE con fijo ${rx.oneRm.kg} usa ${e}`, ctx);
   rx.rows.forEach((r, i) => {
     const want = kgForRpe(e, loOf(r.target), r.rpe ?? rx.progression.targetRpe, rx.progression.step);
     if (i === 0 && want == null) return;
@@ -484,7 +500,7 @@ function programChange(c, tid, exId, at, rnd, pick, forced) {
   const id = exConfig.exerciseId;
   const def = lib()[id];
   const rx = resolveRx(exConfig, def);
-  const rows = cleanRows(rx.rows, { mode: rx.mode, rpe: rx.rpe });
+  const rows = cleanRows(rx.rows, { mode: rx.mode });
   const kind = forced ?? pick(['reps', 'series', 'filaMas', 'filaMenos', 'modo', 'pctRpe', 'descarga']);
   bump(stats.actions, `programa:${kind}`);
   let up = null;
@@ -549,7 +565,7 @@ async function runSession(c, tid, now, rnd, seed) {
     if (chip?.perSet) check(chip.perSet.every((v) => Number.isInteger(v) && v >= 0), 'I1-perSet', `perSet ${chip.perSet}`, ctx);
     // I2-I5: el motor
     lastCase = { exConfig, overrideEx, now, recent, chip: chip && { reason: chip.reason, rows: chip.rows, suggestedWeight: chip.suggestedWeight } };
-    oracleProg(rx, chip, recent, ctx);
+    oracleProg(rx, chip, recent, ctx, { exLog, exerciseId: id, now });
     oraclePct(rx, chip, exLog, id, now, ctx);
     oracleRpe(rx, chip, recent, exLog, id, now, ctx);
     if (rx.progression.deload && chip) check(chip.reason === 'deload' && chip.type === 'hold', 'I2-deload', `descarga y reason=${chip.reason}`, ctx);
@@ -562,12 +578,13 @@ async function runSession(c, tid, now, rnd, seed) {
       // La flecha del chip compara la fila 1 con la fila 1 de la última vez, no con la más pesada.
       // Solo si el motor juzga esa última vez: en Progresión, con otro objetivo se salta (P24-10). En asistidas, subir es quitar ayuda.
       const lastRows = logExRx(recent[0]).rows ?? [];
+      const isPlus = (r) => ['amrap', 'drop', 'rp'].includes(r?.type);
       const judged = rx.mode !== 'prog' || rx.rows.every((r, i) => lastRows[i]?.target == null
-        || (loOf(lastRows[i].target) === loOf(r.target) && hiOf(lastRows[i].target) === hiOf(r.target)));
+        || (isPlus(r) === isPlus(lastRows[i]) && loOf(lastRows[i].target) === loOf(r.target) && hiOf(lastRows[i].target) === hiOf(r.target)));
       const last0 = Math.max(0, ...logged(recent[0].sets).filter((x) => (x.row ?? 0) === 0).map((x) => parseFloat(x.weight) || 0));
       const sign = rx.progression.direction === 'decrease' ? -1 : 1;
       const dir = sign * (chip.suggestedWeight - last0) > 0 ? 'up' : chip.suggestedWeight !== last0 ? 'down' : 'hold';
-      if (judged && last0 > 0 && chip.reason !== 'deload') check(chip.type === dir || chip.reason === 'changed', 'I1-arrow', `fila 1: ${last0}→${chip.suggestedWeight} y el chip dice ${chip.type}`, ctx);
+      if (judged && last0 > 0 && chip.reason !== 'deload') check(chip.type === dir || ['changed', 'start'].includes(chip.reason), 'I1-arrow', `fila 1: ${last0}→${chip.suggestedWeight} y el chip dice ${chip.type}`, ctx);
     }
     // I7: las tres pantallas
     if (!rx.prepared) {
@@ -951,7 +968,7 @@ describe('P24 · casos mínimos del simulador', () => {
       S().saveSession();
       rms.push(workingRm(S().clientLogs[cid], 'squat_barbell', T0 + k * WEEK));
     }
-    expect(rms[0]).toEqual({ e1rm: epley1RM(100, 8, 10), exact: true });
+    expect(rms[0]).toMatchObject({ e1rm: epley1RM(100, 8, 10), exact: true, from: { weight: 100, reps: 8 } });
     expect(rms[1].e1rm).toBeCloseTo(epley1RM(105, 8, 10));
     expect(rms[1].e1rm).toBeGreaterThan(rms[0].e1rm);
   });

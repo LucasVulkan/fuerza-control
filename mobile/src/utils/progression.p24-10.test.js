@@ -15,10 +15,10 @@ const rx812 = { rows: [{ sets: 3, target: [8, 12] }] };
 const rx5 = { rows: [{ sets: 3, target: 5 }] };
 
 describe('P24-10 — solo cuentan los entrenos con el objetivo de hoy', () => {
-  it('3×5 con 100 cumplido; hoy 3×8–12: mantiene 100 porque han cambiado las reps', () => {
+  it('3×5 con 100 cumplido; hoy 3×8–12: peso de partida, del 1RM a RPE 8 (P25-03)', () => {
     const c = getProgression(range, BB, sets(100, [5, 5, 5]), t, { lastRx: rx5 });
-    expect(c).toMatchObject({ type: 'hold', reason: 'changed', why: 'progression.next.changed', suggestedWeight: 100 });
-    expect(c.rows).toEqual([{ kg: 100 }]);
+    expect(c).toMatchObject({ type: 'hold', reason: 'start', why: 'progression.next.start', suggestedWeight: 87.5 });
+    expect(c.rows).toEqual([{ kg: 87.5, start: true }]);
   });
 
   it('un preparado suelto 3×5 con 110 se salta: decide con el de 90 kg', () => {
@@ -41,12 +41,12 @@ describe('P24-10 — solo cuentan los entrenos con el objetivo de hoy', () => {
     expect(c).toMatchObject({ type: 'up', suggestedWeight: 102.5 });
   });
 
-  it('varias filas: 2×8 + 2×5 → hoy 2×6 + 2×5 mantiene cada fila con su peso', () => {
+  it('varias filas: 2×8 + 2×5 → hoy 2×6 + 2×5: la que cambia parte del 1RM, la otra sigue con su peso', () => {
     const today = ex([{ sets: 2, target: 6 }, { sets: 2, target: 5 }]);
     const lastRx = { rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5 }] };
     const c = getProgression(today, BB, [...sets(60, [8, 8], 0), ...sets(80, [5, 5], 1)], t, { lastRx });
-    expect(c).toMatchObject({ type: 'hold', reason: 'changed', suggestedWeight: 60 });
-    expect(c.rows).toEqual([{ kg: 60 }, { kg: 80 }]);
+    expect(c).toMatchObject({ type: 'hold', reason: 'start' });
+    expect(c.rows).toEqual([{ kg: 72.5, start: true }, { kg: 80 }]);
   });
 
   it('cambiar solo el número de series no es cambiar de objetivo', () => {

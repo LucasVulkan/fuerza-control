@@ -51,6 +51,7 @@ export function rowRule(rx, ri, { t, chip, lastSets }) {
   if (row.type === 'rp') return t('workout.row.ruleRp', { sec: row.rest ?? 15 });
   if (row.pct > 0) return t('workout.row.rulePct', { pct: row.pct });
   if (ri === 0 && chip?.reason === 'deload') return t('workout.row.ruleDeload');
+  if (chip?.rows?.[ri]?.start) return t('workout.row.ruleStart');
   if (ri === 0 && chip?.reason === 'changed') return t('workout.row.ruleChanged');
   if (!(lastSets ?? []).some((s) => (s.row ?? 0) === ri)) return t('workout.row.ruleFirst');
   return '';
@@ -110,6 +111,10 @@ export function rowWhy(rx, ri, ctx) {
     };
   }
   if (rx.prepared?.[ri] && Object.keys(rx.prepared[ri]).length) return { delta, why: '', rule: '' };
+  // Peso de partida (P25-03): sin un peso anterior para estas reps, sale del 1RM. También la primera vez.
+  if (chip?.rows?.[ri]?.start) {
+    return { delta, why: t('workout.row.start', { rm: fmt(Math.round(chip.oneRm * 2) / 2), reps: loOf(row.target), rpe: chip.startRpe ?? row.rpe }), rule: '' };
+  }
   if (delta.dir === 'first' && firstTime) return { delta, why: t(FIRST_TODAY[firstTime.kind], { what: firstTime.value }), rule: '' };
 
   // Una línea con el motivo y otra con el objetivo que hace subir, sin cuánto sube
@@ -117,7 +122,7 @@ export function rowWhy(rx, ri, ctx) {
   // meta dentro («Llega a 15 reps…»): aquí va solo el motivo, la meta es la regla.
   const k = WHY_OF[chip?.reason];
   const why = k ? t(`workout.row.${k}${k === 'whyRange' && ctx.timed ? 'Time' : ''}`, { count: chip.streak?.count, of: chip.streak?.of })
-    : chip?.why || (delta.dir === 'same' ? t('workout.row.hold') : '');
+    : (chip?.reason !== 'start' && chip?.why) || (delta.dir === 'same' ? t('workout.row.hold') : '');
   const when = rule?.when ?? '';
   // «cuando todas…» / «al completar…» → «Sube cuando todas…»; el de RPE ya empieza por «Sube».
   const goal = !when ? '' : /^\p{Ll}/u.test(when) ? t(assist ? 'workout.row.assistWhen' : 'workout.row.upWhen', { when }) : when;
@@ -132,7 +137,7 @@ export function rowWhy(rx, ri, ctx) {
  */
 export function rmInfo({ rx, chip, e1rm }) {
   if (!rx.weighted) return null;
-  if (rx.oneRm?.kind === 'fixed' && rx.oneRm.kg > 0) return { kg: rx.oneRm.kg, kind: 'fixed' };
+  if (rx.oneRm?.kind === 'fixed' && rx.oneRm.kg > 0) return { kg: chip?.oneRm ?? rx.oneRm.kg, kind: 'fixed' };
   if (chip?.e1rm > 0 || (rx.mode === 'rpe' && chip?.oneRm > 0)) return { kg: chip.e1rm ?? chip.oneRm, kind: 'noted' };
   if (rx.mode === 'pct' && chip?.oneRm > 0) return { kg: chip.oneRm, kind: 'noted' };
   return e1rm > 0 ? { kg: e1rm, kind: 'last' } : null;

@@ -22,6 +22,7 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { Text } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { BIG_FAIL } from '../../utils/progression';
+import { startKg } from '../../utils/oneRm';
 import { upOptions, libraryStep } from '../../utils/progressionForm';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
@@ -77,6 +78,7 @@ const ROW_ICON = {
   down:  'M12 5v14M6 13l6 6 6-6',
   gauge: 'M4 15.5a8 8 0 0 1 16 0M12 15.5l4.3-4.8',
   round: 'M4 18h16M7 18V9M12 18V5M17 18v-6',
+  start: 'M6 21V4M6 5h11l-2.5 4 2.5 4H6',
 };
 const CHEVRON_MS = 200;
 // El mismo ritmo que AnimatedHeight (220 ms, out cubic): todo lo que se mueve va a la vez.
@@ -204,17 +206,19 @@ function TrendIcon() {
 
 // `withStep`: el alta de ejercicio propio no tiene otra fila de Escalón, así que
 // la hoja se lo sigue enseñando; en el editor vive en Programación (P24-07).
-export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, minTime, maxTime, onPatch, withStep = false }) {
+// `oneRm` = { kg, prefix }: el 1RM de hoy, para el ejemplo del peso de partida.
+export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, minTime, maxTime, onPatch, withStep = false, oneRm = null }) {
   const styles = useThemedStyles(makeStyles);
   const th     = useTheme();
   const { t }                  = useTranslation();
-  const { label: weightLabel } = useWeightUnit();
+  const { label: weightLabel, toDisplay } = useWeightUnit();
   const [openRow, setOpenRow]     = useState(null);   // «Cómo progresa»: una fila abierta como mucho
   const { def, sets } = ctx;
   const isTime    = ctx.metric === 'time';
   const repsFixed = !ctx.range;
   const assist    = def?.progressionDirection === 'decrease';
   const isWeight  = prog.up === 'weight';
+  const hasStart  = isWeight && !assist && !isTime;   // peso de partida (P25-03)
   const libStep   = libraryStep(def, false);
 
   // ── Qué sube.
@@ -283,6 +287,7 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
       [K(nx('whenKw')), ' ', ...rich(goal + (prog.when === 'rpe' ? nx('goalBrake', { rpe: prog.maxRpe }) : '') + (times > 1 ? nx('goalTimes', { count: times }) : '') + '.')],
       [K(nx('failKw')), ...fail],
     );
+    if (hasStart) nextLines.push([K(nx('startKw')), ' ', nx('startText', { rpe: prog.startRpe })]);
   }
 
   // ── Cómo progresa (§5): cada fila con su valor a la vista y su cuerpo plegado.
@@ -369,6 +374,25 @@ export default function ProgressionSheet({ name, prog, ctx, minReps, maxReps, mi
           : t('exerciseEditor.sheet.brakeOffHint'))}
       </>),
     });
+    if (hasStart) {
+      const kg = oneRm?.kg > 0 ? startKg(oneRm.kg, minReps, prog.startRpe, step) : 0;
+      rows.push({
+        id: 'start', icon: ROW_ICON.start, title: rk('start'), sub: rk('startSub'), value: rk('rpeVal', { rpe: prog.startRpe }),
+        body: (
+          <View>
+            <StepField horizontal flat label={rk('startRpe')} value={prog.startRpe}
+              onChange={(v) => onPatch({ startRpe: v })} min={6} max={10} />
+            {hint(rk('startHint'))}
+            {kg > 0 && (
+              <Bold
+                text={rk('startToday', { rm: `${oneRm.prefix}${Math.round(toDisplay(oneRm.kg))}`, unit: weightLabel, count: minReps, kg: toDisplay(kg) })}
+                style={styles.hint} boldStyle={styles.sayBold}
+              />
+            )}
+          </View>
+        ),
+      });
+    }
     if (withStep) {
       rows.push({
         id: 'step', icon: ROW_ICON.round, title: rk('step'), sub: rk('stepSub'), value: `${step} ${weightLabel}`,

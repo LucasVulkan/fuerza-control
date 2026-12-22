@@ -14,6 +14,7 @@
  *   incType   'fixed' | 'pct', incValue, incPct      Cuánto sube
  *   down      'never' | 'fail'                       Cuándo baja
  *   targetRpe                                        Por esfuerzo
+ *   startRpe                                         Peso de partida (P25-03; solo Peso por reglas)
  *   step      escalón propio del ejercicio, o null (= el de la librería)
  *
  * `ctx` = { def, sets, metric: 'reps' | 'time', range: boolean } — lo que viene
@@ -98,6 +99,7 @@ export function initProgForm(exConfig, def, ctx) {
     incPct:   p.increment.pct,
     down:     p.down === 'never' ? 'never' : 'fail',
     targetRpe: p.targetRpe,
+    startRpe: p.startRpe,
     step:     exConfig?.weightStep > 0 ? exConfig.weightStep : null,
   };
   return patchProgForm(raw, {}, ctx);
@@ -117,6 +119,7 @@ export function buildProgression(f, ctx) {
     evaluation: { mode: f.when, maxRpe: f.maxRpe, ...(rules && f.times > 1 ? { times: f.times } : {}) },
     increment:  { type: f.incType, value: f.incValue, pct: f.incPct },
     ...(rules && f.down === 'never' ? { down: 'never' } : {}),
+    ...(rules && f.startRpe !== 8 ? { startRpe: f.startRpe } : {}),
     ...(effort ? { mode: 'rpe', targetRpe: f.targetRpe } : {}),
   };
 

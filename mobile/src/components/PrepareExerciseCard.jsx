@@ -59,7 +59,7 @@ export default function PrepareExerciseCard({
   const refs = recentExerciseRefs({ workoutLog: exLog, program, templateId, exConfig, getTemplate }, 3);
   const lastEx = refs[0]?.exercise ?? null;
   const exNow = { ...exConfig, rows: cleanRows(rows, { mode, measure }) };
-  const chip = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
+  const chip = progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now });
   const wrm = useMemo(() => workingRm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
   const e1rm = wrm.e1rm;
   // Sin RPE apuntado el 1RM es una cota baja (P24-15 §18.4); el fijo del entrenador es exacto.

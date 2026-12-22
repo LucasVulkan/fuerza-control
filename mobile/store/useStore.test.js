@@ -2405,33 +2405,51 @@ describe('"subir cambios" solo cuando hay cambios — qa-sep-conexion C17', () =
   });
 });
 
-describe('P24-16 §19.4 — el 1RM fijo, el mismo en todas las sesiones del programa', () => {
-  it('guardarlo copia oneRm a las otras sesiones en % con 1RM fijo, y a nada más', () => {
-    const rm = (kg) => ({ kind: 'fixed', kg, setAt: '2026-12-01T00:00:00.000Z', upOnSuccess: 2.5 });
-    const sq = (extra) => ({ exerciseId: 'squat', rows: [{ sets: 3, target: 5, pct: 80 }], ...extra });
-    const tpl = (id, programId, ex) => ({ id, programId, name: id, exercises: [ex] });
-    const stages = (ids) => [{ id: 'st', name: 'Base', days: ids.map((sessionTemplateId) => ({ sessionTemplateId, label: sessionTemplateId })) }];
+describe('P25-02 — el 1RM, uno por ejercicio en el programa', () => {
+  const rm = (kg) => ({ kind: 'fixed', kg, setAt: '2026-12-01T00:00:00.000Z', upOnSuccess: 2.5 });
+  const sq = (extra) => ({ exerciseId: 'squat_barbell', rows: [{ sets: 3, target: 5 }], ...extra });
+  const tpl = (id, programId, exercises) => ({ id, programId, name: id, exercises });
+  const stages = (ids) => [{ id: 'st', name: 'Base', days: ids.map((sessionTemplateId) => ({ sessionTemplateId, label: sessionTemplateId })) }];
+  const st = () => useStore.getState();
+  const exOf = (tid, id = 'squat_barbell') => st().sessionTemplates[tid].exercises.find((e) => e.exerciseId === id);
+  beforeEach(() => {
     useStore.setState({
       programs: {
-        p1: { id: 'p1', name: 'P1', kind: 'program', status: 'active', stages: stages(['a', 'b', 'c', 'd']), currentStageIndex: 0 },
-        p2: { id: 'p2', name: 'P2', kind: 'program', status: 'active', stages: stages(['e']), currentStageIndex: 0 },
+        p1: { id: 'p1', name: 'P1', owner: 'me', kind: 'program', status: 'active', stages: stages(['a', 'b', 'c']), currentStageIndex: 0 },
+        p2: { id: 'p2', name: 'P2', owner: 'me', kind: 'program', status: 'active', stages: stages(['e']), currentStageIndex: 0 },
       },
       sessionTemplates: {
-        a: tpl('a', 'p1', sq({ mode: 'pct', oneRm: rm(120) })),
-        b: tpl('b', 'p1', sq({ mode: 'pct', oneRm: rm(110) })),                  // fijo: se copia
-        c: tpl('c', 'p1', sq({ mode: 'pct', oneRm: { kind: 'est' } })),          // estimado: no
-        d: tpl('d', 'p1', sq({ mode: 'prog', oneRm: rm(110) })),                 // otro modo: no
-        e: tpl('e', 'p2', sq({ mode: 'pct', oneRm: rm(110) })),                  // otro programa: no
+        a: tpl('a', 'p1', [sq({ mode: 'pct' })]),
+        b: tpl('b', 'p1', [sq({ mode: 'prog' })]),
+        c: tpl('c', 'p1', [{ exerciseId: 'bench_press_barbell', mode: 'pct', rows: [{ sets: 3, target: 5, pct: 80 }], oneRm: rm(90) }]),
+        e: tpl('e', 'p2', [sq({ mode: 'pct', oneRm: rm(110) })]),
       },
     });
-    const next = { ...rm(125), upEvery: 3, onFail: 'undo' };
-    useStore.getState().updateExerciseParams('a', 'squat', { mode: 'pct', oneRm: next });
-    const of = (id) => useStore.getState().sessionTemplates[id].exercises[0].oneRm;
-    expect(of('a')).toEqual(next);
-    expect(of('b')).toEqual(next);
-    expect(of('c')).toEqual({ kind: 'est' });
-    expect(of('d').kg).toBe(110);
-    expect(of('e').kg).toBe(110);
+  });
+  it('fijarlo lo copia a todas sus sesiones, en cualquier modo; volver al estimado también', () => {
+    st().updateExerciseParams('a', 'squat_barbell', { oneRm: rm(120) });
+    expect(exOf('b').oneRm).toEqual(rm(120));
+    expect(exOf('e').oneRm.kg).toBe(110);   // otro programa: no
+    st().updateExerciseParams('b', 'squat_barbell', { oneRm: undefined });
+    expect(exOf('a')).not.toHaveProperty('oneRm');
+  });
+  it('sin cambio, las otras sesiones conservan su referencia', () => {
+    const before = st().sessionTemplates.b;
+    st().updateExerciseParams('a', 'squat_barbell', { oneRm: undefined, restSec: 120 });
+    expect(st().sessionTemplates.b).toBe(before);
+  });
+  it('añadir el ejercicio a otra sesión coge su 1RM fijo', () => {
+    st().updateExerciseParams('a', 'squat_barbell', { oneRm: rm(120) });
+    useStore.setState((s) => ({ exerciseLibrary: { ...s.exerciseLibrary, squat_barbell: { name: 'Sentadilla', sets: 3 } } }));
+    st().addExercise('c', 'squat_barbell');
+    expect(exOf('c').oneRm).toEqual(rm(120));
+  });
+  it('sustituir suelta el del anterior, o coge el suyo si está en otra sesión', () => {
+    st().replaceExercise('c', 'bench_press_barbell', 'deadlift_conventional');
+    expect(exOf('c', 'deadlift_conventional')).not.toHaveProperty('oneRm');
+    st().updateExerciseParams('a', 'squat_barbell', { oneRm: rm(120) });
+    st().replaceExercise('c', 'deadlift_conventional', 'squat_barbell');
+    expect(exOf('c').oneRm).toEqual(rm(120));
   });
 });
 

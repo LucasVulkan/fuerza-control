@@ -69,6 +69,14 @@ describe('rowWhy', () => {
     const rx = resolveRx({ rows: [{ sets: 3, target: 5 }] }, null, { patch });
     expect(rowWhy(rx, 0, { ...base, kgs: [70], chip: { why: 'x' } })).toMatchObject({ why: '', rule: '' });
   });
+  it('peso de partida (P25-03): dice de qué 1RM y RPE sale, también la primera vez', () => {
+    const chip = { reason: 'start', startRpe: 8, oneRm: 123.3, why: 'x', rows: [{ kg: 92.5, start: true }, { kg: 80 }] };
+    const rx = rxOf([{ sets: 3, target: 8 }, { sets: 1, target: 5 }]);
+    const o = { t, chip, kgs: [92.5, 80], lastSets: last(1, '80', [5]) };
+    expect(rowWhy(rx, 0, { ...o, firstTime: { kind: 'weight', value: '8 reps' } }).why).toBe('workout.row.start {"rm":"123.5 kg","reps":8,"rpe":8}');
+    expect(rowRule(rx, 0, o)).toBe('workout.row.ruleStart');
+    expect(rowWhy(rx, 1, o).why).toBe('workout.row.hold');   // la fila que no cambió sigue con su peso
+  });
   it('primera vez: lo de hoy de firstTimeRx', () => {
     const r = rowWhy(rxOf([{ sets: 3, target: 10 }]), 0, { t, kgs: [], lastSets: [], firstTime: { kind: 'weight', value: '10 reps' } });
     expect(r.delta.dir).toBe('first');
