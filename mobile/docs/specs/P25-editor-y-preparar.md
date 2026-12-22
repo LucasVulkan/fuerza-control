@@ -88,6 +88,26 @@ escrita, se resuelve con ellos.
 P24-10 sigue valiendo en lo demás: el motor solo juzga con las sesiones que
 tenían el objetivo de hoy, y añadir o quitar una fila no cuenta como cambio.
 
+### 3.1 Revisión del 22-dic contra el código (manda sobre lo demás)
+
+Decidido con el usuario antes de implementar:
+
+- **1RM fijo = manda en los tres modos.** La app no lo corrige: enseña al lado lo
+  que estima y el entrenador decide.
+- **Una sesión preparada con las reps del programa es de donde sigue la
+  progresión, también si era más ligera** (80 en vez de 100 → la siguiente pide
+  82,5). Preparar una vez cambia la dirección; para volver, se prepara otra.
+- **Peso de partida sin el tope de 12 reps** (§7.1).
+- **Lastre**: sin caso especial, se calcula con el lastre apuntado.
+- **Sustituir** un ejercicio suelta el 1RM fijo del anterior; si el nuevo tiene
+  uno en otra sesión del programa, lo coge.
+- **La hoja de una fila del Workout** dice también «Peso de partida» (§7.7).
+- Sin compatibilidad con datos de P24 (no ha salido de la rama): ni la tolerancia
+  de `rpe` en lo preparado ni `programOneRm` al leer.
+- El `ref` del historial sigue solo en % y RPE: en Progresión nadie lo lee.
+- Rendimiento: ni caché en el borrador (va fuera del store) ni una hoja por
+  componente, salvo que siga lento.
+
 ## 4. Vocabulario
 
 - **1RM de referencia**: el número con el que se calculan los pesos. `est` = el
@@ -129,10 +149,6 @@ const rpe  = mode === 'rpe' ? 'target' : ex.rpe === 'target' ? 'log' : ex.rpe ??
 // betweenSets: !!ex.betweenSets && mode === 'rpe'
 ```
 
-- **Lo preparado**: `sameRows(patch.base, rows)` compara `rpe` (`PATCH_KEYS`).
-  Para que un parche anterior no se descarte solo por esto, la comparación
-  ignora `rpe` cuando `mode !== 'rpe'` (se quita de los dos lados antes de
-  comparar) y las filas del parche se normalizan igual.
 - **El historial no se reescribe.** Un entreno viejo guarda en su `rx` el
   `rpe: 'target'` de aquel día y se sigue juzgando con eso (`rowsOfRx`,
   `progression.js:334`). Lo que desaparece es el `rpeT` de **hoy** en Progresión
@@ -158,8 +174,7 @@ Todas leen ya por `resolveRx`, así que con §5.2 quedan bien; solo se simplific
 
 `rx.test.js`: una plantilla en `prog` con `rpe: 'target'`, filas con `rpe` y
 `betweenSets: true` se lee como `rpe: 'log'`, filas sin `rpe`,
-`betweenSets: false`; en `rpe` no cambia nada; un parche con `base` que llevaba
-`rpe` en modo `prog` no se descarta. `progression.test.js`: en Progresión ya no
+`betweenSets: false`; en `rpe` no cambia nada. `progression.test.js`: en Progresión ya no
 hay «llegó a las reps pero se pasó del RPE de la fila» con las filas de hoy; con
 un entreno viejo que lo guardó, sí.
 
@@ -193,14 +208,13 @@ sesiones del programa que tengan ese `exerciseId`**:
   fijo. Pasa a copiar **siempre que `'oneRm' in updates`**, a todas las sesiones
   del programa con ese ejercicio, sea cual sea su modo, también al volver a
   `est`. Sigue sin crear objetos nuevos donde no cambia nada.
-- `addExercise` (`store/useStore.js:2000`) y sustituir: si el ejercicio ya está
-  en otra sesión del programa con `oneRm`, el nuevo lo hereda.
+- `addExercise` (`store/useStore.js:2000`) y `replaceExercise`: el ejercicio
+  nuevo coge el 1RM fijo que tenga en otra sesión del programa; al sustituir,
+  además, se suelta el del anterior.
+- Estimado se guarda como `oneRm` ausente (no `{ kind: 'est' }`), para que abrir
+  el editor no cuente como un cambio.
 - `buildUpdates` (`ExerciseEditorInline.jsx:181`): `oneRm: s.oneRm` siempre
   (hoy solo en modo %).
-- Lectura con sesiones que aún difieran (datos de antes): gana el fijo con
-  `setAt` más reciente; si ninguno es fijo, `est`. Un helper
-  `programOneRm(program, exerciseId, getTemplate)` en `exerciseLinks.js`, que
-  usa el editor al montar.
 
 ### 6.3 Motor: una función para el 1RM de referencia
 
@@ -273,11 +287,10 @@ reps):
    programa, o el ejercicio es nuevo y hay 1RM) → **peso de partida**:
 
    ```js
-   kg = kgForRpe(ref, lo(fila.target), prog.startRpe, step)   // hacia abajo al escalón
+   kg = ref / (1 + (lo(fila.target) + 10 − startRpe) / 30)   // hacia abajo al escalón, sin tope de reps
    ```
 
-   con `ref` de `referenceRm` (§6.3). Sin `ref`, o si `kgForRpe` da `null` (reps
-   + recámara > 12), lo de hoy: repite el peso de la última vez, y la primera vez
+   con `ref` de `referenceRm` (§6.3). Sin `ref`, lo de hoy: repite el peso de la última vez, y la primera vez
    no hay peso.
 
 El RPE de partida **no es un objetivo que se mantenga**: se usa una vez. Después
@@ -303,7 +316,6 @@ si no es 8.
 - Las filas derivadas («sobre la anterior», drop, descanso-pausa) no cambian:
   `getProgression` las rellena con `derivedKgs` a partir de la fila de la que
   cuelgan.
-- `logRx`: guarda `ref` también cuando el peso salió de la partida.
 - `chipProg` necesita `logs`, `exerciseId` y `at` para llamar a `referenceRm`:
   pasárselos desde `rawProgression` (ya los tiene).
 
@@ -336,14 +348,22 @@ nada abre otra hoja). Dos añadidos, solo con `isWeight && !assist && !isTime`:
 La fila **Freno** ya existe (`rows.push({ id: 'brake' … })`) y no cambia. Al
 encenderla, el editor enciende «Apuntar RPE» (ya lo hace `needsRpe`).
 
+### 7.7 La hoja de una fila del Workout
+
+`rowWhy.js`: con `reason: 'start'`, la regla corta dice «peso de partida» y el
+motivo «Peso de partida: calculado con tu 1RM (≈ 123 kg) para N reps a RPE 8.»,
+también la primera vez. `rmInfo` enseña el número que usó el motor (el fijo con
+sus subidas). Los demás casos ya tienen su texto: sube, repite, baja, %, RPE,
+descarga, preparado y primera vez.
+
 ### 7.6 Tests
 
 `progression.p25-03.test.js`: (a) reps cambiadas de 5 a 8 con historial a 100×5
 RPE 8 → `kgForRpe(123,3; 8; 8)`; (b) `startRpe: 9` da más peso que 8; (c) última
 sesión preparada a 8 reps y la anterior a 5 con el programa en 5 → sigue desde
 la de 5, sin partida; (d) preparada con las mismas reps y otro peso → sigue
-desde ese peso; (e) sin historial y 1RM fijo → peso; sin fijo → `null`; (f) reps
-\+ recámara > 12 → repite el peso; (g) ejercicio asistido o por tiempo → como
+desde ese peso; (e) sin historial y 1RM fijo → peso; sin fijo → `null`; (f) de 8 a 12 reps →
+baja el peso (sin tope); (g) ejercicio asistido o por tiempo → como
 hoy. Los de `progression.p24-10.test.js` que esperaban «repite el peso» con 1RM
 disponible se actualizan a la partida.
 
@@ -395,12 +415,10 @@ entero con su copia, **en cada cabecera apilada y en cada cambio del store**.
 4. **Suscripciones estrechas**: el programa dueño y la plantilla, no los mapas
    (`useStore((s) => s.programs[programId])`); el log, ya filtrado por ejercicio
    con un selector memorizado.
-5. **Las hojas, fuera del componente grande**: cada `DragSheet` con su estado
-   en un hijo, para que abrir una no repinte el editor.
-6. **`selectEditorDirty`**: que la cabecera no compare en cada cambio. Guardar
-   en `ui._editorDraft` las referencias de `program` y `templates` de la última
-   comparación y devolver el resultado anterior si son las mismas (son objetos
-   inmutables: misma referencia = sin cambios).
+5. Las hojas se quedan donde están; se separan solo si medido sigue lento.
+6. **`selectEditorDirty`**: que la cabecera no compare en cada cambio. Una caché
+   de un hueco en `editorDraft.js` (fuera del store) con el último borrador,
+   programa y `sessionTemplates`: mismas referencias = mismo resultado.
 7. **El guardado no cambia** (400 ms tras el último toque, y al salir).
 
 Medir antes y después con el *profiler* de React en un programa de cliente con
@@ -675,7 +693,7 @@ Columnas: Series · Reps · **% 1RM** (modo %) · **RPE** (modo RPE). En modo %:
   | Progresión, sigue | 100 kg de la última vez + 2,5 kg: llegó en todas |
   | Progresión, repite | El peso de la última vez |
   | Progresión, partida | Peso de partida: 8 reps a RPE 8 con su 1RM (≈ 123 kg) |
-  | Sin cálculo | Sin cálculo con tantas reps: repite el peso de la última vez |
+  | Sin cálculo (RPE, más de 12 reps contando la recámara) | Sin cálculo con tantas reps: repite el peso de la última vez |
   | Primera vez | la frase de §9.7 |
 
 Debajo de la tarjeta hay **un hueco reservado de 44 de alto** para el botón del
