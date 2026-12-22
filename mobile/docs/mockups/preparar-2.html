@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparar la próxima sesión · v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Barlow:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens y medidas de ExerciseEditorInline / RowsEditor / NextPreview / EditorIdentityCard
+   y de la fila del editor de sesión (SessionEditorScreen · EditorRow). */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --accent50:rgba(170,226,22,.5); --accent14:rgba(170,226,22,.14);
+  --onAccent:#000; --orange:#fb923c; --red:#ff5e58; --red50:rgba(255,94,88,.6); --blue:#4c85ff;
+  --hair:rgba(255,255,255,.07);
+  --lg:15px; --md:10px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:Barlow,Inter,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:28px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+.top{max-width:1240px; margin:0 auto 22px}
+.top h1{font:900 24px/1.2 var(--inter); margin:0 0 6px}
+.top p{font:500 13.5px/1.6 var(--inter); color:var(--ink-dim); margin:0; max-width:860px}
+.top b,.notes b{color:var(--text)}
+.wrap{max-width:1240px; margin:0 auto; display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start}
+.col{width:375px}
+.col h2{font:900 16px/1.3 var(--inter); margin:0 0 8px}
+.col h2 i{font-style:normal; color:var(--accent); margin-right:6px}
+.notes{flex:1 1 300px; max-width:400px; display:grid; gap:10px; font:500 13px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:8px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.ctlrow{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px}
+.ctlrow > span{width:100%; font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px; color:var(--mutedLight)}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.phone{background:var(--bg); border-radius:24px; border:1px solid #232323; padding:14px var(--lg) 22px; display:flex; flex-direction:column; gap:10px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Cabecera del editor (ScreenHeader · modo editor) */
+.bar{display:flex; align-items:center; justify-content:space-between; height:40px}
+.bar .back{font:700 14px var(--inter); color:var(--mutedLight)}
+.bar .back i{font-style:normal; color:var(--accent); margin-right:6px}
+.bar .save{font:900 14px var(--inter); color:var(--muted)}
+.bar .save.on{color:var(--accent)}
+
+/* EditorIdentityCard */
+.idc{background:var(--surface); border-radius:var(--md); overflow:hidden; position:relative}
+.idc .t{padding:var(--lg)}
+.idc .eb{font:800 12px/14px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); margin-right:70px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.idc .eb i{font-style:normal; color:var(--blue)}
+.idc .nm{font:800 18px/21px var(--inter); letter-spacing:-.2px; color:var(--accent); margin:4px 70px 0 0}
+.idc .ln{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:4px}
+.idc .cut{height:4px; background:var(--bg)}
+.idc .x{padding:var(--lg); font:500 12px/17px var(--inter); color:var(--accent50)}
+.idc .x b{font-weight:800; color:var(--accent)}
+.idc .lb{position:absolute; top:var(--lg); right:var(--lg); height:30px; padding:0 9px; border-radius:var(--md); background:var(--surface2); display:flex; align-items:center; gap:6px; font:800 12px var(--inter); color:var(--text)}
+.idc .lb i{font-style:normal; color:var(--accent)}
+
+/* NUEVO · ajustes rápidos: cápsulas con el estilo de `linkPill` (surface2 → accent) */
+.quick{display:flex; gap:6px}
+.q{flex:1; min-width:0; height:44px; border-radius:var(--md); background:var(--surface); display:flex; align-items:center; justify-content:center; gap:6px; font:700 13px var(--inter); color:var(--mutedLight); white-space:nowrap}
+.q.on{background:var(--accent14); color:var(--accent)}
+.q small{font:500 12px var(--inter); color:inherit; opacity:.8}
+
+.sec{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); padding-top:8px}
+.sec i{font-style:normal; color:var(--blue)}
+.group{border-radius:var(--md); overflow:hidden; display:flex; flex-direction:column; gap:2px}
+
+/* SegmentedControl */
+.seg{display:flex; background:var(--surface); border-radius:var(--md); padding:3px; gap:2px}
+.seg button{flex:1; text-align:center; height:36px; line-height:36px; border-radius:8px; font:700 13px/36px var(--inter); color:var(--mutedLight)}
+.seg button.sel{background:var(--surface3); color:var(--text)}
+.seg button.off{opacity:.35}
+.seg.in{background:var(--bg); width:200px; flex:none}
+.seg.in button{height:30px; line-height:30px; font-size:12px}
+
+/* NavRow grouped */
+.nav{background:var(--surface); min-height:58px; padding:8px var(--lg); display:flex; align-items:center; gap:10px; width:100%}
+.nav .m{flex:1; min-width:0}
+.nav .m b{display:block; font:700 14px/18px var(--inter); color:var(--text)}
+.nav .m span{display:block; font:500 12px/16px var(--inter); color:var(--mutedLight); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nav .m span strong{font-weight:800}
+.nav .ch{color:var(--accent); font:800 14px var(--inter)}
+.nav .ic{color:var(--accent); font:800 14px var(--inter); width:15px; text-align:center}
+
+/* OptionRow + Switch */
+.opt{background:var(--surface); min-height:46px; padding:8px var(--lg); display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%}
+.opt .m b{display:block; font:700 14px/18px var(--inter)}
+.opt .m span{display:block; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.opt .v{font:700 14px var(--inter); color:var(--mutedLight)}
+.sw{width:44px; height:24px; border-radius:12px; background:var(--surface2); position:relative; flex:none}
+.sw::after{content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:10px; background:var(--mutedLight); transition:left .18s}
+.sw.on{background:var(--accent)} .sw.on::after{left:22px; background:#000}
+
+/* RowsEditor · tabla */
+.line{display:flex; align-items:center; padding:0 var(--lg); background:var(--surface)}
+.head{padding-top:10px; padding-bottom:4px}
+.head span{flex:1; text-align:center; font:800 12px/16px var(--inter); letter-spacing:1.6px; color:var(--muted)}
+.head .ixc{flex:none; width:28px} .head .chc{flex:none; width:20px}
+.tr{height:50px; width:100%}
+.tr .ix{width:28px; font:700 20px var(--barlow); color:var(--accent)}
+.tr .c{flex:1; text-align:center; font:800 18px var(--inter); letter-spacing:-.2px; color:var(--mutedLight)}
+.tr .c.s{font:800 12px var(--inter)}
+.tr .ch{width:20px; text-align:right; color:var(--muted); font:800 13px var(--inter); transition:transform .2s}
+.blk.on .tr .c{color:var(--text)} .blk.on .tr .ch{transform:rotate(90deg); color:var(--text)}
+.blk{display:flex; flex-direction:column}
+.blk.on{margin:8px 0; border-radius:var(--md); overflow:hidden; background:var(--surface)}
+.blk.on:first-of-type{margin-top:0}
+/* CAMBIO 3 · la fila abierta es UNA pieza: sin hueco, con línea fina y sangría */
+.sub > *{border-top:1px solid var(--hair); margin-left:var(--lg); padding-left:0 !important}
+.step{background:var(--surface); min-height:54px; padding:0 9px 0 var(--lg); display:flex; align-items:center; gap:6px}
+.step .l{flex:1; min-width:0; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.step .n{min-width:72px; text-align:center; font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.step .n span{font:500 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.step .n.chg{color:var(--orange)}
+.step button.st{width:44px; height:44px; border:5px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:11px; display:grid; place-items:center; font:800 16px var(--inter); color:var(--accent)}
+.typ{min-height:46px; padding-right:var(--lg); display:flex; align-items:center; justify-content:space-between; font:700 14px var(--inter); color:var(--mutedLight)}
+.typ b{color:var(--text)} .typ i{font-style:normal; margin-left:8px}
+.rmv{width:calc(100% - var(--lg)); min-height:46px; display:flex; align-items:center; font:700 14px var(--inter); color:var(--red50)}
+.add{background:var(--surface); min-height:44px; display:flex; align-items:center; justify-content:center; font:700 14px var(--inter); color:var(--mutedLight); width:100%}
+.add i{font-style:normal; color:var(--accent); margin-right:5px}
+.warn{font:500 14px/17px var(--inter); color:var(--orange)}
+
+/* NextPreview · v8 compacta */
+.lastl{background:var(--surface); padding:10px var(--lg); font:700 14px/18px var(--inter); color:var(--mutedLight); display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.lastl b{color:var(--text)}
+.pl{background:var(--surface2); border-radius:6px; padding:3px 7px; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.pl b{color:var(--text); font-weight:800}
+.nx{background:var(--surface); padding:10px var(--lg) 12px}
+.nx .hd,.nx .ln{display:grid; grid-template-columns:1fr 44px 44px; column-gap:10px; align-items:baseline}
+.nx .hd div{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--muted)}
+.nx .hd div:nth-child(n+2){text-align:right}
+.nx .ln{margin-top:2px}
+.nx .kg{font:800 18px/26px var(--inter); letter-spacing:-.2px; white-space:nowrap}
+.nx .kg span{font:500 12px var(--inter); color:var(--mutedLight); margin-left:3px; letter-spacing:0}
+.nx .kg .ix{font:800 12px var(--inter); color:var(--muted); margin:0 8px 0 0}
+.nx .kg .ask{color:var(--orange); margin-left:8px}
+.nx .v{font:800 18px/26px var(--inter); letter-spacing:-.2px; text-align:right; white-space:nowrap}
+.nx .v.r{color:var(--red)} .nx .v.o{color:var(--orange)} .nx .v.d{color:var(--muted)}
+.nx .ft{margin-top:8px; padding-top:8px; border-top:1px solid var(--surface2); font:500 12px/17px var(--inter); color:var(--mutedLight)}
+.nx .ft .r{display:block; color:var(--red); font-weight:800}
+.nx .ft .g{color:var(--accent)}
+.adjw{background:var(--surface); padding:0 var(--lg) 12px}
+.adj{display:flex; align-items:center; justify-content:center; width:100%; height:44px; border-radius:var(--md); background:var(--accent14); color:var(--accent); font:700 14px var(--inter)}
+.prep{background:var(--surface); min-height:48px; padding:0 var(--lg); display:flex; align-items:center; gap:8px; font:700 14px var(--inter); color:var(--orange); width:100%}
+.prep span{flex:1} .prep i{font-style:normal; color:var(--muted)}
+
+.btns{display:flex; gap:6px; padding-top:10px}
+.btns div{flex:1; text-align:center; padding:10px 0; font:900 14px var(--inter); border-radius:8px}
+.btns .a{background:var(--surface2)} .btns .b{color:var(--red50)}
+
+/* Editor de sesión · EditorRow */
+.card{background:var(--surface); border-radius:var(--md); padding:10px var(--lg); display:flex; align-items:center; gap:10px}
+.card .no{font:700 20px var(--barlow); color:var(--muted); width:26px; flex:none; align-self:flex-start; line-height:22px}
+.card .b{flex:1; min-width:0}
+.card .nm{font:700 14px/20px var(--inter); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.card .nm span{font-weight:500; color:var(--mutedLight)}
+.card .me{font:500 12px/17px var(--inter); color:var(--mutedLight); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.card .rw{font:500 12px/17px var(--inter); color:var(--text)}
+.card .rw em{font-style:normal; color:var(--muted); margin:0 5px}
+.card .tg{font:500 12px/17px var(--inter); color:var(--mutedLight); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.card .tg b{font-weight:800; color:var(--accent)}
+.card .dr{color:var(--mutedLight); font:800 14px var(--inter); flex:none}
+.cards{display:flex; flex-direction:column; gap:6px}
+.addx{text-align:center; padding:10px 0; font:900 14px var(--inter); color:var(--accent50)}
+.addx i{font-style:normal; color:var(--accent)}
+</style>
+<style>
+/* ── v7 ── */
+/* Ajustes rápidos: Principal es un interruptor; las otras enseñan su valor y abren su hoja */
+.q.val{background:var(--surface); color:var(--mutedLight); flex:1.3; font-size:12px; gap:5px}
+.q.val b{font-weight:800; color:var(--text)}
+.q.val i{font-style:normal; color:var(--muted); margin-left:2px}
+.q.dis{opacity:.5}
+/* Aviso dentro de la fila que falla */
+.rowwarn{background:var(--surface); padding:0 var(--lg) 10px; font:500 12px/16px var(--inter); color:var(--orange); margin-top:-2px}
+.sub .rowwarn{margin-top:0; padding:8px var(--lg) 10px 0 !important}
+.tr .c small{display:block; font:500 12px/14px var(--inter); letter-spacing:0; color:var(--mutedLight)}
+.tr.pct{height:58px}
+.step .l small{display:block; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+/* Próxima sesión plegada */
+.nxc{background:var(--surface); min-height:54px; padding:0 var(--lg); display:flex; align-items:center; gap:10px; width:100%}
+.nxc .k{flex:1; min-width:0; font:800 18px/22px var(--inter); letter-spacing:-.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nxc .k span{font:500 12px var(--inter); color:var(--mutedLight); letter-spacing:0; margin:0 2px}
+.nxc .k em{font-style:normal; color:var(--muted); margin:0 6px; font-weight:500}
+.nxc .st{font:800 12px/16px var(--inter); color:var(--mutedLight); white-space:nowrap}
+.nxc .st.g{color:var(--accent)} .nxc .st.o{color:var(--orange)} .nxc .st.r{color:var(--red)}
+.nxc .ch{color:var(--muted); font:800 13px var(--inter); transition:transform .2s}
+.nxc.open .ch{transform:rotate(90deg); color:var(--text)}
+/* Hoja (DragSheet) y aviso (toast con acción) */
+.scrim{position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; z-index:50}
+.sheet{width:375px; background:var(--bg); border:1px solid #232323; border-bottom:0; border-radius:18px 18px 0 0; padding:8px var(--lg) 26px; display:flex; flex-direction:column; gap:12px}
+.sheet .grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:4px auto 0}
+.sheet .hd{display:flex; justify-content:space-between; align-items:center; padding:6px 0 2px}
+.sheet .hd b{font:800 18px var(--inter); letter-spacing:-.2px}
+.sheet .hd button{font:900 14px var(--inter); color:var(--accent)}
+.sheet .hint{font:500 14px/17px var(--inter); color:var(--mutedLight)}
+.sheet .msg{background:rgba(251,146,60,.1); border-radius:var(--md); padding:10px 12px; font:500 12px/17px var(--inter); color:var(--orange)}
+.sheet .msg b{font-weight:800}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); width:345px; background:var(--surface3); border-radius:var(--md); padding:12px 14px; display:flex; align-items:center; gap:10px; font:700 13px/17px var(--inter); z-index:60}
+.toast span{flex:1} .toast button{font:900 13px var(--inter); color:var(--accent)}
+/* ── v8 ── */
+.mhint{font:500 12px/16px var(--inter); color:var(--mutedLight); padding:0 2px}
+.mhint b{font-weight:800; color:var(--text)}
+.sheet .cap{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight); margin-bottom:-4px}
+.out{background:var(--surface); border-radius:var(--md); padding:12px var(--lg)}
+.out .o1{display:flex; align-items:flex-end; gap:14px}
+.out .big{flex:1; font:800 22px/26px var(--inter); letter-spacing:-.2px; white-space:nowrap}
+.out .big span{font:500 14px var(--inter); color:var(--mutedLight); letter-spacing:0; margin-left:4px}
+.out .kv{text-align:right}
+.out .kv small{display:block; font:800 12px/14px var(--inter); letter-spacing:1.6px; color:var(--muted)}
+.out .kv b{font:800 18px/24px var(--inter)}
+.out .kv.r b{color:var(--red)} .out .kv.o b{color:var(--orange)}
+.out .src{margin-top:8px; padding-top:8px; border-top:1px solid var(--surface2); font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.sheet .msg{display:flex; flex-direction:column; gap:6px; color:var(--mutedLight)}
+.sheet .msg .pair{display:flex; align-items:center; gap:8px; font:700 14px/18px var(--inter); color:var(--orange)}
+.sheet .msg .pair i{font-style:normal; opacity:.6}
+.sheet .msg.bad{background:rgba(255,94,88,.1)} .sheet .msg.bad .pair{color:var(--red)}
+.sheet{max-height:92vh; overflow:auto}
+.sheet.inl{width:auto; background:none; border:0; padding:0; border-radius:0; max-height:none; gap:8px}
+/* ── v9 ── */
+.tr .c i{font:500 12px var(--inter); font-style:normal; color:var(--mutedLight); letter-spacing:0; margin-left:1px}
+.rowwarn i, .out .src i{font-style:normal; margin-right:5px}
+.out .src.w{color:var(--orange)}
+.sheet .slot{min-height:44px}
+.q.dis.on{opacity:.75}
+/* ── v10 ── */
+.plink{background:var(--surface); min-height:46px; padding:0 var(--lg); display:flex; align-items:center; gap:8px; width:100%; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.plink span{flex:1} .plink b{font:800 12px var(--inter); color:var(--blue)}
+</style>
+<style>
+/* ── Preparar v2 ── */
+.pc .ph{width:100%; align-items:center; padding:12px var(--lg)}
+.pc .ph .n .psum span{display:inline; color:inherit} .pc .psum{color:var(--mutedLight)} .pc .psum .chg{color:var(--orange); font-weight:800} .pc .psum em{font-style:normal; color:var(--muted); margin:0 5px}
+.pc .pch{flex:none; color:var(--muted); font:800 13px var(--inter); transition:transform .2s} .pc.on .pch{transform:rotate(90deg); color:var(--text)}
+.plast{padding:10px var(--lg); border-top:1px solid var(--hair); font:700 14px/18px var(--inter); color:var(--mutedLight); display:flex; flex-wrap:wrap; gap:5px; align-items:center}
+.plast b{color:var(--text)}
+.pc .sal{padding:10px var(--lg) 12px 0; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.pc .sal b{color:var(--text); font-weight:800} .pc .sal.w{color:var(--orange)} .pc .sal i{font-style:normal; margin-right:5px}
+.pc .sal:empty{display:none}
+.ptools{padding:4px var(--lg) 14px; display:flex; flex-direction:column; gap:4px}
+/* ── Preparar ── */
+.pc{background:var(--surface); border-radius:var(--md); overflow:hidden}
+.pc .ph{display:flex; align-items:flex-start; gap:10px; padding:12px var(--lg) 2px}
+.pc .ph .n{flex:1; min-width:0}
+.pc .ph .n b{display:block; font:700 14px/20px var(--inter)}
+.pc .ph .n span{display:block; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.pc .ph .n span i{font-style:normal; color:var(--text); font-weight:800}
+.tag{flex:none; border-radius:999px; padding:4px 9px; font:800 12px/16px var(--inter); letter-spacing:.4px; white-space:nowrap}
+.tag.up{background:var(--accent14); color:var(--accent)}
+.tag.cu{background:rgba(251,146,60,.15); color:var(--orange)}
+.tag.eq{background:var(--surface3); color:var(--text)}
+.pc .more{flex:none; color:var(--muted); font:800 16px var(--inter); padding:0 2px}
+.pc .line{background:none}
+.pc .tr{height:46px}
+.pc .tr .c.chg{color:var(--orange)}
+.pc .tr .c.d{color:var(--muted)}
+.pc .tr .c.r{color:var(--red)}
+.pc .tr .c i{font:500 12px var(--inter); font-style:normal; color:var(--mutedLight); margin-left:2px}
+.pc .pn{padding:0 var(--lg) 10px; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.pc .pn.o{color:var(--orange)}
+.foot{display:flex; flex-direction:column; gap:8px; padding-top:6px}
+.send{height:52px; border-radius:var(--md); background:var(--blue); color:#000; font:900 14px var(--inter); display:flex; align-items:center; justify-content:center; width:100%}
+.send.off{background:var(--surface2); color:var(--muted)}
+.foot small{font:500 12px/16px var(--inter); color:var(--mutedLight); text-align:center}
+.step .n.none{color:var(--muted)}
+.step .l small{display:block; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.step .l small.o{color:var(--orange)}
+.ghost{height:44px; display:flex; align-items:center; justify-content:center; width:100%; font:700 14px var(--inter); color:var(--mutedLight)}
+.tools{display:flex; gap:6px}
+.tools button{flex:1; height:44px; border-radius:var(--md); background:var(--surface2); font:700 14px var(--inter); text-align:center}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Preparar la próxima sesión · v2</h1>
+  <p>La v1 con las tarjetas plegadas. Mismas piezas del editor (<b>EditorIdentityCard, SegmentedControl, StepField, la tabla de RowsEditor, DragSheet</b>); el peso es un campo más. Todo se puede tocar.</p>
+</div>
+<div class="wrap">
+  <div class="col">
+    <h2><i>1</i>Preparar</h2>
+    <div class="ctlrow"><span>&nbsp;</span><button class="ctl" id="reset" aria-pressed="false">↺ Empezar de nuevo</button></div>
+    <div class="phone" id="P"></div>
+  </div>
+  <div class="notes">
+    <h2>Cómo se lee</h2>
+    <ul>
+      <li><b>Plegada</b>: el nombre, las series que saldrán y, si has tocado algo, «Preparado» y lo cambiado en naranja. Nada más.</li>
+      <li><b>Abierta</b>: arriba la última vez; debajo, los campos.</li>
+      <li><b>Una fila</b>: Series, Reps y <b>Peso</b> ahí mismo, y una línea con lo que saldrá.</li>
+      <li><b>Varias filas</b> (Sentadilla): la tabla, y cada fila abre su hoja, como en el editor.</li>
+      <li>Sustituir y Nota, al pie de la tarjeta abierta.</li>
+    </ul>
+    <h2>El peso, un campo más</h2>
+    <ul>
+      <li>Empieza en lo que calcula la app. Cambiado, va en naranja con «calculado: 102,5 kg» debajo.</li>
+      <li>Sin avisos que bloqueen: si pides más de lo que su 1RM da, lo dice una línea y decides tú.</li>
+      <li><b>Primera vez</b> (Curl de bíceps): el peso está en «—»; ponerlo es darle un peso con el que empezar.</li>
+    </ul>
+    <h2>El texto de arriba</h2>
+    <ul>
+      <li>«El programa no cambia, pero puede actualizar los futuros pesos recomendados.» Sin «punto de partida»: cambiar reps aquí no cambia el programa.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+const STEP = 2.5;
+const near = (w) => Math.round(w / STEP) * STEP, down = (w) => Math.floor(w / STEP + 1e-9) * STEP;
+// Lo que el programa pide y lo que calcula la app (kg = null: primera vez).
+const fresh = () => ([
+  { nm: 'Sentadilla', va: 'barra alta', mode: 'pct', e: 140, last: 'lun 15 · 3× 5 · 110 kg', rows: [{ sets: 3, reps: 5, pct: 80 }, { sets: 1, reps: 5, pct: 70, plus: true }] },
+  { nm: 'Press de banca', mode: 'prog', e: 123, last: 'lun 15 · 3× 5 · 100 kg', up: 2.5, rows: [{ sets: 3, reps: 5, calc: 102.5 }] },
+  { nm: 'Remo con barra', mode: 'rpe', e: 90, last: 'lun 15 · 3× 8 · 65 kg @7', rows: [{ sets: 3, reps: 8, rpe: 8 }] },
+  { nm: 'Curl de bíceps', va: 'mancuernas', mode: 'prog', e: null, last: null, rows: [{ sets: 3, reps: 10, calc: null }] },
+].map((x) => ({ ...x, rows: x.rows.map((r) => ({ ...r, o: { sets: r.sets, reps: r.reps } })) })));
+let EXS = fresh(), sheet = null, ses = 'A', open = 1;
+const target = () => sheet ?? (open != null && EXS[open].rows.length === 1 ? { e: open, r: 0 } : null);
+const calcKg = (x, r) => (x.mode === 'pct' ? near(x.e * r.pct / 100) : x.mode === 'rpe' ? down(x.e / (1 + (r.reps + 10 - r.rpe) / 30))
+  : r.reps === r.o.reps ? r.calc : r.calc == null ? null : down(x.e / (1 + (r.reps + 2) / 30)));
+const kgOf = (x, r) => r.kg ?? calcKg(x, r);
+const info = (x, r) => {
+  const kg = kgOf(x, r);
+  if (kg == null || !x.e) return { kg, rpe: '—', rec: '—', none: true };
+  const cap = Math.floor(30 * (x.e / kg - 1) + 0.25), rir = cap - r.reps;
+  return { kg, cap, rir, bad: rir < 0, rpe: rir < 0 ? '10+' : rir >= 5 ? '≤5' : 10 - rir, rec: rir >= 5 ? '5+' : rir, pct: Math.round(kg / x.e * 100) };
+};
+const chgd = (x, r) => ({ sets: r.sets !== r.o.sets, reps: r.reps !== r.o.reps, kg: r.kg != null && r.kg !== calcKg(x, r) });
+const anyChg = (x) => x.rows.some((r) => Object.values(chgd(x, r)).some(Boolean));
+const MODE = { prog: 'Progresión', pct: '% 1RM', rpe: 'RPE' };
+
+const step = (id, label, val, unit, sub, cls, o) => `
+  <div class="step"><div class="l">${label}${sub ? `<small class="${o ? 'o' : ''}">${sub}</small>` : ''}</div>
+    <button class="st" data-act="${id}-">−</button>
+    <div class="n num ${cls ?? ''}">${val}${unit ? `<span>${unit}</span>` : ''}</div>
+    <button class="st" data-act="${id}+">+</button></div>`;
+
+function sheetHtml() {
+  if (!sheet) return '';
+  const x = EXS[sheet.e], r = x.rows[sheet.r], c = chgd(x, r), f = info(x, r), ck = calcKg(x, r);
+  const src = f.none ? (x.e ? '' : 'Primera vez: sin historial no hay estimación. El peso que pongas es su punto de partida.')
+    : f.bad ? `<i>⚠</i>Con su 1RM (≈ ${x.e} kg) salen unas ${f.cap} reps`
+    : `${f.pct} % de su 1RM (≈ ${x.e} kg)`;
+  const any = c.sets || c.reps || c.kg;
+  return `<div class="scrim" data-close="1"><div class="sheet"><div class="grab"></div>
+    <div class="hd"><b>${x.nm}${x.rows.length > 1 ? ` · fila ${sheet.r + 1}` : ''}</b><button data-close="1">Aceptar</button></div>
+    <div class="cap">Pides</div>
+    <div class="group">
+      ${step('sets', 'Series', r.sets, '', c.sets ? `en el programa: ${r.o.sets}` : '', c.sets ? 'chg' : '')}
+      ${step('reps', r.plus ? 'Mínimo' : 'Reps', r.reps, r.plus ? '+' : '', c.reps ? `en el programa: ${r.o.reps}` : '', c.reps ? 'chg' : '')}
+      ${step('kg', 'Peso', kgOf(x, r) == null ? '—' : fmt(kgOf(x, r)), 'kg', c.kg ? (ck == null ? 'peso de partida' : `calculado: ${fmt(ck)} kg`) : ck == null ? 'sin peso todavía' : `lo calculado · ${MODE[x.mode]}`, c.kg ? 'chg' : kgOf(x, r) == null ? 'none' : '', c.kg)}
+    </div>
+    <div class="cap">Saldrá</div>
+    <div class="out">
+      <div class="o1"><div class="big num">${f.kg == null ? '—' : fmt(f.kg)}<span>kg × ${r.reps}${r.plus ? '+' : ''}</span></div>
+        <div class="kv ${f.bad ? 'r' : ''}"><small>RPE</small><b class="num">${f.rpe}</b></div>
+        <div class="kv ${f.bad ? 'r' : ''}"><small>REC.</small><b class="num">${f.rec}</b></div></div>
+      <div class="src ${f.bad ? 'w' : ''}">${src}</div>
+    </div>
+    <div class="slot">${any ? `<button class="ghost" data-act="back">↺ Volver a lo calculado</button>` : ''}</div>
+  </div></div>`;
+}
+
+function render() {
+  const dirty = EXS.some(anyChg);
+  document.getElementById('P').innerHTML = `
+    <div class="bar"><span class="back"><i>‹</i>Laura</span><span class="save ${dirty ? '' : ''}" style="color:var(--mutedLight)">${dirty ? 'Quitar lo preparado' : ''}</span></div>
+    <div class="seg">${['A', 'B', 'C'].map((l) => `<button class="${ses === l ? 'sel' : ''}" data-ses="${l}">Sesión ${l}${l === 'A' ? ' · le toca' : ''}</button>`).join('')}</div>
+    <div class="idc"><div class="t">
+      <div class="eb" style="margin-right:0">Preparar <i>· Laura</i></div>
+      <div class="nm" style="margin-right:0">Sesión ${ses} · Pierna y empuje</div>
+      <div class="ln">Prepara su próxima sesión. El programa no cambia, pero puede actualizar los futuros pesos recomendados.</div>
+    </div></div>
+    <div class="cards">
+      ${EXS.map((x, ei) => {
+        const ch = anyChg(x), on = open === ei, one = x.rows.length === 1;
+        const sum = x.rows.map((r) => { const c = chgd(x, r), kg = kgOf(x, r);
+          return `<span class="${c.sets ? 'chg' : ''}">${r.sets}</span> × <span class="${c.reps ? 'chg' : ''}">${r.reps}${r.plus ? '+' : ''}</span> · <span class="${c.kg ? 'chg' : ''}">${kg == null ? '—' : fmt(kg)} kg</span>`; }).join('<em>/</em>');
+        const last = `<div class="plast">${x.last ? `Última · <b>${x.last.split(' · ')[0]}</b> <span class="pl num">${x.last.split(' · ').slice(1).join(' · ')}</span>` : 'Aún no lo ha hecho: sin peso, lo elige Laura el primer día.'}</div>`;
+        let body = '';
+        if (on && one) { const r = x.rows[0], c = chgd(x, r), f = info(x, r), ck = calcKg(x, r);
+          body = `${last}<div class="sub">
+            ${step('sets', 'Series', r.sets, '', c.sets ? `en el programa: ${r.o.sets}` : '', c.sets ? 'chg' : '')}
+            ${step('reps', 'Reps', r.reps, '', c.reps ? `en el programa: ${r.o.reps}` : '', c.reps ? 'chg' : '')}
+            ${step('kg', 'Peso', f.kg == null ? '—' : fmt(f.kg), 'kg', c.kg ? (ck == null ? 'puesto por ti' : `calculado: ${fmt(ck)} kg`) : ck == null ? 'sin peso todavía' : `calculado · ${MODE[x.mode]}`, c.kg ? 'chg' : f.kg == null ? 'none' : '', c.kg)}
+            <div class="sal ${f.bad ? 'w' : ''}">${f.none ? (x.e ? '' : 'Sin historial no hay estimación de esfuerzo.') : f.bad ? `<i>⚠</i>Con su 1RM (≈ ${x.e} kg) salen unas ${f.cap} reps` : `Saldrá <b>RPE ${f.rpe}</b> · <b>${f.rec}</b> en recámara · ${f.pct} % de su 1RM`}</div>
+          </div>`; }
+        else if (on) body = `${last}
+          <div class="line head"><span class="ixc"></span><span>SERIES</span><span>REPS</span><span>KG</span><span>RPE</span><span class="chc"></span></div>
+          ${x.rows.map((r, ri) => { const c = chgd(x, r), f = info(x, r); return `
+            <button class="line tr" data-row="${ei}_${ri}"><span class="ix">${ri + 1}</span>
+              <span class="c num ${c.sets ? 'chg' : ''}">${r.sets}</span><span class="c num ${c.reps ? 'chg' : ''}">${r.reps}${r.plus ? '+' : ''}</span>
+              <span class="c num ${c.kg ? 'chg' : f.kg == null ? 'd' : ''}">${f.kg == null ? '—' : fmt(f.kg)}</span>
+              <span class="c num ${f.bad ? 'r' : 'd'}">${f.rpe}</span><span class="ch">›</span></button>`; }).join('')}`;
+        if (on) body += `<div class="ptools">${ch ? '<button class="ghost" data-act="backall">↺ Volver a lo calculado</button>' : ''}
+          <div class="tools"><button>Sustituir</button><button>Añadir nota</button></div></div>`;
+        return `<div class="pc ${on ? 'on' : ''}">
+          <button class="ph" data-card="${ei}"><div class="n"><b>${x.nm}${x.va ? `<span style="display:inline"> · ${x.va}</span>` : ''}</b>
+            <span class="psum num">${sum}</span></div>
+            ${ch ? '<span class="tag cu">Preparado</span>' : ''}<span class="pch">›</span></button>
+          ${body}
+        </div>`; }).join('')}
+    </div>
+    <div class="foot">
+      <button class="send ${dirty ? '' : 'off'}">ENVIAR A LAURA</button>
+      <small>${dirty ? 'Le llegará al abrir la sesión.' : 'Sin cambios: le saldrá lo calculado.'}</small>
+    </div>
+    ${sheetHtml()}`;
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); const d = b?.dataset ?? {};
+  if (sheet && !b && e.target.dataset.close) { sheet = null; render(); return; }
+  if (!b) return;
+  if (b.id === 'reset') { EXS = fresh(); sheet = null; render(); return; }
+  if (d.close) { sheet = null; render(); return; }
+  if (d.ses) { ses = d.ses; render(); return; }
+  if (d.card != null) { open = open === +d.card ? null : +d.card; render(); return; }
+  if (d.row) { const [ei, ri] = d.row.split('_').map(Number); sheet = { e: ei, r: ri }; render(); return; }
+  if (d.act === 'backall' && open != null) { EXS[open].rows.forEach((r) => { r.sets = r.o.sets; r.reps = r.o.reps; delete r.kg; }); render(); return; }
+  const T = target();
+  if (d.act && T) {
+    const x = EXS[T.e], r = x.rows[T.r], up = d.act.endsWith('+') ? 1 : -1;
+    if (d.act.startsWith('sets')) r.sets = Math.max(1, Math.min(10, r.sets + up));
+    if (d.act.startsWith('reps')) r.reps = Math.max(1, Math.min(30, r.reps + up));
+    if (d.act.startsWith('kg')) { const cur = kgOf(x, r); r.kg = cur == null ? 10 : Math.max(0, cur + up * STEP); if (r.kg === calcKg(x, r)) delete r.kg; }
+    if (d.act === 'back') { r.sets = r.o.sets; r.reps = r.o.reps; delete r.kg; }
+    render();
+  }
+});
+render();
+</script>
+</body>
+</html>
