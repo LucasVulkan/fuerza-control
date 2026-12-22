@@ -54,7 +54,9 @@ import { isTrainerProgram } from '../utils/stageLocks';
 import { variantLabel, displayVariant } from '../utils/variants';
 import { useWeightUnit } from '../hooks/useWeightUnit';
 import { resolveRx } from '../utils/rx';
-import { rowsLine } from '../utils/editorRows';
+import { rowsLine, isDerived } from '../utils/editorRows';
+import { progressionRule } from '../utils/progression';
+import { warmupSteps } from '../utils/warmup';
 
 import { showDialog } from '../components/ui/dialog';
 import { useSlidePages } from '../components/ui/useSlidePages';
@@ -71,11 +73,17 @@ const SS_GAP   = 2;
 // Todo lo que antes eran badges (progresión, vinculación) pasa a metadato del
 // subtítulo separado por puntos medios; la única pill que queda es la del
 // formato de bloque.
-function rowMeta(exConfig, def, t) {
+function rowMeta(exConfig, def, t, unit) {
   const rx = resolveRx(exConfig, def);
-  const parts = [rowsLine(rx.rows, { mode: rx.mode, rpeOn: rx.rpe === 'target', timed: rx.measure === 'time' }), `${rx.restSec}s`];
-  if (exConfig.isKey) parts.unshift(t('common.keyExercise'));
-  return parts.join(' · ');
+  const opts = { mode: rx.mode, rpeOn: rx.rpe === 'target', timed: rx.measure === 'time' };
+  // Una a una, para marcar las derivadas («↳») y el drop («sin descanso»).
+  const rows = rx.rows.map((r) => `${isDerived(r, rx.mode) ? '↳ ' : ''}${rowsLine([r], opts)}${r.type === 'drop' ? ` ${t('editor.metaNoRest')}` : ''}`);
+  const mode = rx.mode === 'prog'
+    ? progressionRule(exConfig, def, t, unit, { short: true }) || t('progression.rule.none')
+    : t(`exerciseEditor.programByOpt.${rx.mode}`);
+  const warm = warmupSteps(exConfig.warmup).length;
+  const how = [mode, ...(warm ? [t('editor.metaWarmup', { count: warm })] : []), `${rx.restSec} s`];
+  return { rows, how: how.join(' · '), key: !!exConfig.isKey };
 }
 
 function blockMeta(block, t) {
@@ -117,6 +125,7 @@ function EditorRow({
       leading={<Text style={styles.rowNumber}>{number}</Text>}
       onPress={onPress}
       radii={radii}
+      style={styles.row}
       handle={(
         <Sortable.Handle style={styles.dragHandle}>
           <DragIcon color={th.colors.mutedLight} />
@@ -131,7 +140,21 @@ function EditorRow({
           {name}
           {variant ? <Text style={styles.rowVariant}>{` · ${variant}`}</Text> : null}
         </Text>
-        <Text style={[styles.rowMeta, edited && styles.rowMetaEdited]} numberOfLines={1}>{meta}</Text>
+        {meta.rows ? (
+          <Text style={[styles.rowRows, edited && styles.rowMetaEdited]} numberOfLines={2}>
+            {meta.rows.map((line, i) => (
+              <Text key={i}>
+                {i > 0 ? <Text style={styles.rowSep}> / </Text> : null}
+                {line}
+              </Text>
+            ))}
+          </Text>
+        ) : null}
+        {/* En un bloque no hay filas: la marca «editada» va aquí. */}
+        <Text style={[styles.rowMeta, !meta.rows && edited && styles.rowMetaEdited]} numberOfLines={1}>
+          {meta.key ? <Text style={styles.rowKey}>{t('common.keyExercise')}</Text> : null}
+          {meta.key ? ' · ' : ''}{meta.how}
+        </Text>
       </View>
       {pill ? (
         <View style={styles.pill}><Text style={styles.pillText}>{pill}</Text></View>
@@ -145,7 +168,7 @@ function EditorRow({
 export default function SessionEditorScreen({ navigation, route }) {
   const { templateId: initialTemplateId, programId, stageIdx = null, editorBase = false } = route.params ?? {};
   const { t, i18n } = useTranslation();
-  const { fmt: fmtWeight } = useWeightUnit();
+  const { fmt: fmtWeight, label: weightLabel } = useWeightUnit();
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -266,14 +289,11 @@ export default function SessionEditorScreen({ navigation, route }) {
     return others.length > 0 ? others.join(', ') : null;
   }
 
-  // Subtítulo completo: prescripción + progresión automática + vinculación.
+  // Las líneas de la tarjeta; la vinculación se añade a «cómo se programa».
   function metaFor(exConfig) {
-    // Sin "prog. auto.": ocupaba un tercio de la línea para decir lo que es el
-    // caso por defecto. Se sigue viendo al abrir el ejercicio.
-    const parts = [rowMeta(exConfig, allExercises[exConfig.exerciseId], t)];
+    const meta = rowMeta(exConfig, allExercises[exConfig.exerciseId], t, weightLabel);
     const linked = linkedSessions(exConfig);
-    if (linked) parts.push(t('editor.metaLinked', { sessions: linked }));
-    return parts.join(' · ');
+    return linked ? { ...meta, how: `${meta.how} · ${t('editor.metaLinked', { sessions: linked })}` } : meta;
   }
 
   // ── Arrastre ──────────────────────────────────────────────────────────────
@@ -635,7 +655,7 @@ function Slot({
         key:    slot.block.id,
         number: pad,
         name:   slot.block.name ?? t(`blocks.formats.${slot.block.format}`),
-        meta:   blockMeta(slot.block, t),
+        meta:   { how: blockMeta(slot.block, t) },
         edited: rowEdited(draft, templateId, slot.block),
         pill:   t(`blocks.formats.${slot.block.format}`).toUpperCase(),
         onPress:    () => onOpenBlock(slot.block.id),
@@ -651,7 +671,7 @@ function Slot({
         variant: variantLabel(displayVariant(ex.variant, allExercises[ex.exerciseId]), t),
         meta:   metaFor(ex),
         edited: rowEdited(draft, templateId, ex),
-        // "Principal" va en el subtítulo (`rowMeta`), no como pill: la única
+        // "Principal" va en la tercera línea (`rowMeta`), no como pill: la única
         // pill que queda es la de formato de bloque, y "Principal" no cabe.
         pill:   null,
         onPress:      () => onOpenExercise(ex.exerciseId),
@@ -721,12 +741,17 @@ const makeStyles = (th) => StyleSheet.create({
   },
 
   // ── Fila ── (la tarjeta, el gesto y el panel de acciones viven en `ui/SwipeRow`)
-  rowNumber: { ...textStyles.indexGlyphSm, color: th.colors.muted },
-  rowName:   { ...textStyles.bodyStrong, color: th.colors.text },
+  // Arriba, para que el número quede a la altura del nombre: misma altura de línea.
+  row:       { alignItems: 'flex-start' },
+  rowNumber: { ...textStyles.indexGlyphSm, lineHeight: 22, color: th.colors.muted },
+  rowName:   { ...textStyles.bodyStrong, lineHeight: 22, color: th.colors.text },
   rowVariant: { ...textStyles.body, color: th.colors.mutedLight },
   // Sin `marginTop`: el hueco nombre→meta lo pone el interlineado y nada más,
   // igual que en las tarjetas de sesión del editor de programa (`sesMeta`).
+  rowRows:   { ...textStyles.label, color: th.colors.text },
+  rowSep:    { color: th.colors.muted },
   rowMeta:   { ...textStyles.label, color: th.colors.mutedLight },
+  rowKey:    { ...textStyles.labelStrong, color: th.colors.accent },
   rowMetaEdited: { color: th.colors.accent },
   // El asa se agarra en toda la esquina derecha de la fila: el padding agranda la
   // zona de toque hasta los bordes de la tarjeta y los márgenes negativos lo

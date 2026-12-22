@@ -11,7 +11,7 @@
 > Fase P25-06 · pendiente · Editor: filas en hoja y el único aviso · §10
 > Fase P25-07 · pendiente · Editor: Próxima sesión plegada · §11
 > Fase P25-08 · pendiente · Preparar: tarjetas plegadas y el peso como un campo más · §12
-> Fase P25-09 · pendiente · Tarjetas del editor de sesión en tres líneas · §13
+> Fase P25-09 · hecho · Tarjetas del editor de sesión en tres líneas · §13
 >
 > Estado: **spec escrita el 22-dic-2026, sin implementar.** Sale de una revisión
 > del editor con el usuario (21 y 22-dic) y de trece rondas de maqueta. Va
