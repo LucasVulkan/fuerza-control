@@ -1,10 +1,11 @@
 /**
  * La lógica pura de Preparar (P24-08, docs/specs/P24-programar-por-filas.md §12):
- * qué parche escribir al cambiar las filas, la etiqueta de la tarjeta cerrada y
- * su resumen. La pantalla solo pinta.
+ * qué parche escribir al cambiar las filas, cómo se enlazan el peso y el % o el
+ * RPE, y el resumen de la tarjeta cerrada. La pantalla solo pinta.
  */
 import { isPrepared } from './sessionOverride';
 import { resolveRx } from './rx';
+import { isPlus, isDerived } from './editorRows';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -26,35 +27,43 @@ export function patchRows(rows, base) {
 }
 
 /**
- * La etiqueta de la tarjeta cerrada: `custom` si hay algo preparado (naranja);
- * si no, «↑ +2,5» cuando el motor sube (`recKgs` − `lastKgs` en alguna fila),
- * «= Repite» cuando no; null si aún no hay historial.
+ * Cambiar un campo de una fila en Preparar (P25 §12.4): el % (o el RPE) y el peso
+ * piden lo mismo, y manda lo último que se toca.
+ *   · `kg`: queda puesto a mano y el % y el RPE vuelven a los del programa (`base`);
+ *     igual a lo calculado (`calcKg`) o null = sin poner;
+ *   · `pct` / `rpe`: sueltan el peso, que se vuelve a calcular;
+ *   · series y reps: no mueven un peso puesto a mano.
  */
-export function prepTag({ entry, recKgs, lastKgs, hasHistory }) {
-  if (isPrepared(entry)) return { kind: 'custom' };
-  if (!hasHistory) return null;
-  const up = Math.max(0, ...recKgs.map((rec, i) => (rec != null && lastKgs[i] != null ? rec - lastKgs[i] : 0)));
-  return up > 0 ? { kind: 'up', delta: Math.round(up * 100) / 100 } : { kind: 'repeat' };
+export function linkField(row, base, field, value, calcKg = null) {
+  const { kg, ...rest } = row; // eslint-disable-line no-unused-vars
+  if (field === 'pct' || field === 'rpe') return { ...rest, [field]: value };
+  if (field !== 'kg') return { ...row, [field]: value };
+  if (value == null || value === calcKg) return rest;
+  return { ...rest, ...(base?.pct != null ? { pct: base.pct } : {}), ...(base?.rpe != null ? { rpe: base.rpe } : {}), kg: value };
 }
 
 /**
- * El resumen de la tarjeta cerrada, una cadena por fila: «3 × 5 · 100 kg · @9,5»
- * con una sola fila; «2×10 · 82,5 kg» (una pastilla) con varias. `changed` = la
- * fila difiere del programa o tiene peso fijado. `fmt` pinta un peso (ya en la
- * unidad del usuario) y `num` un número suelto (el RPE, el %); en modo % la cifra es el %, no los kg.
+ * La línea de cada fila en la tarjeta cerrada: «3 × 5 · 102,5 kg · 80 %», en
+ * piezas `{ text, changed }` (lo cambiado va en naranja) y entera (`text`).
+ * Sin peso (null), «— kg»; `undefined`, no se dice; sin `weighted`, solo las reps. `goals[i]`: el % o el RPE que
+ * sale de un peso puesto a mano, en vez del del programa.
  */
-export function summaryRows(rows, base, { kgs, timed, mode, rpeOn, fmt, num = String }) {
-  const multi = rows.length > 1;
+export function summaryRows(rows, base, { kgs = [], goals = [], timed, mode, weighted = true, unit = 'kg', fmt, num = String }) {
   return rows.map((r, i) => {
-    const tgt = Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : r.target;
-    const load = mode === 'pct' && r.pct > 0 ? `${num(r.pct)} %` : kgs[i] > 0 ? fmt(kgs[i]) : null;
-    const text = [
-      `${r.sets}${multi ? '×' : ' × '}${tgt}${timed ? ' s' : ''}`,
-      load,
-      !multi && rpeOn && r.rpe > 0 ? `@${num(r.rpe)}` : null,
-    ].filter(Boolean).join(' · ');
-    const changed = r.kg > 0 || !base[i] || ['sets', 'target', 'pct', 'rpe', 'type', 'from', 'rest'].some((k) => !same(r[k], base[i][k]));
-    return { text, changed };
+    const b = base[i] ?? {};
+    const diff = (...ks) => ks.some((k) => !same(r[k], b[k]));
+    const tgt = Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : `${r.target}${isPlus(r) ? '+' : ''}`;
+    const pin = r.kg > 0;
+    const goal = goals[i] ?? (pin || isDerived(r, mode) ? null
+      : mode === 'pct' && r.pct > 0 ? `${num(r.pct)} %` : mode === 'rpe' && r.rpe > 0 ? `RPE ${num(r.rpe)}` : null);
+    const load = diff('pct', 'rpe', 'type', 'from', 'rest');
+    const parts = [
+      { text: `${r.sets} × `, changed: diff('sets') },
+      { text: `${tgt}${timed ? ' s' : ''}`, changed: diff('target', 'type') },
+      weighted && kgs[i] !== undefined ? { text: ` · ${kgs[i] > 0 ? fmt(kgs[i]) : `— ${unit}`}`, changed: pin || load } : null,
+      weighted && goal ? { text: ` · ${goal}`, changed: pin || load } : null,
+    ].filter(Boolean);
+    return { parts, text: parts.map((p) => p.text).join(''), changed: parts.some((p) => p.changed) };
   });
 }
 

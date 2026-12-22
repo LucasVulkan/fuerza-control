@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { switchMode, withRange, cleanRows, rowsLine, nextCheck, pctForReps, isRange, totalSets } from './editorRows';
+import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, effortText, pctForReps, isRange, totalSets } from './editorRows';
 
 const rows = [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }];
 
@@ -44,62 +44,66 @@ describe('filas', () => {
   });
 });
 
-describe('nextCheck (§11.1.5)', () => {
+describe('nextCheck', () => {
   const e1rm = 123;
-  it('sin RPE objetivo, lo que sale cuadra: sin botón', () => {
-    const c = nextCheck({ e1rm, kg: 100, reps: 5 });
-    expect(c.bad).toBe(false);
-    expect(c.fix).toBeNull();
-    expect(c.pct).toBe(81);
-  });
-  it('no salen: «RPE +10», reps de menos y botón para bajar', () => {
-    const c = nextCheck({ e1rm, kg: 110, reps: 8 });
-    expect(c.bad).toBe(true);
-    expect(c.short).toBeGreaterThan(0);
-    expect(c.fix).toBeLessThan(110);
-    expect(c.up).toBe(false);
-  });
-  it('con RPE objetivo que no cuadra: sube o baja al peso de ese RPE', () => {
-    const lo = nextCheck({ e1rm, kg: 80, reps: 5, want: 9 });
-    expect(lo.miss).toBe(true);
-    expect(lo.up).toBe(true);
-    expect(lo.fix).toBeGreaterThan(80);
-    const ok = nextCheck({ e1rm, kg: 100, reps: 5, want: 8 });
-    expect(ok.ok || ok.fix == null || ok.fix !== 100).toBe(true);
-  });
-  it('cambiar reps no cambia el peso: bajar reps baja el RPE estimado', () => {
+  it('lo que sale: %, RPE y recámara', () => {
+    expect(nextCheck({ e1rm, kg: 100, reps: 5 })).toEqual({ pct: 81, rir: 2, est: 8, bad: false });
+    expect(nextCheck({ e1rm, kg: 110, reps: 8 }).bad).toBe(true);
     expect(nextCheck({ e1rm, kg: 100, reps: 3 }).est).toBeLessThan(nextCheck({ e1rm, kg: 100, reps: 5 }).est);
   });
-  it('más de 12 reps, sin cálculo; sin 1RM, nada', () => {
+  it('más de 12 reps, sin cálculo; sin 1RM, nada; con el 1RM como mínimo no se sabe si no llega', () => {
     expect(nextCheck({ e1rm, kg: 60, reps: 15 }).na).toBe(true);
     expect(nextCheck({ e1rm: null, kg: 60, reps: 5 })).toBeNull();
+    expect(nextCheck({ e1rm, kg: 110, reps: 8, atLeast: true }).unknown).toBe(true);
   });
 });
 
-describe('nextCheck con atLeast y pctForReps (P24-15 §18.4)', () => {
-  const e1rm = 123;
-  it('atLeast y no salen: unknown, sin bad ni fix', () => {
-    const c = nextCheck({ e1rm, kg: 110, reps: 8, atLeast: true });
-    expect(c.unknown).toBe(true);
-    expect(c.bad).toBeUndefined();
-    expect(c.fix).toBeUndefined();
+describe('rowOutcome (P25 §7.4, §10.3): lo mismo en la hoja, la tabla y Próxima sesión', () => {
+  const o = (over) => rowOutcome({ mode: 'prog', row: { sets: 3, target: 5 }, kg: 100, ref: 123, ...over });
+  it('%: sale del % y las reps, también sin peso ni 1RM, y avisa', () => {
+    expect(o({ mode: 'pct', row: { target: 5, pct: 80 }, kg: null, ref: null })).toMatchObject({ rir: 2, est: 8, bad: false });
+    expect(o({ mode: 'pct', row: { target: 8, pct: 87.5 } })).toMatchObject({ rir: -4, bad: true });
   });
-  it('atLeast y salen: atLeast, sin miss ni fix aunque haya RPE objetivo', () => {
-    const c = nextCheck({ e1rm, kg: 80, reps: 5, want: 9, atLeast: true });
-    expect(c.atLeast).toBe(true);
-    expect(c.bad).toBe(false);
-    expect(c.miss).toBe(false);
-    expect(c.fix).toBeNull();
+  it('una rep al 100 % sale: no avisa', () => {
+    expect(o({ mode: 'pct', row: { target: 1, pct: 100 } })).toMatchObject({ rir: 0, est: 10, bad: false });
+    expect(o({ row: { target: 1 }, kg: 123, pinned: true }).bad).toBe(false);
+    expect(o({ row: { target: 1 }, kg: 125, pinned: true }).bad).toBe(true);
   });
-  it('sin atLeast, como siempre', () => {
-    expect(nextCheck({ e1rm, kg: 110, reps: 8 }).bad).toBe(true);
-    expect(nextCheck({ e1rm, kg: 80, reps: 5, want: 9 }).miss).toBe(true);
+  it('RPE: el de la fila, aunque el redondeo del peso dé otro', () => {
+    expect(o({ mode: 'rpe', row: { target: 5, rpe: 9 }, kg: 60 })).toMatchObject({ est: 9, rir: 1, bad: false });
   });
-  it('pctForReps: ya salen → el mismo %; si no, baja hasta que salen; mínimo 30', () => {
-    expect(pctForReps({ e1rm: 100, reps: 5, from: 80 })).toBe(80);
-    const p = pctForReps({ e1rm: 100, reps: 10, from: 90 });
-    expect(p).toBeLessThan(90);
-    expect(nextCheck({ e1rm: 100, kg: Math.round(100 * p / 100 / 2.5) * 2.5, reps: 10 }).bad).toBe(false);
-    expect(pctForReps({ e1rm: 100, reps: 80, from: 80 })).toBe(30);
+  it('peso de partida: su RPE', () => {
+    expect(o({ row: { target: 15 }, startRpe: 8 })).toMatchObject({ est: 8, rir: 2 });
+  });
+  it('Progresión: lo estima el 1RM y nunca avisa', () => {
+    expect(o({})).toMatchObject({ est: 8, rir: 2, bad: false });
+    expect(o({ kg: 120 })).toMatchObject({ est: 10, rir: 0, bad: false });
+    expect(o({ atLeast: true, kg: 90 }).le).toBe(true);
+    expect(o({ atLeast: true, kg: 120 })).toBeNull();
+    expect(o({ row: { target: 15 } })).toBeNull();
+    expect(o({ ref: null })).toBeNull();
+  });
+  it('puesto a mano (Preparar): manda el 1RM y sí avisa, en cualquier modo', () => {
+    expect(o({ mode: 'rpe', row: { target: 5, rpe: 8 }, kg: 120, pinned: true }).bad).toBe(true);
+    expect(o({ mode: 'pct', row: { target: 5, pct: 80 }, kg: 60, pinned: true }).rir).toBeGreaterThan(5);
+  });
+  it('una fila que sale de la anterior no lleva el RPE de partida', () => {
+    expect(o({ row: { target: 5, type: 'prev', from: -10 }, kg: 90, startRpe: 8 }).est).toBeLessThan(8);
+  });
+  it('los textos cortos', () => {
+    expect(effortText(null)).toEqual({ rpe: '—', rir: '—' });
+    expect(effortText({ rir: -3, est: 10, bad: true })).toEqual({ rpe: '10+', rir: '−3' });
+    expect(effortText({ rir: 7, est: 3 })).toEqual({ rpe: '≤5', rir: '5+' });
+    expect(effortText({ rir: 2, est: 8, le: true })).toEqual({ rpe: '≤8', rir: '2' });
+  });
+});
+
+describe('pctForReps', () => {
+  it('ya salen → el mismo %; si no, baja hasta que salen y el aviso se va; mínimo 30', () => {
+    expect(pctForReps({ reps: 5, from: 80 })).toBe(80);
+    const pct = pctForReps({ reps: 8, from: 87.5 });
+    expect(pct).toBeLessThan(87.5);
+    expect(rowOutcome({ mode: 'pct', row: { target: 8, pct } }).bad).toBe(false);
+    expect(pctForReps({ reps: 80, from: 80 })).toBe(30);
   });
 });

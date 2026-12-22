@@ -136,10 +136,12 @@ function StepButton({ onPress, plus, sf, side, boxed }) {
 // pone el número en naranja y `note` va debajo de él («antes 5»). `steps`: lista
 // de valores permitidos (0,5 · 1 · 1,25…); el − / + salta al vecino y lo
 // escrito se ajusta al más cercano.
-export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, changed, note, steps }) {
+// Solo `boxed` (P25-08): `sub` va bajo el rótulo (`subTone` 'orange'), `approx` pinta el
+// número en gris con «≈» (sale de otro campo) y `value` null es «—»: el primer + pone `start`.
+export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, changed, note, steps, sub, subTone, approx, start }) {
   const sf = useThemedStyles(makeSf);
   const swipeLock = useSwipeLock();   // un deslizamiento que empieza aquí no cambia de ejercicio (P16-04)
-  const [draft, setDraft] = useState(String(value));
+  const [draft, setDraft] = useState(String(value ?? ''));
   // Ancho real del número, medido con un clon invisible: el TextInput no crece
   // con su contenido, así que con `width` fijo el número se centraba en SU caja
   // y la unidad quedaba colgando a la derecha, con el conjunto descentrado
@@ -154,7 +156,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   // Con el input ajustado al número, tocarlo es tocar dos dígitos: la celda
   // entera se vuelve el área táctil y enfoca.
   const inputRef = useRef(null);
-  useEffect(() => { setDraft(String(value)); }, [value]);
+  useEffect(() => { setDraft(String(value ?? '')); }, [value]);
   const numVal   = Number(value);
   const decimals = decimal ?? step < 1;
 
@@ -170,8 +172,10 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
 
   function stepBy(dir) {
     const from = pendingRef.current ?? numVal;
+    const empty = value == null && pendingRef.current == null;
+    if (empty && dir < 0) return;
     const at   = steps ? steps.findIndex((v) => v === from) : -1;
-    const to   = steps
+    const to   = empty ? start ?? min : steps
       ? steps[Math.min(steps.length - 1, Math.max(0, (at < 0 ? nearestIdx(steps, from) : at) + dir))]
       : round(Math.min(max, Math.max(min, from + dir * step)));
     if (to === from) return;   // en el tope no pasa nada: ni vibra ni se mueve
@@ -207,10 +211,10 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
       const c = steps ? steps[nearestIdx(steps, n)] : round(Math.min(max, Math.max(min, n)));
       setDraft(String(c)); onChange(c);
     }
-    else setDraft(String(value));
+    else setDraft(String(value ?? ''));
   }
 
-  const vText = boxed ? [sf.boxValueText, changed && sf.changed] : sf.valueText;
+  const vText = boxed ? [sf.boxValueText, changed && sf.changed, approx && sf.approx] : sf.valueText;
   const valueCell = (
       <Pressable style={boxed ? sf.boxValueWrap : sf.valueWrap} onPress={() => inputRef.current?.focus()}>
         <Reanimated.View style={[sf.valueRow, numStyle]}>
@@ -220,9 +224,10 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
             numberOfLines={1}
             onLayout={(e) => setNumW(e.nativeEvent.layout.width)}
           >
-            {draft || '0'}
+            {draft || (value == null ? '—' : '0')}
           </Text>
         )}
+        {approx ? <Text style={[sf.boxValueText, sf.approx]}>≈</Text> : null}
         <TextInput
           ref={inputRef}
           style={[vText, sf.valueInput, boxed && sf.boxInput,
@@ -232,6 +237,8 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
           onChangeText={handleChangeText}
           onFocus={() => setFocusW(fitW)}
           onBlur={handleBlur}
+          placeholder={value == null ? '—' : undefined}
+          placeholderTextColor={sf.approx.color}
           selectTextOnFocus
         />
         {!!unit && <Text style={sf.unit}>{unit}</Text>}
@@ -243,7 +250,12 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   if (boxed) {
     return (
       <View {...swipeLock} style={sf.boxRow}>
-        {!!label && <Text style={[sf.labelHorizontal, sf.boxLabel]} numberOfLines={1}>{label}</Text>}
+        {!!label && (
+          <View style={sf.boxLabel}>
+            <Text style={sf.labelHorizontal} numberOfLines={1}>{label}</Text>
+            {!!sub && <Text style={[sf.boxSub, subTone === 'orange' && sf.changed]}>{sub}</Text>}
+          </View>
+        )}
         <View style={sf.boxControls}>
           <StepButton sf={sf} boxed onPress={() => stepBy(-1)} />
           {valueCell}
@@ -415,7 +427,9 @@ const makeSf = (th) => StyleSheet.create({
 
   // ── `boxed` (P24-07, D1) ──────────────────────────────────────────────────
   boxRow:      { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  boxLabel:    { flex: 1 },
+  boxLabel:    { flex: 1, minWidth: 0, gap: spacing.xs },
+  boxSub:      { ...textStyles.label, color: th.colors.mutedLight },
+  approx:      { color: th.colors.muted },
   boxControls: { flexDirection: 'row', alignItems: 'center' },
   // 44 de área táctil alrededor de la caja de 34.
   boxBtn:  { width: BOX_TOUCH, height: BOX_TOUCH, alignItems: 'center', justifyContent: 'center' },

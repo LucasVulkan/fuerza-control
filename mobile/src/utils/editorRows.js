@@ -3,7 +3,7 @@
  * P24-programar-por-filas.md §11): cambiar de «Programar por», las filas de
  * volumen y el «¿salen?» de Próximo peso. La pantalla solo pinta.
  */
-import { MAX_RELIABLE_REPS, repsInReserve, estRpe, kgForRpe } from './oneRm';
+import { MAX_RELIABLE_REPS, repsInReserve } from './oneRm';
 import { rowOfSet } from './rx';
 
 /** Los escalones de peso que ofrece el editor (§11.1.6). */
@@ -26,6 +26,12 @@ export const isPlus = (r) => r?.type === 'amrap' || r?.type === 'drop' || r?.typ
 /** ¿El peso sale de la fila anterior? En % el drop lleva su propio %. */
 export const isDerived = (r, mode) => r?.type === 'prev' || r?.type === 'rp'
   || (r?.type === 'drop' && !(mode === 'pct' && r.pct > 0));
+
+/** La fila como normal: lo que queda primera, o sin tipos (Tiempo, sin peso). */
+export const asNormal = (r) => ({ sets: r.sets, target: r.target, ...(r.pct > 0 ? { pct: r.pct } : {}), ...(r.rpe > 0 ? { rpe: r.rpe } : {}) });
+/** Sin la fila `i`; si queda primera una derivada, pasa a normal (§20.1). */
+export const removeRow = (rows, i) => rows.filter((_, j) => j !== i)
+  .map((r, j) => (j === 0 && r.type && r.type !== 'amrap' ? asNormal(r) : r));
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -126,43 +132,60 @@ export function rowsLine(rows, { mode, rpeOn, timed }) {
 }
 
 /**
- * ¿Salen las reps con ese peso? (§11.1.5, las cajas y el botón ancho).
- *   - `pct`: % del 1RM del peso; `fix`: el peso al que llevaría el botón (o null);
- *   - `na`: más de 12 reps, sin cálculo;
- *   - `bad`: no salen (`short` reps de menos, RPE «+10»);
- *   - `miss`: con RPE objetivo (`want`), lo que sale se aleja más de 1 punto;
- *   - `ok`: cuadra con el RPE objetivo.
- * El botón solo sale si no cuadra y el peso cambia al menos un escalón.
+ * ¿Salen las reps con ese peso y ese 1RM? `rir` = las que quedan en recámara
+ * (negativo: las que faltan) y `est` = el RPE estimado. `na`: más de 12 reps, sin
+ * cálculo; `unknown`: el 1RM es «como mínimo» (sin RPE apuntado) y no llega.
  */
-export function nextCheck({ e1rm, kg, reps, want = null, step = 2.5, atLeast = false }) {
+export function nextCheck({ e1rm, kg, reps, atLeast = false }) {
   if (!(e1rm > 0) || !(kg > 0) || !(reps > 0)) return null;
   const pct = Math.round((kg / e1rm) * 100);
-  if (reps > MAX_RELIABLE_REPS) return { e1rm, kg, pct, na: true };
-  const rir = Math.max(-reps, repsInReserve(e1rm, kg, reps));
-  const est = estRpe(e1rm, kg, reps);
+  if (reps > MAX_RELIABLE_REPS) return { pct, na: true };
+  const rir = repsAt(e1rm, kg) - reps;
   const bad = rir < 0;
-  // 1RM «como mínimo» (sin RPE apuntado): si la cuenta no llega, no se sabe (§18.4)
-  if (atLeast && bad) return { e1rm, kg, pct, unknown: true };
-  const ok = want != null && Math.abs(est - want) <= 1;
-  const miss = !atLeast && want != null && !ok;
-  const target = want ?? (bad ? 10 : null);
-  const to = target == null ? null : kgForRpe(e1rm, reps, target, step);
-  const delta = to == null ? 0 : to - kg;
-  const fix = (bad || miss) && Math.abs(delta) >= step - 1e-9 ? to : null;
-  return { e1rm, kg, pct, reps, want, rir, est, bad, miss, ok, short: bad ? -rir : 0, fix, up: fix != null && fix > kg, ...(atLeast ? { atLeast } : {}) };
+  if (atLeast && bad) return { pct, unknown: true };
+  return { pct, rir, est: Math.min(10, 10 - rir), bad };
 }
 
+/** Las reps que salen con ese peso, hasta el fallo. Hasta el propio 1RM, una siempre (Epley daba 0). */
+export const repsAt = (e1rm, kg) => (kg <= e1rm ? Math.max(1, repsInReserve(e1rm, kg, 0)) : 0);
+/** Lo mismo a un % del 1RM (no hace falta el 1RM). */
+export const repsAtPct = (pct) => repsAt(100, pct);
+
 /**
- * El mayor % (de 2,5 en 2,5 hacia abajo desde `from`, mínimo 30) cuyo peso
- * deja salir `reps`; el peso se redondea al escalón más cercano, como el motor.
+ * El esfuerzo que saldrá de una fila (P25 §7.4 y §10.3): lo usan la hoja de la
+ * fila, la tabla y Próxima sesión, para que digan lo mismo. `{ est, rir, bad, le }`
+ * (`le` = «como mucho») o null si no se puede saber.
+ *   · en %, sale del % y las reps, haya peso o no; es el único modo que avisa (`bad`);
+ *   · si el peso se calculó para un RPE (modo RPE o partida, `startRpe`), es ese RPE;
+ *   · si no, lo estima el 1RM (`ref`), y nunca avisa: si la regla ha subido, sube.
+ * `pinned`: el peso lo puso el entrenador (Preparar): manda el 1RM y sí avisa.
  */
-export function pctForReps({ e1rm, reps, step = 2.5, from }) {
-  let pct = from;
-  while (pct > 30) {
-    const kg = Math.round((e1rm * pct) / 100 / step) * step;
-    if (kg > 0 && repsInReserve(e1rm, kg, reps) >= 0) return pct;
-    pct -= 2.5;
+export function rowOutcome({ mode, row, kg, ref, atLeast = false, startRpe = null, pinned = false }) {
+  const reps = loOf(row.target);
+  if (!pinned && mode === 'pct' && row.pct > 0 && !isDerived(row, mode)) {
+    const rir = repsAtPct(row.pct) - reps;
+    return { rir, est: Math.min(10, 10 - rir), bad: rir < 0, le: false };
   }
+  const want = pinned || isDerived(row, mode) ? null : mode === 'rpe' ? row.rpe : startRpe;
+  if (want > 0) return { est: want, rir: 10 - want, bad: false, le: false };
+  const c = nextCheck({ e1rm: ref, kg, reps, atLeast });
+  if (!c || c.na || c.unknown) return null;
+  if (c.bad && !pinned) return { est: 10, rir: 0, bad: false, le: atLeast };
+  return { est: c.est, rir: c.rir, bad: c.bad, le: atLeast };
+}
+
+/** Los textos cortos de `rowOutcome`: RPE «8 · ≤5 · 10+» y recámara «2 · 5+ · −3». */
+export function effortText(o) {
+  if (!o) return { rpe: '—', rir: '—' };
+  if (o.bad) return { rpe: '10+', rir: `−${-o.rir}` };
+  if (o.rir >= 5) return { rpe: '≤5', rir: '5+' };
+  return { rpe: `${o.le ? '≤' : ''}${o.est}`, rir: String(o.rir) };
+}
+
+/** El mayor % (de 2,5 en 2,5 hacia abajo desde `from`, mínimo 30) al que salen `reps`. */
+export function pctForReps({ reps, from }) {
+  let pct = from;
+  while (pct > 30 && repsAtPct(pct) < reps) pct -= 2.5;
   return Math.max(30, pct);
 }
 

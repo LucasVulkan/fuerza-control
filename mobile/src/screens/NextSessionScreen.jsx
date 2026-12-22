@@ -8,9 +8,9 @@
  * one-off changes, written as a patch (`setOverrideTarget`, P24-06). "Enviar"
  * uploads the overrides to the client's slot.
  *
- * Sin nodo en Figma: cabecera, segmentado de sesiones y resumen del editor de
- * sesión (`SessionEditorScreen`); el contenido de cada ejercicio es el del
- * editor (`RowsEditor`, `NextSessionBlock`).
+ * Sin nodo en Figma: cabecera, segmentado de sesiones y tarjeta de identidad del
+ * editor (`EditorIdentityCard`); el contenido de cada ejercicio es el del editor
+ * (`RowsEditor`, `RowSheet`).
  */
 
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -26,7 +26,9 @@ import { hasSendable } from '../utils/prepare';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import PrepareExerciseCard from '../components/PrepareExerciseCard';
-import { spacing, textStyles, lh } from '../theme';
+import EditorIdentityCard from '../components/editor/EditorIdentityCard';
+import { sessionTag } from '../utils/editorIdentity';
+import { spacing, textStyles } from '../theme';
 import { useThemedStyles } from '../useTheme';
 
 import { showDialog } from '../components/ui/dialog';
@@ -159,15 +161,14 @@ export default function NextSessionScreen({ navigation, route }) {
               />
             )}
 
-            {/* Resumen — anatomía del resumen del editor de sesión */}
+            {/* Qué se prepara — la tarjeta de identidad del editor, sin lápiz */}
             {template && (
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryMain} numberOfLines={2}>
-                  <Text style={styles.summaryLabel}>{template.label ?? ''}</Text>
-                  {` · ${template.name ?? ''}`}
-                </Text>
-                <Text style={styles.summaryHint}>{t('nextSession.hint')}</Text>
-              </View>
+              <EditorIdentityCard
+                eyebrow={t('nextSession.eyebrow')}
+                clientName={client.name}
+                name={[sessionTag(template, t), template.name].filter(Boolean).join(' · ')}
+                line={t('nextSession.hint')}
+              />
             )}
 
             {(template?.exercises ?? []).map((exConfig) => {
@@ -208,7 +209,7 @@ export default function NextSessionScreen({ navigation, route }) {
                 {t('nextSession.send', { name: client.name }).toUpperCase()}
               </Text>
             </TouchableOpacity>
-            <Text style={styles.footerNote}>{t('nextSession.onlyNext')}</Text>
+            <Text style={styles.footerNote}>{t(hasTargets ? 'nextSession.willArrive' : 'nextSession.noChanges')}</Text>
           </View>
         </>
       )}
@@ -226,18 +227,6 @@ const makeStyles = (th) => StyleSheet.create({
     paddingTop:        spacing.md,
     gap:               spacing.md,
   },
-
-  // ── Resumen ── (`SessionEditorScreen` summaryCard: tint/accent-10, sin borde)
-  summaryCard: {
-    backgroundColor:   th.tint.accent10,
-    borderRadius:      th.radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical:   spacing.md,
-    gap:               spacing.sm,
-  },
-  summaryMain:  { ...textStyles.heading, color: th.colors.text },
-  summaryLabel: { color: th.colors.accent },
-  summaryHint:  { ...textStyles.body, lineHeight: lh(textStyles.body.fontSize), color: th.colors.mutedLight },
 
   // ── Enviar ──
   footer: {

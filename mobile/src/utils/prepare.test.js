@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { patchRows, prepTag, summaryRows, hasSendable } from './prepare';
+import { patchRows, linkField, summaryRows, hasSendable } from './prepare';
 
 const base = [{ sets: 3, target: 5 }];
 const fmt = (kg) => `${kg} kg`;
@@ -21,32 +21,44 @@ describe('patchRows', () => {
   });
 });
 
-describe('prepTag', () => {
-  it('Personalizado si hay algo preparado; la nota sola no cuenta', () => {
-    expect(prepTag({ entry: { rows: [{ kg: 100 }] }, recKgs: [], lastKgs: [], hasHistory: true }).kind).toBe('custom');
-    expect(prepTag({ entry: { note: 'x' }, recKgs: [102.5], lastKgs: [100], hasHistory: true })).toEqual({ kind: 'up', delta: 2.5 });
+describe('linkField (P25 §12.4)', () => {
+  const pctBase = { sets: 3, target: 5, pct: 80 };
+  it('mover el % o el RPE suelta el peso', () => {
+    expect(linkField({ ...pctBase, kg: 110 }, pctBase, 'pct', 85)).toEqual({ sets: 3, target: 5, pct: 85 });
+    expect(linkField({ sets: 3, target: 5, rpe: 8, kg: 90 }, { sets: 3, target: 5, rpe: 8 }, 'rpe', 9)).toEqual({ sets: 3, target: 5, rpe: 9 });
   });
-  it('sube con el mayor delta; si no sube, Repite; sin historial, nada', () => {
-    expect(prepTag({ recKgs: [100, 107.5], lastKgs: [100, 105], hasHistory: true })).toEqual({ kind: 'up', delta: 2.5 });
-    expect(prepTag({ recKgs: [100], lastKgs: [100], hasHistory: true }).kind).toBe('repeat');
-    expect(prepTag({ recKgs: [], lastKgs: [], hasHistory: false })).toBeNull();
+  it('mover el peso lo deja puesto y el % vuelve al del programa', () => {
+    expect(linkField({ sets: 3, target: 5, pct: 85 }, pctBase, 'kg', 115, 112.5)).toEqual({ ...pctBase, kg: 115 });
+  });
+  it('un peso igual a lo calculado no se guarda', () => {
+    expect(linkField({ sets: 3, target: 5, kg: 100 }, base[0], 'kg', 102.5, 102.5)).toEqual({ sets: 3, target: 5 });
+  });
+  it('series y reps no mueven un peso puesto a mano', () => {
+    expect(linkField({ sets: 3, target: 5, kg: 100 }, base[0], 'target', 8)).toEqual({ sets: 3, target: 8, kg: 100 });
   });
 });
 
 describe('summaryRows', () => {
-  const o = { kgs: [100], timed: false, mode: 'prog', rpeOn: true, fmt };
-  it('una fila: «3 × 5 · 100 kg · @9.5»; cambiada, marcada', () => {
-    expect(summaryRows([{ sets: 3, target: 5, rpe: 9.5 }], [{ sets: 3, target: 5 }], o)).toEqual([{ text: '3 × 5 · 100 kg · @9.5', changed: true }]);
-    expect(summaryRows(base, base, o)[0].changed).toBe(false);
+  const o = { kgs: [100], timed: false, mode: 'prog', fmt };
+  const chg = (r) => r.parts.map((p) => p.changed);
+  it('Progresión: «3 × 5 · 100 kg», sin nada cambiado', () => {
+    expect(summaryRows(base, base, o)[0]).toMatchObject({ text: '3 × 5 · 100 kg', changed: false });
   });
-  it('varias filas: una pastilla por fila, sin RPE', () => {
-    const rows = [{ sets: 2, target: 10 }, { sets: 2, target: 5, kg: 95 }];
-    expect(summaryRows(rows, rows.map((r) => ({ sets: r.sets, target: r.target })), { ...o, kgs: [82.5, 95] }))
-      .toEqual([{ text: '2×10 · 82.5 kg', changed: false }, { text: '2×5 · 95 kg', changed: true }]);
+  it('marca cada pieza cambiada', () => {
+    expect(chg(summaryRows([{ sets: 4, target: 5 }], base, o)[0])).toEqual([true, false, false]);
+    expect(chg(summaryRows([{ sets: 3, target: 8 }], base, o)[0])).toEqual([false, true, false]);
+    expect(chg(summaryRows([{ sets: 3, target: 5, kg: 100 }], base, o)[0])).toEqual([false, false, true]);
   });
-  it('en % la cifra es el %; en tiempo, segundos', () => {
-    expect(summaryRows([{ sets: 3, target: 5, pct: 80 }], [{ sets: 3, target: 5, pct: 80 }], { ...o, mode: 'pct', rpeOn: false })[0].text).toBe('3 × 5 · 80 %');
-    expect(summaryRows([{ sets: 3, target: 40 }], [{ sets: 3, target: 40 }], { ...o, timed: true, kgs: [], rpeOn: false })[0].text).toBe('3 × 40 s');
+  it('% y RPE detrás; con el peso a mano, el que sale de él', () => {
+    const p = [{ sets: 3, target: 5, pct: 80 }];
+    expect(summaryRows(p, p, { ...o, mode: 'pct' })[0].text).toBe('3 × 5 · 100 kg · 80 %');
+    expect(summaryRows([{ ...p[0], kg: 105 }], p, { ...o, mode: 'pct', kgs: [105], goals: ['≈ 84 %'] })[0].text).toBe('3 × 5 · 105 kg · ≈ 84 %');
+    const q = [{ sets: 1, target: 5, rpe: 8, type: 'amrap' }];
+    expect(summaryRows(q, q, { ...o, mode: 'rpe' })[0].text).toBe('1 × 5+ · 100 kg · RPE 8');
+  });
+  it('sin peso, «— kg»; sin carga ni eso; en tiempo, segundos', () => {
+    expect(summaryRows(base, base, { ...o, kgs: [null] })[0].text).toBe('3 × 5 · — kg');
+    expect(summaryRows([{ sets: 3, target: 40 }], [{ sets: 3, target: 40 }], { ...o, timed: true, weighted: false })[0].text).toBe('3 × 40 s');
   });
 });
 

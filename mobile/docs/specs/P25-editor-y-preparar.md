@@ -3,14 +3,15 @@
 > Tema: programas
 > En corto: Rehace el editor de ejercicio y la pantalla Preparar para que se entienda de dónde sale cada peso. En el editor el peso siempre lo calcula la app (por progresión, por % del 1RM o por RPE) y solo queda un aviso; el 1RM es un dato del ejercicio con su propia hoja; la progresión tiene un RPE de partida. Para pedir un peso concreto está Preparar, donde el peso es un campo más. También arregla la lentitud y los toques perdidos del editor.
 > Inicio: 2026-12-22
+> Fin: 2026-12-22
 > Fase P25-01 · hecho · RPE objetivo solo en el modo RPE · §5
 > Fase P25-02 · hecho · Un 1RM por ejercicio, estimado o fijo, en los tres modos · §6
 > Fase P25-03 · hecho · Progresión: peso de partida con su RPE · §7
 > Fase P25-04 · hecho · Editor: rendimiento y fallos · §8
 > Fase P25-05 · hecho · Editor: la estructura nueva · §9
-> Fase P25-06 · pendiente · Editor: filas en hoja y el único aviso · §10
-> Fase P25-07 · pendiente · Editor: Próxima sesión plegada · §11
-> Fase P25-08 · pendiente · Preparar: tarjetas plegadas y el peso como un campo más · §12
+> Fase P25-06 · hecho · Editor: filas en hoja y el único aviso · §10
+> Fase P25-07 · hecho · Editor: Próxima sesión plegada · §11
+> Fase P25-08 · hecho · Preparar: tarjetas plegadas y el peso como un campo más · §12
 > Fase P25-09 · hecho · Tarjetas del editor de sesión en tres líneas · §13
 >
 > Estado: **spec escrita el 22-dic-2026, sin implementar.** Sale de una revisión
@@ -108,6 +109,17 @@ Decidido con el usuario antes de implementar:
 - El `ref` del historial sigue solo en % y RPE: en Progresión nadie lo lee.
 - Rendimiento: ni caché en el borrador (va fuera del store) ni una hoja por
   componente, salvo que siga lento.
+
+Ajustado al implementar 06–08, viéndolo pintado:
+
+- A un peso que no pasa del 1RM siempre sale **una** rep: «1 rep al 100 %» no
+  avisa (la fórmula daba 0). En Preparar, un peso por encima del 1RM dice «⚠ Pasa
+  de su 1RM (≈ 123 kg)» en vez de «salen unas 0 reps».
+- La hoja de una fila en Preparar se titula «Fila 2 · Press banca» (con el nombre
+  delante, uno largo tapaba el número).
+- En Progresión, el origen del peso que sube es «100 kg de la última vez +
+  2,5 kg: cumplió el objetivo» (vale para todas las reglas, no solo «todas»).
+- En ejercicios por **tiempo** no hay fila de 1RM ni se habla de reps.
 
 ## 4. Vocabulario
 
