@@ -14,7 +14,7 @@
 > Fase P25-08 · hecho · Preparar: tarjetas plegadas y el peso como un campo más · §12
 > Fase P25-09 · hecho · Tarjetas del editor de sesión en tres líneas · §13
 >
-> Estado: **spec escrita el 22-dic-2026, sin implementar.** Sale de una revisión
+> Estado: **implementada el 22-dic-2026, por probar en móvil.** Sale de una revisión
 > del editor con el usuario (21 y 22-dic) y de trece rondas de maqueta. Va
 > **encima de P24** (rama `claude/p24-master-3dafb3`, P24-01 a P24-18 hechas, por
 > probar) y cambia tres decisiones suyas (§3). Maquetas, que se abren en el
