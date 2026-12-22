@@ -300,8 +300,15 @@ describe('resolveRx · lo preparado guarda filas enteras (P24-13)', () => {
     const p = { rows: [{ sets: 3, target: 5 }, { sets: 2, target: 3, rpe: 9, kg: 90 }], base: [{ sets: 3, target: 5 }] };
     const rx = resolveRx(prog([{ sets: 3, target: 5 }]), {}, { patch: p });
     expect(rx.patchDropped).toBe(false);
-    expect(rx.rows).toEqual(p.rows);
-    expect(rx.prepared).toEqual([{}, { sets: 2, target: 3, rpe: 9, kg: 90 }]);
+    expect(rx.rows).toEqual([p.rows[0], { sets: 2, target: 3, kg: 90 }]);   // sin modo RPE, la fila no lo lleva (P25-01)
+  });
+  it('P25-01: RPE objetivo y «entre series» solo en modo RPE; en los demás se apunta', () => {
+    const ex = { rows: [{ sets: 3, target: 5, rpe: 8 }], rpe: 'target', betweenSets: true };
+    for (const mode of ['prog', 'pct']) {
+      expect(resolveRx({ ...ex, mode })).toMatchObject({ rpe: 'log', betweenSets: false, rows: [{ sets: 3, target: 5 }] });
+      expect(resolveRx({ ...ex, mode }).rows[0]).not.toHaveProperty('rpe');
+    }
+    expect(resolveRx({ ...ex, mode: 'rpe' })).toMatchObject({ rpe: 'target', betweenSets: true, rows: [{ rpe: 8 }] });
   });
   it('un parche sin base se descarta', () => {
     expect(resolveRx(prog([{ sets: 3, target: 5 }]), {}, { patch: { rows: [{ sets: 3, target: 5, kg: 100 }] } }).patchDropped).toBe(true);

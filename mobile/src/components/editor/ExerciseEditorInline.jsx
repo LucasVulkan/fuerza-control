@@ -35,7 +35,7 @@ import {
 } from '../../utils/progressionForm';
 import { workingRm, repsInReserve } from '../../utils/oneRm';
 import {
-  STEP_VALUES, isRange, totalSets, withRange, withRpe, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, pctForReps, loOf, hiOf,
+  STEP_VALUES, isRange, totalSets, withRange, switchMode, cleanRows, rowsLine, nextCheck, nextKgs, pctForReps, loOf, hiOf,
 } from '../../utils/editorRows';
 import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
 import { headOf, isPrepared } from '../../utils/sessionOverride';
@@ -163,7 +163,7 @@ function buildUpdates(s, def) {
   const pctx = { def, sets: totalSets(s.rows), metric: s.measure, range: isRange(s.rows) };
   const { progression, weightStep } = buildProgression(s.prog, pctx);
   // En modo RPE el RPE siempre va en las filas.
-  const rpe = s.mode === 'rpe' ? 'target' : s.rpe;
+  const rpe = s.mode === 'rpe' ? 'target' : s.rpe === 'target' ? 'log' : s.rpe;
   const warmup = s.warmupMode === 'auto'
     ? { mode: 'auto', sets: s.warmupSets, restSec: s.warmupRestSec }
     : s.warmupMode === 'custom'
@@ -175,7 +175,7 @@ function buildUpdates(s, def) {
     weighted: undefined,
     measure: s.measure,
     mode: s.mode,
-    rows: cleanRows(s.rows, { mode: s.mode, rpe, measure: s.measure }),
+    rows: cleanRows(s.rows, { mode: s.mode, measure: s.measure }),
     rpe,
     progression,
     oneRm: s.mode === 'pct' ? s.oneRm : undefined,
@@ -361,7 +361,7 @@ export default function ExerciseEditorInline({
 
   const isTime = measure === 'time';
   const range  = isRange(rows);
-  const rpeOn  = mode === 'rpe' || rpe === 'target';
+  const rpeOn  = mode === 'rpe';
   const ctx    = { def, sets: totalSets(rows), metric: measure, range };
   const lockRpe = needsRpe(prog, ctx);
   const assist  = def?.progressionDirection === 'decrease';
@@ -374,14 +374,15 @@ export default function ExerciseEditorInline({
   // Filas, medida y regla se normalizan juntas: lo que deja de valer vuelve al
   // primero válido, RPE se enciende si la regla lo pide y Reps o Tiempo como
   // progresión piden un solo valor de inicio.
-  function commitRows(nextRows, nextMeasure, progPatch = {}) {
+  // `nextRpe`: el RPE que queda (al cambiar de modo, el estado aún es el de antes).
+  function commitRows(nextRows, nextMeasure, progPatch = {}, nextRpe = rpe) {
     const c  = { def, sets: totalSets(nextRows), metric: nextMeasure, range: isRange(nextRows) };
     const np = patchProgForm(prog, progPatch, c);
     const one = (np.up === 'reps' && nextMeasure === 'reps') || (np.up === 'time' && nextMeasure === 'time');
     setRows(one ? withRange(nextRows, false) : nextRows);
     setMeasure(nextMeasure);
     if (!deepEqual(np, prog)) setProg(np);
-    if (rpe === 'off' && needsRpe(np, c)) setRpe('log');
+    setRpe(nextRpe === 'off' && needsRpe(np, c) ? 'log' : nextRpe);
   }
   function patchProg(patch) {
     const np = patchProgForm(prog, patch, ctx);
@@ -457,10 +458,9 @@ export default function ExerciseEditorInline({
   function changeMode(m) {
     if (m === mode) return;
     const kgs = rows.map((_, k) => recKgs[k] ?? lastKgs[k]);
-    if (m === 'pct' && rpe === 'off') setRpe('log');
-    if (m === 'rpe') setRpe('target');
     setMode(m);
-    commitRows(switchMode(rows, m, { kgs, e1rm }), measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {});
+    commitRows(switchMode(rows, m, { kgs, e1rm }), measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {},
+      m === 'rpe' ? 'target' : m === 'pct' || rpe === 'target' ? 'log' : rpe);
   }
   // Rango · Reps fijas · Tiempo; pasar entre Reps y Tiempo recuerda las filas de cada una.
   function selectSeries(id) {
@@ -470,7 +470,7 @@ export default function ExerciseEditorInline({
       const next = memoRows.current.time ?? rows.map((x) => ({ ...x, target: defTarget('time', range, def) }));
       // % y RPE piden reps: con Tiempo vuelve a Progresión.
       if (mode !== 'prog') setMode('prog');
-      commitRows(next, 'time');
+      commitRows(next, 'time', {}, rpe === 'target' ? 'log' : rpe);
       return;
     }
     const wantRange = id === 'range';
@@ -479,10 +479,6 @@ export default function ExerciseEditorInline({
       const back = memoRows.current.reps ?? rows.map((x) => ({ ...x, target: defTarget('reps', wantRange, def) }));
       commitRows(withRange(back, wantRange), 'reps');
     } else commitRows(withRange(rows, wantRange), 'reps');
-  }
-  function selectRpe(v) {
-    setRpe(v);
-    if (v === 'target') setRows(withRpe(rows));
   }
 
   // ── Live summary ────────────────────────────────────────────────────────────
@@ -794,16 +790,16 @@ export default function ExerciseEditorInline({
             <View style={styles.segMeta}>
               <Text style={styles.optRowLabel}>{t('exerciseEditor.rpeOpt.title')}</Text>
               <Text style={styles.optRowHint}>
-                {t(mode === 'pct' && rpe === 'log' ? 'exerciseEditor.rpeOpt.hintPct'
-                  : `exerciseEditor.rpeOpt.${rpe === 'off' ? 'hintOff' : rpe === 'log' ? 'hintLog' : 'hintTarget'}`)}
+                {t(mode === 'pct' ? 'exerciseEditor.rpeOpt.hintPct'
+                  : `exerciseEditor.rpeOpt.${rpe === 'off' ? 'hintOff' : 'hintLog'}`)}
               </Text>
             </View>
             <SegmentedControl
-              options={(mode === 'pct' ? ['log', 'target'] : ['off', 'log', 'target']).map((id) => ({
+              options={(mode === 'pct' ? ['log'] : ['off', 'log']).map((id) => ({
                 id, label: t(`exerciseEditor.rpeOpt.${id}`), disabled: id === 'off' && lockRpe,
               }))}
               value={rpe}
-              onChange={selectRpe}
+              onChange={setRpe}
             />
           </View>
         )}

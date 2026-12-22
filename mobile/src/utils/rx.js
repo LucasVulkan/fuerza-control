@@ -206,17 +206,22 @@ export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
     });
     rows = patch.rows;
   }
+  // P25-01: el RPE objetivo (y «Ajustar entre series») solo existe en el modo RPE;
+  // en Progresión y % el RPE se apunta o no.
+  const mode = ex.mode ?? 'prog';
+  if (mode !== 'rpe') rows = rows.map(({ rpe, ...r }) => r); // eslint-disable-line no-unused-vars
+  const rpe = mode === 'rpe' ? 'target' : ex.rpe === 'target' ? 'log' : ex.rpe ?? 'off';
   const progression = resolveProgressionConfig(ex, def);
   return {
     measure, weighted: inputType.startsWith('weight_'), inputType,
-    mode: ex.mode ?? 'prog', rpe: ex.rpe ?? 'off', rows, prepared, patchDropped, range: rows.some((r) => Array.isArray(r.target)),
+    mode, rpe, rows, prepared, patchDropped, range: rows.some((r) => Array.isArray(r.target)),
     progression,
     weightStep: progression.step,
     restSec: ex.restSec ?? d.restSec ?? DEFAULT_REST_SEC,
     deload: progression.deload,
     goalFloor: !!ex.progression?.goalFloor,
     oneRm: ex.oneRm ?? null,
-    betweenSets: !!ex.betweenSets,
+    betweenSets: !!ex.betweenSets && mode === 'rpe',
   };
 }
 

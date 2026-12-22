@@ -740,7 +740,6 @@ function chipProg(rx, given, doneSets, t, { earlier, lastGoal, lastRx, earlierRx
     const [lo, hi] = Array.isArray(r.target) ? r.target : [r.target, r.target];
     return {
       sets: given || i > 0 ? r.sets : doneSets.length, floor: lo, goal: isPlus(r) || rx.goalFloor ? lo : hi,
-      ...(rx.rpe === 'target' && r.rpe > 0 ? { rpeT: r.rpe } : {}),
     };
   });
   const today = { timed, rows: todayRows };

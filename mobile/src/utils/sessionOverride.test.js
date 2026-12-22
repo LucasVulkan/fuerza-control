@@ -166,7 +166,7 @@ describe('resolveRx con parche (§10)', () => {
   const BB = { equipment: ['barbell'], weightStep: 2.5 };
 
   test('filas enteras con kg; prepared solo lo cambiado respecto a base', () => {
-    const two = { rows: [{ sets: 2, target: 8 }, { sets: 1, target: 5 }] };
+    const two = { mode: 'rpe', rows: [{ sets: 2, target: 8 }, { sets: 1, target: 5 }] };
     const base = two.rows;
     const rx = resolveRx(two, BB, { patch: { base, rows: [{ sets: 2, target: 8, kg: 85 }, { target: 3, sets: 2, rpe: 9 }] } });
     expect(rx.rows).toEqual([{ sets: 2, target: 8, kg: 85 }, { sets: 2, target: 3, rpe: 9 }]);

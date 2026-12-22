@@ -66,7 +66,7 @@ const SCEN = {
   filas:    { ex: 'front_squat_barbell', rm: 100, cfg: { mode: 'prog', rows: [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }], rpe: 'log', progression: P() } },
   pctInc:   { ex: 'leg_press_standard', rm: 220, cfg: { mode: 'prog', rows: [{ sets: 3, target: [10, 12] }], rpe: 'off', weightStep: 1.25, progression: P({}, { increment: { type: 'pct', pct: 5 } }) } },
   escalon5: { ex: 'hack_squat', rm: 160, cfg: { mode: 'prog', rows: [{ sets: 3, target: 8 }], rpe: 'off', weightStep: 5, progression: P({ mode: 'part' }) } },
-  rpeObj:   { ex: 'bicep_curl_supination', rm: 22, cfg: { mode: 'prog', rows: [{ sets: 3, target: [10, 12], rpe: 8 }], rpe: 'target', progression: P() } },
+  rpeObj:   { ex: 'bicep_curl_supination', rm: 22, cfg: { mode: 'prog', rows: [{ sets: 3, target: [10, 12] }], rpe: 'log', progression: P({ mode: 'rpe', maxRpe: 8 }) } },   // P25-01: el techo de esfuerzo es el freno
   reps:     { ex: 'pull_up_supine', kind: 'bw', reps: 9, cfg: { measure: 'reps', weighted: false, mode: 'prog', rows: [{ sets: 3, target: [6, 10] }], rpe: 'off', progression: { up: 'reps' } } },
   tiempoPeso: { ex: 'side_plank', kind: 'wtime', rm: 40, secs: 45, cfg: { measure: 'time', mode: 'prog', rows: [{ sets: 3, target: [30, 45] }], rpe: 'off', progression: P() } },
   tiempo:   { ex: 'plank', kind: 'time', secs: 50, cfg: { measure: 'time', weighted: false, mode: 'prog', rows: [{ sets: 3, target: [30, 60] }], rpe: 'off', progression: { up: 'time' } } },
@@ -493,7 +493,7 @@ function programChange(c, tid, exId, at, rnd, pick, forced) {
   else if (kind === 'filaMas') up = { rows: [...rows, { ...rows[rows.length - 1] }] };
   else if (kind === 'filaMenos' && rows.length > 1) up = { rows: rows.slice(0, -1) };
   else if (kind === 'pctRpe' && rx.mode === 'pct') up = { rows: rows.map((r) => ({ ...r, pct: Math.min(95, Math.max(50, r.pct + pick([-5, 5]))) })) };
-  else if (kind === 'pctRpe' && (rx.mode === 'rpe' || rx.rpe === 'target')) up = { rows: rows.map((r) => ({ ...r, rpe: Math.min(10, Math.max(6, (r.rpe ?? 8) + pick([-1, 1]))) })) };
+  else if (kind === 'pctRpe' && rx.mode === 'rpe') up = { rows: rows.map((r) => ({ ...r, rpe: Math.min(10, Math.max(6, (r.rpe ?? 8) + pick([-1, 1]))) })) };
   else if (kind === 'modo' && rx.weighted && rx.measure === 'reps' && rx.progression.direction !== 'decrease') {
     const to = pick(['prog', 'pct', 'rpe'].filter((m) => m !== rx.mode));
     const log = S().clientLogs[c.cid] ?? [];

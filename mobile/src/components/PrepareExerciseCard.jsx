@@ -48,7 +48,7 @@ export default function PrepareExerciseCard({
   const rows = rx.rows;
   const { mode, measure } = rx;
   const timed = measure === 'time';
-  const rpeOn = mode === 'rpe' || rx.rpe === 'target';
+  const rpeOn = mode === 'rpe';
   const open1 = Math.min(sel, rows.length - 1);   // −1: todas cerradas (P24-17)
   const r = Math.max(0, open1);
   const live = rx.patchDropped ? { ...entry, rows: undefined } : entry;   // lo descartado no cuenta
@@ -58,7 +58,7 @@ export default function PrepareExerciseCard({
   const exLog = useMemo(() => (log ?? []).filter((e) => e.exercises?.some((x) => x.exerciseId === exConfig.exerciseId)), [log, exConfig.exerciseId]);
   const refs = recentExerciseRefs({ workoutLog: exLog, program, templateId, exConfig, getTemplate }, 3);
   const lastEx = refs[0]?.exercise ?? null;
-  const exNow = { ...exConfig, rows: cleanRows(rows, { mode, rpe: rx.rpe, measure }) };
+  const exNow = { ...exConfig, rows: cleanRows(rows, { mode, measure }) };
   const chip = refs.length || mode === 'pct' ? progressionChip(exNow, def, refs.map((x) => x.exercise), t, { logs: exLog, at: now }) : null;
   const wrm = useMemo(() => workingRm(exLog, exConfig.exerciseId, now), [exLog, exConfig.exerciseId, now]);
   const e1rm = wrm.e1rm;

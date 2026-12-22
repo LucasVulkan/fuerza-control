@@ -70,11 +70,12 @@ describe('el motor (§20.4)', () => {
     expect(c.type).toBe('hold');
     expect(c.suggestedWeight).toBe(100);
   });
-  it('RPE por encima del objetivo de la fila: no sube y no es fallo', () => {
+  it('RPE por encima del que pedía un entreno guardado: no sube y no es fallo; las filas de hoy no lo piden (P25-01)', () => {
     const e = ex([{ sets: 3, target: 5, rpe: 8 }], { rpe: 'target' });
     const hard = [set(100, 5, 0, { rpe: '9' }), set(100, 5, 0, { rpe: '9' }), set(100, 5, 0, { rpe: '9' })];
-    expect(getProgression(e, BB, hard, t)).toMatchObject({ type: 'hold', reason: 'rpe', suggestedWeight: 100 });
     const log = { rx: { rpe: 'target', rows: [{ sets: 3, target: 5, rpe: 8 }] }, sets: hard };
+    expect(getProgression(e, BB, hard, t).type).toBe('up');
+    expect(getProgression(e, BB, hard, t, { lastRx: log.rx })).toMatchObject({ type: 'hold', reason: 'rpe', suggestedWeight: 100 });
     expect(sessionMet(log)).toMatchObject({ met: false, failedBig: false, reason: 'rpe' });
   });
   it('sin RPE apuntado se juzga por las reps', () => {
@@ -126,7 +127,7 @@ describe('los datos (§20.7.1)', () => {
     expect(switchMode([{ sets: 2, target: 5, pct: 35 }, { sets: 3, target: 5, type: 'prev', from: -50 }], 'pct')[1].pct).toBe(30);
   });
   it('cleanRows: las derivadas sin RPE, «rp» sin %, y en Tiempo sin tipo', () => {
-    const r = cleanRows([{ ...top, rpe: 8 }, { sets: 1, target: 8, type: 'drop', from: -20, rpe: 8 }], { mode: 'prog', rpe: 'target' });
+    const r = cleanRows([{ ...top, rpe: 8 }, { sets: 1, target: 8, type: 'drop', from: -20, rpe: 8 }], { mode: 'rpe' });
     expect(r).toEqual([{ ...top, rpe: 8 }, { sets: 1, target: 8, type: 'drop', from: -20 }]);
     expect(cleanRows([{ sets: 2, target: 3, type: 'rp', rest: 15, pct: 80 }], { mode: 'pct' })).toEqual([{ sets: 2, target: 3, type: 'rp', rest: 15 }]);
     expect(cleanRows([{ sets: 2, target: 30, type: 'amrap' }], { mode: 'prog', measure: 'time' })).toEqual([{ sets: 2, target: 30 }]);

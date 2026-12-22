@@ -92,12 +92,11 @@ export function switchMode(rows, mode, { kgs = [], e1rm = null } = {}) {
 }
 
 /**
- * Lo que se guarda de cada fila: el % solo en modo %, el RPE solo si se pide.
+ * Lo que se guarda de cada fila: el % solo en modo %, el RPE solo en modo RPE.
  * El tipo (P24-17) solo con reps (`measure` 'time' lo quita); las derivadas no
  * llevan RPE y 'rp' tampoco % (usa el peso de la anterior).
  */
-export function cleanRows(rows, { mode, rpe, measure }) {
-  const keepRpe = mode === 'rpe' || rpe === 'target';
+export function cleanRows(rows, { mode, measure }) {
   return rows.map(({ sets, target, pct, rpe: r, type, from, rest }) => {
     const ty = measure === 'time' ? undefined : type;
     return {
@@ -106,7 +105,7 @@ export function cleanRows(rows, { mode, rpe, measure }) {
       ...(ty && from != null ? { from } : {}),
       ...(ty === 'rp' && rest != null ? { rest } : {}),
       ...(mode === 'pct' && pct > 0 && ty !== 'rp' && ty !== 'prev' ? { pct } : {}),
-      ...(keepRpe && r > 0 && (!ty || ty === 'amrap') ? { rpe: r } : {}),
+      ...(mode === 'rpe' && r > 0 && (!ty || ty === 'amrap') ? { rpe: r } : {}),
     };
   });
 }

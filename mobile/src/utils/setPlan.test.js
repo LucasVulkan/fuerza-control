@@ -44,7 +44,7 @@ describe('planSet — el gris es el objetivo de hoy (P24 §13.4)', () => {
     expect(p.reps.value).toBe('');
   });
   it('el RPE objetivo de la fila', () => {
-    const rx = rxOf([{ sets: 2, target: 5, rpe: 8 }]);
+    const rx = rxOf([{ sets: 2, target: 5, rpe: 8 }], { mode: 'rpe' });
     expect(planSet({ rx, index: 1 }).rpe).toEqual({ value: '8', source: 'plan' });
     expect(planSet({ rx: rxOf([{ sets: 2, target: 5 }]), index: 1 }).rpe.source).toBe('none');
   });

@@ -30,11 +30,11 @@ describe('filas', () => {
     expect(withRange(r, false).map((x) => x.target)).toEqual([8, 5, 3]);
     expect(totalSets(rows)).toBe(5);
   });
-  it('guarda % solo en modo %, y RPE solo si se pide', () => {
+  it('guarda % solo en modo %, y RPE solo en modo RPE', () => {
     const r = [{ sets: 3, target: 5, pct: 80, rpe: 8 }];
-    expect(cleanRows(r, { mode: 'prog', rpe: 'log' })).toEqual([{ sets: 3, target: 5 }]);
-    expect(cleanRows(r, { mode: 'pct', rpe: 'target' })).toEqual(r);
-    expect(cleanRows(r, { mode: 'rpe', rpe: 'target' })).toEqual([{ sets: 3, target: 5, rpe: 8 }]);
+    expect(cleanRows(r, { mode: 'prog' })).toEqual([{ sets: 3, target: 5 }]);
+    expect(cleanRows(r, { mode: 'pct' })).toEqual([{ sets: 3, target: 5, pct: 80 }]);
+    expect(cleanRows(r, { mode: 'rpe' })).toEqual([{ sets: 3, target: 5, rpe: 8 }]);
   });
   it('la línea de volumen', () => {
     expect(rowsLine([{ sets: 3, target: 5 }], { mode: 'prog' })).toBe('3 × 5');

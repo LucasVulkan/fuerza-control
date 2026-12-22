@@ -2,7 +2,7 @@
 
 > Tema: programas
 > En corto: Rehace el editor de ejercicio y la pantalla Preparar para que se entienda de dónde sale cada peso. En el editor el peso siempre lo calcula la app (por progresión, por % del 1RM o por RPE) y solo queda un aviso; el 1RM es un dato del ejercicio con su propia hoja; la progresión tiene un RPE de partida. Para pedir un peso concreto está Preparar, donde el peso es un campo más. También arregla la lentitud y los toques perdidos del editor.
-> Fase P25-01 · pendiente · RPE objetivo solo en el modo RPE · §5
+> Fase P25-01 · hecho · RPE objetivo solo en el modo RPE · §5
 > Fase P25-02 · pendiente · Un 1RM por ejercicio, estimado o fijo, en los tres modos · §6
 > Fase P25-03 · pendiente · Progresión: peso de partida con su RPE · §7
 > Fase P25-04 · pendiente · Editor: rendimiento y fallos · §8
