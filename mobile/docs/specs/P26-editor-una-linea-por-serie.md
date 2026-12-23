@@ -379,8 +379,7 @@ no se usan, commit con su código y `npm run estado`.
 
 **Tabla y hoja de una serie (P26-02)**
 
-- El «+» de AMRAP y drop va en el mismo texto que el número, con otro invisible
-  delante: el número no se mueve.
+- El «+» de AMRAP y drop va en su caja, y otra igual vacía delante: el número no se mueve.
 - La S abre siempre su hoja: antes, con Tiempo o sin peso, no hacía nada. Ahí no
   hay tipos, solo duplicar y quitar la serie.
 - El rango lleva aire: «8 – 12» (`rangeText`).
@@ -412,3 +411,25 @@ no se usan, commit con su código y `npm run estado`.
 - [ ] Marcar 01 y 03 y «Superserie»: quedan juntos arriba (01A, 01B); Deshacer los
   devuelve a su sitio.
 - [ ] Marcar esa superserie entera: el botón dice «Separar».
+
+### Segunda vuelta (23-dic-2026)
+
+- **Hoja de una serie**: filas de ajuste como en el resto de la app, con el nombre a
+  la izquierda y − 8 + a la derecha; debajo, los valores habituales, y al final
+  «Aplicar a». El rango son dos filas, Mínimo y Máximo. Nada centrado.
+- **− / +**: la cifra cambia al momento. La pantalla se repinta 250 ms después del
+  último toque (`COMMIT_MS`, `StepField`).
+- **Pie del editor**: Estructuras con su icono; el siguiente, en gris y a la derecha.
+- **RPE estimado al bajar un peso (Preparar)**: el calculado se redondea hacia abajo y
+  se enseña con el RPE pedido, así que por debajo se cuenta desde él (`refBelow`): con
+  45 kg a RPE 9, 42,5 es 7 y no 5. Por encima, con el 1RM. Si no llega, «10+».
+- **Sustituir en Preparar**: las cuentas son las del ejercicio nuevo (historial, 1RM y
+  material). Sin historial, sin peso. Las series y reps cambiadas siguen; los kilos no.
+- **Pendiente**: el Workout aún no sustituye (P24 §16, nota 13), al cliente le sigue
+  saliendo el ejercicio del programa. Mientras, `resolveRx` ignora las filas de un
+  parche con `replaceWith`, para que no le lleguen los kilos del otro.
+
+**Probar P26-04**
+
+- [ ] Preparar un ejercicio en RPE y bajar el peso un escalón: el RPE baja unos 2 puntos.
+- [ ] Sustituir por uno que nunca ha hecho: sale «—» en kg. Por uno que sí, su peso.

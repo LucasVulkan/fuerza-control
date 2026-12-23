@@ -194,6 +194,9 @@ export function resolveRx(exConfig, def, { stageDelta, patch } = {}) {
   });
   // Lo preparado, la última capa (§10, P24-13): filas enteras + `base` (las del programa al prepararlo).
   // Si las filas de hoy ya no son `base` (o no hay `base`), el parche se descarta sin borrarse.
+  // Con sustituto, las filas y los kg son del otro ejercicio: al de siempre no le tocan
+  // (el Workout aún no sustituye). Preparar pide las del nuevo con `patch` sin `replaceWith`.
+  if (patch?.replaceWith) patch = null;
   const patchDropped = !!patch?.rows?.length && !sameRows(patch.base, rows);
   let prepared = null;
   if (patch?.rows?.length && !patchDropped) {

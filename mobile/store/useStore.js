@@ -41,7 +41,7 @@ import { EXERCISE_LIBRARY } from '../src/data/exerciseLibrary';
 import { generateId } from '../src/utils/formatters';
 import { splitClientLogEntries, mergeClientLog, reidProgramFile, scopeFilterForUpload, programTemplateIds } from '../src/utils/clientLogs';
 import { programsOf, ownerClient, assignActiveProgram, deassignProgram } from '../src/utils/programOwnership';
-import { linkGroupTemplateIds, recentExerciseRefs, pickLinkedConfig, programOneRm, withOneRm } from '../src/utils/exerciseLinks';
+import { linkGroupTemplateIds, recentExerciseRefs, pickLinkedConfig, programOneRm, withOneRm, swapExercise } from '../src/utils/exerciseLinks';
 import { progressionChip } from '../src/utils/progression';
 import { planSet, todayKgs } from '../src/utils/setPlan';
 import { forTimeElapsed, blocksLogFrom } from '../src/utils/conditioningBlocks';
@@ -1706,14 +1706,7 @@ export const useStore = create(
         const newDef = get().getEffectiveLibrary()[newExerciseId];
         // El 1RM fijo era del otro: coge el suyo si está en otra sesión, o ninguno (P25-02).
         const rm = programOneRm(get().programs[template.programId], newExerciseId, get().getEffectiveTemplate);
-        const updatedExercises = template.exercises.map((ex) => {
-          if (ex.exerciseId !== oldExerciseId) return ex;
-          const next = { ...withOneRm(ex, rm), exerciseId: newExerciseId, progressionOverride: null };
-          // Un agarre de jalón no tiene sentido en un press (P09-exercise-variants.md §4.5).
-          const variant = cleanVariant(ex.variant, newDef);
-          if (variant) next.variant = variant; else delete next.variant;
-          return next;
-        });
+        const updatedExercises = template.exercises.map((ex) => (ex.exerciseId === oldExerciseId ? swapExercise(ex, newExerciseId, newDef, rm) : ex));
         set((s) => ({
           sessionTemplates: {
             ...s.sessionTemplates,

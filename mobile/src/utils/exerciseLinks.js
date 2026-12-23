@@ -7,6 +7,7 @@
  * whichever session it came from). linkGroup absent/null = independent.
  */
 
+import { cleanVariant } from './variants';
 import { migrateExConfig } from './rx';
 
 /** Config fields that travel with a link group (identity/order excluded). */
@@ -182,6 +183,18 @@ export function programOneRm(program, exerciseId, getTemplate) {
 /** `ex` con ese 1RM fijo, o sin ninguno (estimado). */
 export function withOneRm({ oneRm, ...ex }, rm) { // eslint-disable-line no-unused-vars
   return rm ? { ...ex, oneRm: rm } : ex;
+}
+
+/**
+ * La configuración de `ex` con otro ejercicio en su sitio: conserva las series y
+ * coge el 1RM fijo del nuevo (`rm`, de `programOneRm`) o ninguno (P25-02).
+ */
+export function swapExercise(ex, newId, newDef, rm) {
+  const next = { ...withOneRm(ex, rm), exerciseId: newId, progressionOverride: null };
+  // Un agarre de jalón no tiene sentido en un press (P09-exercise-variants.md §4.5).
+  const variant = cleanVariant(ex.variant, newDef);
+  if (variant) next.variant = variant; else delete next.variant;
+  return next;
 }
 
 /** How many sessions of the program contain this exercise. */

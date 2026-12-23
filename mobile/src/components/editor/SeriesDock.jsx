@@ -5,7 +5,7 @@
  *
  *   Dock        el marco: título, «Listo» y el botón atrás de Android, que la cierra
  *   QuickRow    los valores habituales
- *   Stepper     `StepField` centrado sobre su caja
+ *   Stepper     una fila de ajuste: el nombre a la izquierda, − 5 + a la derecha y su nota debajo
  *   SeriesDock  el contenido según `sel`
  *
  * `pickCell(rows, i, campo, field)` (editorRows) arma el `sel` al tocar una celda.
@@ -76,15 +76,20 @@ export function QuickRow({ items, value, onPick }) {
   );
 }
 
-export function Stepper(props) {
+export function Stepper({ hint, ...props }) {
   const styles = useThemedStyles(makeStyles);
-  return <View style={styles.stepper}><StepField boxed big {...props} /></View>;
+  return (
+    <View style={styles.field}>
+      <StepField boxed big {...props} />
+      {hint ? <View style={styles.fieldHint}><DockHint text={hint} /></View> : null}
+    </View>
+  );
 }
 
 /** Una frase de ayuda; `**negrita**`. */
-export function DockHint({ text, center, warn }) {
+export function DockHint({ text }) {
   const styles = useThemedStyles(makeStyles);
-  return <Bold text={text} style={[styles.hint, center && styles.center, warn && styles.warn]} boldStyle={styles.strong} />;
+  return <Bold text={text} style={styles.hint} boldStyle={styles.strong} />;
 }
 
 /**
@@ -121,14 +126,14 @@ export default function SeriesDock({
     return (
       <Dock title={d('estTitle', { n: i + 1 })} onDone={close}>
         {!o ? <DockHint text={d('estNone', ctx)} /> : (
-          <View style={styles.piece}>
+          <View style={styles.info}>
             {o.bad ? <Text style={[styles.big, styles.warn]}>{t('exerciseEditor.next.noReps')}</Text> : (
               <Text style={styles.big}>
                 <Text style={styles.bigUnit}>RPE </Text>{e.rpe}<Text style={styles.bigUnit}>{'  =  RIR '}</Text>{e.rir}
               </Text>
             )}
             <DockHint
-              center text={[o.bad ? null : o.rir >= 5 ? d('leftMany', ctx) : d('left', { count: o.rir, ...ctx }), est.text(i)].filter(Boolean).join(' ')}
+              text={[o.bad ? null : o.rir >= 5 ? d('leftMany', ctx) : d('left', { count: o.rir, ...ctx }), est.text(i)].filter(Boolean).join(' ')}
             />
           </View>
         )}
@@ -189,43 +194,48 @@ export default function SeriesDock({
 
   const key = `${i}${c}${type}`;   // otra celda, otro campo: el borrador del anterior se cierra
   const scope = b[1] > b[0] && (
-    <SegmentedControl
-      options={[
-        { id: 'all', label: b[1] - b[0] + 1 === rows.length ? d('scopeAll', { n: rows.length }) : d('scopeSome', { a: b[0] + 1, b: b[1] + 1 }) },
-        { id: 'one', label: d('scopeOne', { n: i + 1 }) },
-      ]}
-      value={all ? 'all' : 'one'}
-      onChange={(v) => onSel({ ...sel, all: v === 'all' })}
-    />
+    <View style={styles.scope}>
+      <Text style={styles.scopeText}>{d('applyTo')}</Text>
+      <View style={styles.flex}>
+        <SegmentedControl
+          options={[
+            { id: 'all', label: b[1] - b[0] + 1 === rows.length ? d('scopeAll', { n: rows.length }) : d('scopeSome', { a: b[0] + 1, b: b[1] + 1 }) },
+            { id: 'one', label: d('scopeOne', { n: i + 1 }) },
+          ]}
+          value={all ? 'all' : 'one'}
+          onChange={(v) => onSel({ ...sel, all: v === 'all' })}
+        />
+      </View>
+    </View>
   );
   const presets = (items, value, onPick) => <QuickRow items={items} value={value} onPick={onPick} />;
   const num = (n) => String(n).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
 
   let body;
   if (c === 'target') {
-    const lim = timed ? { min: 5, max: 300 } : { min: 1, max: 50 };
+    const lim = { ...(timed ? { min: 5, max: 300 } : { min: 1, max: 50 }), unit: timed ? 's' : undefined };
     body = Array.isArray(r.target) ? (
       <>
-        <View style={styles.pair}>
+        <View style={styles.fields}>
           {[0, 1].map((k) => (
-            <Stepper big={false} key={`${key}${k}`} {...lim} value={r.target[k]} unit={d(k ? 'max' : 'min')} onChange={(v) => setEnd(k, v)} />
+            <Stepper key={`${key}${k}`} {...lim} label={d(k ? 'max' : 'min')} value={r.target[k]} onChange={(v) => setEnd(k, v)} />
           ))}
         </View>
         {!timed && presets(PRESETS.range.map((x) => ({ id: x.join('–'), label: rangeText(x) })), r.target.join('–'), (id) => set('target', id.split('–').map(Number)))}
       </>
     ) : (
       <>
-        <View style={styles.piece}>
-        <Stepper key={key} {...lim} value={loOf(r.target)} unit={timed ? 's' : isPlus(r) ? d('orMore') : t('exerciseEditor.next.reps', { count: loOf(r.target) })} onChange={(v) => set('target', v)} />
-        {startLabel ? <DockHint center text={t('exerciseEditor.fieldStartReps')} /> : null}
-        </View>
+        <Stepper
+          key={key} {...lim} value={loOf(r.target)} onChange={(v) => set('target', v)}
+          label={timed ? t('exerciseEditor.rows.colTime') : startLabel ? t('exerciseEditor.fieldStartReps') : d(isPlus(r) ? 'repsMin' : 'reps')}
+        />
         {!timed && presets(PRESETS.target, r.target, (v) => set('target', v))}
       </>
     );
   } else if (c === 'pct') {
     body = (
       <>
-        <Stepper key={key} value={goal ?? r.pct ?? 75} min={30} max={100} step={2.5} decimal unit="%" onChange={(v) => set('pct', v)} />
+        <Stepper key={key} label={t('exerciseEditor.rows.colPct')} value={goal ?? r.pct ?? 75} min={30} max={100} step={2.5} decimal unit="%" onChange={(v) => set('pct', v)} />
         {presets(PRESETS.pct, goal ?? r.pct, (v) => set('pct', v))}
       </>
     );
@@ -233,21 +243,17 @@ export default function SeriesDock({
     const rpe = goal ?? Math.round(r.rpe ?? 8);
     body = (
       <>
-        <View style={styles.piece}>
-        <Stepper key={key} value={rpe} min={6} max={10} unit="RPE" onChange={(v) => set('rpe', v)} />
-        <DockHint center text={`RIR ${num(10 - rpe)} · ${d('left', { count: 10 - rpe, ...ctx })}`} />
-        </View>
+        <Stepper
+          key={key} label={t('exerciseEditor.rows.colRpe')} value={rpe} min={6} max={10} onChange={(v) => set('rpe', v)}
+          hint={`RIR ${num(10 - rpe)} · ${d('left', { count: 10 - rpe, ...ctx })}`}
+        />
         {presets(PRESETS.rpe, rpe, (v) => set('rpe', v))}
       </>
     );
   } else if (kgField) {
-    const { hint, ...kf } = kgField(i);
     body = (
       <>
-        <View style={styles.piece}>
-          <Stepper key={key} {...kf} onChange={(v) => set('kg', v)} />
-          {hint ? <DockHint center text={hint} /> : null}
-        </View>
+        <Stepper key={key} label={d('weight')} {...kgField(i)} onChange={(v) => set('kg', v)} />
         {rows.slice(from, to + 1).some((x) => x.kg > 0) && presets([{ id: 'calc', label: t('nextSession.backToRec') }], null, () => set('kg', null))}
       </>
     );
@@ -256,20 +262,17 @@ export default function SeriesDock({
     body = (
       <>
         {!isDerived(r, mode) ? null : r.type === 'rp'
-          ? <Stepper key={key} value={r.rest ?? 15} min={5} max={60} step={5} unit="s" onChange={(v) => set('rest', v)} />
-          : <Stepper key={key} value={r.from ?? (drop ? -20 : -10)} min={-50} max={drop ? -5 : 50} step={5} unit="%" onChange={(v) => set('from', v)} />}
-        <View style={styles.piece}>
-          {kgText(i) ? (<>
-            <Text style={styles.big}>{kgText(i)}</Text>
-            <Text style={[styles.center, styles.title]}>{d('suggested')}</Text>
-          </>) : null}
-          {why(i) ? <DockHint center text={why(i)} /> : null}
+          ? <Stepper key={key} label={t('exerciseEditor.rows.tagRp')} value={r.rest ?? 15} min={5} max={60} step={5} unit="s" onChange={(v) => set('rest', v)} />
+          : <Stepper key={key} label={d('weight')} value={r.from ?? (drop ? -20 : -10)} min={-50} max={drop ? -5 : 50} step={5} unit="%" onChange={(v) => set('from', v)} />}
+        <View style={styles.info}>
+          {kgText(i) ? <Text style={styles.say}><Text style={styles.big}>{kgText(i)}</Text>{` ${d('suggested')}`}</Text> : null}
+          {why(i) ? <DockHint text={why(i)} /> : null}
+          {onPrepare && (
+            <Pressable style={styles.linkRow} onPress={onPrepare} accessibilityRole="button" hitSlop={8}>
+              <Text style={styles.hint}>{d('otherKg')} <Text style={styles.link}>{d('prepareLink')}</Text></Text>
+            </Pressable>
+          )}
         </View>
-        {onPrepare && (
-          <Pressable onPress={onPrepare} accessibilityRole="button" hitSlop={8}>
-            <Text style={[styles.hint, styles.center]}>{d('otherKg')} <Text style={styles.link}>{d('prepareLink')}</Text></Text>
-          </Pressable>
-        )}
       </>
     );
   }
@@ -283,17 +286,22 @@ const makeStyles = (th) => StyleSheet.create({
   },
   top:   { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: spacing.md },
   flex:  { flex: 1, minWidth: 0 },
-  // Tres distancias: lo que explica un valor, pegado a él (`piece`); entre apartados, aire; y más antes del borde.
-  body:  { gap: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl },
-  piece: { gap: spacing.sm2 },
+  // De arriba abajo: la fila que se cambia, sus valores habituales y a qué series va.
+  body:  { gap: spacing.lg, paddingTop: spacing.xs2, paddingBottom: spacing.xxl },
+  fields:    { gap: spacing.xs2 },
+  field:     { backgroundColor: th.colors.surface, borderRadius: th.radius.md, paddingLeft: spacing.lg, paddingRight: spacing.xs2, paddingVertical: spacing.xs2 },
+  fieldHint: { paddingRight: spacing.md, paddingBottom: spacing.sm2 },
+  info:      { backgroundColor: th.colors.surface, borderRadius: th.radius.md, padding: spacing.lg, gap: spacing.sm2 },
+  say:       { ...textStyles.itemTitleQuiet, color: th.colors.text, lineHeight: 26 },
+  linkRow:   { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.colors.border, paddingTop: spacing.md, marginTop: spacing.xs2 },
+  scope:     { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  scopeText: { ...textStyles.body, color: th.colors.mutedLight },
   title: { ...textStyles.bodyStrong, color: th.colors.text },
   who:   { flexDirection: 'row', alignItems: 'center', gap: spacing.sm2, minHeight: 44, alignSelf: 'flex-start' },
   ix:    { ...textStyles.heading, color: th.colors.accent },
   done:  { minHeight: 44, justifyContent: 'center', paddingLeft: spacing.lg },
   doneText: { ...textStyles.button, color: th.colors.accent },
 
-  stepper: { alignSelf: 'center', backgroundColor: th.colors.surface, borderRadius: th.radius.lg },
-  pair:    { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
   types:   { marginBottom: 0 },
   quick:   { flexDirection: 'row', gap: spacing.sm },
   chip:    { flex: 1, height: 44, borderRadius: th.radius.md, backgroundColor: th.colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -308,8 +316,7 @@ const makeStyles = (th) => StyleSheet.create({
   hint:    { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
   strong:  { fontFamily: textStyles.bodyStrong.fontFamily, color: th.colors.text },
   link:    { fontFamily: textStyles.bodyStrong.fontFamily, color: th.colors.blue },
-  center:  { textAlign: 'center' },
-  big:     { ...textStyles.title, color: th.colors.text, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  big:     { ...textStyles.title, color: th.colors.text, fontVariant: ['tabular-nums'] },
   bigUnit: { ...textStyles.body, color: th.colors.mutedLight },
   warn:    { color: th.colors.orange },
 });

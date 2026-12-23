@@ -124,8 +124,7 @@ export default function SeriesTable({
               const on = !held && sel?.c === c;
               const text = (
                 <Text style={[v.quiet ? styles.calc : styles.val, (v.warn || (!held && chg?.(i, c))) && styles.warnTone]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {/* El «+», con otro invisible delante: el número queda en línea con los demás. */}
-                  {v.plus ? <Text style={styles.ghost}>+</Text> : null}{v.text}{v.plus ? '+' : null}{v.unit ? <Text style={styles.unit}>{v.unit}</Text> : null}
+                  {v.text}{v.unit ? <Text style={styles.unit}>{v.unit}</Text> : null}
                 </Text>
               );
               return (
@@ -134,7 +133,10 @@ export default function SeriesTable({
                   accessibilityLabel={`S${i + 1} ${colName[c]} ${v.text}`} onPress={(e) => onCell(i, v.to ?? c, e)}
                 >
                   <View style={[styles.face, on && sel.all && i >= sel.b[0] && i <= sel.b[1] && styles.faceIn, on && sel.i === i && styles.faceOn]}>
-                    {text}
+                    {/* El «+» en su caja, y otra igual vacía delante: el número queda en línea con los demás. */}
+                    {v.plus ? (
+                      <View style={styles.plusRow}><View style={styles.plus} />{text}<Text style={[styles.val, styles.plus]}>+</Text></View>
+                    ) : text}
                     {v.note ? <Text style={styles.note} numberOfLines={1}>{v.note}</Text> : null}
                   </View>
                 </Pressable>
@@ -184,7 +186,8 @@ const makeStyles = (th) => StyleSheet.create({
   calc:    { ...textStyles.bodyStrong, color: th.colors.mutedLight, fontVariant: ['tabular-nums'] },
   unit:    { ...textStyles.label, color: th.colors.mutedLight },
   note:    { ...textStyles.label, color: th.colors.mutedLight, fontVariant: ['tabular-nums'] },
-  ghost:   { color: 'transparent' },
+  plusRow: { flexDirection: 'row', alignItems: 'center' },
+  plus:    { width: 14 },
   warnTone: { color: th.colors.orange },
   warn:    { ...textStyles.label, color: th.colors.orange, paddingLeft: spacing.lg + IX_W, paddingRight: spacing.lg, paddingBottom: spacing.sm2, marginTop: -spacing.xs2 },
 

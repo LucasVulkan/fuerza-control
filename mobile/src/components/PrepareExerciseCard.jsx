@@ -23,7 +23,7 @@ import { progressionChip, referenceRm } from '../utils/progression';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isPrepared } from '../utils/sessionOverride';
 import {
-  nextKgs, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, asNormal, isDerived, pickCell,
+  nextKgs, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, asNormal, isDerived, pickCell, refBelow, loOf,
 } from '../utils/editorRows';
 import { patchRows, linkField, summaryRows, doneText, doneSets, effortWhy } from '../utils/prepare';
 import { variantLabel } from '../utils/variants';
@@ -43,7 +43,7 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
 
   // El programa y el programa + lo preparado (la última capa, P24-06).
   const base = resolveRx(exConfig, def).rows;
-  const rx = resolveRx(exConfig, def, { patch: entry });
+  const rx = resolveRx(exConfig, def, { patch: entry && { ...entry, replaceWith: undefined } });
   const rows = rx.rows;
   const { mode, measure } = rx;
   const timed = measure === 'time';
@@ -69,8 +69,14 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   const pinned = (k) => rows[k].kg > 0;
   // Puesto a mano, o sale de uno que lo está: se juzga igual.
   const byHand = (k) => pinned(k) || (k > 0 && isDerived(rows[k], mode) && byHand(k - 1));
+  const startRpe = (k) => (chip?.rows?.[k]?.start ? chip.startRpe : null);
+  const refOf = (k) => {
+    if (!pinned(k)) return byHand(k) ? refOf(k - 1) : rm;
+    const want = chip?.noRpe ? null : mode === 'rpe' ? rows[k].rpe : startRpe(k);
+    return refBelow({ ref: rm, kg: kgs[k], calc: recKgs[k], reps: loOf(rows[k].target), want });
+  };
   const effort = (k) => (timed || !weighted || chip?.assist ? null : rowOutcome({
-    mode, row: rows[k], kg: kgs[k], ref: rm, atLeast, pinned: byHand(k), startRpe: chip?.rows?.[k]?.start ? chip.startRpe : null,
+    mode, row: rows[k], kg: kgs[k], ref: refOf(k), atLeast, pinned: byHand(k), startRpe: startRpe(k),
   }));
   const pctOf = (k) => (rm > 0 && kgs[k] > 0 ? Math.round((kgs[k] / rm) * 100) : null);
 
@@ -107,13 +113,13 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   // El único aviso, y no bloquea (§12.4): decide el entrenador.
   const warnOf = (k) => {
     if (!effort(k)?.bad) return null;
-    const max = byHand(k) ? repsAt(rm, kgs[k]) : repsAtPct(rows[k].pct);
+    const max = byHand(k) ? repsAt(refOf(k), kgs[k]) : repsAtPct(rows[k].pct);
     return t(!max ? 'nextSession.overRm' : byHand(k) ? 'nextSession.withKg' : 'exerciseEditor.rows.tooMany', { rm: rmTxt, kg: kgTxt(kgs[k] ?? 0), pct: num(rows[k].pct ?? 0), max });
   };
 
   const estText = (i) => {
     const k = at[i];
-    return effortWhy(t, { mode, row: rows[k], kg: kgs[k], rm, rmTxt, pinned: byHand(k), kgTxt, num });
+    return effortWhy(t, { mode, row: rows[k], kg: kgs[k], rm: refOf(k), rmTxt, pinned: byHand(k), kgTxt, num });
   };
   return {
     rx, rows, base, sets, was, at, mode, timed, weighted, live, refs, lastEx, rmTxt, kgs, unit, num, kgTxt, toDisplay, fixed,
@@ -137,7 +143,7 @@ export function PrepareDock({ sel, onSel, ...props }) {
   );
 }
 
-export default function PrepareExerciseCard({ replaceDef, clientName, open, onToggle, onSubstitute, sel, onSel, onTap, ...props }) {
+export default function PrepareExerciseCard({ replaces, clientName, open, onToggle, onSubstitute, sel, onSel, onTap, ...props }) {
   const { exConfig, def, entry, onWrite } = props;
   const { t, i18n } = useTranslation();
   const th = useTheme();
@@ -149,15 +155,17 @@ export default function PrepareExerciseCard({ replaceDef, clientName, open, onTo
   const [held, setHeld] = useState(false);   // mientras se mantiene «Última vez»
 
   const prepared = isPrepared(p.live);
-  const goals = rows.map((_, k) => {
+  // Lo que sale de un peso puesto a mano: «≈ 7», «≤5» o, si no llega, «10+».
+  const aimed = rows.map((_, k) => {
     if (!pinned(k)) return null;
-    if (mode === 'pct') return p.pctOf(k) != null ? `≈ ${p.pctOf(k)} %` : null;
-    const e = effort(k);
-    return mode === 'rpe' && e ? `RPE ${e.bad ? '' : '≈ '}${effortText(e).rpe}` : null;
+    if (mode === 'pct') return p.pctOf(k) != null ? `≈ ${p.pctOf(k)}` : null;
+    const rpe = mode === 'rpe' && effort(k) ? effortText(effort(k)).rpe : null;
+    return rpe && /^\d+$/.test(rpe) ? `≈ ${rpe}` : rpe;
   });
+  const goals = aimed.map((g) => (g == null ? null : mode === 'pct' ? `${g} %` : `RPE ${g}`));
   const sum = summaryRows(rows, base, { kgs: rows.map((_, k) => kgs[k] ?? null), goals, timed, mode, weighted, unit, fmt: p.kgTxt, num });
-  const name = (replaceDef ?? def)?.name ?? exConfig.exerciseId;
-  const variant = replaceDef ? '' : variantLabel(exConfig.variant, t);
+  const name = def?.name ?? exConfig.exerciseId;
+  const variant = variantLabel(exConfig.variant, t);
   const day = (o) => p.date.toLocaleDateString(i18n.language, o).replace(',', '');
   const lastTxt = lastEx ? [
     `${t('exerciseEditor.next.last')}: ${day({ weekday: 'short', day: 'numeric' })}`,
@@ -205,7 +213,7 @@ export default function PrepareExerciseCard({ replaceDef, clientName, open, onTo
 
         {open && (
           <Reanimated.View entering={FadeIn.duration(180)} exiting={collapseOut} style={styles.body}>
-            {replaceDef && <Text style={[styles.replaces, styles.pad]}>{t('nextSession.replaces', { name: def?.name ?? exConfig.exerciseId })}</Text>}
+            {replaces && <Text style={[styles.replaces, styles.pad]}>{t('nextSession.replaces', { name: replaces })}</Text>}
 
             <View style={styles.pad}>
               <SeriesHead
@@ -231,7 +239,7 @@ export default function PrepareExerciseCard({ replaceDef, clientName, open, onTo
               rows={done && done.length > shown.length ? [...shown, ...Array(done.length - shown.length).fill(asNormal(shown[0]))] : shown}
               held={done} sel={sel} onCell={(i, c, e) => { onTap(e); onSel(pickCell(sets, i, c, c === 'est' ? null : c)); }}
               kg={at.map((k) => (kgs[k] > 0 ? num(toDisplay(kgs[k])) : null))} effort={at.map(effort)}
-              goal={at.map((k) => { const g = p.goalOf(k); return g == null ? null : `≈ ${num(g)}`; })}
+              goal={at.map((k) => aimed[k])}
               chg={chg} warn={at.map(p.warnOf)}
             />
 

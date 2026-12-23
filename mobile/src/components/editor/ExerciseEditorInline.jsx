@@ -48,7 +48,7 @@ import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import SegmentedControl from '../ui/SegmentedControl';
-import { ArrowIcon, VariantIcon, LockIcon, CloseIcon, LinkIcon } from '../ui/EditorIcons';
+import { ArrowIcon, StructureIcon, VariantIcon, LockIcon, CloseIcon, LinkIcon } from '../ui/EditorIcons';
 import EditorIdentityCard from './EditorIdentityCard';
 import { deepEqual } from '../../utils/editorDraft';
 import VariantPicker from '../ui/VariantPicker';
@@ -774,7 +774,7 @@ export default function ExerciseEditorInline({
   const dockNode  = !sel ? null
     : sel.c === 'rest' ? (
       <Dock title={t('exerciseEditor.dock.rest')} onDone={() => setSel(null)}>
-        <Stepper value={restSec} onChange={setRestSec} min={15} max={600} step={15} unit="s" />
+        <Stepper label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={15} max={600} step={15} unit="s" />
         <QuickRow items={REST_QUICK} value={restSec} onPick={setRestSec} />
       </Dock>
     ) : sel.c === 'warm' ? (
@@ -999,13 +999,14 @@ export default function ExerciseEditorInline({
       {dockNode ?? (
         <View style={styles.foot}>
           <Pressable style={[styles.footBtn, !(nextName && onNext) && styles.flex]} onPress={() => setStructOpen(true)} accessibilityRole="button">
+            <StructureIcon size={16} color={th.colors.accent} />
             <Text style={styles.footText}>{t('structures.title')}</Text>
             <ArrowIcon size={10} color={th.colors.accent} />
           </Pressable>
           {nextName && onNext ? (
           <Pressable style={styles.footNext} onPress={onNext} accessibilityRole="button" accessibilityLabel={`${t('exerciseEditor.nextExercise')} ${nextName}`}>
-            <Text style={[styles.flex, styles.footText]} numberOfLines={1}>{nextName}</Text>
-            <ArrowIcon size={10} color={th.colors.accent} />
+            <Text style={[styles.flex, styles.footText, styles.nextText]} numberOfLines={1}>{nextName}</Text>
+            <ArrowIcon size={10} color={th.colors.mutedLight} />
           </Pressable>
           ) : null}
         </View>
@@ -1194,7 +1195,7 @@ export default function ExerciseEditorInline({
 const makeStyles = (th) => StyleSheet.create({
 
   fill: { flex: 1 },
-  repsPill: { height: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
+  repsPill: { height: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingLeft: spacing.lg, paddingRight: spacing.md, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   repsPillText: { ...textStyles.bodyStrong, color: th.colors.text },
   example: { ...textStyles.labelStrong, color: th.colors.accent, fontVariant: ['tabular-nums'] },
 
@@ -1233,6 +1234,7 @@ const makeStyles = (th) => StyleSheet.create({
   },
   footBtn:   { height: 44, flexDirection: 'row', gap: spacing.sm2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   footText:  { ...textStyles.button, color: th.colors.text },
+  nextText:  { color: th.colors.mutedLight, textAlign: 'right' },
 
   undo:     { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   undoText: { ...textStyles.body, color: th.colors.text },

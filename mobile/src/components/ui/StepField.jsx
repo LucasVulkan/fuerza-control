@@ -8,7 +8,7 @@
  */
 import { useState, useEffect, useRef } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
-import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, withSequence } from 'react-native-reanimated';
+import Reanimated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Text, TextInput } from './Text';
 import { spacing, textStyles, withOpacity } from '../../theme';
@@ -66,10 +66,10 @@ const MEASURE_SLACK = 6;
 // proporción sale en 8. No es `radius.sm` a propósito: la celda tiene que
 // leerse como la del entreno, no como una caja más de la hoja.
 const VALUE_R   = 8;
-// El cambio de cifra con ±: la vieja sale (fundido + 6 dp hacia donde va el
-// número) y la nueva entra desde el otro lado. Pulsar seguido acumula y solo
-// se escribe la última.
-const NUM_OUT_MS = 90;
+// El cambio de cifra con ±: la nueva sale al momento, con un empujón de 6 dp desde
+// el lado al que va. Avisar a la pantalla espera a que se pare de pulsar: repintarla
+// entera en cada toque retrasaba la cifra medio segundo (23-dic).
+const COMMIT_MS  = 250;
 const NUM_IN_MS  = 160;
 const NUM_SHIFT  = 6;
 
@@ -156,7 +156,8 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   // Con el input ajustado al número, tocarlo es tocar dos dígitos: la celda
   // entera se vuelve el área táctil y enfoca.
   const inputRef = useRef(null);
-  useEffect(() => { setDraft(String(value ?? '')); }, [value]);
+  const pendingRef = useRef(null);   // la cifra que ya se ve y aún no se ha avisado
+  useEffect(() => { if (pendingRef.current == null) setDraft(String(value ?? '')); }, [value]);
   const numVal   = Number(value);
   const decimals = decimal ?? step < 1;
 
@@ -166,9 +167,8 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   const numOp = useSharedValue(1);
   const numY  = useSharedValue(0);
   const numStyle = useAnimatedStyle(() => ({ opacity: numOp.get(), transform: [{ translateY: numY.get() }] }));
-  const pendingRef = useRef(null);   // la cifra que se va a escribir mientras sale la vieja
   const stepTimer  = useRef(null);
-  // Al desmontarse a medias (se toca otra celda o «Listo» con la cifra saliendo o
+  // Al desmontarse a medias (se toca otra celda o «Listo» con la cifra sin avisar o
   // escribiéndose) se escribe lo último: si no, se perdía.
   const flush = useRef(null);
   useEffect(() => {
@@ -190,16 +190,13 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
     if (to === from) return;   // en el tope no pasa nada: ni vibra ni se mueve
     Haptics.selectionAsync().catch(() => {});
     pendingRef.current = to;
-    numOp.set(withTiming(0, { duration: NUM_OUT_MS }));
-    numY.set(withTiming(-dir * NUM_SHIFT, { duration: NUM_OUT_MS }));
+    setDraft(String(to));
+    numOp.set(0.3);
+    numY.set(dir * NUM_SHIFT);
+    numOp.set(withTiming(1, { duration: NUM_IN_MS }));
+    numY.set(withTiming(0, { duration: NUM_IN_MS }));
     clearTimeout(stepTimer.current);
-    stepTimer.current = setTimeout(() => {
-      pendingRef.current = null;
-      setDraft(String(to));
-      onChange(to);
-      numOp.set(withTiming(1, { duration: NUM_IN_MS }));
-      numY.set(withSequence(withTiming(dir * NUM_SHIFT, { duration: 0 }), withTiming(0, { duration: NUM_IN_MS })));
-    }, NUM_OUT_MS);
+    stepTimer.current = setTimeout(() => { pendingRef.current = null; onChange(to); }, COMMIT_MS);
   }
 
   // Los campos con mínimo negativo (los deltas del planificador: −3 reps,
@@ -216,6 +213,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   const inputW = Math.max(fitW, focusW);
   function handleBlur() {
     setFocusW(0);
+    clearTimeout(stepTimer.current); pendingRef.current = null;
     const n = decimals ? parseFloat(draft) : parseInt(draft, 10);
     if (!isNaN(n)) {
       const c = steps ? steps[nearestIdx(steps, n)] : round(Math.min(max, Math.max(min, n)));

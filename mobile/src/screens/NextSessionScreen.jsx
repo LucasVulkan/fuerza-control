@@ -22,7 +22,8 @@ import { useStore } from '../../store/useStore';
 import { clientStageIndex, stageDaysAt } from '../utils/stageProgress';
 import { sessionPlan } from '../utils/sessionPlan';
 import { headOf } from '../utils/sessionOverride';
-import { hasSendable } from '../utils/prepare';
+import { programOneRm, swapExercise } from '../utils/exerciseLinks';
+import { hasSendable, patchRows } from '../utils/prepare';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import PrepareExerciseCard, { PrepareDock } from '../components/PrepareExerciseCard';
@@ -96,7 +97,10 @@ export default function NextSessionScreen({ navigation, route }) {
   const setPickerResult = useStore((s) => s.setBlockPickerResult);
   useEffect(() => {
     if (!pickerResult || !pickFor.current) return;
-    setOverrideTarget(clientId, pickFor.current.tid, pickFor.current.id, { replaceWith: pickerResult });
+    // Las series y reps cambiadas siguen; los kilos eran del otro ejercicio.
+    const { tid, id, entry } = pickFor.current;
+    const kept = entry?.rows ? patchRows(entry.rows.map((r) => ({ ...r, kg: null })), entry.base) : {};
+    setOverrideTarget(clientId, tid, id, { replaceWith: pickerResult, ...kept });
     pickFor.current = null;
     setPickerResult(null);
   }, [pickerResult, clientId, setOverrideTarget, setPickerResult]);
@@ -104,7 +108,8 @@ export default function NextSessionScreen({ navigation, route }) {
   if (!client) return null;
 
   function substitute(exerciseId) {
-    pickFor.current = { tid: selectedId, id: exerciseId };
+    setSel(null);
+    pickFor.current = { tid: selectedId, id: exerciseId, entry: override?.exercises?.[exerciseId] };
     navigation.navigate('ExerciseSelector', { blockPicker: true, currentExerciseId: exerciseId, templateId: selectedId, eyebrow: client.name });
   }
 
@@ -129,11 +134,17 @@ export default function NextSessionScreen({ navigation, route }) {
   }
 
   // Lo que comparten la tarjeta de un ejercicio y la hoja de su serie.
-  const propsOf = (exConfig) => ({
-    exConfig, def: allExercises[exConfig.exerciseId], entry: override?.exercises?.[exConfig.exerciseId],
-    log: clientLogs?.[clientId] ?? EMPTY_LOG, program: activeProgram, templateId: selectedId, getTemplate: getEffectiveTemplate, now,
-    onWrite: (patch) => setOverrideTarget(clientId, selectedId, exConfig.exerciseId, patch),
-  });
+  // Sustituido, las cuentas son las del nuevo: su historial, su 1RM y su material.
+  const propsOf = (own) => {
+    const entry = override?.exercises?.[own.exerciseId];
+    const newDef = allExercises[entry?.replaceWith];
+    const exConfig = newDef ? swapExercise(own, entry.replaceWith, newDef, programOneRm(activeProgram, entry.replaceWith, getEffectiveTemplate)) : own;
+    return {
+      exConfig, def: newDef ?? allExercises[own.exerciseId], entry, replaces: newDef ? allExercises[own.exerciseId]?.name ?? own.exerciseId : null,
+      log: clientLogs?.[clientId] ?? EMPTY_LOG, program: activeProgram, templateId: selectedId, getTemplate: getEffectiveTemplate, now,
+      onWrite: (patch) => setOverrideTarget(clientId, selectedId, own.exerciseId, patch),
+    };
+  };
   const openEx = sel && template?.exercises?.find((x) => x.exerciseId === openId);
 
   function handleClear() {
@@ -187,12 +198,10 @@ export default function NextSessionScreen({ navigation, route }) {
             {(template?.exercises ?? []).map((exConfig) => {
               const id = exConfig.exerciseId;
               const props = propsOf(exConfig);
-              const { replaceWith } = props.entry ?? {};
               return (
                 <PrepareExerciseCard
                   key={id}
                   {...props}
-                  replaceDef={replaceWith ? allExercises[replaceWith] : null}
                   clientName={client.name}
                   open={openId === id}
                   onToggle={() => { setSel(null); setOpenSt({ tid: selectedId, id: openId === id ? null : id }); }}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs, sameBlock, retype } from './editorRows';
+import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, refBelow, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs, sameBlock, retype } from './editorRows';
 
 const rows = [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }];
 
@@ -147,5 +147,18 @@ describe('una línea por serie (P26-01)', () => {
     expect(amrap).toEqual([r[0], r[1], { sets: 1, type: 'amrap', target: 5 }]);
     expect(retype(amrap, 2, 'normal', { mode: 'prog' })[2]).toEqual({ sets: 1, target: [5, 9] });
     expect(retype([{ sets: 1, target: 5, pct: 80 }, { sets: 1, target: 5, pct: 80 }], 1, 'drop', { mode: 'pct' })[1]).toMatchObject({ pct: 65 });
+  });
+});
+
+describe('bajar a mano un peso calculado para un RPE', () => {
+  const row = { sets: 3, target: 7, rpe: 9 };
+  const est = (kg) => rowOutcome({
+    mode: 'rpe', row, kg, pinned: true, ref: refBelow({ ref: 60, kg, calc: 45, reps: 7, want: 9 }),
+  }).est;
+  it('45 kg sale a RPE 9: 42,5 no puede ser 5, y subir se cuenta con el 1RM', () => {
+    expect(est(42.5)).toBe(7);
+    expect(est(40)).toBe(4);   // se enseña «≤5»
+    expect(est(47.5)).toBe(9);
+    expect(est(50)).toBe(10);
   });
 });

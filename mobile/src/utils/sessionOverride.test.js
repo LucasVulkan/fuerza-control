@@ -222,3 +222,10 @@ describe('Probar P24-06', () => {
     expect(chip).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 70 });
   });
 });
+
+test('con sustituto, los kilos preparados para el otro no le llegan al ejercicio del programa', () => {
+  const rows = [{ sets: 3, target: 5 }];
+  const patch = { rows: [{ sets: 3, target: 5, kg: 140 }], base: rows };
+  expect(resolveRx({ exerciseId: 'x', rows }, {}, { patch }).rows[0].kg).toBe(140);
+  expect(resolveRx({ exerciseId: 'x', rows }, {}, { patch: { ...patch, replaceWith: 'y' } }).rows[0].kg).toBeUndefined();
+});

@@ -284,3 +284,14 @@ export function PickIcon({ size = 16, color }) {
     </Svg>
   );
 }
+
+/** Una ficha con sus series: «Estructuras». */
+export function StructureIcon({ size = 16, color }) {
+  return (
+    <TwoToneIcon
+      size={size} color={color}
+      g={<Path d="M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />}
+      a={<Path d="M8 9h8M8 12h8M8 15h5" />}
+    />
+  );
+}

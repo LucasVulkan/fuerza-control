@@ -234,6 +234,17 @@ export function rowOutcome({ mode, row, kg, ref, atLeast = false, startRpe = nul
   return { est: c.est, rir: c.rir, bad: c.bad, le: atLeast };
 }
 
+/**
+ * El 1RM con el que se juzga un peso bajado a mano. El calculado para un RPE se
+ * redondea hacia abajo al escalón y se enseña con ESE RPE (47,4 → 45 kg «a RPE 9»);
+ * contando con el 1RM entero, bajar a 42,5 saltaba de 9 a 5. Por debajo del
+ * calculado se cuenta desde él; por encima, el 1RM.
+ */
+export function refBelow({ ref, kg, calc, reps, want }) {
+  if (!(want > 0) || !(calc > 0) || !(kg < calc) || !(ref > 0)) return ref;
+  return Math.min(ref, calc * (1 + (reps + 10 - want) / 30));
+}
+
 /** Los textos cortos de `rowOutcome`: RPE «8 · ≤5 · 10+» y recámara «2 · 5+ · −3». */
 export function effortText(o) {
   if (!o) return { rpe: '—', rir: '—' };
