@@ -9,12 +9,13 @@
 > Fase P26-05 · pendiente · Estructuras y cambiar varios ejercicios · §8
 >
 > Estado: **escrita el 23-dic-2026, sin implementar.** Sale de probar P25 en el
-> móvil y de cuatro rondas de maqueta (v14 a v17, aprobada). Rama
+> móvil y de cuatro rondas de maqueta (v14 a v17, aprobada; la v18 corrige la tarjeta de
+> Preparar). Rama
 > `claude/p24-master-3dafb3`. Sustituye las secciones 9.0, 9.2–9.4, 9.6, 10.1–10.3,
 > 11 y 12.1–12.3 de [P25](P25-editor-y-preparar.md); el motor, el 1RM, el peso de
 > partida y el enlace % / RPE ↔ peso de P25 **no cambian**. Maqueta, que se abre
 > en el navegador y funciona:
-> [`editor-ejercicio-cliente-17.html`](../mockups/editor-ejercicio-cliente-17.html).
+> [`editor-ejercicio-cliente-18.html`](../mockups/editor-ejercicio-cliente-18.html).
 > **La maqueta manda en estructura, orden y textos; las medidas, radios y papeles
 > de texto son los del tema** (§3).
 
@@ -255,13 +256,24 @@ series seguidas que piden lo mismo.
 
 ## 7. P26-04 — Preparar con la misma tabla
 
-`PrepareExerciseCard.jsx` conserva la tarjeta plegable; abierta, lleva
-`SeriesTable`.
+**La tarjeta.** El ejercicio abierto es **la misma tarjeta, que crece**: mismo fondo,
+mismo radio y la cabecera en el mismo sitio. Nunca queda suelto sobre el fondo.
+
+- Toda la cabecera abre y cierra. El chevron gira 90° y pasa a lima al abrir.
+- Cerrada, la segunda línea dice lo que le saldrá («3 × 5 · 102,5 kg / 1 × 5 · 90 kg»,
+  lo cambiado en naranja); abierta, «Última: lun 15 · 3 × 5 · 100 kg · 1RM ≈ 123 kg».
+  «Preparado» sale en los dos casos.
+- Abierta, tras una línea fina: Series y «Última vez», la tabla, y Sustituir y Añadir
+  nota. La tabla va **a sangre y sin fondo propio** (no es otra tarjeta dentro); los
+  botones de dentro usan `surface2` para que se distingan.
+- Una abierta cada vez, como hoy (`NextSessionScreen`, `openSt`); al entrar, la
+  primera. Se anima el alto, como hoy. Cerrarla cierra también la hoja de la serie.
+
+Dentro lleva `SeriesTable`, con estos cambios respecto al editor:
 
 - Aquí **el peso se cambia**: en grande y blanco; lo cambiado, en naranja. Sigue
   mandando lo último que se toca entre peso y % o RPE (`linkField`).
 - `−  +` mueve un escalón. «↺ Volver a lo calculado» quita el peso puesto.
-- Bajo el nombre: «Última: lun 15 · 3 × 5 · 100 kg · 1RM ≈ 123 kg».
 - **Última vez**: botón con el reloj del Workout, a la derecha de Series. Mientras
   se mantiene pulsado, la tabla enseña lo que hizo ese día (reps, kg y el RPE
   apuntado), con «Lun 15 dic» en vez de «Series» y «—» en las series que no hizo.
@@ -273,6 +285,8 @@ series seguidas que piden lo mismo.
 
 **Probar P26-04**
 
+- [ ] Tocar la cabecera de un ejercicio lo abre dentro de su tarjeta y cierra el
+  anterior; volver a tocarla lo cierra. Cerrado, dice lo que le saldrá.
 - [ ] Cambiar el peso solo de S4: sale en naranja y al cliente le llega así.
 - [ ] Bajar el % de una serie después de ponerle peso: el peso se recalcula.
 - [ ] Mantener «Última vez»: enseña lo de ese día; al soltar, vuelve lo preparado.

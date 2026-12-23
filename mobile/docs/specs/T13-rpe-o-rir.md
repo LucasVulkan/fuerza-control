@@ -9,7 +9,6 @@
 > Estado: **escrita el 23-dic-2026, sin implementar.** Va después de
 > [P26](P26-editor-una-linea-por-serie.md), que rehace las hojas que esta traduce.
 > Las tres fases salen juntas: a medias, una pantalla diría RPE y la siguiente RIR.
-> Queda **una decisión del usuario** (§2.1).
 
 ---
 
@@ -30,21 +29,15 @@ se convierte **al pintar y al escribir**, como kilos y libras.
   envía nada: el dato que viaja es el mismo.
 - **Por defecto, RIR.**
 
-### 2.1 Por decidir
+### 2.1 También decidido (usuario, 23-dic)
 
-**1. La forma de programar «RPE»: ¿se adapta o se queda en RPE?** Propuesta:
-**se adapta**. Si no, un cliente en RIR leería «haz 5 reps a RPE 8» y al lado
-tendría una casilla que le pide el RIR: tendría que hacer la cuenta en cada serie, y
-apuntar un 8 donde iba un 2 estropea su 1RM. Un entrenador que piensa en RPE lo pone
-en RPE y ve todo en RPE, también esa forma de programar.
-*La spec está escrita con «se adapta».* Si se queda en RPE, en §4 no cambian el
-nombre del modo ni los valores de sus series, ni el objetivo de esas filas en el
-Workout; ahí haría falta la equivalencia al lado («RPE 8 · RIR 2»).
+**1. La forma de programar «RPE» se adapta** como todo lo demás: en RIR el modo se
+llama «RIR» y la serie pide «5 reps a RIR 2». Si no, un cliente en RIR leería «RPE 8»
+junto a una casilla que le pide el RIR, y apuntar un 8 donde iba un 2 estropea su 1RM.
 
-**2. Quien ya apunta RPE en la app.** Propuesta: al actualizar **se queda en RPE**
-si ya tiene alguna serie con RPE apuntado; RIR es el valor de partida de todos los
-demás. Si se le cambia sin avisar, seguirá escribiendo «8» por costumbre y se
-guardaría como 8 repeticiones en reserva.
+**2. Quien ya apunta RPE se queda en RPE** al actualizar, si tiene alguna serie con
+RPE apuntado. RIR es el valor de partida de todos los demás. Cambiárselo haría que
+su «8» de siempre se guardase como 8 repeticiones en reserva.
 
 ### 2.2 Lo que no cambia
 

@@ -1103,6 +1103,6 @@ la fase en la cabecera y `npm run estado`.
 
 **El editor vuelve a maqueta.** Ocupa demasiado antes de llegar a las series y
 las filas agrupadas no dejan verlas seguidas. Maqueta aprobada:
-[editor-ejercicio-cliente-17.html](../mockups/editor-ejercicio-cliente-17.html).
+[editor-ejercicio-cliente-18.html](../mockups/editor-ejercicio-cliente-18.html).
 Se implementa en [P26](P26-editor-una-linea-por-serie.md); elegir RPE o RIR, en
 [T13](T13-rpe-o-rir.md).
