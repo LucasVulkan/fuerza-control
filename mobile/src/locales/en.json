@@ -1652,7 +1652,7 @@
   "nextSession": {
     "title": "Next session",
     "overRm": "Above their 1RM ({{rm}})",
-    "eyebrow": "Prepare", "noChanges": "No changes: the calculated session will show", "willArrive": "It will arrive when the session is opened", "calculated": "calculated: {{kg}}", "ofRm": "{{pct}} % of their 1RM", "noWeight": "no weight yet", 
+    "eyebrow": "Prepare", "noChanges": "No changes: the calculated session will show", "willArrive": "It will arrive when the session is opened", "calculated": "The app works out {{kg}}", "ofRm": "{{pct}} % of their 1RM", "noWeight": "no weight yet", 
     "neverDone": "Not done yet.", "neverDoneNoWeight": "Not done yet: with no weight, {{name}} chooses it on the first day.",
     "hint": "Prepare their next session. The program does not change, but it may update future suggested weights.",
     "notePlaceholder": "Note (this session only)…",
@@ -3136,6 +3136,7 @@
   },
   "progression": {
     "effort_noWeight": "Pick a weight that gets you to the target RPE",
+    "why_effortMoved": "Worked out from last time, assuming it matched the RPE asked for",
     "why_effortNoRpe": "No RPE logged, so the weight stays the same",
     "why_effortUnreliable": "Too many target reps to work out the weight",
     "why_pct": "A percentage of the reference 1RM",

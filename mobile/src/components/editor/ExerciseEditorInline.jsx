@@ -605,7 +605,7 @@ export default function ExerciseEditorInline({
     const reps = loOf(row.target);
     if (mode === 'pct') return rmUsed > 0 ? t('exerciseEditor.out.pct', { pct: numFmt(row.pct), rm, context: own }) : chip?.why;
     if (chip?.rows?.[i]?.start) return t('exerciseEditor.out.start', { reps, rpe: chip.startRpe, rm, context: own });
-    if (mode === 'rpe' && rmUsed > 0 && !chip?.noRpe) {
+    if (mode === 'rpe' && rmUsed > 0 && !chip?.noRpe && !chip?.rows?.[i]?.moved) {
       return weightForReps(rmUsed, reps, row.rpe) ? t('exerciseEditor.out.rpe', { rpe: row.rpe, rm, context: own }) : t('exerciseEditor.out.noCalc');
     }
     const up = Math.round((kgs[i] - (lastKgs[i] ?? 0)) * 100) / 100;

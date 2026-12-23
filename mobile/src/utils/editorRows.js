@@ -194,12 +194,12 @@ export function rowsLine(rows, { mode, rpeOn, timed }) {
 /**
  * ¿Salen las reps con ese peso y ese 1RM? `rir` = las que quedan en recámara
  * (negativo: las que faltan) y `est` = el RPE estimado. `na`: más de 12 reps, sin
- * cálculo; `unknown`: el 1RM es «como mínimo» (sin RPE apuntado) y no llega.
+ * cálculo (`anyReps` lo hace igual: un peso puesto a mano siempre dice algo); `unknown`: el 1RM es «como mínimo» (sin RPE apuntado) y no llega.
  */
-export function nextCheck({ e1rm, kg, reps, atLeast = false }) {
+export function nextCheck({ e1rm, kg, reps, atLeast = false, anyReps = false }) {
   if (!(e1rm > 0) || !(kg > 0) || !(reps > 0)) return null;
   const pct = Math.round((kg / e1rm) * 100);
-  if (reps > MAX_RELIABLE_REPS) return { pct, na: true };
+  if (reps > MAX_RELIABLE_REPS && !anyReps) return { pct, na: true };
   const rir = repsAt(e1rm, kg) - reps;
   const bad = rir < 0;
   if (atLeast && bad) return { pct, unknown: true };
@@ -228,7 +228,7 @@ export function rowOutcome({ mode, row, kg, ref, atLeast = false, startRpe = nul
   }
   const want = pinned || isDerived(row, mode) ? null : mode === 'rpe' ? row.rpe : startRpe;
   if (want > 0) return { est: want, rir: 10 - want, bad: false, le: false };
-  const c = nextCheck({ e1rm: ref, kg, reps, atLeast });
+  const c = nextCheck({ e1rm: ref, kg, reps, atLeast, anyReps: pinned });
   if (!c || c.na || c.unknown) return null;
   if (c.bad && !pinned) return { est: 10, rir: 0, bad: false, le: atLeast };
   return { est: c.est, rir: c.rir, bad: c.bad, le: atLeast };

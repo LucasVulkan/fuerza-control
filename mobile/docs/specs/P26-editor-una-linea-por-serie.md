@@ -433,3 +433,17 @@ no se usan, commit con su código y `npm run estado`.
 
 - [ ] Preparar un ejercicio en RPE y bajar el peso un escalón: el RPE baja unos 2 puntos.
 - [ ] Sustituir por uno que nunca ha hecho: sale «—» en kg. Por uno que sí, su peso.
+- [ ] En RPE, sin haber apuntado el RPE la última vez: cambiar mucho las reps o el RPE
+  mueve el peso, y cambiar el peso mueve el RPE. También con 15 reps.
+
+### Tercera vuelta (23-dic-2026)
+
+- **Reps, peso y RPE no se enlazaban** si la última vez no se apuntó el RPE, o con más
+  de 12 reps contando la recámara: el motor «mantenía» sin mirar lo que se pidiera. Ahora
+  mantiene solo si la fila pide lo mismo; si no, mueve el peso desde lo que levantó,
+  contando con que salió al RPE que se pedía (sin él, 8; si no llegó a las reps, 10).
+  `chipEffort` → `fromLast`; vale para el editor, Preparar y el Workout.
+- **Bajo el peso (Preparar)**: primero lo que sale del peso que se ve («RPE 7 · 71 % de
+  su 1RM») y en otra línea «La app calcula 45 kg».
+- **Por decidir**: el redondeo siempre hacia abajo hace que con pesos bajos una o dos reps
+  no cambien el peso (7 @8 a 45 kg → 7 @10 son 47,4 y se queda en 45).

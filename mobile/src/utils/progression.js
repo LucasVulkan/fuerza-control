@@ -529,8 +529,13 @@ const maxByRow = (sets, n) => Array.from({ length: n }, (_, r) =>
  * siempre hacia abajo al escalón (`kgForRpe`). Con el estimado, sin RPE apuntado
  * en la última sesión no hay cálculo: mantiene y lo pide. La primera vez, con
  * 1RM ya hay peso; sin él, null.
+ *
+ * Sin cálculo (sin RPE apuntado, o más de 12 reps con las de recámara) una fila
+ * mantiene su peso si pide lo mismo que la última vez. Si pide otras reps u otro RPE,
+ * su peso se mueve desde lo que levantó, contando con que salió al RPE que se le
+ * pedía (`moved`). `ref`: el 1RM que sale de esa cuenta, solo para esa fila.
  */
-function chipEffort(rx, doneSets, t, { exerciseId, earlier, logs, at }) {
+function chipEffort(rx, doneSets, t, { exerciseId, earlier, logs, at, lastRx }) {
   const prog = rx.progression;
   const { rows } = rx;
   const first = !doneSets.length;
@@ -542,14 +547,37 @@ function chipEffort(rx, doneSets, t, { exerciseId, earlier, logs, at }) {
     noRpe: why === 'progression.why_effortNoRpe',
     rows: maxes.map((kg) => ({ kg: kg || null })), ...extra,
   });
-  const { ref: e1rm, fixed } = referenceRm(rx, logsFor(exerciseId, doneSets, earlier, logs), { exerciseId, at });
-  if (first && e1rm == null) return null;
-  if (e1rm == null || !(fixed || first || doneSets.some((s) => parseFloat(s.rpe) > 0))) return hold('progression.why_effortNoRpe');
-
   const reps = (r) => (Array.isArray(r.target) ? r.target[0] : r.target);
   const rpeOf = (r) => r.rpe ?? prog.targetRpe;
+  // La fila `i` desde lo que se hizo. Con otras filas que la última vez, por orden de serie.
+  const fromLast = (r, i) => {
+    const nth = rows.slice(0, i).reduce((n, x) => n + x.sets, 0);
+    const j = !lastRx || lastRx.rows?.length === rows.length ? i : doneSets[Math.min(nth, doneSets.length - 1)]?.row ?? 0;
+    const was = lastRx?.rows?.[j];
+    const best = doneSets.filter((s) => (s.row ?? 0) === j).sort((a, b) => (parseFloat(b.weight) || 0) - (parseFloat(a.weight) || 0))[0];
+    const kg = parseFloat(best?.weight) || 0;
+    if (!kg || !(reps(was ?? {}) > 0)) return { kg: kg || null };
+    const did = parseInt(best.reps, 10) || reps(was);
+    const wasRpe = was.rpe ?? 8;
+    const ref = kg * (1 + (did + 10 - (parseFloat(best.rpe) || (did < reps(was) ? 10 : wasRpe))) / 30);
+    if (reps(r) === reps(was) && rpeOf(r) === wasRpe) return { kg, ref };
+    return { kg: startKg(ref, reps(r), rpeOf(r), prog.step), ref, moved: true };
+  };
+  const holdOrMove = (why) => {
+    const own = rows.map(fromLast);
+    if (!own.some((r) => r.moved)) return hold(why, { rows: own });
+    const kg = own[0].kg;
+    return hold('progression.why_effortMoved', {
+      noRpe: why === 'progression.why_effortNoRpe', rows: own, suggestedWeight: kg,
+      ...(kg > maxes[0] ? { type: 'up', icon: '⬆' } : kg < maxes[0] ? { type: 'down', icon: '⬇' } : {}),
+    });
+  };
+  const { ref: e1rm, fixed } = referenceRm(rx, logsFor(exerciseId, doneSets, earlier, logs), { exerciseId, at });
+  if (first && e1rm == null) return null;
+  if (e1rm == null || !(fixed || first || doneSets.some((s) => parseFloat(s.rpe) > 0))) return holdOrMove('progression.why_effortNoRpe');
+
   const kgs = rows.map((r) => kgForRpe(e1rm, reps(r), rpeOf(r), prog.step));
-  if (kgs[0] === null) return first ? null : hold('progression.why_effortUnreliable');
+  if (kgs[0] === null) return first ? null : holdOrMove('progression.why_effortUnreliable');
 
   const type = first ? 'hold' : kgs[0] > maxes[0] ? 'up' : kgs[0] < maxes[0] ? 'down' : 'hold';
   const why = first || fixed ? 'why_effortRm' : { up: 'why_effortEasier', down: 'why_effortHarder', hold: 'why_effortOnTarget' }[type];
@@ -561,7 +589,7 @@ function chipEffort(rx, doneSets, t, { exerciseId, earlier, logs, at }) {
     msg: t('progression.effort_noWeight'), why: t(`progression.${why}`, ...(why === 'why_effortRm' ? [{ rpe: rpeOf(rows[0]) }] : [])),
     suggestedWeight: kgs[0], suggestedTime: null,
     e1rm, oneRm: e1rm, raw: weightForReps(e1rm, reps(rows[0]), rpeOf(rows[0])), e1rmSessions: 1,
-    rows: kgs.map((kg) => ({ kg, ...(first ? { start: true } : {}) })),
+    rows: kgs.map((kg, i) => (kg === null && !first ? fromLast(rows[i], i) : { kg, ...(first ? { start: true } : {}) })),
   };
 }
 
@@ -749,7 +777,7 @@ function rawProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = n
 
   switch (prog.mode) {
     case 'pct': return pct();
-    case 'rpe': return chipEffort(rx, doneSets, t, ctx);
+    case 'rpe': return chipEffort(rx, doneSets, t, { ...ctx, lastRx });
     default:    return chipProg(rx, setsGiven(exConfig, def), doneSets, t, { ...ctx, lastGoal, lastRx, earlierRx });
   }
 }

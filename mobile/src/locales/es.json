@@ -1652,7 +1652,7 @@
   "nextSession": {
     "title": "Próxima sesión",
     "overRm": "Pasa de su 1RM ({{rm}})",
-    "eyebrow": "Preparar", "noChanges": "Sin cambios: le saldrá lo calculado", "willArrive": "Le llegará al abrir la sesión", "calculated": "calculado: {{kg}}", "ofRm": "{{pct}} % de su 1RM", "noWeight": "sin peso todavía", 
+    "eyebrow": "Preparar", "noChanges": "Sin cambios: le saldrá lo calculado", "willArrive": "Le llegará al abrir la sesión", "calculated": "La app calcula {{kg}}", "ofRm": "{{pct}} % de su 1RM", "noWeight": "sin peso todavía", 
     "neverDone": "Aún no lo ha hecho.", "neverDoneNoWeight": "Aún no lo ha hecho: sin peso, lo elige {{name}} el primer día.",
     "hint": "Prepara su próxima sesión. El programa no cambia, pero puede actualizar los futuros pesos recomendados.",
     "notePlaceholder": "Nota (solo esta sesión)…",
@@ -3136,6 +3136,7 @@
   },
   "progression": {
     "effort_noWeight": "Elige un peso con el que llegues al RPE objetivo",
+    "why_effortMoved": "Calculado desde la última vez, contando con que saliera al RPE que se pedía",
     "why_effortNoRpe": "No apuntaste el RPE, así que el peso se queda igual",
     "why_effortUnreliable": "Con tantas reps objetivo, el peso no se puede calcular",
     "why_pct": "Es el porcentaje del 1RM de referencia",

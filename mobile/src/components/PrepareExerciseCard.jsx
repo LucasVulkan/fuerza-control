@@ -70,13 +70,15 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   // Puesto a mano, o sale de uno que lo está: se juzga igual.
   const byHand = (k) => pinned(k) || (k > 0 && isDerived(rows[k], mode) && byHand(k - 1));
   const startRpe = (k) => (chip?.rows?.[k]?.start ? chip.startRpe : null);
+  // Sin RPE apuntado, la cuenta que hizo el motor para esa fila.
+  const refRow = (k) => chip?.rows?.[k]?.ref;
   const refOf = (k) => {
     if (!pinned(k)) return byHand(k) ? refOf(k - 1) : rm;
-    const want = chip?.noRpe ? null : mode === 'rpe' ? rows[k].rpe : startRpe(k);
-    return refBelow({ ref: rm, kg: kgs[k], calc: recKgs[k], reps: loOf(rows[k].target), want });
+    const want = mode === 'rpe' ? rows[k].rpe : startRpe(k);
+    return refBelow({ ref: refRow(k) ?? rm, kg: kgs[k], calc: recKgs[k], reps: loOf(rows[k].target), want });
   };
   const effort = (k) => (timed || !weighted || chip?.assist ? null : rowOutcome({
-    mode, row: rows[k], kg: kgs[k], ref: refOf(k), atLeast, pinned: byHand(k), startRpe: startRpe(k),
+    mode, row: rows[k], kg: kgs[k], ref: refOf(k), atLeast: atLeast && !refRow(k), pinned: byHand(k), startRpe: startRpe(k),
   }));
   const pctOf = (k) => (rm > 0 && kgs[k] > 0 ? Math.round((kgs[k] / rm) * 100) : null);
 
@@ -104,10 +106,13 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
       unit, decimal: true, min: 0, max: toDisplay(600), step: toDisplay(step),
       value: kg > 0 ? toDisplay(kg) : null, start: toDisplay(step * 4), changed: pinned(k),
       hint: [
-        pinned(k) && c > 0 ? t('nextSession.calculated', { kg: kgTxt(c) }) : null,
-        mode !== 'rpe' && e ? `RPE ${effortText(e).rpe}` : null,
-        mode !== 'pct' && pct != null ? t('nextSession.ofRm', { pct }) : null,
-      ].filter(Boolean).join(' · ') || (kg > 0 ? null : t('nextSession.noWeight')),
+        // Lo que sale del peso que se ve, y aparte el de la app: juntos, el % parecía del calculado.
+        [
+          e && (mode !== 'rpe' || pinned(k)) ? `RPE ${effortText(e).rpe}` : null,
+          mode !== 'pct' && pct != null ? t('nextSession.ofRm', { pct }) : null,
+        ].filter(Boolean).join(' · '),
+        pinned(k) && c > 0 && c !== kg ? t('nextSession.calculated', { kg: kgTxt(c) }) : null,
+      ].filter(Boolean).join('\n') || (kg > 0 ? null : t('nextSession.noWeight')),
     };
   };
   // El único aviso, y no bloquea (§12.4): decide el entrenador.

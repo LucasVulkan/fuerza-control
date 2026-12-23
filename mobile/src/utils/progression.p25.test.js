@@ -35,6 +35,17 @@ describe('P25-02 — el 1RM de referencia', () => {
     expect(next(rpe(), [did(rpe(), 90, 5, null)])).toMatchObject({ noRpe: true, suggestedWeight: 90 });
     expect(next(rpe(), [])).toBeNull();
   });
+  it('sin RPE apuntado, cambiar reps o RPE mueve el peso; lo mismo, lo mantiene', () => {
+    const cfgOf = (target, r) => rpe({ rows: [{ sets: 3, target, rpe: r }] });
+    const kg = (target, r, last = did(cfgOf(7, 8), 100, 7, null)) => next(cfgOf(target, r), [last]).suggestedWeight;
+    expect([kg(7, 8), kg(4, 8), kg(10, 8), kg(7, 10), kg(7, 6)]).toEqual([100, 107.5, 92.5, 105, 95]);
+    // Más de 12 reps con la recámara: igual, con el RPE apuntado.
+    const many = did(cfgOf(15, 8), 30, 15, 8);
+    expect([kg(15, 8, many), kg(10, 8, many), kg(20, 8, many)]).toEqual([30, 32.5, 25]);
+    // Solo una serie cambiada: las demás siguen con su peso.
+    const split = next(rpe({ rows: [{ sets: 1, target: 4, rpe: 8 }, { sets: 2, target: 7, rpe: 8 }] }), [did(cfgOf(7, 8), 100, 7, null)]);
+    expect(split.rows.map((r) => r.kg)).toEqual([107.5, 100]);
+  });
   it('la subida del fijo cuenta los entrenos en % y RPE, no los de Progresión', () => {
     const rx = resolveRx(rpe({ oneRm: fixed(120, { upOnSuccess: 2.5 }) }), BB);
     const logs = (e) => [{ timestamp: AT - DAY, exercises: [e] }];
