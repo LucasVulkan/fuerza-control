@@ -133,12 +133,12 @@ function StepButton({ onPress, plus, sf, side, boxed }) {
 // que sube de 2.5 en 2.5 y deja escribir 7.5).
 // `boxed` (P24-07): la variante del editor nuevo, siempre horizontal y sin celda
 // del número; el label es opcional (una fila que ya lo pinta aparte). `changed`
-// pone el número en naranja y `note` va debajo de él («antes 5»). `steps`: lista
+// pone el número en naranja. `steps`: lista
 // de valores permitidos (0,5 · 1 · 1,25…); el − / + salta al vecino y lo
 // escrito se ajusta al más cercano.
-// Solo `boxed` (P25-08): `sub` va bajo el rótulo (`subTone` 'orange'), `approx` pinta el
-// número en gris con «≈» (sale de otro campo) y `value` null es «—»: el primer + pone `start`.
-export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, changed, note, steps, sub, subTone, approx, start }) {
+// Solo `boxed` (P25-08): `sub` va bajo el rótulo y `value` null es «—»: el primer + pone
+// `start`.
+export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, changed, steps, sub, start }) {
   const sf = useThemedStyles(makeSf);
   const swipeLock = useSwipeLock();   // un deslizamiento que empieza aquí no cambia de ejercicio (P16-04)
   const [draft, setDraft] = useState(String(value ?? ''));
@@ -224,7 +224,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
     else setDraft(String(value ?? ''));
   }
 
-  const vText = boxed ? [sf.boxValueText, changed && sf.changed, approx && sf.approx] : sf.valueText;
+  const vText = boxed ? [sf.boxValueText, changed && sf.changed] : sf.valueText;
   const valueCell = (
       <Pressable style={boxed ? sf.boxValueWrap : sf.valueWrap} onPress={() => inputRef.current?.focus()}>
         <Reanimated.View style={[sf.valueRow, numStyle]}>
@@ -237,7 +237,6 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
             {draft || (value == null ? '—' : '0')}
           </Text>
         )}
-        {approx ? <Text style={[sf.boxValueText, sf.approx]}>≈</Text> : null}
         <TextInput
           ref={inputRef}
           style={[vText, sf.valueInput, boxed && sf.boxInput,
@@ -248,12 +247,11 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
           onFocus={() => setFocusW(Math.max(1, fitW))}
           onBlur={handleBlur}
           placeholder={value == null ? '—' : undefined}
-          placeholderTextColor={sf.approx.color}
+          placeholderTextColor={sf.empty.color}
           selectTextOnFocus
         />
         {!!unit && <Text style={sf.unit}>{unit}</Text>}
         </Reanimated.View>
-        {!!note && <Text style={sf.boxNote}>{note}</Text>}
       </Pressable>
   );
 
@@ -263,7 +261,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
         {!!label && (
           <View style={sf.boxLabel}>
             <Text style={sf.labelHorizontal} numberOfLines={1}>{label}</Text>
-            {!!sub && <Text style={[sf.boxSub, subTone === 'orange' && sf.changed]}>{sub}</Text>}
+            {!!sub && <Text style={sf.boxSub}>{sub}</Text>}
           </View>
         )}
         <View style={sf.boxControls}>
@@ -439,7 +437,7 @@ const makeSf = (th) => StyleSheet.create({
   boxRow:      { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   boxLabel:    { flex: 1, minWidth: 0, gap: spacing.xs },
   boxSub:      { ...textStyles.label, color: th.colors.mutedLight },
-  approx:      { color: th.colors.muted },
+  empty:       { color: th.colors.muted },
   boxControls: { flexDirection: 'row', alignItems: 'center' },
   // 44 de área táctil alrededor de la caja de 34.
   boxBtn:  { width: BOX_TOUCH, height: BOX_TOUCH, alignItems: 'center', justifyContent: 'center' },
@@ -450,6 +448,5 @@ const makeSf = (th) => StyleSheet.create({
   boxValueWrap: { minWidth: 72, alignItems: 'center', justifyContent: 'center' },
   boxValueText: { ...textStyles.heading, color: th.colors.text, textAlign: 'center', includeFontPadding: false },
   boxInput:     { width: BOX_INPUT_W },
-  boxNote:      { ...textStyles.label, color: th.colors.orange, textAlign: 'center' },
   changed:      { color: th.colors.orange },
 });

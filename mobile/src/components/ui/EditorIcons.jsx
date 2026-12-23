@@ -266,3 +266,12 @@ export function SortIcon({ size = 14, color }) {
     </Svg>
   );
 }
+
+/** El reloj de «Última vez» (Workout y Preparar). */
+export function ClockIcon({ size = 22, color }) {
+  return (
+    <Svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4M12 8v4l3 2" />
+    </Svg>
+  );
+}

@@ -92,11 +92,12 @@ export function DockHint({ text, center, warn }) {
  *   typed          se puede cambiar el tipo (reps y con peso)
  *   setField       `(fila, i, campo, valor) → fila`; Preparar enlaza ahí peso y % o RPE
  *   why(i)         de dónde sale el peso calculado (texto) · `onPrepare`: el enlace a Preparar
- *   kgField(i)     las props del peso, donde se cambia · `onCalc`: quitar el puesto a mano
+ *   kgField(i)     las props del peso (y `hint`), donde se cambia (Preparar)
+ *   goal           el % o el RPE que sale de un peso puesto a mano, en vez del de la fila
  *   est            `{ effort(i), text(i) }`: el RPE estimado y su explicación
  */
 export default function SeriesDock({
-  sel, onSel, rows, onRows, mode, timed, typed, startLabel, rmFixed, own, setField, why, onPrepare, kgField, onCalc, est,
+  sel, onSel, rows, onRows, mode, timed, typed, startLabel, rmFixed, own, setField, why, onPrepare, kgField, goal, est,
 }) {
   const { t, i18n } = useTranslation();
   const th     = useTheme();
@@ -222,12 +223,12 @@ export default function SeriesDock({
   } else if (c === 'pct') {
     body = (
       <>
-        <Stepper key={key} value={r.pct ?? 75} min={30} max={100} step={2.5} decimal unit="%" onChange={(v) => set('pct', v)} />
-        {presets(PRESETS.pct, r.pct, (v) => set('pct', v))}
+        <Stepper key={key} value={goal ?? r.pct ?? 75} min={30} max={100} step={2.5} decimal unit="%" onChange={(v) => set('pct', v)} />
+        {presets(PRESETS.pct, goal ?? r.pct, (v) => set('pct', v))}
       </>
     );
   } else if (c === 'rpe') {
-    const rpe = Math.round(r.rpe ?? 8);
+    const rpe = goal ?? Math.round(r.rpe ?? 8);
     body = (
       <>
         <Stepper key={key} value={rpe} min={6} max={10} unit="RPE" onChange={(v) => set('rpe', v)} />
@@ -236,10 +237,12 @@ export default function SeriesDock({
       </>
     );
   } else if (kgField) {
+    const { hint, ...kf } = kgField(i);
     body = (
       <>
-        <Stepper key={key} {...kgField(i)} onChange={(v) => set('kg', v)} />
-        {onCalc && rows.slice(from, to + 1).some((x) => x.kg > 0) && presets([{ id: 'calc', label: t('nextSession.backToRec') }], null, () => set('kg', null))}
+        <Stepper key={key} {...kf} onChange={(v) => set('kg', v)} />
+        {hint ? <DockHint center text={hint} /> : null}
+        {rows.slice(from, to + 1).some((x) => x.kg > 0) && presets([{ id: 'calc', label: t('nextSession.backToRec') }], null, () => set('kg', null))}
       </>
     );
   } else {

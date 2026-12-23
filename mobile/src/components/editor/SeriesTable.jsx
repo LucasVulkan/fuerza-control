@@ -10,6 +10,7 @@
  *   kg       por serie, el peso ya en texto o null («—»)
  *   effort   por serie, `rowOutcome`
  *   editKg   el peso se cambia (Preparar); `chg(i, campo)`: sale en naranja
+ *   goal     por serie, el % o el RPE que sale de un peso puesto a mano, o null
  *   warn     por serie, el aviso de debajo o null
  *   warm     `{ text, on, onPress }`: la línea de calentamiento
  *   held     por serie, `{ reps, kg, rpe }` | null: lo que hizo la última vez
@@ -59,7 +60,7 @@ export function SeriesHead({ n, title, onLess, onMore, children, bare }) {
 }
 
 export default function SeriesTable({
-  rows, mode, timed, weighted, typed, unit, sel, onCell, kg, effort, editKg, chg, warn, warm, held, bare,
+  rows, mode, timed, weighted, typed, unit, sel, onCell, kg, effort, editKg, chg, goal, warn, warm, held, bare,
 }) {
   const { t, i18n } = useTranslation();
   const th     = useTheme();
@@ -83,6 +84,7 @@ export default function SeriesTable({
       const own = der && !(r.kg > 0);
       return { text: kg[i] ?? '—', quiet: !editKg, note: !own ? null : r.type === 'rp' ? t(`${R}afterRest`, { sec: r.rest ?? 15 }) : fromText(r) };
     }
+    if (goal?.[i]) return { text: goal[i], quiet: true, unit: c === 'pct' ? ' %' : null };
     if (der) return { text: '·', quiet: true, to: 'kg' };   // su peso sale de la serie de arriba
     return c === 'pct' ? { text: num(r.pct ?? 75), unit: ' %' } : { text: num(r.rpe ?? 8) };
   };
@@ -121,7 +123,7 @@ export default function SeriesTable({
               const v  = held ? heldOf(held[i], c) : valueOf(r, i, c);
               const on = !held && sel?.c === c;
               const text = (
-                <Text style={[v.quiet ? styles.calc : styles.val, v.warn && styles.warnTone, chg?.(i, c) && styles.warnTone]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                <Text style={[v.quiet ? styles.calc : styles.val, (v.warn || (!held && chg?.(i, c))) && styles.warnTone]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {v.text}{v.unit ? <Text style={styles.unit}>{v.unit}</Text> : null}
                 </Text>
               );

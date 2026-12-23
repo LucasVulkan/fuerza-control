@@ -10,13 +10,13 @@
  *
  * Sin nodo en Figma: cabecera, segmentado de sesiones y tarjeta de identidad del
  * editor (`EditorIdentityCard`); el contenido de cada ejercicio es el del editor
- * (`RowsEditor`, `RowSheet`).
+ * (`SeriesTable`, `SeriesDock`): la hoja de la serie abierta va en el sitio del pie.
  */
 
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { View, TouchableOpacity, ScrollView, StyleSheet, Keyboard } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, Keyboard, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text } from '../components/ui/Text';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
 import { clientStageIndex, stageDaysAt } from '../utils/stageProgress';
@@ -25,9 +25,10 @@ import { headOf } from '../utils/sessionOverride';
 import { hasSendable } from '../utils/prepare';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import SegmentedControl from '../components/ui/SegmentedControl';
-import PrepareExerciseCard from '../components/PrepareExerciseCard';
+import PrepareExerciseCard, { PrepareDock } from '../components/PrepareExerciseCard';
 import EditorIdentityCard from '../components/editor/EditorIdentityCard';
 import { sessionTag } from '../utils/editorIdentity';
+import { useDockScroll } from '../hooks/useDockScroll';
 import { spacing, textStyles } from '../theme';
 import { useThemedStyles } from '../useTheme';
 
@@ -38,7 +39,6 @@ const EMPTY_LOG = [];
 export default function NextSessionScreen({ navigation, route }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(makeStyles);
-  const insets = useSafeAreaInsets();
   const clientId = route.params?.clientId;
 
   const clients          = useStore((s) => s.clients);
@@ -86,6 +86,8 @@ export default function NextSessionScreen({ navigation, route }) {
   // Qué tarjeta está abierta: la primera de cada sesión hasta que se toca otra.
   const [openSt, setOpenSt] = useState({ tid: null, id: null });
   const openId = openSt.tid === selectedId ? openSt.id : template?.exercises?.[0]?.exerciseId ?? null;
+  const [sel, setSel] = useState(null);   // la serie que se cambia, del ejercicio abierto
+  const { scrollRef, onScroll, onTap, box } = useDockScroll();
   const [now] = useState(() => Date.now());   // «hoy» de las cuentas del 1RM
 
   // Sustituir: el selector deja su elección en `ui._blockPickerResult` (como el de los bloques).
@@ -126,12 +128,21 @@ export default function NextSessionScreen({ navigation, route }) {
     }
   }
 
+  // Lo que comparten la tarjeta de un ejercicio y la hoja de su serie.
+  const propsOf = (exConfig) => ({
+    exConfig, def: allExercises[exConfig.exerciseId], entry: override?.exercises?.[exConfig.exerciseId],
+    log: clientLogs?.[clientId] ?? EMPTY_LOG, program: activeProgram, templateId: selectedId, getTemplate: getEffectiveTemplate, now,
+    onWrite: (patch) => setOverrideTarget(clientId, selectedId, exConfig.exerciseId, patch),
+  });
+  const openEx = sel && template?.exercises?.find((x) => x.exerciseId === openId);
+
   function handleClear() {
+    setSel(null);
     clearOverride(clientId, selectedId);
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
       <ScreenHeader
         onBack={() => navigation.goBack()}
         eyebrow={t('nextSession.title')}
@@ -146,8 +157,10 @@ export default function NextSessionScreen({ navigation, route }) {
       {!activeProgram ? (
         <View style={styles.empty}><Text style={styles.emptyText}>{t('nextSession.noProgram')}</Text></View>
       ) : (
-        <>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View {...box}>
           <ScrollView
+            ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16}
             style={{ flex: 1 }}
             contentContainerStyle={[styles.scrollContent, { paddingBottom: spacing.xxl }]}
             keyboardShouldPersistTaps="handled"
@@ -157,7 +170,7 @@ export default function NextSessionScreen({ navigation, route }) {
               <SegmentedControl
                 options={templateIds.map((id) => ({ id, label: getEffectiveTemplate(id)?.label ?? '·' }))}
                 value={selectedId}
-                onChange={setSelRaw}
+                onChange={(id) => { setSel(null); setSelRaw(id); }}
               />
             )}
 
@@ -173,32 +186,30 @@ export default function NextSessionScreen({ navigation, route }) {
 
             {(template?.exercises ?? []).map((exConfig) => {
               const id = exConfig.exerciseId;
-              const entry = override?.exercises?.[id];
+              const props = propsOf(exConfig);
+              const { replaceWith } = props.entry ?? {};
               return (
                 <PrepareExerciseCard
                   key={id}
-                  exConfig={exConfig}
-                  def={allExercises[id]}
-                  replaceDef={entry?.replaceWith ? allExercises[entry.replaceWith] : null}
+                  {...props}
+                  replaceDef={replaceWith ? allExercises[replaceWith] : null}
                   clientName={client.name}
-                  log={clientLogs?.[clientId] ?? EMPTY_LOG}
-                  program={activeProgram}
-                  templateId={selectedId}
-                  getTemplate={getEffectiveTemplate}
-                  entry={entry}
-                  now={now}
                   open={openId === id}
-                  onToggle={() => setOpenSt({ tid: selectedId, id: openId === id ? null : id })}
-                  onWrite={(patch) => setOverrideTarget(clientId, selectedId, id, patch)}
+                  onToggle={() => { setSel(null); setOpenSt({ tid: selectedId, id: openId === id ? null : id }); }}
+                  sel={openId === id ? sel : null}
+                  onSel={setSel}
+                  onTap={onTap}
                   onSubstitute={() => substitute(id)}
                 />
               );
             })}
           </ScrollView>
+          </View>
 
           {/* Enviar — geometría del botón de guardar del Workout, en el azul del
               CTA "enviar a clientes" de Clientes: es una acción del entrenador */}
-          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+          {openEx ? <PrepareDock key={openId} sel={sel} onSel={setSel} {...propsOf(openEx)} /> : (
+          <View style={styles.footer}>
             <TouchableOpacity
               style={[styles.sendBtn, !hasTargets && styles.sendBtnDisabled]}
               onPress={handleSend}
@@ -211,7 +222,8 @@ export default function NextSessionScreen({ navigation, route }) {
             </TouchableOpacity>
             <Text style={styles.footerNote}>{t(hasTargets ? 'nextSession.willArrive' : 'nextSession.noChanges')}</Text>
           </View>
-        </>
+          )}
+        </KeyboardAvoidingView>
       )}
     </SafeAreaView>
   );
@@ -231,7 +243,7 @@ const makeStyles = (th) => StyleSheet.create({
   // ── Enviar ──
   footer: {
     paddingHorizontal: spacing.lg,
-    paddingTop:        spacing.md,
+    paddingVertical:   spacing.md,
     backgroundColor:   th.colors.bg,
   },
   sendBtn: {

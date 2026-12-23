@@ -5,7 +5,7 @@
  */
 import { isPrepared } from './sessionOverride';
 import { resolveRx } from './rx';
-import { isPlus, isDerived, splitRows, packRows, totalSets } from './editorRows';
+import { isPlus, isDerived, splitRows, packRows, totalSets, loOf, repsAt, repsAtPct } from './editorRows';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -85,12 +85,25 @@ export function hasSendable(override, template, lib = {}) {
   });
 }
 
+/** Las series que se hicieron, en orden. */
+export const doneSets = (sets) => (sets ?? []).filter((s) => s.done || [s.weight, s.reps, s.time].some((v) => parseFloat(v) > 0));
+
+/**
+ * Por qué sale ese RPE estimado: «Con su 1RM (≈ 123 kg), con 102,5 kg salen unas 6
+ * reps y le pides 5». En %, sin el 1RM. null si no hay con qué. `own` = para uno mismo.
+ */
+export function effortWhy(t, { mode, row, kg, rm, rmTxt, pinned = false, own, kgTxt, num }) {
+  const o = { rm: rmTxt, reps: loOf(row.target), context: own };
+  if (mode === 'pct' && !pinned && !isDerived(row, mode)) return t('exerciseEditor.dock.estPct', { ...o, pct: num(row.pct), max: repsAtPct(row.pct) });
+  return rm > 0 && kg > 0 ? t('exerciseEditor.dock.estKg', { ...o, kg: kgTxt(kg), max: repsAt(rm, kg) }) : null;
+}
+
 /**
  * Lo que hizo una sesión en una línea: «3 × 5 · 100 kg a RPE 8 + 1 × 5 · 90 kg».
  * El RPE solo si todas las series son iguales, y el más alto.
  */
 export function doneText(sets, { timed = false, fmt, num, rpe: atRpe }) {
-  const done = (sets ?? []).filter((s) => s.done || parseFloat(s.weight) > 0 || parseFloat(timed ? s.time : s.reps) > 0);
+  const done = doneSets(sets);
   const groups = packRows(done.map((s) => {
     const kg = parseFloat(s.weight) || 0;
     return { sets: 1, target: parseFloat(timed ? s.time : s.reps) || 0, ...(kg > 0 ? { kg } : {}) };

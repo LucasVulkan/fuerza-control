@@ -36,11 +36,11 @@ import {
 import { workingRm, weightForReps } from '../../utils/oneRm';
 import {
   STEP_VALUES, isRange, totalSets, withRange, switchMode, cleanRows, nextKgs, pctForReps, loOf, hiOf,
-  isDerived, asNormal, pickCell, splitRows, packRows, fromText, repsAt, repsAtPct, rowOutcome,
+  isDerived, asNormal, pickCell, splitRows, packRows, fromText, repsAtPct, rowOutcome,
 } from '../../utils/editorRows';
 import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
 import { headOf, isPrepared } from '../../utils/sessionOverride';
-import { summaryRows, doneText } from '../../utils/prepare';
+import { summaryRows, doneText, effortWhy } from '../../utils/prepare';
 import { warmupSteps } from '../../utils/warmup';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
@@ -594,7 +594,7 @@ export default function ExerciseEditorInline({
     `${nx('last')}: ${new Date(refs[0].timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', '')}`,
     // De otra sesión (vinculado, o el motor cogió la de otra del programa): se dice cuál.
     lastTpl && !templateChainIds(templateId, getTpl).includes(lastTpl) ? (getTpl(lastTpl)?.label ?? getTpl(lastTpl)?.name) : null,
-    doneText(lastEx.sets, { timed: lastEx.rx?.measure === 'time', fmt: fmtKg, num: numFmt, rpe: (n) => nx('atRpe', { rpe: n }) }),
+    doneText(lastEx.sets, { timed: lastEx.rx?.measure ? lastEx.rx.measure === 'time' : isTime, fmt: fmtKg, num: numFmt, rpe: (n) => nx('atRpe', { rpe: n }) }),
   ].filter(Boolean).join(' · ') : null;
   // Lo preparado que vale: no se descartó (P24-13) y lleva algo. Solo se enseña, no se toca.
   const prepEntry = headOf(ovRaw)?.exercises?.[exConfig.exerciseId];
@@ -732,12 +732,9 @@ export default function ExerciseEditorInline({
     setSel(pickCell(rows, k, c, c === 'est' ? null : c === 'kg' ? (isDerived(rows[k], mode) ? 'from' : null) : c));
   };
   const openDock = (c, e) => { dock.onTap(e); setSel(sel?.c === c ? null : { c }); };
-  const estText = (k) => {
-    const g = at[k], r = packed[g];
-    const o = { rm: fmtRm(rmUsed ?? 0, rmPrefix), reps: loOf(r.target), context: own };
-    if (mode === 'pct' && !isDerived(r, mode)) return t('exerciseEditor.dock.estPct', { ...o, pct: numFmt(r.pct), max: repsAtPct(r.pct) });
-    return rmUsed > 0 && kgs[g] > 0 ? t('exerciseEditor.dock.estKg', { ...o, kg: fmtKg(kgs[g]), max: repsAt(rmUsed, kgs[g]) }) : null;
-  };
+  const estText = (k) => effortWhy(t, {
+    mode, row: packed[at[k]], kg: kgs[at[k]], rm: rmUsed, rmTxt: fmtRm(rmUsed ?? 0, rmPrefix), own, kgTxt: fmtKg, num: numFmt,
+  });
   const warmPick  = warmupMode === 'custom' ? 'custom' : warmupMode === 'none' ? 0 : warmupSets;
   const dockNode  = !sel ? null
     : sel.c === 'rest' ? (

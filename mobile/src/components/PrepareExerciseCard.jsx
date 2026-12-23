@@ -1,8 +1,8 @@
 /**
- * PrepareExerciseCard — un ejercicio de «Preparar» (P25-08, §12; maqueta
- * preparar-4.html): tarjeta plegable. Cerrada, una línea por fila con lo que
- * saldrá; abierta, la última vez, los campos de la fila —con el Peso como uno
- * más— o la tabla y su hoja, y Sustituir / Nota.
+ * PrepareExerciseCard — un ejercicio de «Preparar» (P25-08, P26-04): tarjeta que
+ * crece al abrirla. Cerrada, lo que le saldrá; abierta, la última vez, la tabla de
+ * series del editor —con el Peso como uno más— y Sustituir / Nota.
+ * `PrepareDock` es la hoja de abajo de su serie: la pinta la pantalla.
  *
  * Todo lo que se cambia es el PARCHE de ese ejercicio (`onWrite(entry)` =
  * `setOverrideTarget`): el programa no se toca. El peso y el % (o el RPE) piden
@@ -13,35 +13,33 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import Reanimated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Text, TextInput } from './ui/Text';
-import DonePills from './ui/DonePills';
-import RowsEditor, { RowFields, Chevron } from './editor/RowsEditor';
-import RowSheet from './editor/RowSheet';
+import { ClockIcon } from './ui/EditorIcons';
+import { Chevron } from './editor/Chevron';
+import SeriesTable, { SeriesHead } from './editor/SeriesTable';
+import SeriesDock from './editor/SeriesDock';
 import { collapseOut, FOLD_MS } from './ui/collapseOut';
-import { resolveRx } from '../utils/rx';
+import { resolveRx, rowOfSet } from '../utils/rx';
 import { progressionChip, referenceRm } from '../utils/progression';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isPrepared } from '../utils/sessionOverride';
-import { nextKgs, cleanRows, derivedKgs, removeRow, rowOutcome, effortText, repsAt, repsAtPct } from '../utils/editorRows';
-import { patchRows, linkField, summaryRows } from '../utils/prepare';
+import {
+  nextKgs, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, asNormal, pickCell,
+} from '../utils/editorRows';
+import { patchRows, linkField, summaryRows, doneText, doneSets, effortWhy } from '../utils/prepare';
 import { variantLabel } from '../utils/variants';
 import { useWeightUnit } from '../hooks/useWeightUnit';
 import { spacing, textStyles, withOpacity } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 
-export default function PrepareExerciseCard({
-  exConfig, def, replaceDef, clientName, log, program, templateId, getTemplate, entry, now,
-  open, onToggle, onWrite, onSubstitute,
-}) {
+/**
+ * Las cuentas de un ejercicio preparado, para la tarjeta y su hoja. Van sobre las
+ * filas juntadas (`rows`, con `k`); lo que se toca, por serie (`sets`, con `i`).
+ */
+function usePrepared({ exConfig, def, log, program, templateId, getTemplate, entry, now, onWrite }) {
   const { t, i18n } = useTranslation();
-  const th = useTheme();
-  const styles = useThemedStyles(makeStyles);
   const { label: unit, toDisplay, toKg } = useWeightUnit();
   const num = (n) => String(Math.round(n * 100) / 100).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
   const kgTxt = (kg) => `${num(toDisplay(kg))} ${unit}`;
-
-  const [openRow, setOpenRow] = useState(null);   // la fila abierta en su hoja
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState(entry?.note ?? '');
 
   // El programa y el programa + lo preparado (la última capa, P24-06).
   const base = resolveRx(exConfig, def).rows;
@@ -49,7 +47,6 @@ export default function PrepareExerciseCard({
   const rows = rx.rows;
   const { mode, measure } = rx;
   const timed = measure === 'time';
-  const rpeOn = mode === 'rpe';
   const { weighted } = rx;
   const live = rx.patchDropped ? { ...entry, rows: undefined } : entry;   // lo descartado no cuenta
 
@@ -75,166 +72,199 @@ export default function PrepareExerciseCard({
   }));
   const pctOf = (k) => (rm > 0 && kgs[k] > 0 ? Math.round((kgs[k] / rm) * 100) : null);
 
+  // Por serie: a qué fila va cada una y cómo estaba en el programa.
+  const sets = splitRows(rows), was = splitRows(base);
+  const at = sets.map((_, i) => rowOfSet(rows, i));
+
   // Escribir = el parche de este ejercicio.
   const write = (next) => { const p = patchRows(next, base); onWrite({ rows: p.rows, base: p.base }); };
-  const link = (k, field, value) => write(rows.map((x, j) => (j === k ? linkField(x, base[k], field, value, calcOf(k)) : x)));
-  const reset = () => { setOpenRow(null); onWrite({ rows: null, base: null, replaceWith: null }); };
-
-  // Los campos: los del modo, con «en el programa: 5» si se han cambiado, y el Peso.
-  const inProgram = (v) => ({ changed: true, sub: t('nextSession.inProgram', { value: v }), subTone: 'orange', note: undefined });
-  const field = (key, props, k) => {
-    const b = base[k];
-    if (key === 'pct' || key === 'rpe') {
-      const link1 = { onChange: (v) => link(k, key, v) };
-      if (pinned(k)) {
-        const e = effort(k);
-        const v = key === 'pct' ? pctOf(k) : e && !e.bad ? e.est : null;
-        // Del «≈ 82 %» se sale al 2,5 más cercano.
-        if (key === 'pct') link1.onChange = (x) => link(k, key, Math.round(x / 2.5) * 2.5);
-        return { ...link1, value: v, approx: v != null, start: rows[k][key], sub: t('nextSession.fromWeight') };
-      }
-      return { ...link1, ...(b && b[key] !== rows[k][key] ? inProgram(`${num(b[key] ?? 0)}${key === 'pct' ? ' %' : ''}`) : null) };
-    }
-    if (!b) return null;
-    if (key === 'sets') return b.sets !== rows[k].sets ? inProgram(b.sets) : { changed: false };
-    if (!key.startsWith('target')) return null;
-    const i = Number(key.slice(6) || 0);
-    const was = Array.isArray(b.target) ? b.target[i] : b.target;
-    return was !== props.value ? inProgram(was) : { changed: false, note: undefined };
+  const setField = (x, i, field, v) => {
+    const c = calcOf(at[i]);
+    // Volver al peso calculado es dejarlo sin poner.
+    const val = field !== 'kg' ? v : v > 0 && v !== toDisplay(c) ? toKg(v) : null;
+    return linkField(x, was[i], field, val, c);
   };
-  const kgField = (k) => {
-    if (!weighted) return null;
-    const c = calcOf(k), kg = kgs[k];
-    const e = effort(k), pct = pctOf(k);
-    const out = [
-      pinned(k) && c > 0 ? t('nextSession.calculated', { kg: kgTxt(c) }) : null,
-      mode !== 'rpe' && e ? `RPE ${effortText(e).rpe}` : null,
-      mode !== 'pct' && pct != null ? t('nextSession.ofRm', { pct }) : null,
-    ].filter(Boolean).join(' · ');
+  // Con el peso puesto a mano, el % y el RPE salen de él.
+  const goalOf = (k) => {
+    if (!pinned(k)) return null;
+    const e = effort(k);
+    return mode === 'pct' ? pctOf(k) : mode === 'rpe' && e && !e.bad ? e.est : null;
+  };
+  const kgField = (i) => {
+    const k = at[i], kg = kgs[k], c = calcOf(k), pct = pctOf(k), e = effort(k);
     return {
-      label: t('nextSession.weight'), unit, decimal: true, min: 0, max: toDisplay(600), step: toDisplay(step),
+      unit, decimal: true, min: 0, max: toDisplay(600), step: toDisplay(step),
       value: kg > 0 ? toDisplay(kg) : null, start: toDisplay(step * 4), changed: pinned(k),
-      sub: out || (kg > 0 ? undefined : t('nextSession.noWeight')), subTone: pinned(k) ? 'orange' : undefined,
-      onChange: (v) => link(k, 'kg', v > 0 && v !== toDisplay(c) ? toKg(v) : null),
+      hint: [
+        pinned(k) && c > 0 ? t('nextSession.calculated', { kg: kgTxt(c) }) : null,
+        mode !== 'rpe' && e ? `RPE ${effortText(e).rpe}` : null,
+        mode !== 'pct' && pct != null ? t('nextSession.ofRm', { pct }) : null,
+      ].filter(Boolean).join(' · ') || (kg > 0 ? null : t('nextSession.noWeight')),
     };
   };
   // El único aviso, y no bloquea (§12.4): decide el entrenador.
   const warnOf = (k) => {
     if (!effort(k)?.bad) return null;
     const max = pinned(k) ? repsAt(rm, kgs[k]) : repsAtPct(rows[k].pct);
-    return t(!max ? 'nextSession.overRm' : rm > 0 ? 'nextSession.withRm' : 'exerciseEditor.rows.tooMany', { rm: rmTxt, pct: num(rows[k].pct ?? 0), max });
+    return t(!max ? 'nextSession.overRm' : pinned(k) ? 'nextSession.withKg' : 'exerciseEditor.rows.tooMany', { rm: rmTxt, kg: kgTxt(kgs[k] ?? 0), pct: num(rows[k].pct ?? 0), max });
   };
 
-  const prepared = isPrepared(live);
+  const estText = (i) => {
+    const k = at[i];
+    return effortWhy(t, { mode, row: rows[k], kg: kgs[k], rm, rmTxt, pinned: pinned(k), kgTxt, num });
+  };
+  return {
+    rx, rows, base, sets, was, at, mode, timed, weighted, live, refs, lastEx, rmTxt, kgs, unit, num, kgTxt, toDisplay, fixed,
+    pinned, pctOf, effort, goalOf, warnOf, write, setField, kgField, estText,
+    typed: !timed && weighted, date: refs[0] && new Date(refs[0].timestamp),
+  };
+}
+
+/** La hoja de la serie que se está cambiando (`sel`, de `pickCell`). */
+export function PrepareDock({ sel, onSel, ...props }) {
+  const p = usePrepared(props);
+  if (sel.i >= p.sets.length) return null;
+  const goal = p.goalOf(p.at[sel.i]);
+  return (
+    <SeriesDock
+      sel={sel} onSel={onSel} rows={p.typed ? p.sets : p.sets.map(asNormal)} onRows={p.write} mode={p.mode} timed={p.timed} typed={p.typed}
+      startLabel={p.rx.progression.up === 'reps' && !p.timed} rmFixed={p.fixed} setField={p.setField} kgField={p.kgField}
+      goal={goal == null ? null : p.mode === 'pct' ? Math.round(goal / 2.5) * 2.5 : Math.round(goal)}
+      est={{ effort: (i) => p.effort(p.at[i]), text: p.estText }}
+    />
+  );
+}
+
+export default function PrepareExerciseCard({ replaceDef, clientName, open, onToggle, onSubstitute, sel, onSel, onTap, ...props }) {
+  const { exConfig, def, entry, onWrite } = props;
+  const { t, i18n } = useTranslation();
+  const th = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const p = usePrepared(props);
+  const { rows, base, sets, was, at, mode, timed, weighted, typed, kgs, unit, num, toDisplay, lastEx, pinned, effort } = p;
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(entry?.note ?? '');
+  const [held, setHeld] = useState(false);   // mientras se mantiene «Última vez»
+
+  const prepared = isPrepared(p.live);
   const goals = rows.map((_, k) => {
     if (!pinned(k)) return null;
-    if (mode === 'pct') return pctOf(k) != null ? `≈ ${pctOf(k)} %` : null;
+    if (mode === 'pct') return p.pctOf(k) != null ? `≈ ${p.pctOf(k)} %` : null;
     const e = effort(k);
     return mode === 'rpe' && e ? `RPE ${e.bad ? '' : '≈ '}${effortText(e).rpe}` : null;
   });
-  const sum = summaryRows(rows, base, { kgs: rows.map((_, k) => kgs[k] ?? null), goals, timed, mode, weighted, unit, fmt: kgTxt, num });
-  const multi = rows.length > 1;
-  const sheetRow = multi && openRow != null && openRow < rows.length ? openRow : null;
+  const sum = summaryRows(rows, base, { kgs: rows.map((_, k) => kgs[k] ?? null), goals, timed, mode, weighted, unit, fmt: p.kgTxt, num });
   const name = (replaceDef ?? def)?.name ?? exConfig.exerciseId;
   const variant = replaceDef ? '' : variantLabel(exConfig.variant, t);
-  const rowProps = {
-    rows, orig: base, mode, rpeOn, timed, typed: !timed && weighted, startLabel: rx.progression.up === 'reps' && !timed,
-    onRows: write, field, kgField, rmFixed: fixed,
+  const day = (o) => p.date.toLocaleDateString(i18n.language, o).replace(',', '');
+  const lastTxt = lastEx ? [
+    `${t('exerciseEditor.next.last')}: ${day({ weekday: 'short', day: 'numeric' })}`,
+    doneText(lastEx.sets, { timed: lastEx.rx?.measure ? lastEx.rx.measure === 'time' : timed, fmt: p.kgTxt, num, rpe: (n) => t('exerciseEditor.next.atRpe', { rpe: n }) }),
+    p.rmTxt && weighted ? `1RM ${p.rmTxt}` : null,
+  ].filter(Boolean).join(' · ')
+    : t(kgs.some((k) => k > 0) || !weighted ? 'nextSession.neverDone' : 'nextSession.neverDoneNoWeight', { name: clientName });
+
+  // Lo que hizo ese día, por orden: si hizo más series que ahora, salen todas.
+  const done = held && lastEx ? doneSets(lastEx.sets).map((s) => {
+    const v = (x) => (parseFloat(x) > 0 ? num(parseFloat(x)) : null);
+    return { reps: v(timed ? s.time : s.reps), kg: parseFloat(s.weight) > 0 ? num(toDisplay(parseFloat(s.weight))) : null, rpe: v(s.rpe) };
+  }) : null;
+  const shown = typed ? sets : sets.map(asNormal);
+  const chg = (i, c) => {
+    const b = was[i], x = sets[i], same = (f) => JSON.stringify(b?.[f]) === JSON.stringify(x[f]);
+    if (c === 'est') return false;
+    if (c === 'kg') return x.kg > 0 || !same('from') || !same('rest');
+    return c === 'target' ? !same('target') || !same('type') : !(x.kg > 0) && !same(c);
   };
-  const warn = (k) => { const w = warnOf(k); return w ? <Text style={styles.warn}>{`⚠ ${w}`}</Text> : null; };
+  const setSets = (next) => { onSel(null); p.write(next); };
 
   return (
     <View style={styles.wrap}>
-      {rx.patchDropped && <Text style={styles.dropped}>{t('nextSession.dropped')}</Text>}
+      {p.rx.patchDropped && <Text style={styles.dropped}>{t('nextSession.dropped')}</Text>}
       <Reanimated.View layout={LinearTransition.duration(FOLD_MS)} style={styles.card}>
         <Pressable style={styles.head} onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }}>
           <View style={styles.headText}>
             <Text style={styles.name} numberOfLines={2}>
               {name}{variant ? <Text style={styles.variant}>{` · ${variant}`}</Text> : null}
             </Text>
-            {sum.map((r, i) => (
-              <Text key={i} style={styles.sum} numberOfLines={1}>
-                {r.parts.map((p, j) => (p.changed ? <Text key={j} style={styles.chg}>{p.text}</Text> : p.text))}
-              </Text>
-            ))}
+            <Text style={styles.sum}>
+              {open ? lastTxt : sum.map((r, i) => (
+                <Text key={i}>
+                  {i > 0 ? ' / ' : ''}{r.parts.map((x, j) => (x.changed ? <Text key={j} style={styles.chg}>{x.text}</Text> : x.text))}
+                </Text>
+              ))}
+            </Text>
           </View>
           {prepared && (
             <View style={styles.tag}><Text style={styles.tagText}>{t('nextSession.tagCustom')}</Text></View>
           )}
-          <Chevron open={open} color={th.colors.muted} />
+          <Chevron open={open} color={open ? th.colors.accent : th.colors.muted} />
         </Pressable>
 
         {open && (
           <Reanimated.View entering={FadeIn.duration(180)} exiting={collapseOut} style={styles.body}>
-            {replaceDef && <Text style={styles.replaces}>{t('nextSession.replaces', { name: def?.name ?? exConfig.exerciseId })}</Text>}
+            {replaceDef && <Text style={[styles.replaces, styles.pad]}>{t('nextSession.replaces', { name: def?.name ?? exConfig.exerciseId })}</Text>}
 
-            {lastEx ? (
-              <View style={styles.last}>
-                <Text style={styles.lastText}>
-                  {`${t('exerciseEditor.next.last')} · `}
-                  <Text style={styles.lastDate}>
-                    {new Date(refs[0].timestamp).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' }).replace(',', '')}
-                  </Text>
-                </Text>
-                <DonePills sets={lastEx.sets} rx={lastEx.rx} unit={unit} />
-                {rmTxt && weighted && (
-                  <View style={styles.pill}><Text style={styles.pillText}>1RM <Text style={styles.pillStrong}>{rmTxt}</Text></Text></View>
+            <View style={styles.pad}>
+              <SeriesHead
+                bare n={sets.length} title={done ? day({ weekday: 'short', day: 'numeric', month: 'short' }) : null}
+                onLess={() => setSets(sets.slice(0, -1))}
+                onMore={() => setSets([...sets, { ...sets[sets.length - 1] }])}
+              >
+                {lastEx && (
+                  // Mantener pulsado, como el reloj del Workout.
+                  <Pressable
+                    style={[styles.clock, held && styles.clockOn]} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)}
+                    accessibilityRole="button" accessibilityLabel={t('workout.row.clock')}
+                  >
+                    <ClockIcon size={16} color={held ? th.colors.onAccent : th.colors.mutedLight} />
+                    <Text style={[styles.clockText, held && styles.clockTextOn]}>{t('nextSession.lastTime')}</Text>
+                  </Pressable>
                 )}
+              </SeriesHead>
+            </View>
+            {/* A sangre y sin fondo: no es otra tarjeta dentro. */}
+            <SeriesTable
+              bare editKg mode={mode} timed={timed} weighted={weighted} typed={typed} unit={unit}
+              rows={done && done.length > shown.length ? [...shown, ...Array(done.length - shown.length).fill(asNormal(shown[0]))] : shown}
+              held={done} sel={sel} onCell={(i, c, e) => { onTap(e); onSel(pickCell(sets, i, c, c === 'est' ? null : c)); }}
+              kg={at.map((k) => (kgs[k] > 0 ? num(toDisplay(kgs[k])) : null))} effort={at.map(effort)}
+              goal={at.map((k) => { const g = p.goalOf(k); return g == null ? null : `≈ ${num(g)}`; })}
+              chg={chg} warn={at.map(p.warnOf)}
+            />
+
+            <View style={[styles.pad, styles.end]}>
+              {prepared && (
+                <Pressable style={styles.reset} onPress={() => { onSel(null); onWrite({ rows: null, base: null, replaceWith: null }); }} accessibilityRole="button">
+                  <Text style={styles.resetText}>{t('nextSession.backToRec')}</Text>
+                </Pressable>
+              )}
+
+              <View style={styles.tools}>
+                <Pressable style={styles.tool} onPress={onSubstitute} accessibilityRole="button">
+                  <Text style={styles.toolText}>{t('nextSession.substitute')}</Text>
+                </Pressable>
+                <Pressable style={styles.tool} onPress={() => { onSel(null); setNoteOpen(true); }} accessibilityRole="button">
+                  <Text style={styles.toolText}>{t('nextSession.addNote')}</Text>
+                </Pressable>
               </View>
-            ) : (
-              <Text style={styles.lastText}>{t(kgs.some((k) => k > 0) || !weighted ? 'nextSession.neverDone' : 'nextSession.neverDoneNoWeight', { name: clientName })}</Text>
-            )}
 
-            {/* A sangre: los campos traen su propio margen. */}
-            <View style={styles.rows}>
-              <RowsEditor
-                {...rowProps} onOpenRow={setOpenRow}
-                extra={{ kgLabel: unit, kg: (k) => (kgs[k] > 0 ? num(toDisplay(kgs[k])) : null), kgChg: pinned, effort }}
-              />
+              {(noteOpen || !!entry?.note) && (
+                <TextInput
+                  style={styles.noteInput}
+                  value={noteDraft}
+                  onChangeText={setNoteDraft}
+                  onBlur={() => onWrite({ note: noteDraft.trim() })}
+                  placeholder={t('nextSession.notePlaceholder')}
+                  placeholderTextColor={th.colors.muted}
+                  multiline
+                  autoFocus={noteOpen && !entry?.note}
+                />
+              )}
             </View>
-            {!multi && warn(0)}
-
-            {prepared && (
-              <Pressable style={styles.reset} onPress={reset} accessibilityRole="button">
-                <Text style={styles.resetText}>{t('nextSession.backToRec')}</Text>
-              </Pressable>
-            )}
-
-            <View style={styles.tools}>
-              <Pressable style={styles.tool} onPress={onSubstitute} accessibilityRole="button">
-                <Text style={styles.toolText}>{t('nextSession.substitute')}</Text>
-              </Pressable>
-              <Pressable style={styles.tool} onPress={() => setNoteOpen(true)} accessibilityRole="button">
-                <Text style={styles.toolText}>{t('nextSession.addNote')}</Text>
-              </Pressable>
-            </View>
-
-            {(noteOpen || !!entry?.note) && (
-              <TextInput
-                style={styles.noteInput}
-                value={noteDraft}
-                onChangeText={setNoteDraft}
-                onBlur={() => onWrite({ note: noteDraft.trim() })}
-                placeholder={t('nextSession.notePlaceholder')}
-                placeholderTextColor={th.colors.muted}
-                multiline
-                autoFocus={noteOpen && !entry?.note}
-              />
-            )}
           </Reanimated.View>
         )}
       </Reanimated.View>
-
-      <RowSheet
-        index={sheetRow}
-        title={sheetRow != null ? `${t('exerciseEditor.rowSheet.title', { n: sheetRow + 1 })} · ${name}` : ''}
-        onClose={() => setOpenRow(null)}
-        action={sheetRow != null && JSON.stringify(rows[sheetRow]) !== JSON.stringify(base[sheetRow]) && base[sheetRow]
-          ? { label: t('nextSession.backToRec'), onPress: () => write(rows.map((x, j) => (j === sheetRow ? base[j] : x))) } : null}
-        onRemove={() => write(removeRow(rows, openRow))}
-      >
-        {sheetRow != null && <><RowFields {...rowProps} index={sheetRow} />{warn(sheetRow)}</>}
-      </RowSheet>
     </View>
   );
 }
@@ -252,18 +282,16 @@ const makeStyles = (th) => StyleSheet.create({
   tag: { borderRadius: th.radius.full, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: withOpacity(th.colors.orange, 0.15) },
   tagText: { ...textStyles.labelStrong, color: th.colors.orange },
 
-  body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
+  body: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.colors.border, paddingTop: spacing.md, paddingBottom: spacing.lg, gap: spacing.sm },
+  pad:  { paddingHorizontal: spacing.lg },
+  end:  { gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.colors.border },
+  clock: { height: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: th.radius.md, backgroundColor: th.colors.surface2 },
+  clockOn: { backgroundColor: th.colors.accent },
+  clockText: { ...textStyles.bodyStrong, color: th.colors.text },
+  clockTextOn: { color: th.colors.onAccent },
   replaces: { ...textStyles.label, color: th.colors.mutedLight },
   reset: { minHeight: 44, justifyContent: 'center' },
   resetText: { ...textStyles.bodyStrong, color: th.colors.mutedLight },
-  last: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs2 },
-  lastText: { ...textStyles.body, color: th.colors.mutedLight },
-  lastDate: { fontFamily: textStyles.bodyStrong.fontFamily, color: th.colors.text },
-  pill: { backgroundColor: th.colors.surface2, borderRadius: th.radius.sm, paddingVertical: spacing.xs2, paddingHorizontal: spacing.sm },
-  pillText: { ...textStyles.label, color: th.colors.mutedLight },
-  pillStrong: { ...textStyles.labelStrong, color: th.colors.text },
-  rows: { marginHorizontal: -spacing.lg },
-  warn: { ...textStyles.label, color: th.colors.orange, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   tools: { flexDirection: 'row', gap: spacing.sm },
   tool: { flex: 1, height: 44, borderRadius: th.radius.md, backgroundColor: th.colors.surface2, alignItems: 'center', justifyContent: 'center' },
   toolText: { ...textStyles.bodyStrong, color: th.colors.text },

@@ -4,12 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { useStore, ownerLogOf } from '../../store/useStore';
 import { useWeightUnit } from '../hooks/useWeightUnit';
 import ExerciseCard from '../components/workout/ExerciseCard';
 import { HEADER_RULE_H, HeaderRule } from '../components/ui/ScreenHeader';
-import { ArrowIcon } from '../components/ui/EditorIcons';
+import { ArrowIcon, ClockIcon } from '../components/ui/EditorIcons';
 import SupersetBlock from '../components/workout/SupersetBlock';
 import ConditioningBlockCard from '../components/workout/ConditioningBlockCard';
 import DragSheet from '../components/DragSheet';
@@ -620,11 +620,7 @@ export default function WorkoutScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t('workout.row.clock')}
               >
-                <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={showLast ? th.colors.onAccent : th.colors.mutedLight} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
-                  <Path d="M3 4v4h4" />
-                  <Path d="M12 8v4l3 2" />
-                </Svg>
+                <ClockIcon color={showLast ? th.colors.onAccent : th.colors.mutedLight} />
               </Pressable>
             ) : null}
           </View>
