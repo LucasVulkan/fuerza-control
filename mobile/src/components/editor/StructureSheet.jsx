@@ -2,6 +2,7 @@
  * La hoja «Estructuras» (P26-05, §8): las que ya se usan en el programa, las
  * habituales y, en el editor, copiar la de este ejercicio a otros.
  *
+ *   hint              qué hace, bajo el título
  *   onPick(s, name)   poner una (cierra la hoja)
  *   sessions          las plantillas de donde salen las de «En este programa»
  *   skip              la clave de la actual, que no se ofrece
@@ -36,7 +37,7 @@ export default function StructureSheet({ visible, onClose, title, ...body }) {
   );
 }
 
-function Body({ sessions, lib, skip, onPick, children }) {
+function Body({ hint, sessions, lib, skip, onPick, children }) {
   const { t, i18n } = useTranslation();
   const styles = useThemedStyles(makeStyles);
   const used = useMemo(() => structuresIn(sessions, lib, skip).slice(0, MAX_USED), [sessions, lib, skip]);
@@ -47,7 +48,7 @@ function Body({ sessions, lib, skip, onPick, children }) {
   const how = (s) => `${t(`exerciseEditor.programByOpt.${s.mode}`)} · ${restText(s.restSec)}`;
   return (
     <View style={styles.body}>
-      <Text style={styles.hint}>{t('structures.hint')}</Text>
+      <Text style={styles.hint}>{hint}</Text>
       {used.length > 0 && (
         <Section title={t('structures.inProgram')} style={styles.section}>
           {used.map(({ s, n }, i) => (
@@ -108,7 +109,7 @@ export function CopyTo({ title, sub, items, onCopy }) {
 }
 
 const makeStyles = (th) => StyleSheet.create({
-  body:    { gap: spacing.lg, paddingBottom: spacing.sm },
+  body:    { gap: spacing.xl, paddingBottom: spacing.sm },
   section: { marginBottom: 0 },
   hint:    { ...textStyles.body, color: th.colors.mutedLight },
   copy:    { gap: spacing.sm },

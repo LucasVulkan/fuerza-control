@@ -147,6 +147,7 @@ export function NavRow({ icon, title, subtitle, strong, grouped = false, onPress
 // Cápsula de ajuste rápido bajo la tarjeta del ejercicio (P25-05): interruptor
 // (`on`) o, con `value`, lo elegido y un chevron a su hoja. `locked`: no se toca.
 export function QuickChip({ label, value, on = false, locked = false, onPress }) {
+  const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
   const nav    = value != null;
   return (
@@ -159,6 +160,7 @@ export function QuickChip({ label, value, on = false, locked = false, onPress })
       <Text style={[styles.quickText, on && styles.quickTextOn]} numberOfLines={1}>
         {label}{nav ? <Text style={styles.quickValue}>{` ${value}`}</Text> : null}
       </Text>
+      {nav && <ArrowIcon size={10} color={th.colors.mutedLight} />}
     </TouchableOpacity>
   );
 }

@@ -13,7 +13,7 @@
  * Animated de RN core a propósito: es una extracción de lo que ya funcionaba.
  */
 import { useState, useRef, useEffect } from 'react';
-import { View, TouchableOpacity, StyleSheet, Animated, PanResponder } from 'react-native';
+import { View, Pressable, TouchableOpacity, StyleSheet, Animated, PanResponder } from 'react-native';
 import { Text } from './Text';
 import { spacing, textStyles } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
@@ -28,7 +28,7 @@ const ACTION_INSET     = spacing.md;
 const openWidth = (n) => ACTION_BTN_WIDTH * n + ACTION_GAP * (n - 1) + ACTION_INSET;
 
 export default function SwipeRow({
-  actions, isOpen, onOpenChange, leading, onPress, handle, style, radii, children,
+  actions, isOpen, onOpenChange, leading, onPress, handle, style, radii, checked, children,
 }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -113,6 +113,10 @@ export default function SwipeRow({
           {children}
         </TouchableOpacity>
         {handle}
+        {/* Sin acciones se está eligiendo: se marca tocando en cualquier sitio, también el número y el check. */}
+        {!actions.length && (
+          <Pressable style={StyleSheet.absoluteFill} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: !!checked }} />
+        )}
       </Animated.View>
     </View>
   );

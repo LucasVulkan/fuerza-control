@@ -59,6 +59,36 @@ export function slotsToArrays(slots) {
   return { exercises, blocks };
 }
 
+const isMember = (ids) => (ex) => ids.includes(ex.exerciseId);
+/** Los encadena: cada uno con el siguiente, y el último suelto. */
+const chain = (members) => members.map((ex, i) => ({ ...ex, supersetWithNext: i < members.length - 1 || null }));
+
+/** ¿Son esos ejercicios, justos, una superserie que ya existe? */
+export const isSuperset = (template, ids) => ids.length > 1 && sessionSlots(template)
+  .some((s) => s.kind === 'ex' && s.members.length === ids.length && s.members.every(isMember(ids)));
+
+/**
+ * Los huecos con esos ejercicios juntos en una superserie, en el sitio del primero.
+ * Si alguno estaba en otra, sale de ella y los que quedan siguen encadenados.
+ */
+export function joinSuperset(template, ids) {
+  const picked = isMember(ids);
+  const all    = template.exercises.filter(picked);
+  return sessionSlots(template).flatMap((s) => {
+    if (s.kind !== 'ex' || !s.members.some(picked)) return [s];
+    const rest = s.members.filter((ex) => !picked(ex));
+    const left = rest.length ? [{ ...s, id: rest[0].exerciseId, members: chain(rest) }] : [];
+    if (!s.members.includes(all[0])) return left;
+    const group = { kind: 'ex', id: all[0].exerciseId, members: chain(all) };
+    return s.members[0] === all[0] ? [group, ...left] : [...left, group];
+  });
+}
+
+/** Lo contrario: cada ejercicio de esa superserie, en su propio hueco. */
+export const splitSuperset = (template, ids) => sessionSlots(template).flatMap((s) => (
+  s.kind === 'ex' && s.members.some(isMember(ids))
+    ? s.members.map((ex) => ({ kind: 'ex', id: ex.exerciseId, members: chain([ex]) })) : [s]));
+
 /**
  * El número con que el editor de sesión rotula un ejercicio o un bloque:
  * «03», o «03A» dentro de una superserie. `null` si no está en la sesión.

@@ -87,7 +87,7 @@ const BOX_INPUT_W = 64;
  * (regla 1). Con `side` es una FRANJA de todo el alto de la Caja, pegada a su
  * borde (`left` / `right`), y al pulsar se ilumina la franja entera.
  */
-function StepButton({ onPress, plus, sf, side, boxed }) {
+function StepButton({ onPress, plus, sf, side, boxed, big }) {
   const p = useSharedValue(0);
   const ring  = useAnimatedStyle(() => ({ opacity: p.get(), transform: [{ scale: 0.7 + 0.3 * p.get() }] }));
   const glyph = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.18 * p.get() }] }));
@@ -95,13 +95,13 @@ function StepButton({ onPress, plus, sf, side, boxed }) {
   if (boxed) {
     return (
       <Pressable
-        style={sf.boxBtn}
+        style={big ? sf.bigBtn : sf.boxBtn}
         onPress={onPress}
         onPressIn={() => p.set(1)}
         onPressOut={() => p.set(withTiming(0, { duration: 260 }))}
         accessibilityRole="button"
       >
-        <View style={sf.boxFace}>
+        <View style={[sf.boxFace, big && sf.bigFace]}>
           <Reanimated.View style={[sf.stripPress, fill]} />
           <Reanimated.View style={[sf.glyphBox, glyph]}>
             <View style={sf.glyphBar} />
@@ -137,8 +137,8 @@ function StepButton({ onPress, plus, sf, side, boxed }) {
 // de valores permitidos (0,5 · 1 · 1,25…); el − / + salta al vecino y lo
 // escrito se ajusta al más cercano.
 // Solo `boxed` (P25-08): `sub` va bajo el rótulo y `value` null es «—»: el primer + pone
-// `start`.
-export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, changed, steps, sub, start }) {
+// `start`. `big`: el mismo, más grande, para cuando es lo único que se cambia (`SeriesDock`).
+export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, big, changed, steps, sub, start }) {
   const sf = useThemedStyles(makeSf);
   const swipeLock = useSwipeLock();   // un deslizamiento que empieza aquí no cambia de ejercicio (P16-04)
   const [draft, setDraft] = useState(String(value ?? ''));
@@ -224,7 +224,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
     else setDraft(String(value ?? ''));
   }
 
-  const vText = boxed ? [sf.boxValueText, changed && sf.changed] : sf.valueText;
+  const vText = boxed ? [sf.boxValueText, big && sf.bigValueText, changed && sf.changed] : sf.valueText;
   const valueCell = (
       <Pressable style={boxed ? sf.boxValueWrap : sf.valueWrap} onPress={() => inputRef.current?.focus()}>
         <Reanimated.View style={[sf.valueRow, numStyle]}>
@@ -265,9 +265,9 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
           </View>
         )}
         <View style={sf.boxControls}>
-          <StepButton sf={sf} boxed onPress={() => stepBy(-1)} />
+          <StepButton sf={sf} boxed big={big} onPress={() => stepBy(-1)} />
           {valueCell}
-          <StepButton sf={sf} boxed plus onPress={() => stepBy(1)} />
+          <StepButton sf={sf} boxed big={big} plus onPress={() => stepBy(1)} />
         </View>
       </View>
     );
@@ -448,5 +448,8 @@ const makeSf = (th) => StyleSheet.create({
   boxValueWrap: { minWidth: 72, alignItems: 'center', justifyContent: 'center' },
   boxValueText: { ...textStyles.heading, color: th.colors.text, textAlign: 'center', includeFontPadding: false },
   boxInput:     { width: BOX_INPUT_W },
+  bigBtn:       { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  bigFace:      { width: 48, height: 48, borderRadius: th.radius.md },
+  bigValueText: { ...textStyles.title },
   changed:      { color: th.colors.orange },
 });

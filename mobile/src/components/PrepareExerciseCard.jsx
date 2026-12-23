@@ -130,7 +130,7 @@ export function PrepareDock({ sel, onSel, ...props }) {
   return (
     <SeriesDock
       sel={sel} onSel={onSel} rows={p.typed ? p.sets : p.sets.map(asNormal)} onRows={p.write} mode={p.mode} timed={p.timed} typed={p.typed}
-      startLabel={p.rx.progression.up === 'reps' && !p.timed} rmFixed={p.fixed} setField={p.setField} kgField={p.kgField}
+      startLabel={p.rx.progression.up === 'reps' && !p.timed} setField={p.setField} kgField={p.kgField}
       goal={goal == null ? null : p.mode === 'pct' ? Math.round(goal / 2.5) * 2.5 : Math.round(goal)}
       est={{ effort: (i) => p.effort(p.at[i]), text: p.estText }}
     />
@@ -227,7 +227,7 @@ export default function PrepareExerciseCard({ replaceDef, clientName, open, onTo
             </View>
             {/* A sangre y sin fondo: no es otra tarjeta dentro. */}
             <SeriesTable
-              bare editKg mode={mode} timed={timed} weighted={weighted} typed={typed} unit={unit}
+              bare editKg mode={mode} timed={timed} weighted={weighted} unit={unit}
               rows={done && done.length > shown.length ? [...shown, ...Array(done.length - shown.length).fill(asNormal(shown[0]))] : shown}
               held={done} sel={sel} onCell={(i, c, e) => { onTap(e); onSel(pickCell(sets, i, c, c === 'est' ? null : c)); }}
               kg={at.map((k) => (kgs[k] > 0 ? num(toDisplay(kgs[k])) : null))} effort={at.map(effort)}

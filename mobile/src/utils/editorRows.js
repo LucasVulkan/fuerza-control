@@ -14,6 +14,8 @@ const DEFAULT_RPE = 8;
 
 export const loOf = (target) => (Array.isArray(target) ? target[0] : target);
 export const hiOf = (target) => (Array.isArray(target) ? target[1] : target);
+/** «8 – 12»: con aire a los lados del guion, y sin partirse en dos líneas. */
+export const rangeText = ([lo, hi]) => `${lo}\u00a0–\u00a0${hi}`;
 /** «Rango» es de todo el ejercicio: todas las filas llevan `[min, max]`. */
 export const isRange = (rows) => rows.some((r) => Array.isArray(r.target));
 export const totalSets = (rows) => rows.reduce((n, r) => n + (r.sets ?? 0), 0);
@@ -183,7 +185,7 @@ export const fromText = (r) => (r.type === 'rp' || !r.from ? '=' : `${r.from > 0
  */
 export function rowsLine(rows, { mode, rpeOn, timed }) {
   return rows.map((r) => {
-    const tgt = Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : `${r.target}${isPlus(r) ? '+' : ''}`;
+    const tgt = Array.isArray(r.target) ? rangeText(r.target) : `${r.target}${isPlus(r) ? '+' : ''}`;
     const der = isDerived(r, mode);
     return `${r.sets} × ${tgt}${timed ? ' s' : ''}${der ? ` ${fromText(r)}` : ''}${!der && mode === 'pct' && r.pct > 0 ? ` · ${r.pct} %` : ''}${rpeOn && r.rpe > 0 ? ` @${r.rpe}` : ''}`;
   }).join(' / ');

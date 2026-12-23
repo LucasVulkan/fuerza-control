@@ -23,7 +23,7 @@ import { Text } from '../ui/Text';
 import { ArrowIcon } from '../ui/EditorIcons';
 import { spacing, textStyles, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
-import { isDerived, isPlus, fromText, effortText, MAX_SETS } from '../../utils/editorRows';
+import { isDerived, isPlus, rangeText, fromText, effortText, MAX_SETS } from '../../utils/editorRows';
 
 const ROW_H  = 44;
 const HEAD_H = 34;
@@ -60,7 +60,7 @@ export function SeriesHead({ n, title, onLess, onMore, children, bare }) {
 }
 
 export default function SeriesTable({
-  rows, mode, timed, weighted, typed, unit, sel, onCell, kg, effort, editKg, chg, goal, warn, warm, held, bare,
+  rows, mode, timed, weighted, unit, sel, onCell, kg, effort, editKg, chg, goal, warn, warm, held, bare,
 }) {
   const { t, i18n } = useTranslation();
   const th     = useTheme();
@@ -78,7 +78,7 @@ export default function SeriesTable({
   // El valor de una celda: `text`, y si es calculado (`quiet`), con su nota debajo.
   const valueOf = (r, i, c) => {
     const der = isDerived(r, mode);
-    if (c === 'target') return { text: Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : String(r.target), plus: isPlus(r), warn: effort?.[i]?.bad };
+    if (c === 'target') return { text: Array.isArray(r.target) ? rangeText(r.target) : String(r.target), plus: isPlus(r), warn: effort?.[i]?.bad };
     if (c === 'est') return { text: effortText(effort?.[i]).rpe, quiet: true, warn: effort?.[i]?.bad };
     if (c === 'kg') {
       const own = der && !(r.kg > 0);
@@ -108,7 +108,7 @@ export default function SeriesTable({
         <View key={i} style={styles.line}>
           <View style={styles.tr}>
             <Pressable
-              style={styles.ix} disabled={!typed || !!held} onPress={(e) => onCell(i, 'type', e)}
+              style={styles.ix} disabled={!!held} onPress={(e) => onCell(i, 'type', e)}
               accessibilityRole="button" accessibilityLabel={`S${i + 1}`}
             >
               {r.type === 'prev' && (
@@ -124,7 +124,8 @@ export default function SeriesTable({
               const on = !held && sel?.c === c;
               const text = (
                 <Text style={[v.quiet ? styles.calc : styles.val, (v.warn || (!held && chg?.(i, c))) && styles.warnTone]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {v.text}{v.unit ? <Text style={styles.unit}>{v.unit}</Text> : null}
+                  {/* El «+», con otro invisible delante: el número queda en línea con los demás. */}
+                  {v.plus ? <Text style={styles.ghost}>+</Text> : null}{v.text}{v.plus ? '+' : null}{v.unit ? <Text style={styles.unit}>{v.unit}</Text> : null}
                 </Text>
               );
               return (
@@ -133,8 +134,7 @@ export default function SeriesTable({
                   accessibilityLabel={`S${i + 1} ${colName[c]} ${v.text}`} onPress={(e) => onCell(i, v.to ?? c, e)}
                 >
                   <View style={[styles.face, on && sel.all && i >= sel.b[0] && i <= sel.b[1] && styles.faceIn, on && sel.i === i && styles.faceOn]}>
-                    {/* El «+» cuelga a la derecha: el número queda en línea con los demás. */}
-                    {v.plus ? <View>{text}<Text style={[styles.val, styles.plus, v.warn && styles.warnTone]}>+</Text></View> : text}
+                    {text}
                     {v.note ? <Text style={styles.note} numberOfLines={1}>{v.note}</Text> : null}
                   </View>
                 </Pressable>
@@ -184,7 +184,7 @@ const makeStyles = (th) => StyleSheet.create({
   calc:    { ...textStyles.bodyStrong, color: th.colors.mutedLight, fontVariant: ['tabular-nums'] },
   unit:    { ...textStyles.label, color: th.colors.mutedLight },
   note:    { ...textStyles.label, color: th.colors.mutedLight, fontVariant: ['tabular-nums'] },
-  plus:    { position: 'absolute', left: '100%' },
+  ghost:   { color: 'transparent' },
   warnTone: { color: th.colors.orange },
   warn:    { ...textStyles.label, color: th.colors.orange, paddingLeft: spacing.lg + IX_W, paddingRight: spacing.lg, paddingBottom: spacing.sm2, marginTop: -spacing.xs2 },
 

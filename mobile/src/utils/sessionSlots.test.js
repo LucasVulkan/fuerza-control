@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sessionSlots, slotsToArrays, slotNumber } from './sessionSlots';
+import { sessionSlots, slotsToArrays, slotNumber, isSuperset, joinSuperset, splitSuperset } from './sessionSlots';
 
 const ex = (id, extra = {}) => ({ exerciseId: id, ...extra });
 
@@ -79,5 +79,31 @@ describe('slotNumber', () => {
     expect(slotNumber(tpl, { exerciseId: 'b' })).toBe('03A');
     expect(slotNumber(tpl, { exerciseId: 'c' })).toBe('03B');
     expect(slotNumber(tpl, { exerciseId: 'zzz' })).toBeNull();
+  });
+});
+
+describe('superserie con los marcados (P26-05)', () => {
+  const ids = (slots) => slots.map((s) => s.members?.map((m) => m.exerciseId).join('+') ?? s.id);
+  const tpl = {
+    exercises: [ex('a'), ex('b', { supersetWithNext: true }), ex('c', { supersetWithNext: true }), ex('d'), ex('e')],
+    blocks: [{ id: 'blk', order: 1 }],
+  };
+
+  it('los junta en el sitio del primero, en el orden de la sesión, y encadena menos el último', () => {
+    const slots = joinSuperset(tpl, ['e', 'a']);
+    expect(ids(slots)).toEqual(['a+e', 'blk', 'b+c+d']);
+    expect(slotsToArrays(slots).exercises.map((x) => !!x.supersetWithNext)).toEqual([true, false, true, true, false]);
+  });
+
+  it('si alguno estaba en otra, los que quedan siguen juntos y no se cuelgan del siguiente', () => {
+    const { exercises } = slotsToArrays(joinSuperset(tpl, ['d', 'e']));
+    expect(ids(sessionSlots({ exercises }))).toEqual(['a', 'b+c', 'd+e']);
+    expect(ids(joinSuperset(tpl, ['a', 'c']))).toEqual(['a+c', 'blk', 'b+d', 'e']);
+  });
+
+  it('separa solo la suya, y sabe cuándo lo marcado ya es una superserie', () => {
+    expect(isSuperset(tpl, ['d', 'b', 'c'])).toBe(true);
+    expect(isSuperset(tpl, ['b', 'c'])).toBe(false);
+    expect(ids(splitSuperset(tpl, ['b', 'c', 'd']))).toEqual(['a', 'blk', 'b', 'c', 'd', 'e']);
   });
 });

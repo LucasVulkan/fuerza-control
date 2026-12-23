@@ -40,7 +40,7 @@ describe('filas', () => {
     expect(rowsLine([{ sets: 3, target: 5 }], { mode: 'prog' })).toBe('3 × 5');
     expect(rowsLine(rows, { mode: 'prog' })).toBe('2 × 8 / 2 × 5 / 1 × 3');
     expect(rowsLine([{ sets: 3, target: 5, pct: 80, rpe: 8 }], { mode: 'pct', rpeOn: true })).toBe('3 × 5 · 80 % @8');
-    expect(rowsLine([{ sets: 3, target: [20, 40] }], { mode: 'prog', timed: true })).toBe('3 × 20–40 s');
+    expect(rowsLine([{ sets: 3, target: [20, 40] }], { mode: 'prog', timed: true })).toBe('3 × 20\u00a0–\u00a040 s');
   });
 });
 

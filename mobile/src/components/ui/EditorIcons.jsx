@@ -275,3 +275,12 @@ export function ClockIcon({ size = 22, color }) {
     </Svg>
   );
 }
+
+/** Una lista con dos marcados: «Editar varios». */
+export function PickIcon({ size = 16, color }) {
+  return (
+    <Svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 6l2 2 3.5-4M3 16l2 2 3.5-4M13 6h8M13 17h8" />
+    </Svg>
+  );
+}

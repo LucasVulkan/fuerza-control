@@ -5,7 +5,7 @@
  */
 import { isPrepared } from './sessionOverride';
 import { resolveRx } from './rx';
-import { isPlus, isDerived, splitRows, packRows, totalSets, loOf, repsAt, repsAtPct } from './editorRows';
+import { isPlus, isDerived, splitRows, packRows, totalSets, rangeText, loOf, repsAt, repsAtPct } from './editorRows';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -55,7 +55,7 @@ export function summaryRows(rows, base, { kgs = [], goals = [], timed, mode, wei
   return rows.map((r, i) => {
     const b = base[i] ?? {};
     const diff = (...ks) => ks.some((k) => !same(r[k], b[k]));
-    const tgt = Array.isArray(r.target) ? `${r.target[0]}–${r.target[1]}` : `${r.target}${isPlus(r) ? '+' : ''}`;
+    const tgt = Array.isArray(r.target) ? rangeText(r.target) : `${r.target}${isPlus(r) ? '+' : ''}`;
     const pin = r.kg > 0;
     const goal = goals[i] ?? (pin || isDerived(r, mode) ? null
       : mode === 'pct' && r.pct > 0 ? `${num(r.pct)} %` : mode === 'rpe' && r.rpe > 0 ? `RPE ${num(r.rpe)}` : null);

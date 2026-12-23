@@ -202,6 +202,7 @@ export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime,
       body: (
         <View style={styles.whenBody}>
           {/* Todas · La mayoría (D4): el segmentado en su fila, y debajo lo que significa. */}
+          <View>
           <SegmentedControl
             options={[
               { id: 'all', label: t('exerciseEditor.sheet.allTitle') },
@@ -214,9 +215,12 @@ export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime,
             ? t(repsFixed || isTime ? 'exerciseEditor.sheet.partSub' : 'exerciseEditor.sheet.partSubRange',
               { need: majority, n: sets, goal: goalTxt, min: floorTxt })
             : t('exerciseEditor.sheet.allSub', { n: sets, goal: goalTxt }))}
-          <Text style={styles.timesLabel}>{rk('timesLabel')}</Text>
+          </View>
+          <View>
+          <Text style={[styles.timesLabel, styles.timesGap]}>{rk('timesLabel')}</Text>
           <NumberChips values={[1, 2, 3]} value={times} onChange={(id) => onPatch({ times: id })} onSurface />
           {hint(rk('timesHint'))}
+          </View>
         </View>
       ),
     });
@@ -231,19 +235,23 @@ export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime,
         </View>
       ),
     });
+    const brakeSeg = seg(['no', 'rpe'], (id) => t(`exerciseEditor.sheet.brakeOpt.${id}`), prog.when === 'rpe' ? 'rpe' : 'no',
+      (id) => onPatch({ when: id === 'rpe' ? 'rpe' : 'all_complete' }));
     rows.push({
       id: 'brake', title: rk('brake'),
       value: prog.when === 'rpe' ? rk('brakeVal', { rpe: prog.maxRpe }) : t('exerciseEditor.sheet.brakeOpt.no'),
-      body: (<>
-        {seg(['no', 'rpe'], (id) => t(`exerciseEditor.sheet.brakeOpt.${id}`), prog.when === 'rpe' ? 'rpe' : 'no',
-          (id) => onPatch({ when: id === 'rpe' ? 'rpe' : 'all_complete' }))}
-        {prog.when === 'rpe' && (
+      body: prog.when !== 'rpe' ? (
+        <View>
+          {brakeSeg}
+          {hint(t('exerciseEditor.sheet.brakeOffHint'))}
+        </View>
+      ) : (<>
+        {brakeSeg}
+        <View>
           <StepField horizontal flat label={t('exerciseEditor.sheet.brakeMax')} value={prog.maxRpe}
             onChange={(v) => onPatch({ maxRpe: v })} min={6} max={10} />
-        )}
-        {hint(prog.when === 'rpe'
-          ? t('exerciseEditor.sheet.brakeOnHint', { rpe: prog.maxRpe })
-          : t('exerciseEditor.sheet.brakeOffHint'))}
+          {hint(t('exerciseEditor.sheet.brakeOnHint', { rpe: prog.maxRpe }))}
+        </View>
       </>),
     });
     if (hasStart) {
@@ -444,7 +452,8 @@ const makeStyles = (th) => StyleSheet.create({
   sayBold: { fontFamily: textStyles.labelStrong.fontFamily, color: th.colors.text },
 
   // Cuándo sube: el segmentado, su frase y Sesiones seguidas.
-  whenBody: { gap: spacing.md },
+  whenBody: { gap: spacing.xxl },
+  timesGap: { marginBottom: spacing.sm2 },
   timesLabel: { ...textStyles.bodyStrong, color: th.colors.text },
 
   // Radio md fuera, xs entre filas; el contenedor recorta.
@@ -462,6 +471,6 @@ const makeStyles = (th) => StyleSheet.create({
   rowValue:   { ...textStyles.bodyStrong, color: th.colors.text, flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   rowBody: {
     backgroundColor: th.colors.surface, borderRadius: th.radius.xxs,
-    paddingTop: spacing.xs2, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md,
+    paddingTop: spacing.xs2, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.xl,
   },
 });

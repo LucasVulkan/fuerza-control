@@ -814,8 +814,8 @@ export default function ExerciseEditorInline({
     ) : (
       <SeriesDock
         sel={sel} onSel={setSel} rows={shown} onRows={setRowsNow} mode={mode} timed={isTime} typed={typed}
-        startLabel={startOne} rmFixed={fixedRm} own={!isClient}
-        why={(k) => lines[at[k]]?.src} onPrepare={isClient && clientName ? goPrepare : undefined}
+        startLabel={startOne} own={!isClient}
+        kgText={(k) => (kgs[at[k]] ? fmtKg(kgs[at[k]]) : null)} why={(k) => lines[at[k]]?.src} onPrepare={isClient && clientName ? goPrepare : undefined}
         est={{ effort: (k) => lines[at[k]]?.effort, text: estText }}
       />
     );
@@ -885,11 +885,11 @@ export default function ExerciseEditorInline({
         >
           <Pressable style={styles.repsPill} onPress={() => { setSel(null); setRepsOpen(true); }} accessibilityRole="button">
             <Text style={styles.repsPillText}>{t(`exerciseEditor.repsMode.${isTime ? 'time' : range ? 'range' : 'fixed'}`)}</Text>
-            <View style={styles.down}><ArrowIcon size={10} color={th.colors.mutedLight} /></View>
+            <ArrowIcon size={10} color={th.colors.mutedLight} />
           </Pressable>
         </SeriesHead>
         <SeriesTable
-          rows={shown} mode={mode} timed={isTime} weighted={weighted} typed={typed} unit={weightLabel}
+          rows={shown} mode={mode} timed={isTime} weighted={weighted} unit={weightLabel}
           sel={sel} onCell={onCell}
           kg={at.map((k) => (kgs[k] ? numFmt(toDisplay(kgs[k])) : null))} effort={at.map((k) => lines[k]?.effort)}
           warm={{
@@ -1000,13 +1000,11 @@ export default function ExerciseEditorInline({
         <View style={styles.foot}>
           <Pressable style={[styles.footBtn, !(nextName && onNext) && styles.flex]} onPress={() => setStructOpen(true)} accessibilityRole="button">
             <Text style={styles.footText}>{t('structures.title')}</Text>
+            <ArrowIcon size={10} color={th.colors.accent} />
           </Pressable>
           {nextName && onNext ? (
-          <Pressable style={styles.footNext} onPress={onNext} accessibilityRole="button">
-            <Text style={styles.flex} numberOfLines={1}>
-              <Text style={styles.footSmall}>{t('exerciseEditor.nextExercise')} </Text>
-              <Text style={styles.footText}>{nextName}</Text>
-            </Text>
+          <Pressable style={styles.footNext} onPress={onNext} accessibilityRole="button" accessibilityLabel={`${t('exerciseEditor.nextExercise')} ${nextName}`}>
+            <Text style={[styles.flex, styles.footText]} numberOfLines={1}>{nextName}</Text>
             <ArrowIcon size={10} color={th.colors.accent} />
           </Pressable>
           ) : null}
@@ -1015,7 +1013,7 @@ export default function ExerciseEditorInline({
 
       {/* ══ HOJA: estructuras ════════════════════════════════════════════════ */}
       <StructureSheet
-        visible={structOpen} onClose={() => setStructOpen(false)} title={t('structures.title')}
+        visible={structOpen} onClose={() => setStructOpen(false)} title={t('structures.title')} hint={t('structures.hint')}
         sessions={progTpls} lib={lib} skip={structureKey(structureOf(exNow, def))} onPick={putStructure}
       >
         <CopyTo
@@ -1125,13 +1123,16 @@ export default function ExerciseEditorInline({
         doneLabel={t('common.accept')}
       >
         <View style={styles.sheetBody}>
-          <SegmentedControl
-            options={['prog', 'pct', 'rpe'].map((id) => ({
-              id, label: t(`exerciseEditor.programByOpt.${id}`), disabled: id !== 'prog' && !typed,
-            }))}
-            value={mode}
-            onChange={changeMode}
-          />
+          <View style={styles.pair}>
+            <SegmentedControl
+              options={['prog', 'pct', 'rpe'].map((id) => ({
+                id, label: t(`exerciseEditor.programByOpt.${id}`), disabled: id !== 'prog' && !typed,
+              }))}
+              value={mode}
+              onChange={changeMode}
+            />
+            {mode !== 'prog' && <Text style={styles.hint}>{t(`exerciseEditor.programByHint.${mode}`)}</Text>}
+          </View>
           {undoMode && (
             <View style={styles.undo}>
               <Text style={[styles.flex, styles.undoText]}>{t('exerciseEditor.rangeToFixed')}</Text>
@@ -1143,14 +1144,14 @@ export default function ExerciseEditorInline({
               </Pressable>
             </View>
           )}
-          {mode === 'prog' ? (
+          {mode === 'prog' && (
             <ProgressionSheet
               prog={prog} ctx={ctx} onPatch={patchProg}
               minReps={loOf(rows[0].target)} maxReps={hiOf(rows[0].target)}
               minTime={loOf(rows[0].target)} maxTime={hiOf(rows[0].target)}
               oneRm={weighted && rmUsed > 0 ? { kg: rmUsed, prefix: rmPrefix } : null}
             />
-          ) : <Text style={styles.hint}>{t(`exerciseEditor.programByHint.${mode}`)}</Text>}
+          )}
           {rpeOn && (
             <View style={styles.optGroup}>
               <ToggleRow
@@ -1195,7 +1196,6 @@ const makeStyles = (th) => StyleSheet.create({
   fill: { flex: 1 },
   repsPill: { height: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   repsPillText: { ...textStyles.bodyStrong, color: th.colors.text },
-  down:    { transform: [{ rotate: '90deg' }] },
   example: { ...textStyles.labelStrong, color: th.colors.accent, fontVariant: ['tabular-nums'] },
 
   // Frame raíz (123:1511): padding `space/lg`, gap `space/md`. El padding
@@ -1231,8 +1231,7 @@ const makeStyles = (th) => StyleSheet.create({
     flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm2,
     paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface,
   },
-  footBtn:   { height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
-  footSmall: { ...textStyles.label, color: th.colors.mutedLight },
+  footBtn:   { height: 44, flexDirection: 'row', gap: spacing.sm2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   footText:  { ...textStyles.button, color: th.colors.text },
 
   undo:     { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
@@ -1350,5 +1349,6 @@ const makeStyles = (th) => StyleSheet.create({
   },
 
   // ── Cuerpo de las hojas ───────────────────────────────────────────────────
-  sheetBody: { gap: spacing.lg, paddingBottom: spacing.sm },
+  pair:      { gap: spacing.sm2 },
+  sheetBody: { gap: spacing.xl, paddingBottom: spacing.sm },
 });

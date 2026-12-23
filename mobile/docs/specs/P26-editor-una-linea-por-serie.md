@@ -202,7 +202,7 @@ De arriba abajo:
 6. Separado por una línea y sin tarjeta, **Más ajustes**, plegado: Variante ·
    Escalón de peso · En superserie con el siguiente · Tempo · Vinculado con · Nota
    para el cliente · Sustituir · Eliminar.
-7. **Pie fijo**: «Estructuras» (P26-05) y «Siguiente: Remo con barra ›»
+7. **Pie fijo**: «Estructuras» (P26-05) y «Remo con barra ›»
    (`sw.go(1)`; en el último ejercicio no sale). `SiblingNav` se va de esta
    pantalla; deslizar y la lista siguen.
 
@@ -325,8 +325,8 @@ que ya se usan, con «En 6 ejercicios»; sin repetir y sin la actual), **Habitua
 sesión para marcar. Al ponerla se cierra y sale «Estructura puesta: 5 × 5» con
 **Deshacer**.
 
-**En la sesión** (`SessionEditorScreen`): «Elegir varios» → marcar → «Estructura
-para 4» o «Descanso». Mientras se elige no se arrastra ni se abre un ejercicio; el
+**En la sesión** (`SessionEditorScreen`): «Editar varios» → marcar → «Estructura
+para 4» o «Superserie» (§11). Mientras se elige no se arrastra ni se abre un ejercicio; el
 botón atrás sale de elegir. Los bloques no se pueden marcar. Un aviso con **Deshacer**
 para todos a la vez.
 
@@ -374,3 +374,41 @@ cambia nada; deshacer deja las configuraciones idénticas.
 En ese orden: 02 y 03 tocan los mismos archivos. Tras cada una, `npx vitest run`,
 `npx eslint` de lo tocado sin errores nuevos, textos en es y en, borrar los que ya
 no se usan, commit con su código y `npm run estado`.
+
+## 11. Correcciones tras probar (23-dic-2026)
+
+**Tabla y hoja de una serie (P26-02)**
+
+- El «+» de AMRAP y drop va en el mismo texto que el número, con otro invisible
+  delante: el número no se mueve.
+- La S abre siempre su hoja: antes, con Tiempo o sin peso, no hacía nada. Ahí no
+  hay tipos, solo duplicar y quitar la serie.
+- El rango lleva aire: «8 – 12» (`rangeText`).
+- El contador es más grande cuando solo se cambia un número (`big`); en el rango,
+  que son dos, se queda como estaba.
+- Tres distancias: la nota, pegada a su valor; entre apartados, más aire; y más
+  antes del borde de abajo.
+- El peso calculado sale en grande con «es el peso sugerido por la app para la
+  próxima sesión», y debajo de dónde sale.
+- AMRAP dice «Actualiza el 1RM estimado», también con el 1RM fijo.
+
+**Resto del editor (P26-03)**
+
+- Lo que abre una hoja lleva la flecha a la derecha. La que gira hacia abajo es
+  solo para lo que se despliega en el sitio.
+- En «Programar por», cada explicación va pegada a lo que explica.
+- El pie dice solo el nombre del ejercicio siguiente.
+
+**Sesión (P26-05)**
+
+- «Editar varios», con fondo e icono. Marcando, toda la fila marca.
+- «Superserie» sustituye a «Descanso»: junta los marcados en el sitio del primero.
+  Si uno estaba en otra superserie, sale de ella. Si lo marcado ya es una, dice
+  «Separar». Con Deshacer.
+
+**Probar P26-05**
+
+- [ ] Tocar el número o el círculo marca el ejercicio.
+- [ ] Marcar 01 y 03 y «Superserie»: quedan juntos arriba (01A, 01B); Deshacer los
+  devuelve a su sitio.
+- [ ] Marcar esa superserie entera: el botón dice «Separar».

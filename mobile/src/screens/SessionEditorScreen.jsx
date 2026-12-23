@@ -16,30 +16,30 @@
  * corrida.
  */
 import { useState, useEffect, useRef } from 'react';
-import { View, TouchableOpacity, Pressable, StyleSheet, Share, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, TouchableOpacity, Pressable, StyleSheet, Share, BackHandler } from 'react-native';
 import { Text } from '../components/ui/Text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
   useAnimatedRef, LayoutAnimationConfig,
 } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import Sortable from 'react-native-sortables';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
 import { exerciseLinkGroups, programTemplateIds } from '../utils/exerciseLinks';
 import { sessionStats } from '../utils/sessionStats';
-import { sessionSlots, slotsToArrays } from '../utils/sessionSlots';
-import { applyStructure, restText } from '../utils/structures';
+import { sessionSlots, slotsToArrays, isSuperset, joinSuperset, splitSuperset } from '../utils/sessionSlots';
+import { applyStructure } from '../utils/structures';
 import { spacing, textStyles, withOpacity } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import SwipeRow from '../components/ui/SwipeRow';
-import { MenuIcon, DragIcon, CloseIcon } from '../components/ui/EditorIcons';
+import { MenuIcon, DragIcon, CloseIcon, ArrowIcon, PickIcon } from '../components/ui/EditorIcons';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import { useScreenTour } from '../components/tour/useScreenTour';
 import EditorIdentityCard from '../components/editor/EditorIdentityCard';
 import { SORTABLE_PROPS } from '../components/ui/sortable';
 import StructureSheet from '../components/editor/StructureSheet';
-import { Dock, QuickRow, Stepper } from '../components/editor/SeriesDock';
 import RoundCheck from '../components/ui/RoundCheck';
 import DragSheet from '../components/DragSheet';
 import SheetRow from '../components/ui/SheetRow';
@@ -128,6 +128,7 @@ function EditorRow({
       onOpenChange={onOpenChange}
       leading={<Text style={styles.rowNumber}>{number}</Text>}
       onPress={onPress}
+      checked={picked}
       radii={radii}
       style={picking && picked == null ? [styles.row, styles.rowOff] : styles.row}
       // Eligiendo varios, el sitio del asa es del check; un bloque no se marca.
@@ -246,16 +247,15 @@ export default function SessionEditorScreen({ navigation, route }) {
   const [presetSheetOpen, setPresetSheetOpen] = useState(false);
   const [addSheetOpen, setAddSheetOpen]     = useState(false);
   const [menuOpen, setMenuOpen]             = useState(false);
-  // «Elegir varios» (P26-05): los marcados, o null si no se está eligiendo.
+  // «Editar varios» (P26-05): los marcados, o null si no se está eligiendo.
   const [picks, setPicks]                   = useState(null);
   const [structOpen, setStructOpen]         = useState(false);
-  const [restFor, setRestFor]               = useState(null);   // el descanso que se les va a poner
   const picking = picks != null;
-  const endPick = () => { setPicks(null); setRestFor(null); };
+  const endPick = () => setPicks(null);
   // El botón atrás sale de elegir, no de la pantalla.
   useEffect(() => {
     if (!picking) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPicks(null); setRestFor(null); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPicks(null); return true; });
     return () => sub.remove();
   }, [picking]);
 
@@ -320,14 +320,18 @@ export default function SessionEditorScreen({ navigation, route }) {
   // mezclan libremente y ese orden es el que se entrena. Los huecos tienen
   // alturas distintas (una superserie ocupa el doble) — `Sortable.Grid` las mide
   // sola, así que aquí no hay que llevar ninguna geometría.
-  function handleReorder({ data, key, fromIndex, toIndex }) {
+  function handleReorder({ data, fromIndex, toIndex }) {
     setOpenRowId(null);
     if (fromIndex === toIndex) return;
 
-    // Mover un hueco puede cambiar a la vez el orden de los ejercicios y la
-    // posición de los bloques, así que se escriben los dos arrays.
+    writeSlots(data);
+  }
+
+  // Mover un hueco puede cambiar a la vez el orden de los ejercicios y la
+  // posición de los bloques, así que se escriben los dos arrays.
+  function writeSlots(data) {
     const { exercises, blocks } = slotsToArrays(data);
-    if (exercises.length > 0) reorderExercise(templateId, key, 'custom', exercises);
+    if (exercises.length > 0) reorderExercise(templateId, null, 'custom', exercises);
     if (blocks.length > 0)    reorderBlocks(templateId, blocks);
   }
 
@@ -350,8 +354,20 @@ export default function SessionEditorScreen({ navigation, route }) {
     endPick();
   }
 
+  // Los marcados, a una superserie; si ya lo son, se separan.
+  const grouped = picking && isSuperset(template, picks);
+  function toggleSuperset() {
+    deleteWithUndo({
+      kind: 'template', id: templateId, label: t('editor.toastUndo'),
+      msg: t(grouped ? 'structures.toastSplit' : 'structures.toastSuperset'),
+      remove: () => writeSlots((grouped ? splitSuperset : joinSuperset)(template, picks)),
+    });
+    endPick();
+  }
+
   function openExercise(exerciseId) {
     if (picking) {
+      Haptics.selectionAsync().catch(() => {});
       setPicks(picks.includes(exerciseId) ? picks.filter((x) => x !== exerciseId) : [...picks, exerciseId]);
       return;
     }
@@ -471,7 +487,6 @@ export default function SessionEditorScreen({ navigation, route }) {
         )}
       />
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Reanimated.ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
@@ -518,10 +533,11 @@ export default function SessionEditorScreen({ navigation, route }) {
                 </Text>
                 {template.exercises?.length > 1 && (
                   <Pressable
-                    style={styles.pick} hitSlop={spacing.sm2} accessibilityRole="button"
+                    style={styles.pick} hitSlop={spacing.sm} accessibilityRole="button"
                     onPress={() => { setOpenRowId(null); if (picking) endPick(); else setPicks([]); }}
                   >
-                    <Text style={[styles.pickText, picking && styles.pickOn]}>{t(picking ? 'common.cancel' : 'structures.pick')}</Text>
+                    {!picking && <PickIcon size={15} color={th.colors.accent} />}
+                    <Text style={styles.pickText}>{t(picking ? 'common.cancel' : 'structures.pick')}</Text>
                   </Pressable>
                 )}
               </View>
@@ -569,33 +585,20 @@ export default function SessionEditorScreen({ navigation, route }) {
       </Reanimated.ScrollView>
 
       {/* ── Pie: añadir (210:2784) y Preparar, o lo que se hace a los marcados ── */}
-      {restFor != null ? (
-        <View style={{ paddingBottom: insets.bottom }}>
-          <Dock
-            title={t('structures.restFor', { count: picks.length })}
-            onDone={() => changePicked(() => ({ restSec: restFor }), t('structures.toastRest', { count: picks.length, time: restText(restFor) }))}
-          >
-            <Stepper value={restFor} onChange={setRestFor} min={15} max={600} step={15} unit="s" />
-            <QuickRow items={[60, 90, 120, 150, 180]} value={restFor} onPick={setRestFor} />
-          </Dock>
-        </View>
-      ) : (
-        <View style={[styles.foot, { paddingBottom: insets.bottom + spacing.sm2 }]}>
+      <View style={[styles.foot, { paddingBottom: insets.bottom + spacing.sm2 }]}>
           {picking ? (<>
             <Pressable
               style={[styles.footBtn, styles.footMain, !picks.length && styles.rowOff]} disabled={!picks.length}
               onPress={() => setStructOpen(true)} accessibilityRole="button"
             >
               <Text style={styles.footMainText}>{t('structures.forN', { count: picks.length })}</Text>
+              {picks.length > 0 && <ArrowIcon size={10} color={th.colors.onAccent} />}
             </Pressable>
             <Pressable
-              style={[styles.footBtn, !picks.length && styles.rowOff]} disabled={!picks.length} accessibilityRole="button"
-              onPress={() => {
-                const ex = template.exercises.find((e) => e.exerciseId === picks[0]);
-                setRestFor(resolveRx(ex, allExercises[picks[0]]).restSec);
-              }}
+              style={[styles.footBtn, picks.length < 2 && styles.rowOff]} disabled={picks.length < 2}
+              onPress={toggleSuperset} accessibilityRole="button"
             >
-              <Text style={styles.footText}>{t('exerciseEditor.fieldRest')}</Text>
+              <Text style={styles.footText}>{t(grouped ? 'structures.split' : 'structures.superset')}</Text>
             </Pressable>
           </>) : (<>
             <Pressable style={[styles.footBtn, styles.flex]} onPress={() => setAddSheetOpen(true)} accessibilityRole="button">
@@ -614,12 +617,10 @@ export default function SessionEditorScreen({ navigation, route }) {
               </Pressable>
             )}
           </>)}
-        </View>
-      )}
-      </KeyboardAvoidingView>
+      </View>
 
       <StructureSheet
-        visible={structOpen} onClose={() => setStructOpen(false)} title={t('structures.forN', { count: picks?.length ?? 0 })}
+        visible={structOpen} onClose={() => setStructOpen(false)} title={t('structures.forN', { count: picks?.length ?? 0 })} hint={t('structures.hintMany')}
         sessions={program ? programTemplateIds(program).map(getTpl) : [template]} lib={allExercises}
         onPick={(st) => changePicked((ex, def) => applyStructure(ex, def, st), t('structures.toastMany', { count: picks.length }))}
       />
@@ -831,11 +832,10 @@ const makeStyles = (th) => StyleSheet.create({
 
   // Etiqueta de sección, igual que en el editor de programa.
   section:  { gap: spacing.xs2 },
-  secRow:   { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  secRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36, marginTop: spacing.sm, marginBottom: spacing.xs2 },
   secTitle: {
     ...textStyles.caps,
     color:      th.colors.mutedLight,
-    paddingTop: spacing.md,
   },
 
   // ── Fila ── (la tarjeta, el gesto y el panel de acciones viven en `ui/SwipeRow`)
@@ -876,17 +876,16 @@ const makeStyles = (th) => StyleSheet.create({
   },
   pillText: { ...textStyles.label, color: th.colors.accent },
 
-  // ── Elegir varios ──
-  pick:     { paddingTop: spacing.md, paddingHorizontal: spacing.xs2 },
-  pickText: { ...textStyles.labelStrong, color: th.colors.mutedLight },
-  pickOn:   { color: th.colors.accent },
+  // ── Editar varios ──
+  pick:     { height: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
+  pickText: { ...textStyles.bodyStrong, color: th.colors.text },
   rowOff:   { opacity: 0.35 },
   check:    { alignSelf: 'center', paddingLeft: spacing.sm },
 
   // ── Pie ── (como el del editor de ejercicio)
   flex:    { flex: 1 },
   foot:    { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm2, borderTopWidth: 1, borderTopColor: th.colors.border },
-  footBtn: { height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
+  footBtn: { height: 44, flexDirection: 'row', gap: spacing.sm2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   footText: { ...textStyles.button, color: th.colors.text },
   footMain: { flex: 1, backgroundColor: th.colors.accent },
   footMainText: { ...textStyles.button, color: th.colors.onAccent },
