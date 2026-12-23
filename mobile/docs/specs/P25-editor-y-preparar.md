@@ -1103,5 +1103,5 @@ la fase en la cabecera y `npm run estado`.
 
 **El editor vuelve a maqueta.** Ocupa demasiado antes de llegar a las series y
 las filas agrupadas no dejan verlas seguidas. Propuesta, por aprobar:
-[editor-ejercicio-cliente-14.html](../mockups/editor-ejercicio-cliente-14.html).
+[editor-ejercicio-cliente-15.html](../mockups/editor-ejercicio-cliente-15.html).
 No se implementa hasta que se cierre.
