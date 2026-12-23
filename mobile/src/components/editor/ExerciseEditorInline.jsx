@@ -807,7 +807,7 @@ export default function ExerciseEditorInline({
           {rpeOn && (
             <ToggleRow
               label={t('exerciseEditor.between.title')}
-              hint={t(`exerciseEditor.between.${betweenSets ? 'on' : 'off'}`)}
+              hint={t('exerciseEditor.between.on')}
               alwaysHint
               value={betweenSets}
               onChange={setBetweenSets}

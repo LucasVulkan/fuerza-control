@@ -520,6 +520,7 @@ export function OneRmSheet({ oneRm, step, start, est, onChange }) {
     <AnimatedHeight>
       <View style={styles.body}>
         <Bold text={k('say')} style={styles.say0} boldStyle={styles.sayBold} />
+        <View style={styles.pair}>
         <View style={styles.tiles}>
           {['est', 'fixed'].map((id) => {
             const on = (id === 'fixed') === fixed;
@@ -527,12 +528,14 @@ export function OneRmSheet({ oneRm, step, start, est, onChange }) {
               <FillButton
                 key={id} on={on} onPress={() => pick(id)} style={styles.tile} bg={th.colors.surface}
                 faceStyle={styles.oneTileFace} a11yLabel={k(id)}
-                face={(lit) => <Text style={[styles.tileText, lit && styles.tileTextOn]}>{k(id)}</Text>}
+                face={(lit) => <Text style={[styles.oneTileText, lit && styles.tileTextOn]}>{k(id)}</Text>}
               />
             );
           })}
         </View>
-        {fixed ? <Bold text={k('sayFixed')} style={styles.say0} boldStyle={styles.sayBold} /> : (
+        {fixed ? <Bold text={k('sayFixed')} style={styles.say0} boldStyle={styles.sayBold} /> : null}
+        </View>
+        {fixed ? null : (
           <View style={styles.next}>
             {est ? <Text style={styles.rmBig}>{est.text}</Text> : null}
             <Bold
@@ -549,42 +552,52 @@ export function OneRmSheet({ oneRm, step, start, est, onChange }) {
           <View style={styles.group}>
             <View style={styles.oneRow}>
               <StepField
-                boxed label={k('rowKg')} unit={weightLabel}
+                boxed label={k('rowKg')} unit={weightLabel} sub={est ? k('appSays', { kg: est.text }) : undefined}
                 value={toDisplay(oneRm.kg)} min={toDisplay(10)} max={toDisplay(600)} step={toDisplay(step)} decimal
                 onChange={(v) => onChange({ ...oneRm, kg: toKg(v), setAt: new Date().toISOString() })}
               />
-              {est ? <Text style={styles.hint}>{k('appSays', { kg: est.text })}</Text> : null}
             </View>
-            <View style={[styles.oneRow, styles.oneRowStack]}>
-              <Text style={styles.timesLabel}>{k('upTitle')}</Text>
-              <Text style={styles.hint}>{k('upHint')}</Text>
-              <SegmentedControl
-                options={[0, 2.5, 5].map((v) => ({ id: v, label: v ? k('upBy', { kg: String(v).replace('.', ','), unit: weightLabel }) : k('upNone') }))}
-                value={up}
-                onChange={(v) => onChange({ ...oneRm, upOnSuccess: v })}
-              />
-            </View>
-            {/* P24-16 (§19.2): cada cuánto y qué pasa si no cumple, solo si sube. */}
-            {up > 0 && (<>
-              <View style={styles.oneRow}>
-                <StepField
-                  horizontal flat label={k('every')} unit={k('weeks', { count: oneRm.upEvery ?? 1 })}
-                  value={oneRm.upEvery ?? 1} min={1} max={8}
-                  onChange={(v) => onChange({ ...oneRm, upEvery: v })}
-                />
-              </View>
-              <View style={[styles.oneRow, styles.oneRowStack]}>
-                <Text style={styles.timesLabel}>{k('onFail')}</Text>
-                <SegmentedControl
-                  options={[['none', 'failNone'], ['undo', 'failUndo'], ['drop', 'failDrop']].map(([id, key]) => ({ id, label: k(key) }))}
-                  value={oneRm.onFail ?? 'none'}
-                  onChange={(v) => onChange({ ...oneRm, onFail: v === 'none' ? undefined : v })}
-                />
-              </View>
-            </>)}
           </View>
         )}
-        <Text style={[styles.hint, styles.foot]}>{k('foot')}</Text>
+        {fixed && (
+          <View>
+            <Text style={[styles.caps, styles.capsGap]}>{k('upSection').toUpperCase()}</Text>
+            <View style={styles.group}>
+              <View style={[styles.oneRow, styles.oneRowStack]}>
+                <View style={styles.oneHead}>
+                  <Text style={styles.timesLabel}>{k('upTitle')}</Text>
+                  <Text style={styles.oneSub}>{k('upHint')}</Text>
+                </View>
+                <SegmentedControl
+                  options={[0, 2.5, 5].map((v) => ({ id: v, label: v ? k('upBy', { kg: String(v).replace('.', ','), unit: weightLabel }) : k('upNone') }))}
+                  value={up}
+                  onChange={(v) => onChange({ ...oneRm, upOnSuccess: v })}
+                />
+              </View>
+              {/* P24-16 (§19.2): cada cuánto y qué pasa si no cumple, solo si sube. */}
+              {up > 0 && (<>
+                <View style={styles.oneRow}>
+                  <StepField
+                    boxed label={k('every')} unit={k('weeks', { count: oneRm.upEvery ?? 1 })}
+                    value={oneRm.upEvery ?? 1} min={1} max={8}
+                    onChange={(v) => onChange({ ...oneRm, upEvery: v })}
+                  />
+                </View>
+                <View style={[styles.oneRow, styles.oneRowStack]}>
+                  <View style={styles.oneHead}>
+                    <Text style={styles.timesLabel}>{k('onFail')}</Text>
+                    <Text style={styles.oneSub}>{k({ undo: 'sayUndo', drop: 'sayDrop' }[oneRm.onFail] ?? 'sayNone')}</Text>
+                  </View>
+                  <SegmentedControl
+                    options={[['none', 'failNone'], ['undo', 'failUndo'], ['drop', 'failDrop']].map(([id, key]) => ({ id, label: k(key) }))}
+                    value={oneRm.onFail ?? 'none'}
+                    onChange={(v) => onChange({ ...oneRm, onFail: v === 'none' ? undefined : v })}
+                  />
+                </View>
+              </>)}
+            </View>
+          </View>
+        )}
       </View>
     </AnimatedHeight>
   );
@@ -595,7 +608,11 @@ const makeStyles = (th) => StyleSheet.create({
   // 1RM de referencia: texto de la hoja, casillas a su alto y las dos filas de Fijo.
   say0: { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },
   rmBig: { ...textStyles.title, color: th.colors.text, fontVariant: ['tabular-nums'] },
-  foot: { marginTop: 0 },
+  // Lo que explica algo va pegado a ello (`sm2` / `xs`); entre bloques, `xl`.
+  pair: { gap: spacing.sm2 },
+  oneHead: { gap: spacing.xs },
+  oneSub: { ...textStyles.label, color: th.colors.mutedLight, lineHeight: lh(textStyles.label.fontSize, LINE.row) },
+  oneTileText: { ...textStyles.bodyStrong, color: th.colors.mutedLight },
   oneTileFace: { alignItems: 'center', justifyContent: 'center', height: 44 },
   oneRow: {
     backgroundColor: th.colors.surface, borderRadius: th.radius.xxs, minHeight: 58,

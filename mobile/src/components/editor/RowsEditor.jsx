@@ -306,7 +306,7 @@ const makeStyles = (th) => StyleSheet.create({
   chg:     { color: th.colors.orange },
   bad:     { color: th.colors.redText },
   warn:    { ...textStyles.label, color: th.colors.orange },
-  warnRow: { textAlign: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm2 },
+  warnRow: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm2 },
   warnField: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, marginTop: -spacing.xs2 },
   // «Tipo de fila · Normal ›», como una fila de ajustes.
   typeRow:   { minHeight: OPT_ROW_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

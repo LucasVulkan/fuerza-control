@@ -198,7 +198,8 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   // escribir "3" en un campo cuyo máximo es 0 y el valor se clampaba a 0.
   const signed = min < 0;
   function handleChangeText(v) {
-    const body = (decimals ? v.replace(/[^0-9.]/g, '') : v.replace(/[^0-9]/g, ''));
+    // Con el teclado en español el decimal es una coma.
+    const body = (decimals ? v.replace(',', '.').replace(/[^0-9.]/g, '') : v.replace(/[^0-9]/g, ''));
     setDraft(signed && v.trim().startsWith('-') ? `-${body}` : body);
   }
   const maxW = boxed ? BOX_INPUT_W : VALUE_INPUT_W;
