@@ -1102,6 +1102,7 @@ la fase en la cabecera y `npm run estado`.
 - La coma decimal ya no se pierde al escribir un peso.
 
 **El editor vuelve a maqueta.** Ocupa demasiado antes de llegar a las series y
-las filas agrupadas no dejan verlas seguidas. Propuesta, por aprobar:
+las filas agrupadas no dejan verlas seguidas. Maqueta aprobada:
 [editor-ejercicio-cliente-17.html](../mockups/editor-ejercicio-cliente-17.html).
-No se implementa hasta que se cierre.
+Se implementa en [P26](P26-editor-una-linea-por-serie.md); elegir RPE o RIR, en
+[T13](T13-rpe-o-rir.md).
