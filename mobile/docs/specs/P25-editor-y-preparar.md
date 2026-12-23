@@ -1087,3 +1087,21 @@ nada. P25-05, 06 y 07 tocan los mismos archivos: una detrás de otra.
 Tras cada fase: `npx vitest run` entero desde la raíz, `npx eslint` de los
 archivos tocados (sin errores nuevos), commit con el código de la fase, marcar
 la fase en la cabecera y `npm run estado`.
+
+## 17. Tras probar en el móvil (23-dic)
+
+**Corregido (P25-05 y P25-06):**
+
+- Hoja del 1RM: «Estimado» y «Fijo» más grandes; cada explicación pegada a lo
+  suyo; «La app estima…» bajo «1RM», en la misma fila; fuera la frase del pie;
+  la subida va en su sección, «Subida automática», con «Como mucho cada N sem.»
+  y, si falla dos sesiones seguidas, «Se queda», «Vuelve atrás» o «Baja 10 %»,
+  con una línea que dice qué le pasa al 1RM.
+- «Ajustar entre series» dice siempre lo que pasa si está activado.
+- El aviso de reps que no salen va a la izquierda en los dos casos.
+- La coma decimal ya no se pierde al escribir un peso.
+
+**El editor vuelve a maqueta.** Ocupa demasiado antes de llegar a las series y
+las filas agrupadas no dejan verlas seguidas. Propuesta, por aprobar:
+[editor-ejercicio-cliente-14.html](../mockups/editor-ejercicio-cliente-14.html).
+No se implementa hasta que se cierre.
