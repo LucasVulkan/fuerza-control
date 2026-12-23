@@ -23,7 +23,7 @@ import { progressionChip, referenceRm } from '../utils/progression';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isPrepared } from '../utils/sessionOverride';
 import {
-  nextKgs, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, asNormal, pickCell,
+  nextKgs, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, asNormal, isDerived, pickCell,
 } from '../utils/editorRows';
 import { patchRows, linkField, summaryRows, doneText, doneSets, effortWhy } from '../utils/prepare';
 import { variantLabel } from '../utils/variants';
@@ -67,8 +67,10 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   const kgs = derivedKgs(rows, calc, { step, mode });
   const calcOf = (k) => derivedKgs(rows.map((x, j) => (j === k ? { ...x, kg: null } : x)), calc, { step, mode })[k];
   const pinned = (k) => rows[k].kg > 0;
+  // Puesto a mano, o sale de uno que lo está: se juzga igual.
+  const byHand = (k) => pinned(k) || (k > 0 && isDerived(rows[k], mode) && byHand(k - 1));
   const effort = (k) => (timed || !weighted || chip?.assist ? null : rowOutcome({
-    mode, row: rows[k], kg: kgs[k], ref: rm, atLeast, pinned: pinned(k), startRpe: chip?.rows?.[k]?.start ? chip.startRpe : null,
+    mode, row: rows[k], kg: kgs[k], ref: rm, atLeast, pinned: byHand(k), startRpe: chip?.rows?.[k]?.start ? chip.startRpe : null,
   }));
   const pctOf = (k) => (rm > 0 && kgs[k] > 0 ? Math.round((kgs[k] / rm) * 100) : null);
 
@@ -105,13 +107,13 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   // El único aviso, y no bloquea (§12.4): decide el entrenador.
   const warnOf = (k) => {
     if (!effort(k)?.bad) return null;
-    const max = pinned(k) ? repsAt(rm, kgs[k]) : repsAtPct(rows[k].pct);
-    return t(!max ? 'nextSession.overRm' : pinned(k) ? 'nextSession.withKg' : 'exerciseEditor.rows.tooMany', { rm: rmTxt, kg: kgTxt(kgs[k] ?? 0), pct: num(rows[k].pct ?? 0), max });
+    const max = byHand(k) ? repsAt(rm, kgs[k]) : repsAtPct(rows[k].pct);
+    return t(!max ? 'nextSession.overRm' : byHand(k) ? 'nextSession.withKg' : 'exerciseEditor.rows.tooMany', { rm: rmTxt, kg: kgTxt(kgs[k] ?? 0), pct: num(rows[k].pct ?? 0), max });
   };
 
   const estText = (i) => {
     const k = at[i];
-    return effortWhy(t, { mode, row: rows[k], kg: kgs[k], rm, rmTxt, pinned: pinned(k), kgTxt, num });
+    return effortWhy(t, { mode, row: rows[k], kg: kgs[k], rm, rmTxt, pinned: byHand(k), kgTxt, num });
   };
   return {
     rx, rows, base, sets, was, at, mode, timed, weighted, live, refs, lastEx, rmTxt, kgs, unit, num, kgTxt, toDisplay, fixed,
