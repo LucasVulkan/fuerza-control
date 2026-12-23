@@ -110,6 +110,7 @@ export default function ExerciseEditorScreen({ navigation, route }) {
                       eyebrow={eyebrow}
                       onCardLayout={onCardLayout}
                       onScroll={onScroll}
+                      onNext={() => sw.go(1)}
                       // Botón de lista en la esquina de la tarjeta: la lista cuelga justo debajo.
                       corner={many ? (
                         <ListButton

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { patchRows, linkField, summaryRows, hasSendable } from './prepare';
+import { doneText, patchRows, linkField, summaryRows, hasSendable } from './prepare';
 import { splitRows } from './editorRows';
 
 const base = [{ sets: 3, target: 5 }];
@@ -88,4 +88,12 @@ describe('hasSendable', () => {
     expect(hasSendable(null, tpl)).toBe(false);
     expect(hasSendable(ov({}), tpl)).toBe(false);
   });
+});
+
+it('doneText: lo que hizo, en una línea', () => {
+  const o = { fmt: (kg) => `${kg} kg`, num: String, rpe: (n) => `a RPE ${n}` };
+  const set = (weight, reps, rpe) => ({ weight, reps, rpe, done: true });
+  expect(doneText([set(100, 5, 7), set('100', '5', 8), set(100, 5)], o)).toBe('3 × 5 · 100 kg a RPE 8');
+  expect(doneText([set(100, 5, 9), set(90, 8), { reps: '', weight: '' }], o)).toBe('1 × 5 · 100 kg + 1 × 8 · 90 kg');
+  expect(doneText([{ time: 40, done: true }, { time: 40, done: true }], { ...o, timed: true })).toBe('2 × 40 s');
 });

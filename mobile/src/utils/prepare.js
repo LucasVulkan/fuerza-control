@@ -5,7 +5,7 @@
  */
 import { isPrepared } from './sessionOverride';
 import { resolveRx } from './rx';
-import { isPlus, isDerived, splitRows, packRows } from './editorRows';
+import { isPlus, isDerived, splitRows, packRows, totalSets } from './editorRows';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -83,4 +83,20 @@ export function hasSendable(override, template, lib = {}) {
     if (!isPrepared(entry) || !byId.has(id)) return false;
     return !resolveRx(byId.get(id), lib[id], { patch: entry }).patchDropped;
   });
+}
+
+/**
+ * Lo que hizo una sesión en una línea: «3 × 5 · 100 kg a RPE 8 + 1 × 5 · 90 kg».
+ * El RPE solo si todas las series son iguales, y el más alto.
+ */
+export function doneText(sets, { timed = false, fmt, num, rpe: atRpe }) {
+  const done = (sets ?? []).filter((s) => s.done || parseFloat(s.weight) > 0 || parseFloat(timed ? s.time : s.reps) > 0);
+  const groups = packRows(done.map((s) => {
+    const kg = parseFloat(s.weight) || 0;
+    return { sets: 1, target: parseFloat(timed ? s.time : s.reps) || 0, ...(kg > 0 ? { kg } : {}) };
+  }));
+  const rpe = Math.max(0, ...done.map((s) => parseFloat(s.rpe) || 0));
+  return groups.map((g) => [
+    `${totalSets([g])}${g.target > 0 ? ` × ${num(g.target)}${timed ? ' s' : ''}` : ''}`, g.kg ? fmt(g.kg) : null,
+  ].filter(Boolean).join(' · ')).join(' + ') + (groups.length === 1 && rpe > 0 ? ` ${atRpe(num(rpe))}` : '');
 }

@@ -5,7 +5,7 @@
 > Inicio: 2026-12-23
 > Fase P26-01 · terminado · Datos: separar y juntar series · §4
 > Fase P26-02 · hecho · La tabla y la hoja de una serie · §5
-> Fase P26-03 · pendiente · El resto del editor · §6
+> Fase P26-03 · hecho · El resto del editor · §6
 > Fase P26-04 · pendiente · Preparar con la misma tabla · §7
 > Fase P26-05 · pendiente · Estructuras y cambiar varios ejercicios · §8
 >

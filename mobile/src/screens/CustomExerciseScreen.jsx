@@ -492,7 +492,6 @@ export default function CustomExerciseScreen({ navigation, route }) {
         doneLabel={t('common.accept')}
       >
         <ProgressionSheet
-          name={name.trim()}
           prog={prog}
           ctx={ctx}
           minReps={minReps}

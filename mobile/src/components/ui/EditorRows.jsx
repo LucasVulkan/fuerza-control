@@ -148,7 +148,6 @@ export function NavRow({ icon, title, subtitle, strong, grouped = false, onPress
 // (`on`) o, con `value`, lo elegido y un chevron a su hoja. `locked`: no se toca.
 export function QuickChip({ label, value, on = false, locked = false, onPress }) {
   const styles = useThemedStyles(makeStyles);
-  const th     = useTheme();
   const nav    = value != null;
   return (
     <TouchableOpacity
@@ -160,7 +159,6 @@ export function QuickChip({ label, value, on = false, locked = false, onPress })
       <Text style={[styles.quickText, on && styles.quickTextOn]} numberOfLines={1}>
         {label}{nav ? <Text style={styles.quickValue}>{` ${value}`}</Text> : null}
       </Text>
-      {nav ? <ArrowIcon size={9} color={th.colors.muted} /> : null}
     </TouchableOpacity>
   );
 }
