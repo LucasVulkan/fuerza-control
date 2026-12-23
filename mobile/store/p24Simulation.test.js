@@ -251,17 +251,10 @@ function oracleProg(rx, chip, recent, ctx, { exLog, exerciseId, now }) {
     return;
   }
   // «La mayoría» de una sesión es la de SUS series (spec §2.3 y P18 §3.1: 2 de 3, 3 de 4).
-  // El motor la calcula con las series de HOY (A2): si eso cambia el veredicto, se
-  // apunta aparte y no se juzga lo demás de este paso.
+  // No la de las series de hoy: un día preparado con más series se juzga con las suyas.
   const nLog = (logExRx(kept[0]).rows ?? []).reduce((a, r) => a + (r.sets ?? 0), 0);
-  const nToday = rx.rows.reduce((a, r) => a + r.sets, 0);
   const evLog = { ...prog.evaluation, need: Math.floor(nLog / 2) + 1 };
   const j = judge(kept[0], evLog, timed);
-  if (prog.evaluation.mode === 'part' && nLog !== nToday
-    && judge(kept[0], { ...prog.evaluation, need: Math.floor(nToday / 2) + 1 }, timed).met !== j.met) {
-    fail('I2-partNeed', `«La mayoría» con ${nToday} series de hoy juzga una sesión de ${nLog}: cumplió=${j.met}, reason=${chip.reason}`, ctx);
-    return;
-  }
   const base = carry(j.wRows, rx.rows.length);
   const inc = (w) => (prog.increment.type === 'pct' ? Math.max(step, Math.round((w * prog.increment.pct) / 100 / step) * step) : prog.increment.value);
   const times = prog.evaluation.times ?? 1;

@@ -9,7 +9,7 @@
  * `CustomExerciseScreen`, que es el mismo editor para el alta en librería.
  */
 import { useState, useRef } from 'react';
-import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,6 @@ import { useStore } from '../../store/useStore';
 import { useThemedStyles } from '../useTheme';
 import { spacing } from '../theme';
 import ScreenHeader from '../components/ui/ScreenHeader';
-import SiblingNav from '../components/ui/SiblingNav';
 import AnchoredList, { ListButton } from '../components/ui/AnchoredList';
 import { useEditorExit } from '../hooks/useEditorExit';
 import { useEditorFold } from '../hooks/useEditorFold';
@@ -43,7 +42,6 @@ export default function ExerciseEditorScreen({ navigation, route }) {
   // dependiera del id, saltar a un ejercicio con la misma configuración no
   // remontaría el editor y se quedaría con las series del anterior.
   const [swap, setSwap] = useState(0);
-  const scrollRef = useRef(null);
   const btnRef    = useRef(null);   // el botón «n/N»: de él cuelga la lista
   const belowRef  = useRef(null);   // el hueco bajo la cabecera: de él, con el título plegado
   const rootRef   = useRef(null);   // el contenedor donde se pinta la lista
@@ -52,9 +50,8 @@ export default function ExerciseEditorScreen({ navigation, route }) {
   function selectExercise(id) {
     setExerciseId(id);
     setSwap((n) => n + 1);
-    // Sin esto el editor nuevo aparece a la altura a la que estuviera el
-    // anterior. Sin animar: el deslizamiento ya cubre el cambio.
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    // El editor nuevo trae su propio scroll, arriba del todo: la cabecera se despliega.
+    onScroll({ nativeEvent: { contentOffset: { y: 0 } } });
   }
 
   const template        = useStore((s) => s.sessionTemplates[templateId]);
@@ -97,21 +94,14 @@ export default function ExerciseEditorScreen({ navigation, route }) {
         <View ref={belowRef} collapsable={false} style={styles.flex}>
           <View style={styles.flex} {...sw.panHandlers}>
             <Reanimated.View style={[styles.flex, sw.slideStyle]}>
-              <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={16}>
                 {/* `key`: el editor carga toda su configuración en el montaje
                     (`computeInitial`), así que saltar a otro ejercicio tiene que
                     REMONTARLO — si no, cambia el título pero se queda con las
                     series/descanso del anterior. Al desmontar se vuelca lo que
-                    hubiera pendiente del viejo. */}
-                {/* El anterior y el siguiente, como en Progreso › ejercicio: pegados
-                    a la tarjeta y con el scroll (plegada, la lista sale del título). */}
-                <SiblingNav
-                  prev={prevId && nameOf(prevId)} next={nextId && nameOf(nextId)}
-                  onPrev={() => sw.go(-1)} onNext={() => sw.go(1)}
-                  style={styles.nbr}
-                />
+                    hubiera pendiente del viejo. El scroll, el pie y la hoja de la
+                    serie son suyos (P26-02). */}
                 <SwipeLockContext.Provider value={sw.lockRef}>
-                  <View key={swap} onLayout={sw.onContentLayout}>
+                  <View key={swap} style={styles.flex} onLayout={sw.onContentLayout}>
                     <ExerciseEditorInline
                       templateId={templateId}
                       exConfig={exConfig}
@@ -119,6 +109,7 @@ export default function ExerciseEditorScreen({ navigation, route }) {
                       nextName={nextId ? nameOf(nextId) : null}
                       eyebrow={eyebrow}
                       onCardLayout={onCardLayout}
+                      onScroll={onScroll}
                       // Botón de lista en la esquina de la tarjeta: la lista cuelga justo debajo.
                       corner={many ? (
                         <ListButton
@@ -150,7 +141,6 @@ export default function ExerciseEditorScreen({ navigation, route }) {
                     />
                   </View>
                 </SwipeLockContext.Provider>
-              </ScrollView>
             </Reanimated.View>
           </View>
         </View>
@@ -176,7 +166,4 @@ export default function ExerciseEditorScreen({ navigation, route }) {
 const makeStyles = (th) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: th.colors.bg },
   flex: { flex: 1 },
-  // Se come casi todo el relleno de arriba del editor (`spacing.md`): la fila
-  // queda a un paso de la tarjeta.
-  nbr:  { paddingTop: spacing.xs2, marginBottom: -spacing.sm2 },
 });

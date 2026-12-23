@@ -4,7 +4,7 @@
 > En corto: Al entrar en un ejercicio se ven todas sus series, una por línea, y se cambian tocando el número. Cómo se programa, el 1RM y el descanso quedan arriba en poco sitio; las series parecidas se cambian de una vez, y una estructura completa (5 × 5, tope y bajadas…) se pone de un toque en uno o en varios ejercicios. Preparar usa la misma tabla.
 > Inicio: 2026-12-23
 > Fase P26-01 · terminado · Datos: separar y juntar series · §4
-> Fase P26-02 · pendiente · La tabla y la hoja de una serie · §5
+> Fase P26-02 · hecho · La tabla y la hoja de una serie · §5
 > Fase P26-03 · pendiente · El resto del editor · §6
 > Fase P26-04 · pendiente · Preparar con la misma tabla · §7
 > Fase P26-05 · pendiente · Estructuras y cambiar varios ejercicios · §8

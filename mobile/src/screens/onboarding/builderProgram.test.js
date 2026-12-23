@@ -23,6 +23,7 @@ vi.mock('../../services/supabaseAuth', () => ({
 }));
 vi.mock('../../config/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
+  migrateLegacySession: vi.fn(),
 }));
 
 const { useStore } = await import('../../../store/useStore.js');

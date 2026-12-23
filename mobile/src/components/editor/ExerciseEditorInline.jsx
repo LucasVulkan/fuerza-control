@@ -23,20 +23,20 @@
  * se conserva tal cual; esto es un restyle + reorganización de la UI.
  */
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text, TextInput } from '../ui/Text';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from '../../../store/useStore';
 import { progressionRule, progressionChip, referenceRm, DEFAULT_TARGET } from '../../utils/progression';
-import { resolveRx } from '../../utils/rx';
+import { resolveRx, rowOfSet } from '../../utils/rx';
 import {
   initProgForm, patchProgForm, buildProgression, needsRpe, libraryStep,
 } from '../../utils/progressionForm';
 import { workingRm, weightForReps } from '../../utils/oneRm';
 import {
   STEP_VALUES, isRange, totalSets, withRange, switchMode, cleanRows, rowsLine, nextKgs, pctForReps, loOf, hiOf,
-  isPlus, isDerived, removeRow, fromText, repsAtPct, rowOutcome, effortText,
+  isPlus, isDerived, asNormal, pickCell, splitRows, packRows, fromText, repsAt, repsAtPct, rowOutcome, effortText,
 } from '../../utils/editorRows';
 import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
 import { headOf, isPrepared } from '../../utils/sessionOverride';
@@ -57,9 +57,12 @@ import StepField from '../ui/StepField';
 import { OptionRow, ToggleRow, NavRow, NoteRow, QuickChip, CHEVRON_GREY, GROUPED_ROW_H } from '../ui/EditorRows';
 import { GRID } from '../workout/grid';
 import DragSheet from '../DragSheet';
+import SheetRow from '../ui/SheetRow';
+import { Section } from '../ui/MenuList';
 import ProgressionSheet, { OneRmSheet, Bold } from './ProgressionSheet';
-import RowsEditor, { RowFields } from './RowsEditor';
-import RowSheet from './RowSheet';
+import SeriesTable, { SeriesHead } from './SeriesTable';
+import SeriesDock, { Dock, DockHint, QuickRow, Stepper } from './SeriesDock';
+import { useDockScroll } from '../../hooks/useDockScroll';
 import NextPreview from './NextPreview';
 
 // ─── WarmupStepRow ────────────────────────────────────────────────────────────
@@ -221,11 +224,15 @@ function VariantSheetBody({ templateId, exerciseId, def, lib, ident, dims, showU
 // Editor state derived from an exConfig — used at mount and to re-sync after
 // joining a link group (which may adopt the group's config).
 const EMPTY_LOG = [];
+const REST_QUICK = [60, 90, 120, 150, 180];
+/** «2 min» · «1:30» · «45 s». */
+const restText = (s) => (s % 60 === 0 && s > 0 ? `${s / 60} min` : s > 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`);
 
 function computeInitial(exConfig, def) {
   // `def.inputType`: un ejercicio propio de Tiempo lo trae del alta (P65).
   const rx = resolveRx(exConfig, def);
-  const rows0 = rx.rows.map(({ sets, target, pct, rpe, type, from, rest }) => ({
+  // Una fila por serie (P26-01): se juntan al guardar y para el motor.
+  const rows0 = splitRows(rx.rows).map(({ sets, target, pct, rpe, type, from, rest }) => ({
     sets, target, ...(pct > 0 ? { pct } : {}), ...(rpe > 0 ? { rpe } : {}),
     ...(type ? { type } : {}), ...(from != null ? { from } : {}), ...(rest != null ? { rest } : {}),
   }));
@@ -276,7 +283,7 @@ function buildUpdates(s, def) {
     weighted: undefined,
     measure: s.measure,
     mode: s.mode,
-    rows: cleanRows(s.rows, { mode: s.mode, measure: s.measure }),
+    rows: packRows(cleanRows(s.rows, { mode: s.mode, measure: s.measure })),
     rpe,
     progression,
     // Uno por ejercicio, en los tres modos (P25-02); estimado = sin guardar.
@@ -309,7 +316,7 @@ function defTarget(measure, range, def) {
 // de P16-04 y la medida que pliega la cabecera.
 export default function ExerciseEditorInline({
   templateId, exConfig, def, nextName, onSubstitute, onDelete, onIdentityChange,
-  eyebrow, corner, onCardLayout,
+  eyebrow, corner, onCardLayout, onScroll,
 }) {
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -342,7 +349,8 @@ export default function ExerciseEditorInline({
   const [rpe,            setRpe]            = useState(i.rpe);
   const [oneRm,          setOneRm]          = useState(i.oneRm);
   const [betweenSets,    setBetweenSets]    = useState(i.betweenSets);
-  const [openRow,        setOpenRow]        = useState(null);   // la fila abierta en su hoja
+  // Lo que se cambia en la hoja de abajo: una celda (`pickCell`), `{ c: 'warm' }` o `{ c: 'rest' }`.
+  const [selRaw,         setSel]            = useState(null);
   const [nextOpen,       setNextOpen]       = useState(false);  // Próxima sesión, plegada al entrar
   const [restSec,        setRestSec]        = useState(i.restSec);
   const [isKey,          setIsKey]          = useState(i.isKey);
@@ -355,11 +363,12 @@ export default function ExerciseEditorInline({
   const [warmupSets,        setWarmupSets]        = useState(i.warmupSets);
   const [warmupCustomSteps, setWarmupCustomSteps] = useState(i.warmupCustomSteps);
   const [warmupRestSec,     setWarmupRestSec]     = useState(i.warmupRestSec);
+  const [repsOpen,        setRepsOpen]        = useState(false);
   const [sheetOpen,       setSheetOpen]       = useState(false);
   const [oneRmOpen,       setOneRmOpen]       = useState(false);
-  const [warmupSheetOpen, setWarmupSheetOpen] = useState(false);
   const [tempoSheetOpen,  setTempoSheetOpen]  = useState(false);
   const [variantSheetOpen, setVariantSheetOpen] = useState(false);
+  const dock = useDockScroll();
   const [now] = useState(() => Date.now());   // «hoy» de las cuentas del 1RM
   // Las filas de cada medida, para recuperarlas al volver (Reps ↔ Tiempo).
   const memoRows = useRef({});
@@ -507,7 +516,11 @@ export default function ExerciseEditorInline({
     [exNow, def, refs, t, log, now]);
   const wrm     = useMemo(() => workingRm(log, exConfig.exerciseId, now), [log, exConfig.exerciseId, now]);
   const e1rm    = wrm.e1rm;
-  const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
+  // Las cuentas van sobre las series juntadas (`packed`, lo que lee el motor) y se
+  // reparten por serie con `at`.
+  const packed  = exNow.rows;
+  const at      = rows.map((_, k) => rowOfSet(packed, k));
+  const { lastKgs, recKgs } = nextKgs(packed, lastEx?.sets, chip?.rows);
 
   // La vista previa (P24-15, §18): lo que pedirá la sesión con la regla del borrador,
   // sin lo preparado. En % el 1RM es el que usó el motor; fijo = exacto.
@@ -523,7 +536,7 @@ export default function ExerciseEditorInline({
   const fmtRm    = (kg, prefix) => `${prefix}${numFmt(prefix ? Math.round(toDisplay(kg)) : toDisplay(kg))} ${weightLabel}`;
   const own      = isClient ? undefined : 'own';   // «tu 1RM» en vez de «su 1RM»
   const nx       = (key, o) => t(`exerciseEditor.next.${key}`, o);
-  const kgs      = rows.map((_, i) => { const kg = recKgs[i] ?? lastKgs[i]; return kg > 0 ? kg : null; });
+  const kgs      = packed.map((_, i) => { const kg = recKgs[i] ?? lastKgs[i]; return kg > 0 ? kg : null; });
   const first    = !refs.length && !kgs.some(Boolean);   // primera vez y sin 1RM: no hay peso que calcular
   const firstTxt = weighted ? nx(`first${{ prog: 'Prog', pct: 'Pct', rpe: 'Rpe' }[mode]}`, { name: clientName, context: own }) : null;
   // De dónde sale el peso de una fila (P25 §10.3); lo que no es suyo lo dice el motor.
@@ -545,8 +558,8 @@ export default function ExerciseEditorInline({
     if (!up && chip?.reason !== 'deload' && chip?.reason !== 'changed') return t('exerciseEditor.out.same');
     return chip?.why;
   };
-  // Lo que saldrá de cada fila: lo leen la tabla, la hoja de la fila y Próxima sesión.
-  const lines = rows.map((row, i) => {
+  // Lo que saldrá de cada fila: lo leen la tabla, su hoja y Próxima sesión.
+  const lines = packed.map((row, i) => {
     const cr = chip?.rows?.[i];
     // Lo que da el motor para esa fila (progresión por reps o tiempo) o el objetivo de la fila.
     const v    = (isTime ? cr?.time : cr?.reps) ?? row.target;
@@ -566,11 +579,11 @@ export default function ExerciseEditorInline({
   // El único aviso (P25 §10.4): en %, más reps de las que salen a ese %.
   const fixOf = (i, named) => {
     if (!lines[i]?.warn) return null;
-    const reps = loOf(rows[i].target);
-    const pct  = pctForReps({ reps, from: rows[i].pct });
+    const reps = loOf(packed[i].target);
+    const pct  = pctForReps({ reps, from: packed[i].pct });
     return {
       label: nx(named ? 'fixPctRow' : 'fixPct', { n: i + 1, pct: numFmt(pct), reps }),
-      onPress: () => commitRows(rows.map((x, k) => (k === i ? { ...x, pct } : x)), measure),
+      onPress: () => commitRows(rows.map((x, k) => (at[k] === i ? { ...x, pct } : x)), measure),
     };
   };
   const badAt = lines.findIndex((l) => l.warn);
@@ -607,12 +620,14 @@ export default function ExerciseEditorInline({
   // ── «Programar por» y «Series» ────────────────────────────────────────────
   function changeMode(m) {
     if (m === mode) return;
-    const next = switchMode(rows, m, { kgs, e1rm: rmUsed });
+    // Juntadas: tres «sobre la anterior» seguidas salen de la misma, no en cascada.
+    const groups = packRows(rows);
+    const next = splitRows(switchMode(groups, m, { kgs: groups.map((_, g) => kgs[at[totalSets(groups.slice(0, g))]]), e1rm: rmUsed }));
     setMode(m);
     if (range && !isRange(next)) {
       // Deshacer lo devuelve todo como estaba, no solo las reps.
       showToast(t('exerciseEditor.rangeToFixed'), 5000, 'neutral', {
-        label: t('editor.toastUndo'), onPress: () => { setMode(mode); setRows(rows); setRpe(rpe); setProg(prog); },
+        label: t('editor.toastUndo'), onPress: () => { setSel(null); setMode(mode); setRows(rows); setRpe(rpe); setProg(prog); },
       });
     }
     commitRows(next, measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {},
@@ -644,7 +659,7 @@ export default function ExerciseEditorInline({
     : warmupMode === 'custom' ? warmupCustomSteps.length : 0;
   const volumeLine = [
     warmupCount > 0 ? t('exerciseEditor.warmup.summaryCount', { n: warmupCount }) : null,
-    rowsLine(rows, { mode, rpeOn, timed: isTime }),
+    rowsLine(packed, { mode, rpeOn, timed: isTime }),
     t('exerciseEditor.restSummary', { s: restSec }),
     // El 1RM del ejercicio, redondeado como la cápsula de la vista previa: fijo
     // tal cual, estimado «≈», cota baja «≥».
@@ -723,14 +738,81 @@ export default function ExerciseEditorInline({
   }).join(' · ');
   const rowTitle = variantLabel(apartOn ? ident.variant : variant, t) || t('variants.none');
 
-  // Los campos de las filas: los mismos en el sitio, con una fila, y en la hoja.
-  const rowProps = {
-    rows, orig: i.rows, mode, rpeOn, timed: isTime, typed: !isTime && weighted, startLabel: startOne, rmFixed: fixedRm,
-    onRows: (next) => commitRows(next, measure),
+  // ── La tabla y su hoja (P26-02) ───────────────────────────────────────────
+  const typed = !isTime && weighted;
+  const shown = typed ? rows : rows.map((r) => (r.type ? asNormal(r) : r));
+  const sel   = selRaw && (selRaw.i == null || selRaw.i < rows.length) ? selRaw : null;
+  const setRowsNow = (next) => commitRows(next, measure);
+  const onCell = (k, c, e) => {
+    dock.onTap(e);
+    // El peso lo calcula la app: solo se cambia el de una derivada (su % o su pausa).
+    setSel(pickCell(rows, k, c, c === 'est' ? null : c === 'kg' ? (isDerived(rows[k], mode) ? 'from' : null) : c));
   };
-  const sheetRow = openRow != null && openRow < rows.length && rows.length > 1 ? openRow : null;
+  const openDock = (c, e) => { dock.onTap(e); setSel(sel?.c === c ? null : { c }); };
+  const estText = (k) => {
+    const g = at[k], r = packed[g];
+    const o = { rm: fmtRm(rmUsed ?? 0, rmPrefix), reps: loOf(r.target), context: own };
+    if (mode === 'pct' && !isDerived(r, mode)) return t('exerciseEditor.dock.estPct', { ...o, pct: numFmt(r.pct), max: repsAtPct(r.pct) });
+    return rmUsed > 0 && kgs[g] > 0 ? t('exerciseEditor.dock.estKg', { ...o, kg: fmtKg(kgs[g]), max: repsAt(rmUsed, kgs[g]) }) : null;
+  };
+  const goPrepare = () => navigation.navigate('NextSession', { clientId: ownerId, templateId });
+  const warmPick  = warmupMode === 'custom' ? 'custom' : warmupMode === 'none' ? 0 : warmupSets;
+  const dockNode  = !sel ? null
+    : sel.c === 'rest' ? (
+      <Dock title={t('exerciseEditor.dock.rest')} onDone={() => setSel(null)}>
+        <Stepper value={restSec} onChange={setRestSec} min={15} max={600} step={15} unit="s" />
+        <QuickRow items={REST_QUICK} value={restSec} onPick={setRestSec} />
+      </Dock>
+    ) : sel.c === 'warm' ? (
+      <Dock title={t('exerciseEditor.warmup.title')} onDone={() => setSel(null)}>
+        <QuickRow
+          items={[{ id: 0, label: t('exerciseEditor.warmup.no') }, 1, 2, 3, 4, { id: 'custom', label: t('exerciseEditor.warmup.byHand'), wide: true }]}
+          value={warmPick}
+          onPick={(v) => { setWarmupMode(v === 'custom' ? 'custom' : v ? 'auto' : 'none'); if (v > 0) setWarmupSets(v); }}
+        />
+        {warmupMode === 'none' && <DockHint text={t('exerciseEditor.warmup.noneHint')} />}
+        {warmupMode === 'auto' && <DockHint text={warmupRampHint} />}
+        {warmupMode === 'custom' && (
+          <View style={{ gap: spacing.sm }}>
+            {warmupCustomSteps.map((step, idx) => (
+              <WarmupStepRow
+                key={idx} index={idx} step={step}
+                onChange={(next) => updateWarmupStep(idx, next)}
+                onRemove={() => removeWarmupStep(idx)}
+              />
+            ))}
+            <TouchableOpacity
+              style={[styles.addStepBtn, warmupCustomSteps.length >= 6 && styles.addStepBtnDisabled]}
+              onPress={addWarmupStep}
+              disabled={warmupCustomSteps.length >= 6}
+            >
+              <Text style={styles.addStepText}>
+                <Text style={styles.addPlus}>+</Text>{` ${t('exerciseEditor.warmup.addStep')}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {warmupMode !== 'none' && (
+          <StepField horizontal unit="s" label={t('exerciseEditor.warmup.restLabel')} value={warmupRestSec} onChange={setWarmupRestSec} min={0} max={180} />
+        )}
+        {warmupMode !== 'none' && warmupRestSec === 0 && <DockHint text={t('exerciseEditor.warmup.noTimer')} />}
+      </Dock>
+    ) : (
+      <SeriesDock
+        sel={sel} onSel={setSel} rows={shown} onRows={setRowsNow} mode={mode} timed={isTime} typed={typed}
+        startLabel={startOne} rmFixed={fixedRm} own={!isClient}
+        why={(k) => lines[at[k]]?.src} onPrepare={isClient && clientName ? goPrepare : undefined}
+        est={{ effort: (k) => lines[at[k]]?.effort, text: estText }}
+      />
+    );
 
   return (
+    <View style={styles.fill}>
+    <View {...dock.box}>
+    <ScrollView
+      ref={dock.scrollRef} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+      onScroll={(e) => { dock.onScroll(e); onScroll?.(e); }} scrollEventThrottle={16}
+    >
     <View style={styles.container}>
 
       {/* ══ TARJETA DE IDENTIDAD (P16-03): volumen, regla que sube y vinculación ══ */}
@@ -777,9 +859,10 @@ export default function ExerciseEditorInline({
           onPress={() => setRpe(rpe === 'off' ? 'log' : 'off')}
         />
         <QuickChip
-          label={t('exerciseEditor.quickWarm')}
-          value={t(`exerciseEditor.${{ none: 'warmNone', auto: 'warmAuto', custom: 'warmCustom' }[warmupMode]}`, { n: warmupSets })}
-          onPress={() => setWarmupSheetOpen(true)}
+          label={t('exerciseEditor.fieldRest')}
+          value={restText(restSec)}
+          on={sel?.c === 'rest'}
+          onPress={(e) => openDock('rest', e)}
         />
       </View>
 
@@ -829,29 +912,25 @@ export default function ExerciseEditorInline({
 
       {/* ══ SERIES ═══════════════════════════════════════════════════════════ */}
       <View style={styles.block}>
-        <Text style={styles.secLabel}>{t('exerciseEditor.sectionSeries').toUpperCase()}</Text>
-        {/* Rango · Reps fijas · Tiempo (P23-01). Con Reps como progresión no hay
-            rango, y el modo RPE pide reps fijas (P23-02). */}
-        <SegmentedControl
-          options={[
-            { id: 'range', label: t('exerciseEditor.repsMode.range'), disabled: startOne || mode === 'rpe' },
-            { id: 'fixed', label: t('exerciseEditor.repsMode.fixed') },
-            { id: 'time',  label: t('exerciseEditor.metricTime') },
-          ]}
-          value={isTime ? 'time' : range ? 'range' : 'fixed'}
-          onChange={selectSeries}
+        <SeriesHead
+          n={rows.length}
+          onLess={() => { setSel(null); setRowsNow(rows.slice(0, -1)); }}
+          onMore={() => { setSel(null); setRowsNow([...rows, { ...rows[rows.length - 1] }]); }}
+        >
+          <Pressable style={styles.repsPill} onPress={() => { setSel(null); setRepsOpen(true); }} accessibilityRole="button">
+            <Text style={styles.repsPillText}>{t(`exerciseEditor.repsMode.${isTime ? 'time' : range ? 'range' : 'fixed'}`)}</Text>
+            <View style={styles.down}><ArrowIcon size={10} color={th.colors.mutedLight} /></View>
+          </Pressable>
+        </SeriesHead>
+        <SeriesTable
+          rows={shown} mode={mode} timed={isTime} weighted={weighted} typed={typed} unit={weightLabel}
+          sel={sel} onCell={onCell}
+          kg={at.map((k) => (kgs[k] ? numFmt(toDisplay(kgs[k])) : null))} effort={at.map((k) => lines[k]?.effort)}
+          warm={{
+            text: warmupCount > 0 ? t('exerciseEditor.warmup.line', { n: warmupCount }) : t('exerciseEditor.warmup.lineNone'),
+            on: sel?.c === 'warm', onPress: (e) => openDock('warm', e),
+          }}
         />
-        <RowsEditor
-          {...rowProps} onOpenRow={setOpenRow}
-          sub={(k) => (weighted ? (kgs[k] ? fmtKg(kgs[k]) : `— ${weightLabel}`) : null)}
-          warn={(k) => lines[k]?.warn}
-        />
-        {/* Descanso: aparte, vale para todas las filas */}
-        <View style={styles.optGroup}>
-          <View style={styles.stepRow}>
-            <StepField boxed label={t('exerciseEditor.fieldRest')} value={restSec} onChange={setRestSec} min={30} max={300} unit="s" />
-          </View>
-        </View>
       </View>
 
       {/* ══ PRÓXIMA SESIÓN DE {CLIENTE} (solo el programa de un cliente) ═════ */}
@@ -980,16 +1059,30 @@ export default function ExerciseEditorInline({
         </TouchableOpacity>
       </View>
 
-      {/* ══ HOJA: una fila de series (P25-06) ════════════════════════════════ */}
-      <RowSheet
-        index={sheetRow}
-        onClose={() => setOpenRow(null)}
-        out={sheetRow != null && !isTime ? lines[sheetRow] : null}
-        action={sheetRow != null ? fixOf(sheetRow) : null}
-        onRemove={() => commitRows(removeRow(rows, openRow), measure)}
-      >
-        {sheetRow != null && <RowFields {...rowProps} index={sheetRow} />}
-      </RowSheet>
+    </View>
+    </ScrollView>
+    </View>
+
+      {dockNode}
+
+      {/* ══ HOJA: el tipo de reps ════════════════════════════════════════════ */}
+      <DragSheet visible={repsOpen} onClose={() => setRepsOpen(false)} title={t('exerciseEditor.repsMode.title')}>
+        <Section>
+          {[['fixed', '5'], ['range', '8–12'], ['time', '40 s']].map(([id, ex]) => {
+            const why = id !== 'range' ? null : startOne ? t('exerciseEditor.repsMode.offStart') : mode === 'rpe' ? t('exerciseEditor.repsMode.offRpe') : null;
+            const on  = id === (isTime ? 'time' : range ? 'range' : 'fixed');
+            return (
+              <SheetRow
+                key={id} label={t(`exerciseEditor.repsMode.${id}`)} labelColor={on ? th.colors.accent : undefined}
+                sub={why ?? t(`exerciseEditor.repsMode.${id}Sub`)} subLines={2} disabled={!!why}
+                status={why ? null : <Text style={styles.example}>{ex}</Text>}
+                onPress={why ? undefined : () => selectSeries(id)}
+                accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!why }}
+              />
+            );
+          })}
+        </Section>
+      </DragSheet>
 
       {/* ══ HOJA: variante ══════════════════════════════════════════════════ */}
       <DragSheet
@@ -1001,76 +1094,6 @@ export default function ExerciseEditorInline({
           templateId={templateId} exerciseId={exConfig.exerciseId} def={def} lib={lib}
           ident={ident} dims={dims} showUni={showUni} variant={variant} onVariant={setVariant} onIdentity={applyIdentity}
         />
-      </DragSheet>
-
-      {/* ══ HOJA: calentamiento ══════════════════════════════════════════════ */}
-      <DragSheet
-        visible={warmupSheetOpen}
-        onClose={() => setWarmupSheetOpen(false)}
-        title={t('exerciseEditor.warmup.title')}
-      >
-        <View style={styles.sheetBody}>
-          <SegmentedControl
-            options={['none', 'auto', 'custom'].map((id) => ({
-              id, label: t(`exerciseEditor.warmup.${id}`),
-            }))}
-            value={warmupMode}
-            onChange={setWarmupMode}
-          />
-
-          {warmupMode === 'auto' && (
-            <View style={{ gap: spacing.sm }}>
-              <StepField
-                horizontal
-                label={t('exerciseEditor.warmup.setsLabel')}
-                value={warmupSets}
-                onChange={setWarmupSets}
-                min={1}
-                max={4}
-              />
-              <Text style={styles.hint}>{warmupRampHint}</Text>
-            </View>
-          )}
-
-          {warmupMode === 'custom' && (
-            <View style={{ gap: spacing.sm }}>
-              {warmupCustomSteps.map((step, idx) => (
-                <WarmupStepRow
-                  key={idx}
-                  index={idx}
-                  step={step}
-                  onChange={(next) => updateWarmupStep(idx, next)}
-                  onRemove={() => removeWarmupStep(idx)}
-                />
-              ))}
-              <TouchableOpacity
-                style={[styles.addStepBtn, warmupCustomSteps.length >= 6 && styles.addStepBtnDisabled]}
-                onPress={addWarmupStep}
-                disabled={warmupCustomSteps.length >= 6}
-              >
-                <Text style={styles.addStepText}>
-                  <Text style={styles.addPlus}>+</Text>{` ${t('exerciseEditor.warmup.addStep')}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {warmupMode !== 'none' && (
-            <View style={{ gap: spacing.sm }}>
-              <StepField
-                horizontal unit="s"
-                label={t('exerciseEditor.warmup.restLabel')}
-                value={warmupRestSec}
-                onChange={setWarmupRestSec}
-                min={0}
-                max={180}
-              />
-              {warmupRestSec === 0 && (
-                <Text style={styles.hint}>{t('exerciseEditor.warmup.noTimer')}</Text>
-              )}
-            </View>
-          )}
-        </View>
       </DragSheet>
 
       {/* ══ HOJA: tempo ══════════════════════════════════════════════════════ */}
@@ -1140,6 +1163,12 @@ export default function ExerciseEditorInline({
 
 const makeStyles = (th) => StyleSheet.create({
 
+  fill: { flex: 1 },
+  repsPill: { height: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
+  repsPillText: { ...textStyles.bodyStrong, color: th.colors.text },
+  down:    { transform: [{ rotate: '90deg' }] },
+  example: { ...textStyles.labelStrong, color: th.colors.accent, fontVariant: ['tabular-nums'] },
+
   // Frame raíz (123:1511): padding `space/lg`, gap `space/md`. El padding
   // superior lo pone la cabecera del modal, que vive en SessionEditorScreen.
   container: {
@@ -1195,7 +1224,6 @@ const makeStyles = (th) => StyleSheet.create({
   },
   // Fila de Volumen dentro de `optGroup`: el `surface` que la celda del
   // contador necesita debajo (StepField `flat`).
-  stepRow: {
     backgroundColor:   th.colors.surface,
     borderRadius:      th.radius.xxs,
     minHeight:         GROUPED_ROW_H,

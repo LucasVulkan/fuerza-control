@@ -168,7 +168,16 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   const numStyle = useAnimatedStyle(() => ({ opacity: numOp.get(), transform: [{ translateY: numY.get() }] }));
   const pendingRef = useRef(null);   // la cifra que se va a escribir mientras sale la vieja
   const stepTimer  = useRef(null);
-  useEffect(() => () => clearTimeout(stepTimer.current), []);
+  // Al desmontarse a medias (se toca otra celda o «Listo» con la cifra saliendo o
+  // escribiéndose) se escribe lo último: si no, se perdía.
+  const flush = useRef(null);
+  useEffect(() => {
+    flush.current = () => {
+      if (pendingRef.current != null) onChange(pendingRef.current);
+      else if (focusW > 0 && draft !== String(value ?? '')) handleBlur();
+    };
+  });
+  useEffect(() => () => { clearTimeout(stepTimer.current); flush.current?.(); }, []);
 
   function stepBy(dir) {
     const from = pendingRef.current ?? numVal;
@@ -236,7 +245,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
           keyboardType={decimals ? 'decimal-pad' : (signed ? 'numbers-and-punctuation' : 'numeric')}
           value={draft}
           onChangeText={handleChangeText}
-          onFocus={() => setFocusW(fitW)}
+          onFocus={() => setFocusW(Math.max(1, fitW))}
           onBlur={handleBlur}
           placeholder={value == null ? '—' : undefined}
           placeholderTextColor={sf.approx.color}

@@ -53,6 +53,44 @@ export function packRows(rows) {
   }, []);
 }
 
+/**
+ * El tramo `[desde, hasta]` de series seguidas que comparten el valor `field` de la
+ * serie `i` y su tipo: a las que se ofrece cambiar de una vez. `from` lleva también
+ * la pausa; `kg` compara la serie entera (en Preparar el peso sale de todo lo demás).
+ */
+export function sameBlock(rows, i, field) {
+  const of = ({ sets, ...r }) => JSON.stringify([ // eslint-disable-line no-unused-vars
+    r.type ?? null, field === 'kg' ? Object.entries(r).sort() : field === 'from' ? [r.from, r.rest] : r[field] ?? null,
+  ]);
+  let [a, b] = [i, i];
+  while (a > 0 && of(rows[a - 1]) === of(rows[i])) a--;
+  while (b < rows.length - 1 && of(rows[b + 1]) === of(rows[i])) b++;
+  return [a, b];
+}
+
+/** Lo elegido al tocar la celda `c` de la serie `i`: empieza en todo el tramo igual a `field`. */
+export const pickCell = (rows, i, c, field = c) => (c === 'type'
+  ? { i, c: 'target', b: sameBlock(rows, i, 'target'), all: true, type: true }
+  : { i, c, b: field ? sameBlock(rows, i, field) : [i, i], all: true });
+
+/** La serie `i` con otro tipo (§20.1): conserva sus reps, y el % o el RPE si el tipo los lleva. */
+export function retype(rows, i, type, { mode }) {
+  const r = rows[i];
+  const base = i > 0 ? rows[i - 1] : r;
+  const lo = loOf(r.target);
+  const pct = r.pct ?? base.pct ?? DEFAULT_PCT;
+  const next = {
+    sets: 1,
+    ...(type !== 'normal' ? { type } : {}),
+    target: type === 'normal' || type === 'prev'
+      ? (isRange(rows) && !Array.isArray(r.target) ? [lo, Math.min(50, lo + 4)] : r.target) : lo,
+    ...(type === 'prev' ? { from: -10 } : type === 'drop' ? { from: -20 } : type === 'rp' ? { rest: 15 } : {}),
+    ...(mode === 'pct' && type !== 'rp' ? { pct: type === 'drop' ? Math.max(30, pct - 15) : pct } : {}),
+    ...(mode === 'rpe' && (type === 'normal' || type === 'amrap') ? { rpe: r.rpe ?? DEFAULT_RPE } : {}),
+  };
+  return rows.map((x, j) => (j === i ? next : x));
+}
+
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**

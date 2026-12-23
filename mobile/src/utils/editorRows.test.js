@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs } from './editorRows';
+import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs, sameBlock, retype } from './editorRows';
 
 const rows = [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }];
 
@@ -130,5 +130,22 @@ describe('una línea por serie (P26-01)', () => {
   });
   it('con otro peso no se juntan', () => {
     expect(packRows([{ sets: 1, target: 5, kg: 100 }, { sets: 1, target: 5 }])).toHaveLength(2);
+  });
+  it('el tramo que comparte un valor', () => {
+    const r = [{ target: 5, pct: 80 }, { target: 5, pct: 75 }, { target: 5, pct: 75 }, { target: [5, 8] }, { target: [5, 8] },
+      { target: 5, type: 'prev', from: -10 }, { target: 3, type: 'prev', from: -10 }];
+    expect(sameBlock(r, 0, 'target')).toEqual([0, 2]);
+    expect(sameBlock(r, 0, 'pct')).toEqual([0, 0]);
+    expect(sameBlock(r, 2, 'pct')).toEqual([1, 2]);
+    expect(sameBlock(r, 4, 'target')).toEqual([3, 4]);
+    expect(sameBlock(r, 5, 'target')).toEqual([5, 5]);   // el tipo cuenta
+    expect(sameBlock(r, 6, 'from')).toEqual([5, 6]);
+  });
+  it('cambiar el tipo de una serie conserva sus reps y no toca las demás', () => {
+    const r = splitRows([{ sets: 3, target: [5, 8] }]);
+    const amrap = retype(r, 2, 'amrap', { mode: 'prog' });
+    expect(amrap).toEqual([r[0], r[1], { sets: 1, type: 'amrap', target: 5 }]);
+    expect(retype(amrap, 2, 'normal', { mode: 'prog' })[2]).toEqual({ sets: 1, target: [5, 9] });
+    expect(retype([{ sets: 1, target: 5, pct: 80 }, { sets: 1, target: 5, pct: 80 }], 1, 'drop', { mode: 'pct' })[1]).toMatchObject({ pct: 65 });
   });
 });
