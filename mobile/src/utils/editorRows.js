@@ -33,6 +33,26 @@ export const asNormal = (r) => ({ sets: r.sets, target: r.target, ...(r.pct > 0 
 export const removeRow = (rows, i) => rows.filter((_, j) => j !== i)
   .map((r, j) => (j === 0 && r.type && r.type !== 'amrap' ? asNormal(r) : r));
 
+// ── Una línea por serie (P26-01) ──────────────────────────────────────────────
+/** Más series no se añaden desde el editor (las que ya haya de más se ven igual). */
+export const MAX_SETS = 10;
+/** Cada fila de n series → n filas de 1: así las lleva el editor. */
+export const splitRows = (rows) => rows.flatMap((r) => Array.from({ length: Math.max(1, r.sets ?? 1) }, () => ({ ...r, sets: 1 })));
+/**
+ * Lo contrario: junta las SEGUIDAS idénticas (también `kg`), que es la «fila» que
+ * leen el motor y el entreno. Los drops no: cada uno baja desde el de encima. Los
+ * «sobre la anterior» sí: todos pesan lo mismo, sobre la serie de antes del grupo.
+ */
+export function packRows(rows) {
+  const id = (r) => JSON.stringify(['target', 'type', 'pct', 'rpe', 'from', 'rest', 'kg'].map((k) => r[k] ?? null));
+  return rows.reduce((out, r) => {
+    const last = out[out.length - 1];
+    if (last && r.type !== 'drop' && id(last) === id(r)) out[out.length - 1] = { ...last, sets: last.sets + r.sets };
+    else out.push(r);
+    return out;
+  }, []);
+}
+
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**

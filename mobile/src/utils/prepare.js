@@ -5,14 +5,16 @@
  */
 import { isPrepared } from './sessionOverride';
 import { resolveRx } from './rx';
-import { isPlus, isDerived } from './editorRows';
+import { isPlus, isDerived, splitRows, packRows } from './editorRows';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Lo que se guarda de `rows` (las filas efectivas, con `kg` si se fijó) como
  * parche del ejercicio (P24-13): las filas enteras y `base`, las del programa
- * al prepararlo (sin `kg`). Devuelve `{ rows, base }`; sin nada cambiado
+ * al prepararlo (sin `kg`). Las series van juntadas (P26-01) y se comparan con las
+ * del programa juntadas; `base` se guarda tal cual, que es con lo que se mira
+ * luego si el programa ha cambiado. Devuelve `{ rows, base }`; sin nada cambiado
  * (iguales a `base` y sin `kg`), `{ rows: null, base: null }` y el store quita la clave.
  */
 export function patchRows(rows, base) {
@@ -22,8 +24,9 @@ export function patchRows(rows, base) {
     ...(type ? { type } : {}), ...(from != null ? { from } : {}), ...(rest != null ? { rest } : {}),
   });
   const cleanBase = base.map(clean);
-  if (!rows.some((r) => r.kg > 0) && same(rows.map(clean), cleanBase)) return { rows: null, base: null };
-  return { rows: rows.map((r) => ({ ...clean(r), ...(r.kg > 0 ? { kg: r.kg } : {}) })), base: cleanBase };
+  const packed = packRows(splitRows(rows));
+  if (!packed.some((r) => r.kg > 0) && same(packed.map(clean), packRows(splitRows(cleanBase)))) return { rows: null, base: null };
+  return { rows: packed.map((r) => ({ ...clean(r), ...(r.kg > 0 ? { kg: r.kg } : {}) })), base: cleanBase };
 }
 
 /**

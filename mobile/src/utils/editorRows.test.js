@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, effortText, pctForReps, isRange, totalSets } from './editorRows';
+import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs } from './editorRows';
 
 const rows = [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }];
 
@@ -105,5 +105,30 @@ describe('pctForReps', () => {
     expect(pct).toBeLessThan(87.5);
     expect(rowOutcome({ mode: 'pct', row: { target: 8, pct } }).bad).toBe(false);
     expect(pctForReps({ reps: 80, from: 80 })).toBe(30);
+  });
+});
+
+describe('una línea por serie (P26-01)', () => {
+  const four = [{ sets: 4, target: 5 }];
+  const edit = (r, i, over) => r.map((x, j) => (j === i ? { ...x, ...over } : x));
+  it('separar y juntar devuelve lo mismo', () => {
+    const r = [{ sets: 1, target: 3, rpe: 8 }, { sets: 3, target: 5, type: 'prev', from: -10 }, { sets: 2, target: 3, type: 'rp', rest: 15 }];
+    expect(splitRows(r)).toHaveLength(6);
+    expect(packRows(splitRows(r))).toEqual(r);
+  });
+  it('cambiar la 3ª de cuatro da tres filas; dejarla igual, una', () => {
+    const cut = edit(splitRows(four), 2, { target: 3 });
+    expect(packRows(cut)).toEqual([{ sets: 2, target: 5 }, { sets: 1, target: 3 }, { sets: 1, target: 5 }]);
+    expect(packRows(edit(cut, 2, { target: 5 }))).toEqual(four);
+  });
+  it('tres «sobre la anterior» se juntan y pesan lo mismo; los drops bajan en cascada', () => {
+    const prev = packRows([{ sets: 1, target: 5 }, ...splitRows([{ sets: 3, target: 5, type: 'prev', from: -10 }])]);
+    expect(prev).toHaveLength(2);
+    expect(derivedKgs(prev, [100, null])).toEqual([100, 90]);
+    const drop = packRows([{ sets: 1, target: 5 }, ...splitRows([{ sets: 2, target: 8, type: 'drop', from: -20 }])]);
+    expect(derivedKgs(drop, [100, null, null])).toEqual([100, 80, 65]);
+  });
+  it('con otro peso no se juntan', () => {
+    expect(packRows([{ sets: 1, target: 5, kg: 100 }, { sets: 1, target: 5 }])).toHaveLength(2);
   });
 });

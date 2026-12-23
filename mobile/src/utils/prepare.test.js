@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { patchRows, linkField, summaryRows, hasSendable } from './prepare';
+import { splitRows } from './editorRows';
 
 const base = [{ sets: 3, target: 5 }];
 const fmt = (kg) => `${kg} kg`;
@@ -18,6 +19,11 @@ describe('patchRows', () => {
     const out = patchRows([{ sets: 3, target: 5 }, { sets: 2, target: 3, kg: 90 }], base);
     expect(out.base).toEqual(base);
     expect(out.rows[1]).toEqual({ sets: 2, target: 3, kg: 90 });
+  });
+  it('el programa con dos filas seguidas iguales: sin cambios, nada; con ellos, `base` tal cual (P26-01)', () => {
+    const two = [{ sets: 1, target: 5 }, { sets: 2, target: 5 }];
+    expect(patchRows(splitRows(two), two)).toEqual({ rows: null, base: null });
+    expect(patchRows(splitRows(two).map((r) => ({ ...r, kg: 90 })), two)).toEqual({ rows: [{ sets: 3, target: 5, kg: 90 }], base: two });
   });
 });
 
