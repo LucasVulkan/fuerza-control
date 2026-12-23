@@ -110,13 +110,13 @@ describe('RPE (§9.3) y escalón (§9.6)', () => {
   const rpe = (rows, extra = {}) => ({ exerciseId: 'sq', mode: 'rpe', rpe: 'target', rows, ...extra });
   const last = [set(80, 5, 0, { rpe: '7' }), set(80, 5, 0, { rpe: '7' }), set(80, 5, 0, { rpe: '7' })];
 
-  it('cada fila a su RPE: 5 @8 → 80; 3 @9 → 87,5 (siempre hacia abajo al escalón)', () => {
+  it('cada fila a su RPE: 5 @8 → 82,5; 3 @9 → 90 (al escalón más cercano)', () => {
     const c = getProgression(rpe([{ sets: 3, target: 5, rpe: 8 }, { sets: 1, target: 3, rpe: 9 }]), BB, last, t);
-    expect(c.rows).toEqual([{ kg: 80 }, { kg: 87.5 }]);
+    expect(c.rows).toEqual([{ kg: 82.5 }, { kg: 90 }]);
   });
   it('escalón 1,25 (el del ejercicio manda)', () => {
     const c = getProgression(rpe([{ sets: 3, target: 5, rpe: 8 }], { weightStep: 1.25 }), BB, last, t);
-    expect(c.suggestedWeight).toBe(81.25);
+    expect(c.suggestedWeight).toBe(82.5);
   });
   it('sin RPE apuntado: mantiene y lo pide', () => {
     const c = getProgression(rpe([{ sets: 3, target: 5, rpe: 8 }]), BB, [set(80, 5, 0)], t);
@@ -129,14 +129,14 @@ describe('Ajustar entre series (§9.4)', () => {
   const rx = resolveRx(ex, BB);
   const sets = [set(100, 5, 0, { rpe: '9' }), { weight: '', reps: '', row: 0 }, { weight: '', reps: '', row: 0 }, { weight: '', reps: '', row: 1 }];
 
-  it('una serie a RPE 9 con objetivo 8: las siguientes de su fila bajan (e1RM 120 → 97,3 → 95)', () => {
-    expect(betweenSetsKg(rx, sets, 0)).toEqual({ kg: 95, indexes: [1, 2] });
+  it('una serie a RPE 9 con objetivo 8: las siguientes de su fila bajan (e1RM 120 → 97,3 → 97,5)', () => {
+    expect(betweenSetsKg(rx, sets, 0)).toEqual({ kg: 97.5, indexes: [1, 2] });
   });
   it('a RPE 7 (más fácil) suben: 100 × 5 @7 → e1RM 113,3 → 91,9 → 90 ya no; sube con RPE 6', () => {
     expect(betweenSetsKg(rx, [set(100, 5, 0, { rpe: '6' }), sets[1]], 0).kg).toBe(105);
   });
   it('escalón 1,25', () => {
-    expect(betweenSetsKg(rx, sets, 0, 1.25).kg).toBe(96.25);
+    expect(betweenSetsKg(rx, sets, 0, 1.25).kg).toBe(97.5);
   });
   it('sin interruptor, sin RPE objetivo en la fila o sin RPE apuntado: nada', () => {
     expect(betweenSetsKg(resolveRx({ ...ex, betweenSets: false }, BB), sets, 0)).toBeNull();

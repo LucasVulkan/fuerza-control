@@ -274,7 +274,7 @@ pantallas nuevas.
   - `repsInReserve(e1rm, kg, reps)` = `floor(30 · (e1rm / kg − 1) + 0,25) − reps`;
   - `estRpe` = `min(10, 10 − rir)`;
   - `kgForRpe(e1rm, reps, rpe, step)` = `weightForReps` redondeado **hacia
-    abajo** al escalón (redondear al más cercano se come la recámara).
+    abajo** al escalón (desde P26, al más cercano).
 
 **Tests**: mismo 1RM en las cinco pantallas para el mismo historial; `at`
 distinto da 1RM distinto sin mirar el reloj; RPE 8 sube el 1RM frente a sin RPE.

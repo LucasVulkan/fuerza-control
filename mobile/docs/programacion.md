@@ -353,7 +353,7 @@ la rejilla de `planificador-pesos-1.html`.
   Sustituye a «traduce solo» de §3.3: el motor juzga contra la `rx` del log, pero
   el peso de partida es el de la regla.
 - **Mismo esfuerzo** = el RPE apuntado la última vez; sin apuntar, RPE 8 (2 en
-  recámara). Con RPE objetivo, se traduce a ese RPE. Redondeo hacia abajo.
+  recámara). Con RPE objetivo, se traduce a ese RPE. Redondeo al escalón más cercano.
 - **RPE por ejercicio, opcional**: en Opciones, «RPE: No · Apunta · Objetivo»
   (sustituye a «Apuntar RPE»). Con Objetivo hay fila RPE en Volumen y en
   Preparar; sin él, ni fila ni columna (un crunch no lo lleva). Es un campo de la

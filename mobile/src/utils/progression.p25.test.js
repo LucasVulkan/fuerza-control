@@ -41,7 +41,7 @@ describe('P25-02 — el 1RM de referencia', () => {
     expect([kg(7, 8), kg(4, 8), kg(10, 8), kg(7, 10), kg(7, 6)]).toEqual([100, 107.5, 92.5, 105, 95]);
     // Más de 12 reps con la recámara: igual, con el RPE apuntado.
     const many = did(cfgOf(15, 8), 30, 15, 8);
-    expect([kg(15, 8, many), kg(10, 8, many), kg(20, 8, many)]).toEqual([30, 32.5, 25]);
+    expect([kg(15, 8, many), kg(10, 8, many), kg(20, 8, many)]).toEqual([30, 32.5, 27.5]);
     // Solo una serie cambiada: las demás siguen con su peso.
     const split = next(rpe({ rows: [{ sets: 1, target: 4, rpe: 8 }, { sets: 2, target: 7, rpe: 8 }] }), [did(cfgOf(7, 8), 100, 7, null)]);
     expect(split.rows.map((r) => r.kg)).toEqual([107.5, 100]);
@@ -66,7 +66,7 @@ describe('P25-03 — peso de partida', () => {
   });
   it('de 5 a 12 reps también baja: sin el tope de 12 de `weightForReps`', () => {
     expect(kgForRpe(e1rm, 12, 8, 2.5)).toBeNull();
-    expect(next(cfg(12), [last5]).suggestedWeight).toBe(82.5);
+    expect(next(cfg(12), [last5]).suggestedWeight).toBe(85);
   });
   it('un RPE de partida mayor pide más peso', () => {
     const at10 = cfg(8, { progression: { up: 'weight', startRpe: 10 } });

@@ -236,8 +236,8 @@ export function rowOutcome({ mode, row, kg, ref, atLeast = false, startRpe = nul
 
 /**
  * El 1RM con el que se juzga un peso bajado a mano. El calculado para un RPE se
- * redondea hacia abajo al escalón y se enseña con ESE RPE (47,4 → 45 kg «a RPE 9»);
- * contando con el 1RM entero, bajar a 42,5 saltaba de 9 a 5. Por debajo del
+ * redondea al escalón y se enseña con ESE RPE (46,2 → 45 kg «a RPE 9»); contando con
+ * el 1RM entero, un escalón menos saltaba de más. Por debajo del
  * calculado se cuenta desde él; por encima, el 1RM.
  */
 export function refBelow({ ref, kg, calc, reps, want }) {

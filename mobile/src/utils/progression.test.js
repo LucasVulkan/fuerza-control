@@ -141,11 +141,10 @@ describe('progression.type = "effort" (P10-effort-progression.md §4.2)', () => 
     const chip = getProgression(cfg(), lib, at('8'), tk);
     expect(chip).toMatchObject({ type: 'hold', suggestedWeight: 80, why: 'progression.why_effortOnTarget' });
   });
-  it('más fácil (RPE 6) → sube a 82.5', () => {
-    // P24-05: el peso baja siempre al escalón (kgForRpe): RPE 7 daba 82,16 → 80 (hold); antes 82,5.
+  it('más fácil: RPE 7 → sube a 82.5; RPE 6 → a 85', () => {
     const chip = getProgression(cfg(), lib, at('6'), tk);
-    expect(chip).toMatchObject({ type: 'up', suggestedWeight: 82.5, why: 'progression.why_effortEasier' });
-    expect(getProgression(cfg(), lib, at('7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 80 });
+    expect(chip).toMatchObject({ type: 'up', suggestedWeight: 85, why: 'progression.why_effortEasier' });
+    expect(getProgression(cfg(), lib, at('7'), tk)).toMatchObject({ type: 'up', suggestedWeight: 82.5 });
   });
   it('más duro (RPE 9) → baja a 77.5', () => {
     const chip = getProgression(cfg(), lib, at('9'), tk);
@@ -167,20 +166,19 @@ describe('progression.type = "effort" (P10-effort-progression.md §4.2)', () => 
     const chip = getProgression(cfg({ progression: { type: 'effort', targetRpe: 8, hold: 'deload' } }), lib, at('6'), tk);
     expect(chip).toMatchObject({ type: 'hold', reason: 'deload', suggestedWeight: 80 });
   });
-  it('baja al escalón de la librería, como mucho 2.5; 0 o sin él → 2.5', () => {
-    // P24-05: RPE 7 → 82.16 y `kgForRpe` baja al escalón: con paso 1 → 82; con paso 5 (tope 2,5), 0 o sin él → 80 (antes 82.5, redondeo al más cercano).
+  it('redondea al escalón de la librería, como mucho 2.5; 0 o sin él → 2.5', () => {
+    // RPE 7 → 82.16: con paso 1 → 82; con paso 5 (tope 2,5), 0 o sin él → 82.5.
     expect(getProgression(cfg(), { weightStep: 1 }, at('7'), tk).suggestedWeight).toBe(82);
-    expect(getProgression(cfg(), { weightStep: 5 }, at('7'), tk).suggestedWeight).toBe(80);
-    expect(getProgression(cfg(), { weightStep: 0 }, at('7'), tk).suggestedWeight).toBe(80);
-    expect(getProgression(cfg(), null, at('7'), tk).suggestedWeight).toBe(80);
+    expect(getProgression(cfg(), { weightStep: 5 }, at('7'), tk).suggestedWeight).toBe(82.5);
+    expect(getProgression(cfg(), { weightStep: 0 }, at('7'), tk).suggestedWeight).toBe(82.5);
+    expect(getProgression(cfg(), null, at('7'), tk).suggestedWeight).toBe(82.5);
   });
-  it('P24-05 (antes QA P54.3): peso muerto con escalón 5 a 60 kg, 3×4 @7 o 3×5 @8 pidiendo 4 @8 → 61,67 → mantiene 60', () => {
-    // Antes subía a 62,5 (redondeo al más cercano); ahora `kgForRpe` baja al escalón (tope 2,5 de la librería).
+  it('QA P54.3: peso muerto con escalón 5 a 60 kg, 3×4 @7 o 3×5 @8 pidiendo 4 @8 → 61,67 → 62,5', () => {
     const dl = { sets: 3, minReps: 4, maxReps: 4, progression: { type: 'effort', targetRpe: 8 } };
     const rows = (reps, rpe) => [1, 2, 3].map(() => ({ weight: '60', reps, rpe, done: true }));
-    expect(getProgression(dl, { weightStep: 5 }, rows('4', '7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 60 });
-    expect(getProgression(dl, { weightStep: 5 }, rows('5', '8'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 60 });
-    expect(getProgression(dl, { weightStep: 2.5 }, rows('4', '7'), tk)).toMatchObject({ type: 'hold', suggestedWeight: 60 });
+    expect(getProgression(dl, { weightStep: 5 }, rows('4', '7'), tk)).toMatchObject({ type: 'up', suggestedWeight: 62.5 });
+    expect(getProgression(dl, { weightStep: 5 }, rows('5', '8'), tk)).toMatchObject({ type: 'up', suggestedWeight: 62.5 });
+    expect(getProgression(dl, { weightStep: 2.5 }, rows('4', '7'), tk)).toMatchObject({ type: 'up', suggestedWeight: 62.5 });
   });
   it('el escalón del ejercicio (exConfig.weightStep) manda sobre el de la librería, también por encima de 2.5', () => {
     expect(getProgression(cfg({ weightStep: 5 }), { weightStep: 5 }, at('7'), tk).suggestedWeight).toBe(80);
@@ -199,10 +197,10 @@ describe('progression.type = "effort" (P10-effort-progression.md §4.2)', () => 
     // contaba la serie de 8 @7 (47.5), y con todas fáciles salía «apunta el RPE».
     const c = cfg({ minReps: 8, maxReps: 8 });
     const mixed = [['10', '6'], ['9', '6'], ['8', '7']].map(([reps, rpe]) => ({ weight: '47', reps, rpe, done: true }));
-    // P24-05: el mejor e1RM (65.8) / (1 + 10/30) = 49.35 → 47.5 (antes la media, 50)
-    expect(getProgression(c, lib, mixed, tk)).toMatchObject({ type: 'up', suggestedWeight: 47.5 });
+    // El mejor e1RM (65.8) / (1 + 10/30) = 49.35 → 50
+    expect(getProgression(c, lib, mixed, tk)).toMatchObject({ type: 'up', suggestedWeight: 50 });
     const easy = [1, 2, 3].map(() => ({ weight: '47', reps: '10', rpe: '5', done: true }));
-    expect(getProgression(c, lib, easy, tk)).toMatchObject({ type: 'up', suggestedWeight: 47.5 });
+    expect(getProgression(c, lib, easy, tk)).toMatchObject({ type: 'up', suggestedWeight: 50 });
   });
 
   it('series con pesos distintos: el mejor e1RM (P24-05; antes la media)', () => {
@@ -572,9 +570,9 @@ describe('P55 — Por esfuerzo: e1rm y raw (§5.4-bis; sin Exacto desde P24-05)'
   it('sin cálculo (sin RPE, descarga) e1rm y raw son null', () => {
     expect(getProgression(cfg(), {}, at(''), tk)).toMatchObject({ e1rm: null, raw: null });
   });
-  it('el peso baja al escalón (62.5 antes; Exacto 61.7 ya no existe)', () => {
-    expect(getProgression(cfg(), { weightStep: 2.5 }, at('7'), tk).suggestedWeight).toBe(60);
-    expect(getProgression(cfg(), { weightStep: 1 }, at('7'), tk).suggestedWeight).toBe(61);
+  it('el peso va al escalón más cercano (61,67)', () => {
+    expect(getProgression(cfg(), { weightStep: 2.5 }, at('7'), tk).suggestedWeight).toBe(62.5);
+    expect(getProgression(cfg(), { weightStep: 1 }, at('7'), tk).suggestedWeight).toBe(62);
   });
   it('resolveProgressionConfig: step siempre numérico (sin `exact`); en Por esfuerzo el de la librería topa en 2,5', () => {
     expect(resolveProgressionConfig({ weightStep: 'exact', progression: { type: 'effort' } }, { weightStep: 5 })).toMatchObject({ step: 2.5 });
@@ -983,7 +981,7 @@ describe('P24-04 — se juzga contra la rx del entreno, no la de hoy', () => {
 
   // P24-10: con otro objetivo que el de hoy no se suma: mantiene el peso («han cambiado las reps»).
   it('80 x 10 cumplido con objetivo 10; hoy pide 5: peso de partida del 1RM (P25-03)', () => {
-    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 85 });
+    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 87.5 });
   });
   it('100 x 5 cumplido con objetivo 5; hoy pide 8-12: peso de partida del 1RM (P25-03)', () => {
     expect(chipFor({ minReps: 8, maxReps: 12 }, logOf(100, 5, 5))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 87.5 });

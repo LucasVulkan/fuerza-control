@@ -526,7 +526,7 @@ const maxByRow = (sets, n) => Array.from({ length: n }, (_, r) =>
  * RPE (P24 §9.3, antes «Por esfuerzo»): el peso de cada fila es el que da
  * `rpe` a sus reps según el 1RM del ejercicio (`exerciseState`: el mejor Epley,
  * con RPE, de las últimas semanas, o el fijo del entrenador: `referenceRm`),
- * siempre hacia abajo al escalón (`kgForRpe`). Con el estimado, sin RPE apuntado
+ * al escalón más cercano (`kgForRpe`). Con el estimado, sin RPE apuntado
  * en la última sesión no hay cálculo: mantiene y lo pide. La primera vez, con
  * 1RM ya hay peso; sin él, null.
  *
@@ -784,7 +784,7 @@ function rawProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = n
 
 /**
  * Peso de partida (P25-03, §7): sin una sesión con las reps de hoy, el peso sale
- * del 1RM de referencia para llegar a `startRpe`, hacia abajo al escalón. Sin el
+ * del 1RM de referencia para llegar a `startRpe`, al escalón más cercano. Sin el
  * tope de 12 reps de `weightForReps`: aquí se baja desde un 1RM conocido, no se
  * estima uno. Solo se usa una vez; después manda la regla. `keep[i]` > 0 = la
  * fila sigue con ese peso. null si no es Peso por reps o no hay 1RM.

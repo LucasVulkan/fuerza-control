@@ -420,7 +420,7 @@ no se usan, commit con su código y `npm run estado`.
 - **− / +**: la cifra cambia al momento. La pantalla se repinta 250 ms después del
   último toque (`COMMIT_MS`, `StepField`).
 - **Pie del editor**: Estructuras con su icono; el siguiente, en gris y a la derecha.
-- **RPE estimado al bajar un peso (Preparar)**: el calculado se redondea hacia abajo y
+- **RPE estimado al bajar un peso (Preparar)**: el calculado se redondea y
   se enseña con el RPE pedido, así que por debajo se cuenta desde él (`refBelow`): con
   45 kg a RPE 9, 42,5 es 7 y no 5. Por encima, con el 1RM. Si no llega, «10+».
 - **Sustituir en Preparar**: las cuentas son las del ejercicio nuevo (historial, 1RM y
@@ -445,5 +445,6 @@ no se usan, commit con su código y `npm run estado`.
   `chipEffort` → `fromLast`; vale para el editor, Preparar y el Workout.
 - **Bajo el peso (Preparar)**: primero lo que sale del peso que se ve («RPE 7 · 71 % de
   su 1RM») y en otra línea «La app calcula 45 kg».
-- **Por decidir**: el redondeo siempre hacia abajo hace que con pesos bajos una o dos reps
-  no cambien el peso (7 @8 a 45 kg → 7 @10 son 47,4 y se queda en 45).
+- **Redondeo** (decidido por el usuario): el peso que sale de un RPE y el de partida van
+  al escalón **más cercano**, no hacia abajo (`kgForRpe`, `startKg`), en toda la app.
+  Deja atrás lo de P24 §9.3 y P25 §7. 7 @8 a 45 kg → 7 @10 son 47,4: ahora 47,5.

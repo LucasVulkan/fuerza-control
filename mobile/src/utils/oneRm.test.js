@@ -256,11 +256,11 @@ describe('repsInReserve / estRpe / kgForRpe', () => {
   test('estRpe tope 10', () => {
     expect(estRpe(100, 100, 5)).toBe(10);
   });
-  test('kgForRpe redondea hacia abajo al escalón', () => {
+  test('kgForRpe redondea al escalón más cercano', () => {
     // weightForReps(100, 5, 8) = 100 / (1 + 7/30) ≈ 81,08
-    expect(kgForRpe(100, 5, 8, 1.25)).toBe(80);
+    expect(kgForRpe(100, 5, 8, 1.25)).toBe(81.25);
     expect(kgForRpe(100, 5, 8, 2.5)).toBe(80);
-    expect(kgForRpe(100, 5, 7, 2.5)).toBe(77.5);   // 100/(1+8/30) = 78,95
+    expect(kgForRpe(100, 5, 7, 2.5)).toBe(80);   // 100/(1+8/30) = 78,95
     expect(kgForRpe(100, 5, 7, 1.25)).toBe(78.75);
   });
   test('kgForRpe null si no hay peso', () => {

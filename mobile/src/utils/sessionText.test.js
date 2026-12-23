@@ -64,11 +64,11 @@ describe('sessionToText', () => {
     const tpl = { label: 'A', name: 'Fuerza', exercises: [
       { exerciseId: 'skull_crusher', sets: 3, minReps: 5, maxReps: 5, progression: { type: 'effort', targetRpe: 8 } },
     ] };
-    // 80 × 5 a RPE 6: más fácil de lo previsto → 82.5 con paso 2.5 (P10-effort-progression.md §2.2; con RPE 7 sería 80 desde P24-05).
+    // 80 × 5 a RPE 6: más fácil de lo previsto → 84,3 → 85 con paso 2.5.
     const last = { sets: [1, 2, 3].map(() => ({ weight: '80', reps: '5', rpe: '6', done: true })) };
     const line = sessionToText(tpl, LIB, t, { language: 'es', fmtWeight: (kg) => `${kg}kg`, recentExercises: () => [last] })
       .split('\n')[1];
-    expect(line).toBe(`${LIB.skull_crusher.name} · 3x5 @RPE8 · 82.5kg:`);
+    expect(line).toBe(`${LIB.skull_crusher.name} · 3x5 @RPE8 · 85kg:`);
     expect(parseRx('3x5 @RPE8')).toEqual({ sets: 3, reps: 5 });
   });
 

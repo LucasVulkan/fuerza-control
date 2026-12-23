@@ -300,7 +300,7 @@ reps):
    programa, o el ejercicio es nuevo y hay 1RM) → **peso de partida**:
 
    ```js
-   kg = ref / (1 + (lo(fila.target) + 10 − startRpe) / 30)   // hacia abajo al escalón, sin tope de reps
+   kg = ref / (1 + (lo(fila.target) + 10 − startRpe) / 30)   // al escalón (desde P26, el más cercano), sin tope de reps
    ```
 
    con `ref` de `referenceRm` (§6.3). Con varias filas, la que pide lo mismo que

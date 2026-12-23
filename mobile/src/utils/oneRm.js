@@ -162,14 +162,14 @@ export function estRpe(e1rm, kg, reps) {
   return Math.min(10, 10 - repsInReserve(e1rm, kg, reps));
 }
 
-/** Peso de partida (P25-03): `reps` a `rpe` con ese 1RM, hacia abajo al escalón y sin tope de reps. */
+/** Peso de partida (P25-03): `reps` a `rpe` con ese 1RM, al escalón más cercano y sin tope de reps. */
 export function startKg(e1rm, reps, rpe, step) {
-  return Math.round(Math.floor(e1rm / (1 + (reps + 10 - rpe) / 30) / step + 1e-9) * step * 100) / 100;
+  return Math.round(Math.round(e1rm / (1 + (reps + 10 - rpe) / 30) / step) * step * 100) / 100;
 }
 
-/** `weightForReps` redondeado HACIA ABAJO al escalón (al más cercano se come la recámara). */
+/** `weightForReps` redondeado al escalón más cercano (hacia abajo, 47,4 se quedaba en 45: 2 puntos de RPE). */
 export function kgForRpe(e1rm, reps, rpe, step) {
   const w = weightForReps(e1rm, reps, rpe);
   if (w === null) return null;
-  return step > 0 ? Math.floor(w / step + 1e-9) * step : w;
+  return step > 0 ? Math.round(w / step) * step : w;
 }

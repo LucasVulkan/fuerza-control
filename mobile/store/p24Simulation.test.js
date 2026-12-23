@@ -241,7 +241,7 @@ function oracleProg(rx, chip, recent, ctx, { exLog, exerciseId, now }) {
         const keep = Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === i).map((s) => parseFloat(s.weight) || 0));
         const plus = (x) => ['amrap', 'drop', 'rp'].includes(x?.type);
         const same = was[i] && loOf(was[i].target) === today[i].floor && (plus(was[i]) ? loOf(was[i].target) : hiOf(was[i].target)) === (plus(r) ? today[i].floor : today[i].goal);
-        const want = same && keep > 0 ? keep : round2(Math.floor(ref / (1 + (today[i].floor + 2) / 30) / step + 1e-9) * step);
+        const want = same && keep > 0 ? keep : round2(Math.round(ref / (1 + (today[i].floor + 2) / 30) / step) * step);
         if (!r.type || r.type === 'amrap') check(kgs[i] === want, 'I2-startKg', `fila ${i}: partida ${kgs[i]} ≠ ${want} (1RM ${ref})`, ctx);
       });
       return;
@@ -346,7 +346,10 @@ function oracleRpe(rx, chip, recent, exLog, exerciseId, now, ctx) {
   const maxW = Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === 0).map((s) => parseFloat(s.weight) || 0));
   const fixed = rx.oneRm?.kind === 'fixed';   // P25-02: el fijo manda también en RPE
   if (!has && !fixed) {
-    check(chip.noRpe && chip.suggestedWeight === (maxW || null), 'I5-invent', `sin RPE apuntado propone ${chip.suggestedWeight} (última ${maxW})`, ctx);
+    // Pide lo mismo que la última vez → el mismo peso; con otras reps u otro RPE, se mueve (P26-04).
+    const was = last.rx?.rows?.[0], row = rx.rows[0];
+    const same = !was || (loOf(was.target) === loOf(row.target) && (was.rpe ?? 8) === (row.rpe ?? rx.progression.targetRpe));
+    check(chip.noRpe && (!same || chip.suggestedWeight === (maxW || null)), 'I5-invent', `sin RPE apuntado propone ${chip.suggestedWeight} (última ${maxW})`, ctx);
     return;
   }
   const e = fixed ? chip.oneRm : workingE1rm(exLog, exerciseId, now);
