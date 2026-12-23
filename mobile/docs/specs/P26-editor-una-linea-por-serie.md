@@ -3,13 +3,14 @@
 > Tema: programas
 > En corto: Al entrar en un ejercicio se ven todas sus series, una por línea, y se cambian tocando el número. Cómo se programa, el 1RM y el descanso quedan arriba en poco sitio; las series parecidas se cambian de una vez, y una estructura completa (5 × 5, tope y bajadas…) se pone de un toque en uno o en varios ejercicios. Preparar usa la misma tabla.
 > Inicio: 2026-12-23
+> Fin: 2026-12-23
 > Fase P26-01 · terminado · Datos: separar y juntar series · §4
 > Fase P26-02 · hecho · La tabla y la hoja de una serie · §5
 > Fase P26-03 · hecho · El resto del editor · §6
 > Fase P26-04 · hecho · Preparar con la misma tabla · §7
-> Fase P26-05 · pendiente · Estructuras y cambiar varios ejercicios · §8
+> Fase P26-05 · hecho · Estructuras y cambiar varios ejercicios · §8
 >
-> Estado: **escrita el 23-dic-2026, sin implementar.** Sale de probar P25 en el
+> Estado: **implementada el 23-dic-2026, por probar en móvil.** Sale de probar P25 en el
 > móvil y de cuatro rondas de maqueta (v14 a v17, aprobada; la v18 corrige la tarjeta de
 > Preparar). Rama
 > `claude/p24-master-3dafb3`. Sustituye las secciones 9.0, 9.2–9.4, 9.6, 10.1–10.3,

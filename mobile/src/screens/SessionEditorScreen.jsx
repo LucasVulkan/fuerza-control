@@ -16,7 +16,7 @@
  * corrida.
  */
 import { useState, useEffect, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, Share } from 'react-native';
+import { View, TouchableOpacity, Pressable, StyleSheet, Share, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text } from '../components/ui/Text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
@@ -25,10 +25,11 @@ import Reanimated, {
 import Sortable from 'react-native-sortables';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../store/useStore';
-import { exerciseLinkGroups } from '../utils/exerciseLinks';
+import { exerciseLinkGroups, programTemplateIds } from '../utils/exerciseLinks';
 import { sessionStats } from '../utils/sessionStats';
 import { sessionSlots, slotsToArrays } from '../utils/sessionSlots';
-import { spacing, textStyles } from '../theme';
+import { applyStructure, restText } from '../utils/structures';
+import { spacing, textStyles, withOpacity } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import SwipeRow from '../components/ui/SwipeRow';
@@ -37,6 +38,9 @@ import ScreenHeader from '../components/ui/ScreenHeader';
 import { useScreenTour } from '../components/tour/useScreenTour';
 import EditorIdentityCard from '../components/editor/EditorIdentityCard';
 import { SORTABLE_PROPS } from '../components/ui/sortable';
+import StructureSheet from '../components/editor/StructureSheet';
+import { Dock, QuickRow, Stepper } from '../components/editor/SeriesDock';
+import RoundCheck from '../components/ui/RoundCheck';
 import DragSheet from '../components/DragSheet';
 import SheetRow from '../components/ui/SheetRow';
 import { EmptySlot } from '../components/ui/EmptyState';
@@ -44,7 +48,7 @@ import { Section } from '../components/ui/MenuList';
 import { ROW_ICON } from '../components/ui/rowIcons';
 import { generateId } from '../utils/formatters';
 import { useEditorExit } from '../hooks/useEditorExit';
-import { useEditorBase, clearEditorDraft, deleteWithUndo } from '../hooks/useEditorDraft';
+import { useEditorBase, clearEditorDraft, deleteWithUndo, changeWithUndo } from '../hooks/useEditorDraft';
 import { rowEdited } from '../utils/editorDraft';
 import { useEditorFold } from '../hooks/useEditorFold';
 import { defaultBlock } from '../utils/conditioningBlocks';
@@ -107,15 +111,15 @@ function blockMeta(block, t) {
 
 function EditorRow({
   number, name, variant, meta, edited, pill, radii, onPress,
-  isOpen, onOpenChange, onSwipeDelete, onSubstitute,
+  isOpen, onOpenChange, onSwipeDelete, onSubstitute, picking, picked,
 }) {
   const { t }  = useTranslation();
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
 
   const actions = [];
-  if (onSubstitute) actions.push({ label: t('editor.rowSubstitute'), onPress: onSubstitute, kind: 'neutral' });
-  actions.push({ label: t('editor.rowDelete'), onPress: onSwipeDelete, kind: 'danger' });
+  if (onSubstitute && !picking) actions.push({ label: t('editor.rowSubstitute'), onPress: onSubstitute, kind: 'neutral' });
+  if (!picking) actions.push({ label: t('editor.rowDelete'), onPress: onSwipeDelete, kind: 'danger' });
 
   return (
     <SwipeRow
@@ -125,8 +129,9 @@ function EditorRow({
       leading={<Text style={styles.rowNumber}>{number}</Text>}
       onPress={onPress}
       radii={radii}
-      style={styles.row}
-      handle={(
+      style={picking && picked == null ? [styles.row, styles.rowOff] : styles.row}
+      // Eligiendo varios, el sitio del asa es del check; un bloque no se marca.
+      handle={picking ? (picked == null ? null : <View style={styles.check}><RoundCheck on={picked} /></View>) : (
         <Sortable.Handle style={styles.dragHandle}>
           <DragIcon color={th.colors.mutedLight} />
         </Sortable.Handle>
@@ -189,6 +194,7 @@ export default function SessionEditorScreen({ navigation, route }) {
   const customExercises  = useStore((s) => s.customExercises);
   const sessionTemplates = useStore((s) => s.sessionTemplates);
   const draft            = useStore((s) => s.ui._editorDraft);
+  const clients          = useStore((s) => s.clients);
   const removeExercise   = useStore((s) => s.removeExercise);
   const reorderExercise  = useStore((s) => s.reorderExercise);
   const renameSession    = useStore((s) => s.renameSession);
@@ -240,6 +246,18 @@ export default function SessionEditorScreen({ navigation, route }) {
   const [presetSheetOpen, setPresetSheetOpen] = useState(false);
   const [addSheetOpen, setAddSheetOpen]     = useState(false);
   const [menuOpen, setMenuOpen]             = useState(false);
+  // «Elegir varios» (P26-05): los marcados, o null si no se está eligiendo.
+  const [picks, setPicks]                   = useState(null);
+  const [structOpen, setStructOpen]         = useState(false);
+  const [restFor, setRestFor]               = useState(null);   // el descanso que se les va a poner
+  const picking = picks != null;
+  const endPick = () => { setPicks(null); setRestFor(null); };
+  // El botón atrás sale de elegir, no de la pantalla.
+  useEffect(() => {
+    if (!picking) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPicks(null); setRestFor(null); return true; });
+    return () => sub.remove();
+  }, [picking]);
 
   // El ScrollView de la lista de huecos: `Sortable` lo necesita para hacer
   // autoscroll al arrastrar cerca del borde.
@@ -257,7 +275,7 @@ export default function SessionEditorScreen({ navigation, route }) {
     ...(sessionIds.length > 1 ? [{ ref: sessionsRef, scrollRef, ...tourText('sessions') }] : []),
     ...(hasSlots ? [{ ref: firstRowRef, scrollRef, finger: { right: spacing.md, top: '50%', marginTop: -13 }, ...tourText('exercises') }] : []),
   ];
-  const openTour = useScreenTour('tour.sessionEditor', addSheetOpen || presetSheetOpen || menuOpen ? [] : tourSteps);
+  const openTour = useScreenTour('tour.sessionEditor', addSheetOpen || presetSheetOpen || menuOpen || picking ? [] : tourSteps);
 
   function switchSession(id) {
     if (id === templateId) return;
@@ -266,6 +284,7 @@ export default function SessionEditorScreen({ navigation, route }) {
     const to = sessionIds.indexOf(id);
     slide(to < 0 || to > sessionIds.indexOf(templateId) ? 1 : -1);
     setOpenRowId(null);
+    endPick();
     setTemplateId(id);
   }
 
@@ -322,11 +341,25 @@ export default function SessionEditorScreen({ navigation, route }) {
     });
   }
 
+  // A todos los marcados a la vez, con un solo Deshacer.
+  function changePicked(make, msg) {
+    changeWithUndo({
+      templateId, msg, label: t('editor.toastUndo'),
+      changes: template.exercises.filter((e) => picks.includes(e.exerciseId)).map((e) => ({ exerciseId: e.exerciseId, updates: make(e, allExercises[e.exerciseId]) })),
+    });
+    endPick();
+  }
+
   function openExercise(exerciseId) {
+    if (picking) {
+      setPicks(picks.includes(exerciseId) ? picks.filter((x) => x !== exerciseId) : [...picks, exerciseId]);
+      return;
+    }
     navigation.navigate('ExerciseEditor', { templateId, exerciseId });
   }
 
   function openBlock(blockId) {
+    if (picking) return;
     navigation.navigate('BlockEditor', { templateId, blockId });
   }
 
@@ -416,6 +449,7 @@ export default function SessionEditorScreen({ navigation, route }) {
     : sessionTag(template, t);
   // El cliente con un programa del entrenador no lo renombra.
   const canRename = !isTrainerProgram(program, clientSync);
+  const client = program?.owner && program.owner !== 'me' ? clients[program.owner] : null;
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
@@ -437,10 +471,11 @@ export default function SessionEditorScreen({ navigation, route }) {
         )}
       />
 
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Reanimated.ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + spacing.xxl }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: spacing.xxl }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -477,9 +512,19 @@ export default function SessionEditorScreen({ navigation, route }) {
 
             {/* ── Lista ── */}
             <View style={styles.section}>
-              <Text style={styles.secTitle}>
-                {t('editor.sectionExercises', { n: slots.length }).toUpperCase()}
-              </Text>
+              <View style={styles.secRow}>
+                <Text style={styles.secTitle}>
+                  {t('editor.sectionExercises', { n: slots.length }).toUpperCase()}
+                </Text>
+                {template.exercises?.length > 1 && (
+                  <Pressable
+                    style={styles.pick} hitSlop={spacing.sm2} accessibilityRole="button"
+                    onPress={() => { setOpenRowId(null); if (picking) endPick(); else setPicks([]); }}
+                  >
+                    <Text style={[styles.pickText, picking && styles.pickOn]}>{t(picking ? 'common.cancel' : 'structures.pick')}</Text>
+                  </Pressable>
+                )}
+              </View>
               {slots.length === 0 && (
                 <EmptySlot
                   title={t('empty.sessionSlotTitle')}
@@ -506,6 +551,7 @@ export default function SessionEditorScreen({ navigation, route }) {
                     t={t}
                     draft={draft}
                     templateId={templateId}
+                    picks={picks}
                     onOpenExercise={openExercise}
                     onOpenBlock={openBlock}
                     onRemoveExercise={handleRemoveExercise}
@@ -518,16 +564,65 @@ export default function SessionEditorScreen({ navigation, route }) {
                 )}
               />
             </View>
-
-            {/* ── Añadir (210:2784) ── */}
-            <TouchableOpacity style={styles.addBtn} onPress={() => setAddSheetOpen(true)} activeOpacity={0.7}>
-              <Text style={styles.addBtnText}>
-                <Text style={styles.addBtnPlus}>+</Text>{` ${t('editor.addLabel')}`}
-              </Text>
-            </TouchableOpacity>
           </LayoutAnimationConfig>
         </Reanimated.View>
       </Reanimated.ScrollView>
+
+      {/* ── Pie: añadir (210:2784) y Preparar, o lo que se hace a los marcados ── */}
+      {restFor != null ? (
+        <View style={{ paddingBottom: insets.bottom }}>
+          <Dock
+            title={t('structures.restFor', { count: picks.length })}
+            onDone={() => changePicked(() => ({ restSec: restFor }), t('structures.toastRest', { count: picks.length, time: restText(restFor) }))}
+          >
+            <Stepper value={restFor} onChange={setRestFor} min={15} max={600} step={15} unit="s" />
+            <QuickRow items={[60, 90, 120, 150, 180]} value={restFor} onPick={setRestFor} />
+          </Dock>
+        </View>
+      ) : (
+        <View style={[styles.foot, { paddingBottom: insets.bottom + spacing.sm2 }]}>
+          {picking ? (<>
+            <Pressable
+              style={[styles.footBtn, styles.footMain, !picks.length && styles.rowOff]} disabled={!picks.length}
+              onPress={() => setStructOpen(true)} accessibilityRole="button"
+            >
+              <Text style={styles.footMainText}>{t('structures.forN', { count: picks.length })}</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.footBtn, !picks.length && styles.rowOff]} disabled={!picks.length} accessibilityRole="button"
+              onPress={() => {
+                const ex = template.exercises.find((e) => e.exerciseId === picks[0]);
+                setRestFor(resolveRx(ex, allExercises[picks[0]]).restSec);
+              }}
+            >
+              <Text style={styles.footText}>{t('exerciseEditor.fieldRest')}</Text>
+            </Pressable>
+          </>) : (<>
+            <Pressable style={[styles.footBtn, styles.flex]} onPress={() => setAddSheetOpen(true)} accessibilityRole="button">
+              <Text style={styles.footText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                <Text style={styles.addBtnPlus}>+</Text>{` ${t('editor.addLabel')}`}
+              </Text>
+            </Pressable>
+            {client && (
+              <Pressable
+                style={[styles.footBtn, styles.flex, styles.footBlue]} accessibilityRole="button"
+                onPress={() => navigation.navigate('NextSession', { clientId: program.owner, templateId })}
+              >
+                <Text style={[styles.footText, styles.footBlueText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {t('structures.prepareFor', { name: client.name })}
+                </Text>
+              </Pressable>
+            )}
+          </>)}
+        </View>
+      )}
+      </KeyboardAvoidingView>
+
+      <StructureSheet
+        visible={structOpen} onClose={() => setStructOpen(false)} title={t('structures.forN', { count: picks?.length ?? 0 })}
+        sessions={program ? programTemplateIds(program).map(getTpl) : [template]} lib={allExercises}
+        onPick={(st) => changePicked((ex, def) => applyStructure(ex, def, st), t('structures.toastMany', { count: picks.length }))}
+      />
 
       {/* ── Hoja de "añadir" — el Alert nativo de Android no se puede estilar ── */}
       <DragSheet visible={addSheetOpen} onClose={() => setAddSheetOpen(false)} title={t('editor.addSheetTitle')}>
@@ -643,7 +738,7 @@ export default function SessionEditorScreen({ navigation, route }) {
 
 function Slot({
   slot, number,
-  openRowId, setOpenRowId, metaFor, allExercises, t, draft, templateId,
+  openRowId, setOpenRowId, metaFor, allExercises, t, draft, templateId, picks,
   onOpenExercise, onOpenBlock, onRemoveExercise, onRemoveBlock, onSubstitute,
 }) {
   const styles = useThemedStyles(makeStyles);
@@ -698,6 +793,8 @@ function Slot({
           onOpenChange={(open) => setOpenRowId(open ? row.key : null)}
           onSwipeDelete={row.onDelete}
           onSubstitute={row.onSubstitute}
+          picking={picks != null}
+          picked={slot.kind === 'block' ? undefined : picks?.includes(row.key)}
         />
       ))}
     </View>
@@ -734,6 +831,7 @@ const makeStyles = (th) => StyleSheet.create({
 
   // Etiqueta de sección, igual que en el editor de programa.
   section:  { gap: spacing.xs2 },
+  secRow:   { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   secTitle: {
     ...textStyles.caps,
     color:      th.colors.mutedLight,
@@ -778,9 +876,22 @@ const makeStyles = (th) => StyleSheet.create({
   },
   pillText: { ...textStyles.label, color: th.colors.accent },
 
-  // ── Añadir ── (texto plano, sin caja — así está ya en Figma)
-  addBtn:      { alignItems: 'center', paddingVertical: spacing.md },
-  addBtnText:  { ...textStyles.button, color: th.tint.accent50 },
+  // ── Elegir varios ──
+  pick:     { paddingTop: spacing.md, paddingHorizontal: spacing.xs2 },
+  pickText: { ...textStyles.labelStrong, color: th.colors.mutedLight },
+  pickOn:   { color: th.colors.accent },
+  rowOff:   { opacity: 0.35 },
+  check:    { alignSelf: 'center', paddingLeft: spacing.sm },
+
+  // ── Pie ── (como el del editor de ejercicio)
+  flex:    { flex: 1 },
+  foot:    { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm2, borderTopWidth: 1, borderTopColor: th.colors.border },
+  footBtn: { height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
+  footText: { ...textStyles.button, color: th.colors.text },
+  footMain: { flex: 1, backgroundColor: th.colors.accent },
+  footMainText: { ...textStyles.button, color: th.colors.onAccent },
+  footBlue: { backgroundColor: withOpacity(th.colors.blue, 0.16) },
+  footBlueText: { color: th.colors.blue },
   addBtnPlus:  { color: th.colors.accent },
 
   // ── Hojas ──

@@ -34,6 +34,21 @@ export function deleteWithUndo({ kind, id, msg, label, remove }) {
   });
 }
 
+// Cambia uno o varios ejercicios de una sesión con un solo Deshacer (P26-05).
+// `changes`: `[{ exerciseId, updates }]`. A diferencia de `deleteWithUndo`, solo
+// devuelve los campos que tocó; `onUndo` es para quien tenga su propio estado.
+export function changeWithUndo({ templateId, changes, msg, label, onUndo }) {
+  const { getEffectiveTemplate, updateExerciseParams, showToast } = useStore.getState();
+  const exs    = getEffectiveTemplate(templateId)?.exercises ?? [];
+  const write  = (list) => list.forEach((c) => updateExerciseParams(templateId, c.exerciseId, c.updates));
+  const before = changes.map(({ exerciseId, updates }) => {
+    const ex = exs.find((e) => e.exerciseId === exerciseId);
+    return { exerciseId, updates: Object.fromEntries(Object.keys(updates).map((k) => [k, ex?.[k]])) };
+  });
+  write(changes);
+  showToast(msg, 5000, 'neutral', { label, onPress: () => { write(before); onUndo?.(); } });
+}
+
 // `target`: { kind: 'program' | 'template', id } o null si aún no se sabe.
 export function useEditorBase(navigation, isBase, target) {
   const { t } = useTranslation();

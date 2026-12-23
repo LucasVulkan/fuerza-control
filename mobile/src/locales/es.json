@@ -2033,6 +2033,42 @@
       "serratus": "Serrato"
     }
   },
+  "structures": {
+    "title": "Estructuras",
+    "hint": "Series, reps, forma de programar, descanso y calentamiento. Ni el ejercicio ni los pesos cambian.",
+    "inProgram": "En este programa",
+    "usual": "Habituales",
+    "used_one": "En 1 ejercicio",
+    "used_other": "En {{count}} ejercicios",
+    "preset": {
+      "strength": "Fuerza 5 × 5",
+      "hyper": "Hipertrofia",
+      "top": "Serie tope y bajadas",
+      "pyramid": "Pirámide en %",
+      "drop": "Accesorio con drop set"
+    },
+    "copyThis": "Copiar esta a otros",
+    "copyThisSub": "La estructura de este ejercicio, a otros de la sesión",
+    "copyMode": "Copiar a otros ejercicios",
+    "copyModeSub": "Solo cómo se programa: no cambia cuántas series hace",
+    "copy_zero": "Marca los ejercicios",
+    "copy_one": "Copiar a 1 ejercicio",
+    "copy_other": "Copiar a {{count}} ejercicios",
+    "toastOne": "Estructura puesta: <b>{{name}}</b>",
+    "toastMany_one": "Estructura puesta en 1 ejercicio",
+    "toastMany_other": "Estructura puesta en {{count}} ejercicios",
+    "toastMode_one": "Copiado a 1 ejercicio",
+    "toastMode_other": "Copiado a {{count}} ejercicios",
+    "toastRest_one": "Descanso de {{time}} en 1 ejercicio",
+    "toastRest_other": "Descanso de {{time}} en {{count}} ejercicios",
+    "pick": "Elegir varios",
+    "forN_zero": "Marca los ejercicios",
+    "forN_one": "Estructura para 1",
+    "forN_other": "Estructura para {{count}}",
+    "restFor_one": "Descanso para 1",
+    "restFor_other": "Descanso para {{count}}",
+    "prepareFor": "Preparar para {{name}}"
+  },
   "exerciseEditor": {
     "progressionType": "Tipo de progresión",
     "fieldSets": "Series",

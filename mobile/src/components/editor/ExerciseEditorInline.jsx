@@ -38,10 +38,12 @@ import {
   STEP_VALUES, isRange, totalSets, withRange, switchMode, cleanRows, nextKgs, pctForReps, loOf, hiOf,
   isDerived, asNormal, pickCell, splitRows, packRows, fromText, repsAtPct, rowOutcome,
 } from '../../utils/editorRows';
-import { exerciseLinkGroups, exerciseInstanceCount, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
+import { exerciseLinkGroups, exerciseInstanceCount, programTemplateIds, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
 import { headOf, isPrepared } from '../../utils/sessionOverride';
 import { summaryRows, doneText, effortWhy } from '../../utils/prepare';
 import { warmupSteps } from '../../utils/warmup';
+import { applyStructure, copyProgram, restText, structureKey, structureOf } from '../../utils/structures';
+import { changeWithUndo } from '../../hooks/useEditorDraft';
 import { useWeightUnit } from '../../hooks/useWeightUnit';
 import { spacing, textStyles, lh, LINE } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
@@ -60,6 +62,7 @@ import DragSheet from '../DragSheet';
 import SheetRow from '../ui/SheetRow';
 import { Section } from '../ui/MenuList';
 import ProgressionSheet, { OneRmSheet } from './ProgressionSheet';
+import StructureSheet, { CopyTo } from './StructureSheet';
 import SeriesTable, { SeriesHead } from './SeriesTable';
 import SeriesDock, { Dock, DockHint, QuickRow, Stepper } from './SeriesDock';
 import { useDockScroll } from '../../hooks/useDockScroll';
@@ -241,8 +244,6 @@ function Tile({ title, sub, narrow, onPress }) {
 // joining a link group (which may adopt the group's config).
 const EMPTY_LOG = [];
 const REST_QUICK = [60, 90, 120, 150, 180];
-/** «2 min» · «1:30» · «45 s». */
-const restText = (s) => (s % 60 === 0 && s > 0 ? `${s / 60} min` : s > 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`);
 
 function computeInitial(exConfig, def) {
   // `def.inputType`: un ejercicio propio de Tiempo lo trae del alta (P65).
@@ -381,6 +382,7 @@ export default function ExerciseEditorInline({
   const [repsOpen,        setRepsOpen]        = useState(false);
   const [sheetOpen,       setSheetOpen]       = useState(false);
   const [oneRmOpen,       setOneRmOpen]       = useState(false);
+  const [structOpen,      setStructOpen]      = useState(false);
   const [tempoSheetOpen,  setTempoSheetOpen]  = useState(false);
   const [linkOpen,        setLinkOpen]        = useState(false);
   const [moreOpen,        setMoreOpen]        = useState(false);  // Más ajustes, plegado al entrar
@@ -471,14 +473,47 @@ export default function ExerciseEditorInline({
     if (gid !== '__new__' && (gid ?? null) === currentGroup) return;
     // Flush pending edits first so the debounced commit can't clobber the
     // config adopted from the group.
-    clearTimeout(timerRef.current);
-    if (dirtyRef.current) { commitValues(stateRef.current); dirtyRef.current = false; }
+    flush();
     setExerciseLinkGroup(templateId, exConfig.exerciseId, gid);
     // Joining a group may adopt its config — re-sync the editor's local state.
+    reload();
+  }
+
+  // Escribir ya lo pendiente del autoguardado / volver a leer este ejercicio del store.
+  function flush() {
+    clearTimeout(timerRef.current);
+    if (dirtyRef.current) { commitValues(stateRef.current); dirtyRef.current = false; }
+  }
+  function reload() {
+    clearTimeout(timerRef.current);
     const fresh = useStore.getState().getEffectiveTemplate(templateId)
       ?.exercises?.find((e) => e.exerciseId === exConfig.exerciseId);
     if (fresh) applyValues(computeInitial(fresh, def));
   }
+
+  // ── Estructuras y copiar a otros (P26-05) ───────────────────────────────────
+  function putStructure(s, name) {
+    flush();
+    setSel(null);
+    changeWithUndo({
+      templateId, changes: [{ exerciseId: exConfig.exerciseId, updates: applyStructure(exNow, def, s) }],
+      msg: t('structures.toastOne', { name }), label: t('editor.toastUndo'), onUndo: reload,
+    });
+    reload();
+  }
+  // `make(ex, def)`: lo que cambia en cada uno de los marcados.
+  function copyTo(ids, make, toast) {
+    flush();
+    changeWithUndo({
+      templateId, changes: others.filter((e) => ids.includes(e.exerciseId)).map((e) => ({ exerciseId: e.exerciseId, updates: make(e, lib[e.exerciseId]) })),
+      msg: t(toast, { count: ids.length }), label: t('editor.toastUndo'),
+    });
+  }
+  const others  = (sessionTemplatesAll[templateId]?.exercises ?? []).filter((e) => e.exerciseId !== exConfig.exerciseId);
+  const asItems = (list) => list.map((e) => ({ id: e.exerciseId, name: lib[e.exerciseId]?.name ?? e.exerciseId }));
+  // Las sesiones de donde salen las de «En este programa»: el programa entero o, suelta, ella sola.
+  const progTpls = useMemo(() => (ownerProgram ? programTemplateIds(ownerProgram) : [templateId]).map((tid) => sessionTemplatesAll[tid]),
+    [ownerProgram, templateId, sessionTemplatesAll]);
 
   function addWarmupStep() {
     setWarmupCustomSteps((prev) => (prev.length >= 6 ? prev : [...prev, { pct: 50, reps: 8 }]));
@@ -961,8 +996,12 @@ export default function ExerciseEditorInline({
     </ScrollView>
     </View>
 
-      {dockNode ?? (nextName && onNext ? (
+      {dockNode ?? (
         <View style={styles.foot}>
+          <Pressable style={[styles.footBtn, !(nextName && onNext) && styles.flex]} onPress={() => setStructOpen(true)} accessibilityRole="button">
+            <Text style={styles.footText}>{t('structures.title')}</Text>
+          </Pressable>
+          {nextName && onNext ? (
           <Pressable style={styles.footNext} onPress={onNext} accessibilityRole="button">
             <Text style={styles.flex} numberOfLines={1}>
               <Text style={styles.footSmall}>{t('exerciseEditor.nextExercise')} </Text>
@@ -970,8 +1009,20 @@ export default function ExerciseEditorInline({
             </Text>
             <ArrowIcon size={10} color={th.colors.accent} />
           </Pressable>
+          ) : null}
         </View>
-      ) : null)}
+      )}
+
+      {/* ══ HOJA: estructuras ════════════════════════════════════════════════ */}
+      <StructureSheet
+        visible={structOpen} onClose={() => setStructOpen(false)} title={t('structures.title')}
+        sessions={progTpls} lib={lib} skip={structureKey(structureOf(exNow, def))} onPick={putStructure}
+      >
+        <CopyTo
+          title={t('structures.copyThis')} sub={t('structures.copyThisSub')} items={asItems(others)}
+          onCopy={(ids) => copyTo(ids, (e, d) => applyStructure(e, d, structureOf(exNow, def)), 'structures.toastMany')}
+        />
+      </StructureSheet>
 
       {/* ══ HOJA: vinculado con ══════════════════════════════════════════════ */}
       <DragSheet visible={linkOpen} onClose={() => setLinkOpen(false)} title={t('exerciseEditor.linkLabel')}>
@@ -1108,6 +1159,12 @@ export default function ExerciseEditorInline({
               />
             </View>
           )}
+          {/* Solo a los que les cabe: % y RPE no van con tiempo ni sin peso. */}
+          <CopyTo
+            title={t('structures.copyMode')} sub={t('structures.copyModeSub')}
+            items={asItems(sheetOpen ? others.filter((e) => copyProgram(e, lib[e.exerciseId], exNow, def)) : [])}
+            onCopy={(ids) => copyTo(ids, (e, d) => copyProgram(e, d, exNow, def), 'structures.toastMode')}
+          />
         </View>
       </DragSheet>
 
@@ -1174,6 +1231,7 @@ const makeStyles = (th) => StyleSheet.create({
     flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm2,
     paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface,
   },
+  footBtn:   { height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: th.radius.md, backgroundColor: th.colors.surface },
   footSmall: { ...textStyles.label, color: th.colors.mutedLight },
   footText:  { ...textStyles.button, color: th.colors.text },
 

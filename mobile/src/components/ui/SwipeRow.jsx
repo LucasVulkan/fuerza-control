@@ -33,7 +33,8 @@ export default function SwipeRow({
   const th     = useTheme();
   const styles = useThemedStyles(makeStyles);
 
-  const swipeOpen = openWidth(actions.length);
+  // Sin acciones (eligiendo varios) la fila no se desliza.
+  const swipeOpen = actions.length ? openWidth(actions.length) : 0;
 
   // Inicializador perezoso en vez de useRef: el valor es igual de estable y
   // no se lee ningún `.current` durante el render.
@@ -54,7 +55,7 @@ export default function SwipeRow({
 
   /* eslint-disable-next-line react-hooks/refs */
   const [pan] = useState(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gs) => !openRef.current && gs.dx > 8 && gs.dx > Math.abs(gs.dy) * 1.3,
+    onMoveShouldSetPanResponder: (_, gs) => live.current.swipeOpen > 0 && !openRef.current && gs.dx > 8 && gs.dx > Math.abs(gs.dy) * 1.3,
     onPanResponderMove: (_, gs) => {
       if (gs.dx > 0) dragX.setValue(Math.min(gs.dx, live.current.swipeOpen));
     },

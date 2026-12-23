@@ -2033,6 +2033,42 @@
       "serratus": "Serratus"
     }
   },
+  "structures": {
+    "title": "Structures",
+    "hint": "Sets, reps, how it is programmed, rest and warm-up. Neither the exercise nor the weights change.",
+    "inProgram": "In this program",
+    "usual": "Common",
+    "used_one": "In 1 exercise",
+    "used_other": "In {{count}} exercises",
+    "preset": {
+      "strength": "Strength 5 × 5",
+      "hyper": "Hypertrophy",
+      "top": "Top set and back-offs",
+      "pyramid": "Pyramid in %",
+      "drop": "Accessory with drop set"
+    },
+    "copyThis": "Copy this one to others",
+    "copyThisSub": "This exercise's structure, to others in the session",
+    "copyMode": "Copy to other exercises",
+    "copyModeSub": "Only how it is programmed: the number of sets stays",
+    "copy_zero": "Select exercises",
+    "copy_one": "Copy to 1 exercise",
+    "copy_other": "Copy to {{count}} exercises",
+    "toastOne": "Structure applied: <b>{{name}}</b>",
+    "toastMany_one": "Structure applied to 1 exercise",
+    "toastMany_other": "Structure applied to {{count}} exercises",
+    "toastMode_one": "Copied to 1 exercise",
+    "toastMode_other": "Copied to {{count}} exercises",
+    "toastRest_one": "Rest of {{time}} in 1 exercise",
+    "toastRest_other": "Rest of {{time}} in {{count}} exercises",
+    "pick": "Select several",
+    "forN_zero": "Select exercises",
+    "forN_one": "Structure for 1",
+    "forN_other": "Structure for {{count}}",
+    "restFor_one": "Rest for 1",
+    "restFor_other": "Rest for {{count}}",
+    "prepareFor": "Prepare for {{name}}"
+  },
   "exerciseEditor": {
     "progressionType": "Progression type",
     "fieldSets": "Sets",
