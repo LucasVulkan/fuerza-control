@@ -489,7 +489,7 @@ export default function CustomExerciseScreen({ navigation, route }) {
         title={t('exerciseEditor.sectionProgression')}
         // Alto fijo: elegir «Qué sube» abre y cierra bloques y la hoja no debe saltar.
         tall
-        doneLabel={t('common.accept')}
+        doneLabel={t('exerciseEditor.dock.done')}
       >
         <ProgressionSheet
           prog={prog}

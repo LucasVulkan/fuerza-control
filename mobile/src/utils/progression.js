@@ -32,6 +32,7 @@
  * antiguos se leen aquí como su equivalente.
  */
 
+import { roundToStep, addStep, stepKg, snapKg, LB_PER_STEP_KG } from './weightGrid';
 import { epley1RM, workingRm, kgForRpe, startKg, weightForReps } from './oneRm';
 import { isBodyweight } from './trainingLoad';
 import { loOf, hiOf, isPlus, derivedKgs } from './editorRows';
@@ -191,7 +192,7 @@ export function resolveProgressionConfig(exConfig, def) {
 function computeIncrement(currentValue, incrConfig, step) {
   if (incrConfig.type === 'pct') {
     const raw = Math.max(0, currentValue) * (incrConfig.pct / 100);
-    return step ? Math.max(step, Math.round(raw / step) * step) : Math.max(1, Math.round(raw));
+    return step ? Math.max(step, Math.round(raw / stepKg(step)) * step) : Math.max(1, Math.round(raw));
   }
   return incrConfig.value ?? step ?? 1;
 }
@@ -258,16 +259,14 @@ function chipVolume(prog, doneSets, n, t, { timed = false, earlier = [], lastGoa
 // todas las series (P18 §3.2). Valor de partida del prototipo; se ajusta en el visor.
 export const BIG_FAIL = 0.15;
 
-const round2 = (x) => Math.round(x * 100) / 100;
 
 /**
  * Bajar (P18 §3.3): −10 % redondeado al escalón y como mínimo un escalón
  * (100 → 90 · 39 → 35 · 10 → 7,5). En una asistida, +10 % de ayuda.
  */
 export function stepDown(w, step, assist = false) {
-  const toStep = (kg) => round2(Math.round(kg / step) * step);
-  return assist ? Math.max(toStep(w * 1.1), round2(w + step))
-    : Math.max(0, Math.min(toStep(w * 0.9), round2(w - step)));
+  return assist ? Math.max(roundToStep(w * 1.1, step), addStep(w, step))
+    : Math.max(0, Math.min(roundToStep(w * 0.9, step), addStep(w, -step)));
 }
 
 /**
@@ -288,7 +287,7 @@ function judgeSets(ev, sets, { rows, timed }) {
     const row = s.row != null && rows[s.row] ? s.row : exp[Math.min(i, n - 1)] ?? 0;
     const { floor, goal, rpeT } = rows[row];
     const v = parseFloat(s[key]) || 0;
-    return { row, floor, goal, rpeT, sRpe: parseFloat(s.rpe) || 0, v: v > 0 ? v : (s.done ? goal : 0), weight: parseFloat(s.weight) || 0 };
+    return { row, floor, goal, rpeT, sRpe: parseFloat(s.rpe) || 0, v: v > 0 ? v : (s.done ? goal : 0), weight: snapKg(parseFloat(s.weight) || 0) };
   });
   const vals = items.slice(0, n);
   const atGoal = vals.filter((x) => x.v >= x.goal).length;
@@ -406,7 +405,7 @@ function rowsDouble(res, { cur, recRows }, today, prog, assist) {
     if (b == null) return { kg: null };
     if (res.reason === 'up') {
       const inc = computeIncrement(b, prog.increment, prog.step);
-      return { kg: assist ? Math.max(0, round2(b - inc)) : round2(b + inc) };
+      return { kg: assist ? Math.max(0, addStep(b, -inc)) : addStep(b, inc) };
     }
     if (res.reason === 'bigFail' || res.reason === 'secondFail') return { kg: stepDown(b, prog.step, assist) };
     if (res.reason === 'lowerWeight') {
@@ -488,7 +487,7 @@ function decideDouble(prog, doneSets, today, t, { assist, earlier, judges }, ctx
     }
     const inc = computeIncrement(w, prog.increment, prog.step);
     return { ...base, type: 'up', icon: '⬆', reason: 'up', why: cap(goalLine(true)),
-      suggestedWeight: assist ? Math.max(0, round2(w - inc)) : round2(w + inc) };
+      suggestedWeight: assist ? Math.max(0, addStep(w, -inc)) : addStep(w, inc) };
   }
   if (cur.missing > 0 && !improved(cur, prev)) {
     const second = prev?.w === w && failed(prev, prev2);
@@ -520,7 +519,7 @@ const logsFor = (exerciseId, lastSets, earlier, logs) => logs
 
 /** El mayor peso apuntado en cada una de las `n` filas (las series sin `row` cuentan en la primera). */
 const maxByRow = (sets, n) => Array.from({ length: n }, (_, r) =>
-  Math.max(0, ...sets.filter((s) => (s.row ?? 0) === r).map((s) => parseFloat(s.weight) || 0)));
+  Math.max(0, ...sets.filter((s) => (s.row ?? 0) === r).map((s) => snapKg(parseFloat(s.weight) || 0))));
 
 /**
  * RPE (P24 §9.3, antes «Por esfuerzo»): el peso de cada fila es el que da
@@ -602,7 +601,7 @@ function chipEffort(rx, doneSets, t, { exerciseId, earlier, logs, at, lastRx }) 
  *
  * @param {object} rx     `resolveRx(...)`
  * @param {object[]} all  los entrenos (workoutLog)
- * @returns {{ ref: number|null, exact: boolean, fixed: boolean, from: object|null }}
+ * @returns {{ ref: number|null, exact: boolean, fixed: boolean, from: object|null, start: number|null }}
  *   exact: fijo o con RPE apuntado; si no, es una cota baja. from: la serie del estimado.
  */
 export function referenceRm(rx, all, { exerciseId, at } = {}) {
@@ -624,18 +623,18 @@ export function referenceRm(rx, all, { exerciseId, at } = {}) {
       for (const { ts, res } of runs) {
         if (res.met) {
           const p = Math.floor((ts - (from ?? 0)) / period);
-          if (p !== lastUp) { ref += o.upOnSuccess; lastUp = p; }
+          if (p !== lastUp) { ref += stepKg(o.upOnSuccess); lastUp = p; }
           streak = 0;
         } else if (res.reason === 'missing' || res.reason === 'bigFail') {
           // Una serie saltada no es fallar (§17.3): solo cuentan las reps por debajo.
           if (++streak < 2) continue;
-          if (o.onFail === 'undo') ref = Math.max(o.kg, ref - o.upOnSuccess);
-          else if (o.onFail === 'drop') ref = round2(Math.round((ref * 0.9) / rx.progression.step) * rx.progression.step);
+          if (o.onFail === 'undo') ref = Math.max(o.kg, ref - stepKg(o.upOnSuccess));
+          else if (o.onFail === 'drop') ref = roundToStep(ref * 0.9, rx.progression.step);
           streak = 0;
         } else streak = 0;
       }
     }
-    return { ref, exact: true, fixed: true, from: null };
+    return { ref, exact: true, fixed: true, from: null, start: ref };
   }
   const est = workingRm(all, exerciseId, at);
   ref = est.e1rm;
@@ -648,7 +647,11 @@ export function referenceRm(rx, all, { exerciseId, at } = {}) {
     const held = res && res.reason !== 'missing' && res.reason !== 'bigFail' ? logExRx(last.ex).ref : null;
     ref = Math.max(ref ?? 0, held ?? 0) || null;
   }
-  return { ref: ref ?? null, exact: est.exact, fixed: false, from: est.from };
+  // Para el peso de partida: sin RPE apuntado, `ref` cuenta esa serie como al fallo y el
+  // peso salía corto. Se supone RPE 8, como en modo RPE; si no llegó a las reps, sí fue al fallo.
+  const { from } = est;
+  const start = est.exact || !from ? ref : from.weight * (1 + (from.reps + (from.short ? 0 : 2)) / 30);
+  return { ref: ref ?? null, exact: est.exact, fixed: false, from, start: start ?? null };
 }
 
 /**
@@ -660,7 +663,7 @@ function chipPct(rx, lastSets, earlier, t, { exerciseId, logs, at }) {
   const { ref } = referenceRm(rx, logsFor(exerciseId, lastSets, earlier, logs), { exerciseId, at });
   const step = rx.progression.step;
   const rows = rx.rows.map((r) => ({
-    kg: ref > 0 && r.pct > 0 ? round2(Math.round((ref * r.pct) / 100 / step) * step) : null,
+    kg: ref > 0 && r.pct > 0 ? roundToStep((ref * r.pct) / 100, step) : null,
   }));
   // La fila 1 contra la fila 1 de la última vez (A6), no contra la más pesada.
   const lastW = maxByRow(lastSets ?? [], 1)[0];
@@ -792,10 +795,10 @@ function rawProgression(exConfig, def, lastSets, t, { earlier = [], lastGoal = n
 function startChip(rx, keep, t, { exerciseId, lastSets = [], earlier = [], logs, at }) {
   const { up, direction, step, startRpe } = rx.progression;
   if (up !== 'weight' || direction === 'decrease' || rx.measure === 'time' || !rx.weighted) return null;
-  const { ref } = referenceRm(rx, logsFor(exerciseId, lastSets, earlier, logs), { exerciseId, at });
+  const { ref: rm, start: ref } = referenceRm(rx, logsFor(exerciseId, lastSets, earlier, logs), { exerciseId, at });
   if (!(ref > 0)) return null;
   const rows = rx.rows.map((r, i) => (keep[i] > 0 ? { kg: keep[i] }
-    : { kg: startKg(ref, loOf(r.target), startRpe, step), start: true }));
+    : { kg: startKg(ref, loOf(r.target), startRpe, step), start: true, ...(ref !== rm ? { ref } : {}) }));
   return { type: 'hold', icon: '→', reason: 'start', why: t('progression.next.start', { rpe: startRpe }),
     suggestedWeight: rows[0].kg, suggestedTime: null, oneRm: ref, startRpe, rows };
 }
@@ -836,23 +839,27 @@ function chipProg(rx, given, doneSets, t, ctx) {
   // `assist`: el número es la AYUDA; la tarjeta no puede decir «Subir a 17,5»
   // cuando lo que toca es quitar ayuda (QA P52).
   const assist = prog.direction === 'decrease';
-  // P24-10: solo cuentan los entrenos con el objetivo de hoy (mismas filas, mismo
-  // mínimo y meta; las series no cuentan). Sin rx o sin objetivo guardado, igual.
-  const sameGoal = (lrx) => {
-    if (!lrx?.rows?.some((r) => r.target != null)) return true;
+  // Cada fila de hoy busca la suya en un entreno por lo que PIDE (mínimo y meta), no por
+  // su posición: con una serie por linea, cambiar S2 parte la fila y corre las demas.
+  const starts = (rows) => rows.map((_, i) => rows.slice(0, i).reduce((n, r) => n + r.sets, 0));
+  const match = (lrx) => {
+    if (!lrx?.rows?.some((r) => r.target != null)) return todayRows.map((_, i) => i);
     const j = rowsOfRx(lrx, today);
-    // Añadir o quitar una fila no cambia el objetivo: se comparan las que hay en los dos.
-    return j.timed === timed
-      && j.rows.slice(0, todayRows.length).every((r, i) => r.floor === todayRows[i].floor && r.goal === todayRows[i].goal);
+    if (j.timed !== timed) return todayRows.map(() => -1);
+    const [a, b] = [starts(todayRows), starts(j.rows)];
+    return todayRows.map((r, i) => {
+      const same = j.rows.map((_, k) => k).filter((k) => j.rows[k].floor === r.floor && j.rows[k].goal === r.goal);
+      if (same.includes(i)) return i;
+      return same.sort((x, y) => Math.abs(b[x] - a[i]) - Math.abs(b[y] - a[i]))[0] ?? -1;
+    });
   };
-  const kept = [{ sets: doneSets, rx: lastRx }, ...earlier.map((sets, i) => ({ sets, rx: earlierRx[i] }))]
-    .filter((s) => sameGoal(s.rx));
+  const all = [{ sets: doneSets, rx: lastRx }, ...earlier.map((sets, i) => ({ sets, rx: earlierRx[i] }))]
+    .map((s) => ({ ...s, m: match(s.rx) }));
+  const kept = all.filter((s) => s.m.some((k) => k >= 0));
+  // Peso de partida desde el 1RM para las filas sin peso en `keep`.
+  const fresh = (keep) => startChip(rx, keep, t, { ...ctx, lastSets: doneSets });
   if (!kept.length) {
-    // La fila que pide lo mismo que la última vez sigue con su peso; las demás, el de partida.
-    const was = rowsOfRx(lastRx, today).rows;
-    const keep = maxByRow(doneSets, todayRows.length)
-      .map((kg, i) => (was[i]?.floor === todayRows[i].floor && was[i]?.goal === todayRows[i].goal ? kg : 0));
-    const start = startChip(rx, keep, t, { ...ctx, lastSets: doneSets });
+    const start = fresh([]);
     if (start) return start;
     // Han cambiado las reps y no hay 1RM: repite el peso de la última vez, por fila (la que no lo tiene, el de la anterior).
     const maxes = maxByRow(doneSets, todayRows.length);
@@ -862,10 +869,24 @@ function chipProg(rx, given, doneSets, t, ctx) {
       suggestedWeight: rows[0].kg, suggestedTime: null, rows, ...(assist ? { assist: true } : {}) };
   }
   const [first, ...rest] = kept;
+  const frame = first.rx?.rows?.some((r) => r.target != null) ? rowsOfRx(first.rx, today) : today;
   const judges = lastRx || earlierRx.length
     ? { last: rowsOfRx(first.rx, today), earlier: rest.map((s) => rowsOfRx(s.rx, today)) }
     : null;
-  return chipDouble(prog, loggedSets(first.sets), today, t, { assist, earlier: rest.map((s) => s.sets), judges });
+  const chip = chipDouble(prog, loggedSets(first.sets), { ...frame, timed }, t, { assist, earlier: rest.map((s) => s.sets), judges });
+  // La regla juzga la sesión entera; la fila que pide otra cosa sale del 1RM (sin él, la de antes).
+  const known = first.m.map((k) => chip.rows[k]?.kg ?? null);
+  const start = known.some((kg) => !(kg > 0)) ? fresh(known) : null;
+  let prev = known.find((kg) => kg > 0) ?? null;
+  const rows = known.map((kg, i) => {
+    if (!(kg > 0) && start) return start.rows[i];
+    if (kg > 0) prev = kg;
+    return { kg: kg ?? prev };
+  });
+  // `from[i]`: la fila de la última vez que hace de fila i de hoy (-1 = ninguna), si no es la misma.
+  const moved = first === all[0] && first.m.some((k, i) => k !== i);
+  return { ...chip, rows, suggestedWeight: rows[0].kg, ...(moved ? { from: first.m } : {}),
+    ...(start ? { startRpe: start.startRpe, oneRm: start.oneRm } : {}) };
 }
 
 /**
@@ -957,7 +978,7 @@ export function progressionRule(exConfig, def, t, unit = 'kg', { short = false, 
   // Tiempo + Peso (P61): la meta son los segundos.
   const timed = rx.measure === 'time';
   const goal = timed ? `${rx.goalFloor ? lo : hi} s` : rx.goalFloor ? lo : hi;
-  const text = inc.type === 'pct' ? `${inc.pct} %` : `${inc.value} ${unit}`;
+  const text = inc.type === 'pct' ? `${inc.pct} %` : `${unit === 'lb' ? inc.value * LB_PER_STEP_KG : inc.value} ${unit}`;
   const assist = prog.direction === 'decrease';
   if (short) {
     return t(assist ? 'progression.rule.assistShort' : 'progression.rule.weightShort', {

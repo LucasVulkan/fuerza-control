@@ -35,12 +35,13 @@ import {
 } from '../../utils/progressionForm';
 import { workingRm, weightForReps } from '../../utils/oneRm';
 import {
-  STEP_VALUES, isRange, totalSets, withRange, switchMode, cleanRows, nextKgs, pctForReps, loOf, hiOf,
+  STEP_VALUES, isRange, totalSets, withRange, switchMode, cleanRows, nextKgs, lastByRow, stepOutcome, pctForReps, loOf, hiOf,
   isDerived, asNormal, pickCell, splitRows, packRows, fromText, repsAtPct, rowOutcome,
 } from '../../utils/editorRows';
 import { exerciseLinkGroups, exerciseInstanceCount, programTemplateIds, recentExerciseRefs, templateChainIds } from '../../utils/exerciseLinks';
 import { headOf, isPrepared } from '../../utils/sessionOverride';
-import { summaryRows, doneText, effortWhy } from '../../utils/prepare';
+import { roundToStep } from '../../utils/weightGrid';
+import { summaryRows, doneText, effortWhy, stepText } from '../../utils/prepare';
 import { warmupSteps } from '../../utils/warmup';
 import { applyStructure, copyProgram, restText, structureKey, structureOf } from '../../utils/structures';
 import { changeWithUndo } from '../../hooks/useEditorDraft';
@@ -63,7 +64,7 @@ import SheetRow from '../ui/SheetRow';
 import { Section } from '../ui/MenuList';
 import ProgressionSheet, { OneRmSheet } from './ProgressionSheet';
 import StructureSheet, { CopyTo } from './StructureSheet';
-import SeriesTable, { SeriesHead } from './SeriesTable';
+import SeriesTable, { SeriesHead, ROW_H } from './SeriesTable';
 import SeriesDock, { Dock, DockHint, QuickRow, Stepper } from './SeriesDock';
 import { useDockScroll } from '../../hooks/useDockScroll';
 import NextPreview from './NextPreview';
@@ -118,7 +119,7 @@ function WarmupStepRow({ index, step, onChange, onRemove }) {
         />
       </View>
       <TouchableOpacity style={styles.warmupStepRemove} onPress={onRemove} hitSlop={8}>
-        <CloseIcon size={16} color={th.tint.red50} />
+        <CloseIcon size={16} color={th.colors.redText} />
       </TouchableOpacity>
     </View>
   );
@@ -339,7 +340,7 @@ export default function ExerciseEditorInline({
   const styles = useThemedStyles(makeStyles);
   const navigation             = useNavigation();
   const { t, i18n }            = useTranslation();
-  const { label: weightLabel, toDisplay } = useWeightUnit();
+  const { label: weightLabel, toDisplay, stepShown, stepFrom } = useWeightUnit();
   const updateExerciseParams   = useStore((s) => s.updateExerciseParams);
   const setExerciseLinkGroup   = useStore((s) => s.setExerciseLinkGroup);
   const sessionTemplatesAll    = useStore((s) => s.sessionTemplates);
@@ -386,7 +387,7 @@ export default function ExerciseEditorInline({
   const [tempoSheetOpen,  setTempoSheetOpen]  = useState(false);
   const [linkOpen,        setLinkOpen]        = useState(false);
   const [moreOpen,        setMoreOpen]        = useState(false);  // Más ajustes, plegado al entrar
-  // «Rangos pasados a reps fijas · Deshacer», dentro de la hoja: un aviso de la app quedaría detrás.
+  // «Cambiado a % 1RM · Deshacer», dentro de la hoja: un aviso de la app quedaría detrás.
   const [undoMode,        setUndoMode]        = useState(null);
   const [variantSheetOpen, setVariantSheetOpen] = useState(false);
   const dock = useDockScroll();
@@ -477,6 +478,18 @@ export default function ExerciseEditorInline({
     setExerciseLinkGroup(templateId, exConfig.exerciseId, gid);
     // Joining a group may adopt its config — re-sync the editor's local state.
     reload();
+  }
+
+  // Un cambio con su Deshacer de 5 s: devuelve las series y cómo se programan. Escribe
+  // también en el store, por si el editor ya se ha cerrado (ahí los `set` no hacen nada).
+  function undoable(msg, change) {
+    const { rows: r, measure: me, mode: mo, rpe: rp, prog: pr } = stateRef.current;
+    change();
+    showToast(msg, 5000, 'neutral', { label: t('editor.toastUndo'), onPress: () => {
+      setSel(null);
+      setRows(r); setMeasure(me); setMode(mo); setRpe(rp); setProg(pr);
+      commitValues({ ...stateRef.current, rows: r, measure: me, mode: mo, rpe: rp, prog: pr });
+    } });
   }
 
   // Escribir ya lo pendiente del autoguardado / volver a leer este ejercicio del store.
@@ -574,12 +587,13 @@ export default function ExerciseEditorInline({
   // reparten por serie con `at`.
   const packed  = exNow.rows;
   const at      = rows.map((_, k) => rowOfSet(packed, k));
-  const { lastKgs, recKgs } = nextKgs(packed, lastEx?.sets, chip?.rows);
+  const { lastKgs, recKgs } = nextKgs(packed, lastByRow(lastEx?.sets, chip?.from), chip?.rows);
 
   // La vista previa (P24-15, §18): lo que pedirá la sesión con la regla del borrador,
   // sin lo preparado. En % el 1RM es el que usó el motor; fijo = exacto.
   const weighted = useMemo(() => resolveRx(exConfig, def).weighted, [exConfig, def]);
   const rmRef    = useMemo(() => referenceRm(resolveRx(exNow, def), log, { exerciseId: exConfig.exerciseId, at: now }), [exNow, def, log, exConfig.exerciseId, now]);
+  const stepKg   = useMemo(() => resolveRx(exNow, def).weightStep, [exNow, def]);
   const fixedRm  = rmRef.fixed;
   const atLeast  = !wrm.exact && !fixedRm;
   const rmUsed   = rmRef.ref;
@@ -604,7 +618,7 @@ export default function ExerciseEditorInline({
     const rm = fmtRm(rmUsed ?? 0, rmPrefix);
     const reps = loOf(row.target);
     if (mode === 'pct') return rmUsed > 0 ? t('exerciseEditor.out.pct', { pct: numFmt(row.pct), rm, context: own }) : chip?.why;
-    if (chip?.rows?.[i]?.start) return t('exerciseEditor.out.start', { reps, rpe: chip.startRpe, rm, context: own });
+    if (chip?.rows?.[i]?.start) return t('exerciseEditor.out.start', { reps, rpe: chip.startRpe, rm: fmtRm(chip.oneRm, fixedRm ? '' : '≈ '), context: own });
     if (mode === 'rpe' && rmUsed > 0 && !chip?.noRpe && !chip?.rows?.[i]?.moved) {
       return weightForReps(rmUsed, reps, row.rpe) ? t('exerciseEditor.out.rpe', { rpe: row.rpe, rm, context: own }) : t('exerciseEditor.out.noCalc');
     }
@@ -618,8 +632,14 @@ export default function ExerciseEditorInline({
     const cr = chip?.rows?.[i];
     const effort = isTime || !weighted || chip?.assist ? null
       : rowOutcome({ mode, row, kg: kgs[i], ref: rmUsed, atLeast, startRpe: cr?.start ? chip.startRpe : null });
+    // Solo un peso calculado para el RPE de la fila (los demás no lo prometen).
+    const calc = {
+      want: mode === 'rpe' && !isTime && weighted && !chip?.assist && !isDerived(row, mode) ? row.rpe : null,
+      reps: loOf(row.target), kg: kgs[i], step: stepKg,
+    };
     return {
       effort, src: srcOf(row, i),
+      step: stepText(t, { ...calc, o: stepOutcome({ ...calc, ref: cr?.ref ?? rmUsed }), kgTxt: fmtKg, num: numFmt }),
       warn: effort?.bad ? t('exerciseEditor.rows.tooMany', { pct: numFmt(row.pct), max: repsAtPct(row.pct) }) : null,
     };
   });
@@ -660,10 +680,10 @@ export default function ExerciseEditorInline({
     return {
       tone: 'warn', title: `⚠ ${lines[badAt].warn}`, sub: nx('badSub', { n: at.indexOf(badAt) + 1, reps: loOf(target) }),
       go: nx('fix', { pct: numFmt(to) }),
-      onPress: () => commitRows(rows.map((x, k) => (at[k] === badAt ? { ...x, pct: to } : x)), measure),
+      onPress: () => { setSel(null); commitRows(rows.map((x, k) => (at[k] === badAt ? { ...x, pct: to } : x)), measure); },
     };
   })() : {
-    tone: preparedText ? 'orange' : upKg ? 'accent' : null,
+    tone: preparedText ? 'blue' : upKg ? 'accent' : null,
     title: preparedText ? `${nx('prepared')} ${preparedText}` : nx('head', { what: nx(`why.${whyNext}`, { kg: fmtKg(upKg || 0) }) }),
     sub: lastTxt ?? (whyNext === 'first' ? nx('firstSub', { name: clientName }) : nx('neverDone')),
     go: nx('prepare'), onPress: goPrepare,
@@ -677,7 +697,10 @@ export default function ExerciseEditorInline({
     const next = splitRows(switchMode(groups, m, { kgs: groups.map((_, g) => kgs[at[totalSets(groups.slice(0, g))]]), e1rm: rmUsed }));
     setMode(m);
     // Deshacer lo devuelve todo como estaba, no solo las reps.
-    setUndoMode(range && !isRange(next) ? { mode, rows, rpe, prog } : null);
+    setUndoMode({
+      mode, rows, rpe, prog,
+      msg: range && !isRange(next) ? t('exerciseEditor.rangeToFixed') : t('exerciseEditor.modeChanged', { mode: t(`exerciseEditor.programByOpt.${m}`) }),
+    });
     commitRows(next, measure, m !== 'prog' && prog.up !== 'weight' ? { up: 'weight' } : {},
       m === 'rpe' ? 'target' : m === 'pct' || rpe === 'target' ? 'log' : rpe);
   }
@@ -709,7 +732,7 @@ export default function ExerciseEditorInline({
   const times = prog.times ?? 1;
   const ruleTxt = mode !== 'prog' ? t(`exerciseEditor.tile.${mode === 'rpe' && betweenSets ? 'between' : 'rm'}`)
     : prog.up === 'weight' && !assist ? [
-      prog.incType === 'pct' ? `+${prog.incPct} %` : `+${numFmt(prog.incValue)} ${weightLabel}`,
+      prog.incType === 'pct' ? `+${prog.incPct} %` : `+${numFmt(stepShown(prog.incValue))} ${weightLabel}`,
       t(`exerciseEditor.ruleSub.${prog.when === 'part' ? 'part' : 'all'}`),
       times > 1 ? t('exerciseEditor.ruleSub.times', { count: times }) : null,
       prog.when === 'rpe' ? t('exerciseEditor.ruleBrake', { rpe: prog.maxRpe }) : null,
@@ -760,11 +783,18 @@ export default function ExerciseEditorInline({
   const typed = !isTime && weighted;
   const shown = typed ? rows : rows.map((r) => (r.type ? asNormal(r) : r));
   const sel   = selRaw && (selRaw.i == null || selRaw.i < rows.length) ? selRaw : null;
-  const setRowsNow = (next) => commitRows(next, measure);
+  const setRowsNow = (next, msg) => (msg ? undoable(msg, () => commitRows(next, measure)) : commitRows(next, measure));
+  // Quitar la última solo avisa si se pierde algo: distinta de la de antes.
+  const lessRows = () => {
+    const n = rows.length;
+    setSel(null);
+    setRowsNow(rows.slice(0, -1), packRows(rows.slice(-2)).length > 1 ? t('exerciseEditor.dock.toastRemoved', { n }) : null);
+  };
   const onCell = (k, c, e) => {
-    dock.onTap(e);
     // El peso lo calcula la app: solo se cambia el de una derivada (su % o su pausa).
-    setSel(pickCell(rows, k, c, c === 'est' ? null : c === 'kg' ? (isDerived(rows[k], mode) ? 'from' : null) : c));
+    const next = pickCell(rows, k, c, c === 'est' ? null : c === 'kg' ? (isDerived(rows[k], mode) ? 'from' : null) : c);
+    dock.onTap(e, (next.b[1] - k) * ROW_H);
+    setSel(next);
   };
   const openDock = (c, e) => { dock.onTap(e); setSel(sel?.c === c ? null : { c }); };
   const estText = (k) => effortWhy(t, {
@@ -815,8 +845,8 @@ export default function ExerciseEditorInline({
       <SeriesDock
         sel={sel} onSel={setSel} rows={shown} onRows={setRowsNow} mode={mode} timed={isTime} typed={typed}
         startLabel={startOne} own={!isClient}
-        kgText={(k) => (kgs[at[k]] ? fmtKg(kgs[at[k]]) : null)} why={(k) => lines[at[k]]?.src} onPrepare={isClient && clientName ? goPrepare : undefined}
-        est={{ effort: (k) => lines[at[k]]?.effort, text: estText }}
+        kgText={(k) => (kgs[at[k]] ? fmtKg(kgs[at[k]]) : null)} why={(k) => lines[at[k]]?.src} stepNote={(k) => lines[at[k]]?.step} onPrepare={isClient && clientName ? goPrepare : undefined}
+        est={{ effort: (k) => lines[at[k]]?.effort, text: estText, up: (k) => chip?.reason === 'up' && kgs[at[k]] > lastKgs[at[k]] }}
       />
     );
 
@@ -850,7 +880,7 @@ export default function ExerciseEditorInline({
 
       {/* ══ DOS BOTONES: Programar por y el 1RM ═════════════════════════════ */}
       <View style={styles.quickRow}>
-        <Tile title={t(`exerciseEditor.programByOpt.${mode}`)} sub={ruleTxt} onPress={() => setSheetOpen(true)} />
+        <Tile title={t(`exerciseEditor.programByOpt.${mode}`)} sub={ruleTxt} onPress={() => { setSel(null); setSheetOpen(true); }} />
         {typed && (
           <Tile
             narrow title={rmUsed > 0 ? fmtRm(rmUsed, rmPrefix) : '—'}
@@ -880,10 +910,10 @@ export default function ExerciseEditorInline({
       <View style={styles.block}>
         <SeriesHead
           n={rows.length}
-          onLess={() => { setSel(null); setRowsNow(rows.slice(0, -1)); }}
+          onLess={lessRows}
           onMore={() => { setSel(null); setRowsNow([...rows, { ...rows[rows.length - 1] }]); }}
         >
-          <Pressable style={styles.repsPill} onPress={() => { setSel(null); setRepsOpen(true); }} accessibilityRole="button">
+          <Pressable style={styles.repsPill} hitSlop={spacing.xs} onPress={() => { setSel(null); setRepsOpen(true); }} accessibilityRole="button">
             <Text style={styles.repsPillText}>{t(`exerciseEditor.repsMode.${isTime ? 'time' : range ? 'range' : 'fixed'}`)}</Text>
             <ArrowIcon size={10} color={th.colors.mutedLight} />
           </Pressable>
@@ -891,7 +921,7 @@ export default function ExerciseEditorInline({
         <SeriesTable
           rows={shown} mode={mode} timed={isTime} weighted={weighted} unit={weightLabel}
           sel={sel} onCell={onCell}
-          kg={at.map((k) => (kgs[k] ? numFmt(toDisplay(kgs[k])) : null))} effort={at.map((k) => lines[k]?.effort)}
+          kg={at.map((k) => (kgs[k] ? numFmt(toDisplay(kgs[k])) : null))} effort={at.map((k) => lines[k]?.effort)} kgNote={at.map((k) => lines[k]?.step?.note)}
           warm={{
             text: warmupCount > 0 ? t('exerciseEditor.warmup.line', { n: warmupCount }) : t('exerciseEditor.warmup.lineNone'),
             on: sel?.c === 'warm', onPress: (e) => openDock('warm', e),
@@ -899,8 +929,8 @@ export default function ExerciseEditorInline({
         />
       </View>
 
-      {/* ══ PRÓXIMA SESIÓN DE {CLIENTE} (solo el programa de un cliente) ═════ */}
-      {isClient && !!clientName && (
+      {/* ══ PRÓXIMA SESIÓN DE {CLIENTE}; en el programa propio, solo el aviso ══ */}
+      {((isClient && !!clientName) || badAt >= 0) && (
         <NextPreview {...nextCard} />
       )}
 
@@ -928,16 +958,15 @@ export default function ExerciseEditorInline({
               onPress={() => setVariantSheetOpen(true)}
             />
           )}
-          {/* Escalón de peso: − / + entre 0,5 · 1 · 1,25 · 2 · 2,5 · 5; cambiado, en naranja */}
+          {/* Escalón de peso: − / + entre 0,5 · 1 · 1,25 · 2 · 2,5 · 5; cambiado, en azul */}
           <OptionRow
             label={t('exerciseEditor.stepRow.title')}
-            hint={stepEff === libStep ? t('exerciseEditor.stepRow.lib') : t('exerciseEditor.stepRow.changed', { kg: numFmt(libStep), unit: weightLabel })}
-            warn={stepEff !== libStep}
+            hint={stepEff === libStep ? t('exerciseEditor.stepRow.lib') : t('exerciseEditor.stepRow.changed', { kg: numFmt(stepShown(libStep)), unit: weightLabel })}
             right={(
               <StepField
-                boxed steps={STEP_VALUES} min={STEP_VALUES[0]} max={STEP_VALUES[STEP_VALUES.length - 1]} decimal
-                unit={weightLabel} value={stepEff} changed={stepEff !== libStep}
-                onChange={(v) => patchProg({ step: v === libStep ? null : v })}
+                boxed steps={STEP_VALUES.map(stepShown)} min={stepShown(STEP_VALUES[0])} max={stepShown(STEP_VALUES[STEP_VALUES.length - 1])} decimal
+                unit={weightLabel} value={stepShown(stepEff)} changed={stepEff !== libStep} a11yLabel={t('exerciseEditor.stepRow.title')}
+                onChange={(v) => patchProg({ step: stepFrom(v) === libStep ? null : stepFrom(v) })}
               />
             )}
           />
@@ -1024,7 +1053,7 @@ export default function ExerciseEditorInline({
       </StructureSheet>
 
       {/* ══ HOJA: vinculado con ══════════════════════════════════════════════ */}
-      <DragSheet visible={linkOpen} onClose={() => setLinkOpen(false)} title={t('exerciseEditor.linkLabel')}>
+      <DragSheet visible={linkOpen} onClose={() => setLinkOpen(false)} title={t('exerciseEditor.linkLabel')} doneLabel={t('exerciseEditor.dock.done')}>
         <View style={styles.sheetBody}>
           <View style={styles.linkList}>
             <TouchableOpacity
@@ -1063,7 +1092,7 @@ export default function ExerciseEditorInline({
       </DragSheet>
 
       {/* ══ HOJA: el tipo de reps ════════════════════════════════════════════ */}
-      <DragSheet visible={repsOpen} onClose={() => setRepsOpen(false)} title={t('exerciseEditor.repsMode.title')}>
+      <DragSheet visible={repsOpen} onClose={() => setRepsOpen(false)} title={t('exerciseEditor.repsMode.title')} doneLabel={t('exerciseEditor.dock.done')}>
         <Section>
           {[['fixed', '5'], ['range', '8–12'], ['time', '40 s']].map(([id, ex]) => {
             const why = id !== 'range' ? null : startOne ? t('exerciseEditor.repsMode.offStart') : mode === 'rpe' ? t('exerciseEditor.repsMode.offRpe') : null;
@@ -1085,7 +1114,7 @@ export default function ExerciseEditorInline({
       <DragSheet
         visible={variantSheetOpen}
         onClose={() => setVariantSheetOpen(false)}
-        title={t('variants.title')}
+        title={t('variants.title')} doneLabel={t('exerciseEditor.dock.done')}
       >
         <VariantSheetBody
           templateId={templateId} exerciseId={exConfig.exerciseId} def={def} lib={lib}
@@ -1097,7 +1126,7 @@ export default function ExerciseEditorInline({
       <DragSheet
         visible={tempoSheetOpen}
         onClose={() => setTempoSheetOpen(false)}
-        title={t('exerciseEditor.tempoLabel')}
+        title={t('exerciseEditor.tempoLabel')} doneLabel={t('exerciseEditor.dock.done')}
       >
         <View style={styles.sheetBody}>
           <TextInput
@@ -1121,7 +1150,7 @@ export default function ExerciseEditorInline({
         title={t('exerciseEditor.programBy')}
         // Alto fijo: los apartados se abren y cierran y la hoja no debe saltar.
         tall
-        doneLabel={t('common.accept')}
+        doneLabel={t('exerciseEditor.dock.done')}
       >
         <View style={styles.sheetBody}>
           <View style={styles.pair}>
@@ -1136,7 +1165,7 @@ export default function ExerciseEditorInline({
           </View>
           {undoMode && (
             <View style={styles.undo}>
-              <Text style={[styles.flex, styles.undoText]}>{t('exerciseEditor.rangeToFixed')}</Text>
+              <Text style={[styles.flex, styles.undoText]}>{undoMode.msg}</Text>
               <Pressable
                 hitSlop={12} accessibilityRole="button"
                 onPress={() => { setMode(undoMode.mode); setRows(undoMode.rows); setRpe(undoMode.rpe); setProg(undoMode.prog); setUndoMode(null); }}
@@ -1150,7 +1179,7 @@ export default function ExerciseEditorInline({
               prog={prog} ctx={ctx} onPatch={patchProg}
               minReps={loOf(rows[0].target)} maxReps={hiOf(rows[0].target)}
               minTime={loOf(rows[0].target)} maxTime={hiOf(rows[0].target)}
-              oneRm={weighted && rmUsed > 0 ? { kg: rmUsed, prefix: rmPrefix } : null}
+              oneRm={weighted && rmRef.start > 0 ? { kg: rmRef.start, prefix: fixedRm ? '' : '≈ ' } : null}
             />
           )}
           {rpeOn && (
@@ -1175,12 +1204,12 @@ export default function ExerciseEditorInline({
         visible={oneRmOpen}
         onClose={() => setOneRmOpen(false)}
         title={t('exerciseEditor.oneRm.title')}
-        doneLabel={t('common.accept')}
+        doneLabel={t('exerciseEditor.dock.done')}
       >
         <OneRmSheet
           oneRm={oneRm}
           step={stepEff}
-          start={e1rm > 0 ? Math.round(e1rm / stepEff) * stepEff : null}
+          start={e1rm > 0 ? roundToStep(e1rm, stepEff) : null}
           est={e1rm > 0 ? { text: fmtRm(e1rm, wrm.exact ? '≈ ' : '≥ '), from: wrm.from } : null}
           onChange={setOneRm}
         />
@@ -1292,7 +1321,7 @@ const makeStyles = (th) => StyleSheet.create({
     alignItems:      'center',
     paddingVertical: spacing.md,
   },
-  deleteBtnText: { ...textStyles.button, color: th.tint.red50 },
+  deleteBtnText: { ...textStyles.button, color: th.colors.redText },
 
   // ── Calentamiento (hoja) ──────────────────────────────────────────────────
   // Los campos son los MISMOS Input Field del grid de series del workout

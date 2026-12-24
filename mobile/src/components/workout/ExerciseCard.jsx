@@ -43,7 +43,7 @@ import { progressionChip, progressionRule, betweenSetsKg } from '../../utils/pro
 import { resolveRx, rowOfSet } from '../../utils/rx';
 import { isPrepared } from '../../utils/sessionOverride';
 import { planSet, lastOfSet, todayKgs } from '../../utils/setPlan';
-import { isPlus, loOf, hiOf } from '../../utils/editorRows';
+import { isPlus, loOf, hiOf, lastByRow } from '../../utils/editorRows';
 import { rowWhy, rowDelta, rowRule, rmInfo } from '../../utils/rowWhy';
 import { exerciseState } from '../../utils/oneRm';
 import { numText } from '../../utils/formatters';
@@ -166,10 +166,12 @@ export default function ExerciseCard({
     { logs: exLog, at: now }),
   // `rx` sale de exConfig + def + overrideEx en cada render: esas son sus dependencias.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [exConfig, def, overrideEx, recentSessions, lastExercise, exLog, now, t]);
+  [exConfig, def, overrideEx, recentSessions, lastExercise, exLog, now, t, isLb]);
   // Los kg de hoy por fila (lo preparado, el motor o la última vez; las derivadas
   // sacadas de lo levantado, P24-17 §20.3): la línea de objetivo y el gris de `planSet`.
   const lastSets = lastExercise?.sets;
+  // Por filas de hoy: si se cambió una serie, las demás se comparan con la suya.
+  const lastRows = lastByRow(lastSets, progression?.from);
   const kgsToday = todayKgs({ rx, chip: progression, lastSets, sets: setsState });
   const perSet = progression?.volume ? progression.perSet : null;
   const timed = rx.measure === 'time';
@@ -475,7 +477,7 @@ export default function ExerciseCard({
   const rowSheet = (() => {
     if (sheetRi == null || sheetRi >= rx.rows.length) return null;
     const w = rowWhy(rx, sheetRi, {
-      t, fmt: kgText, chip: progression, kgs: kgsToday, sets: setsWithRow, lastSets, perSet,
+      t, fmt: kgText, chip: progression, kgs: kgsToday, sets: setsWithRow, lastSets: lastRows, perSet,
       assist: !!progression?.assist, firstTime, timed,
       rule: progressionRule(exConfig, def, t, weightLabel, { parts: true }),
     });
@@ -502,7 +504,7 @@ export default function ExerciseCard({
         delta={w.delta}
         why={w.why}
         rule={w.rule}
-        last={(lastSets ?? []).filter((s) => (s.row ?? 0) === sheetRi)}
+        last={(lastRows ?? []).filter((s) => (s.row ?? 0) === sheetRi)}
         rm={rx.weighted ? rmInfo({ rx, chip: progression, e1rm: exerciseState(exLog, exConfig.exerciseId, { at: now }).e1rm }) : null}
         coach={coach}
         timed={timed}
@@ -760,8 +762,8 @@ export default function ExerciseCard({
           prepared={rx.prepared?.[ri]}
           kg={kgsToday[ri]}
           timed={timed}
-          delta={rowDelta({ rx, ri, kgs: kgsToday, lastSets, perSet, assist: !!progression?.assist })}
-          rule={onEditTarget ? '' : rowRule(rx, ri, { t, chip: progression, lastSets })}
+          delta={rowDelta({ rx, ri, kgs: kgsToday, lastSets: lastRows, perSet, assist: !!progression?.assist })}
+          rule={onEditTarget ? '' : rowRule(rx, ri, { t, chip: progression, lastSets: lastRows })}
           done={idxs.length > 0 && idxs.every((i) => setsState[i].done)}
           onPress={onEditTarget ?? (() => { setSheetRi(ri); setSheetOpen(true); })}
         />

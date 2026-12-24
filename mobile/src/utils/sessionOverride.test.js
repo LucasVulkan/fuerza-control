@@ -219,7 +219,7 @@ describe('Probar P24-06', () => {
     expect(sessionMet(log).met).toBe(true);
     const chip = progressionChip(ex, BB, [log], t);
     // Sin ninguna a 8–12: peso de partida (P25-03), 80×5 → 1RM 93,3 → 8 a RPE 8.
-    expect(chip).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 70 });
+    expect(chip).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 75 });
   });
 });
 

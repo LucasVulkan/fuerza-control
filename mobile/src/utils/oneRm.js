@@ -9,6 +9,7 @@
  */
 
 import { sameVariant } from './variants';
+import { roundToStep } from './weightGrid';
 
 // Exportada para que la ficha de la métrica interpole el valor real en vez de
 // tenerlo tecleado en el JSON de i18n (ver docs/specs/T02-metric-transparency.md §2.1).
@@ -90,7 +91,8 @@ const E1RM_WEEKS = 4; // I01 §13.5: igual que performanceWeekly
  *   - `at`: «hoy» (timestamp). Por defecto, el último entreno del ejercicio. La
  *     utilidad no lee el reloj: quien necesite «ahora» pasa `Date.now()`.
  * @returns {{ e1rm: number|null, from: object|null, last: object|null, best: object|null }}
- *   - from: la serie de la que sale `e1rm`: `{ weight, reps, rpe, timestamp }`;
+ *   - from: la serie de la que sale `e1rm`: `{ weight, reps, rpe, timestamp }`, y
+ *     `short` si no llegó a las reps que pedía;
  *   - e1rm: mejor Epley (con RPE) de las 4 semanas hasta `at`, incluida;
  *   - last: último entreno hasta `at`: `{ timestamp, date, rx, sets }`;
  *   - best: mejor serie hasta `at`: `{ weight, reps, rpe, e1rm, timestamp }`.
@@ -116,6 +118,11 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
   let e1rm = null;
   let exact = false;
   let best = null;
+  // ¿Se quedó corta? Entonces fue al fallo, aunque no se apuntara el RPE.
+  const short = (ex, s) => {
+    const target = ex.rx?.rows?.[s.row ?? 0]?.target;
+    return parseInt(s.reps, 10) < (Array.isArray(target) ? target[0] : target);
+  };
   for (const { entry, ex, sets } of upto) {
     for (const s of sets) {
       // Tipos de fila (P24-17 §20.5): «las que salgan» es al fallo (RPE 10 si no se
@@ -125,7 +132,7 @@ export function exerciseState(logs, exerciseId, { variant, at, weeks = E1RM_WEEK
       const v = type === 'drop' || type === 'rp' ? null : epley1RM(s.weight, s.reps, amrap ? 10 : s.rpe);
       if (v !== null && entry.timestamp > since && (e1rm === null || v > e1rm)) {
         e1rm = v; exact = amrap || parseFloat(s.rpe) > 0;
-        from = { weight: parseFloat(s.weight), reps: parseInt(s.reps, 10), rpe: parseFloat(s.rpe) || null, timestamp: entry.timestamp };
+        from = { weight: parseFloat(s.weight), reps: parseInt(s.reps, 10), rpe: parseFloat(s.rpe) || null, timestamp: entry.timestamp, ...(short(ex, s) ? { short: true } : {}) };
       }
       // El récord es lo levantado, sin RPE: lo mismo más fácil no es récord (T12 §4.3).
       const pr = epley1RM(s.weight, s.reps);
@@ -164,12 +171,12 @@ export function estRpe(e1rm, kg, reps) {
 
 /** Peso de partida (P25-03): `reps` a `rpe` con ese 1RM, al escalón más cercano y sin tope de reps. */
 export function startKg(e1rm, reps, rpe, step) {
-  return Math.round(Math.round(e1rm / (1 + (reps + 10 - rpe) / 30) / step) * step * 100) / 100;
+  return roundToStep(e1rm / (1 + (reps + 10 - rpe) / 30), step);
 }
 
 /** `weightForReps` redondeado al escalón más cercano (hacia abajo, 47,4 se quedaba en 45: 2 puntos de RPE). */
 export function kgForRpe(e1rm, reps, rpe, step) {
   const w = weightForReps(e1rm, reps, rpe);
   if (w === null) return null;
-  return step > 0 ? Math.round(w / step) * step : w;
+  return step > 0 ? roundToStep(w, step) : w;
 }

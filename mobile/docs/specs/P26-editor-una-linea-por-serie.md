@@ -448,3 +448,93 @@ no se usan, commit con su código y `npm run estado`.
 - **Redondeo** (decidido por el usuario): el peso que sale de un RPE y el de partida van
   al escalón **más cercano**, no hacia abajo (`kgForRpe`, `startKg`), en toda la app.
   Deja atrás lo de P24 §9.3 y P25 §7. 7 @8 a 45 kg → 7 @10 son 47,4: ahora 47,5.
+
+### Cuarta vuelta: revisión de uso y contraste (24-dic-2026)
+
+Sale del análisis de UX del editor (rama `claude/ux-editor-ejercicio-1e7d82`).
+
+- **«Aplicar a», arriba del todo de la hoja.** A «Solo S2», las demás vuelven a como
+  estaban; de vuelta a «Las 4 series», cogen lo cambiado (`rescope`).
+- **Deshacer** al quitar una serie, cambiar el tipo o cambiar el modo. El − de Series
+  solo avisa si la que se va es distinta de la anterior.
+- **El tipo** también va a las series siguientes («De S2 a S4»). Empieza en «Solo S2».
+- **«Peso: 95 kg (antes 105 kg)»** bajo lo que se cambia. Sale siempre, para que la hoja
+  no crezca y el + no se mueva bajo el dedo.
+- **Color:** el naranja es solo para avisos; lo cambiado a mano, en azul (Preparar, su
+  etiqueta, el escalón y «Preparado»). En una celda marcada, todo en claro. Borrar, en
+  rojo entero.
+- **Programa propio:** también sale la tarjeta del aviso con su arreglo, y al tocar el
+  peso dice cómo poner otro.
+- **Textos:** «serie anterior» y no «fila de arriba»; «Si cuesta demasiado» y no «Freno
+  por esfuerzo»; todas las hojas se cierran con «Listo».
+- **Accesibilidad:** nombre en − y +, en su campo y en las S; opción elegida en el
+  segmentado; más zona táctil. «Última vez» también con un toque.
+- **La tabla se desplaza** hasta la última serie que cambia, sin esconder la tocada.
+
+**Probar P26-02**
+
+- [ ] Tocar las reps de S2, + y luego «Solo S2»: solo S2 queda cambiada.
+- [ ] Pasar de 5 a 6 reps: la hoja dice el peso nuevo y el de antes.
+- [ ] Poner «Sobre la anterior» de S2 a S4 de una vez, y Deshacer.
+- [ ] Quitar una serie con otro tipo o reps, y Deshacer.
+
+**Probar P26-03**
+
+- [ ] Cambiar de Progresión a % 1RM y Deshacer dentro de la hoja.
+- [ ] En un programa propio en %, pedir más reps de las que salen: aviso y botón.
+
+**Probar P26-04**
+
+- [ ] Preparar: lo cambiado a mano sale en azul y los avisos en naranja.
+- [ ] Tocar «Última vez» la deja puesta; tocar otra vez la quita. Mantener sigue igual.
+
+**El peso al cambiar una sola serie** (24-dic, usuario: «Peso y aviso A»)
+
+- En Progresión, cada serie de hoy se compara con la que pedía **lo mismo** la última
+  vez, no con la de su posición. Con 4×5 a 105 kg, pasar solo S2 a 8 reps daba 105;
+  ahora 95, igual que al cambiar las cuatro. Cambiar S1 ya no quita la subida a las demás.
+- La regla no cambia: se juzga la sesión entera y todas suben, se mantienen o bajan
+  juntas. La serie con reps nuevas sale del 1RM (peso de partida); sin 1RM, repite el peso.
+- `chip.from` dice qué fila de la última vez es cada una: con él, «+5 kg de la última
+  vez» también sale bien en el editor, Preparar y el Workout (`lastByRow`).
+
+**El escalón no llega al RPE pedido** (maqueta `editor-ejercicio-cliente-19.html`, A)
+
+- El RPE puesto no se toca. Si el peso redondeado se aparta 1 punto o más, avisa en la
+  hoja del RPE y en la del peso, y en gris bajo el peso en la tabla («≈ RPE 8»). En el
+  editor y en Preparar. Sustituye a la última frase de P25 §7.4 en modo RPE.
+- Sin botón que proponga otras reps (usuario). Con el peso puesto a mano no sale.
+
+**Probar P26-02**
+
+- [ ] Progresión: solo S2 de 5 a 8 reps baja su peso; las demás siguen subiendo.
+- [ ] Entrenar esa sesión: S2 lleva su peso y S3 dice lo que sube desde la última vez.
+- [ ] Modo RPE con unos 40 kg y escalón de 2,5: de RPE 8 a 9 avisa y el 9 se queda.
+
+**Probar P26-04**
+
+- [ ] Preparar, modo RPE: el mismo aviso; al poner un peso a mano, desaparece.
+
+**Sin RPE apuntado** (24-dic, usuario: «Los dos»)
+
+- Al cambiar las reps en Progresión, el peso de partida contaba la última vez como al
+  fallo: de 5 a 4 reps bajaba de 100 a 97,5 kg. Ahora la cuenta como RPE 8, igual que el
+  modo RPE. Si no llegó a las reps que se pedían, sí cuenta como al fallo.
+- El 1RM que se enseña no cambia («≥ 117 kg»); el del peso de partida dice el suyo.
+
+**Libras**
+
+- El editor decía «+2,5 lb» y el motor subía 2,5 kg (5,5 lb): salían pesos como 230,5 lb.
+- El número guardado sigue en kg; en libras vale el doble, como los discos y el
+  calentamiento: 2,5 kg ↔ 5 lb, 5 kg ↔ 10 lb. Lo mismo para el escalón, la subida, la
+  bajada, el %, el RPE y lo que sube el 1RM fijo. Todo redondeo pasa por `weightGrid.js`.
+- Lo escrito en libras se guarda a centésimas de kg (antes a cuartos); lo antiguo cuenta
+  como lo que se escribió.
+- Cada móvil calcula en SU unidad: con el entrenador en kg y el cliente en lb, pueden
+  ver pesos algo distintos. Se queda así (usuario): es raro y no pasa nada.
+
+**Probar P26-02**
+
+- [ ] Sin RPE apuntado, de 5 a 4 reps el peso no baja.
+- [ ] En libras: «Cuánto sube» dice 5 o 10 lb y la próxima sesión sube eso justo.
+- [ ] En libras: entrenar 225 lb cumplidas; al repetir, la app pide 230 o 235.

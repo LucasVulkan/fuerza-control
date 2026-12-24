@@ -703,7 +703,7 @@ const makeStyles = (th) => StyleSheet.create({
     borderRadius:    th.radius.sm,
     backgroundColor: th.tint.red30,
   },
-  movDeleteText: { ...textStyles.button, color: th.tint.red50 },
+  movDeleteText: { ...textStyles.button, color: th.colors.redText },
 
   // Figma lo dibuja con borde accent (192:1817), pero manda la consistencia
   // (QA): es el mismo botón de añadir que el resto de la app — texto plano con
@@ -751,5 +751,5 @@ const makeStyles = (th) => StyleSheet.create({
   },
   presetBtnText: { ...textStyles.button, color: th.colors.text },
   deleteBtn:     { alignItems: 'center', paddingVertical: spacing.md },
-  deleteBtnText: { ...textStyles.button, color: th.tint.red50 },
+  deleteBtnText: { ...textStyles.button, color: th.colors.redText },
 });

@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from '../../store/useStore';
-
-const KG_TO_LB = 2.2046;
+import { KG_TO_LB, LB_PER_STEP_KG } from '../utils/weightGrid';
 
 export function useWeightUnit() {
   const unit = useStore((s) => s.profile.weightUnit ?? 'kg');
@@ -26,7 +25,8 @@ export function useWeightUnit() {
       if (isNaN(n)) return '';
       if (n === 0) return 0;
       if (!isLb) return n;
-      return Math.round((n / KG_TO_LB) * 4) / 4;
+      // A centésimas: a cuartos de kg, 225 lb se guardaba como 224,87.
+      return Math.round((n / KG_TO_LB) * 100) / 100;
     }
 
     function fmt(kgVal) {
@@ -35,8 +35,12 @@ export function useWeightUnit() {
       return `${d}${unit}`;
     }
 
+    // Un escalón o un salto guardado (en kg) y lo que se ve: 2,5 kg ↔ 5 lb (weightGrid).
+    const stepShown = (n) => (isLb ? n * LB_PER_STEP_KG : n);
+    const stepFrom  = (v) => (isLb ? v / LB_PER_STEP_KG : v);
+
     const scrollStep = isLb ? 1 : 0.5; // paso de swipe (igual que web original)
 
-    return { unit, label: unit, isLb, toDisplay, toKg, fmt, scrollStep };
+    return { unit, label: unit, isLb, toDisplay, toKg, fmt, stepShown, stepFrom, scrollStep };
   }, [unit]);
 }

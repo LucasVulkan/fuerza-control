@@ -10,8 +10,8 @@
  *
  * `pickCell(rows, i, campo, field)` (editorRows) arma el `sel` al tocar una celda.
  */
-import { useEffect, useRef } from 'react';
-import { View, Pressable, ScrollView, StyleSheet, BackHandler, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Pressable, ScrollView, StyleSheet, BackHandler, Platform, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../ui/Text';
@@ -22,7 +22,7 @@ import { Bold } from './ProgressionSheet';
 import { Chevron } from './Chevron';
 import { spacing, textStyles, lh, LINE, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
-import { ROW_TYPES, MAX_SETS, isDerived, isPlus, loOf, rangeText, effortText, removeRow, retype, pickCell } from '../../utils/editorRows';
+import { ROW_TYPES, MAX_SETS, isDerived, isPlus, loOf, rangeText, effortText, removeRow, retype, rescope, pickCell } from '../../utils/editorRows';
 
 const KEY = { normal: 'Normal', prev: 'Prev', amrap: 'Amrap', drop: 'Drop', rp: 'Rp' };
 const EXAMPLE = { normal: '5', prev: '−10 %', amrap: '5+', drop: '−20 %', rp: '15 s' };
@@ -93,16 +93,17 @@ export function DockHint({ text }) {
 }
 
 /**
- *   rows, onRows   las series separadas
+ *   rows, onRows   las series separadas; `onRows(filas, aviso)`: con aviso lleva Deshacer
  *   typed          se puede cambiar el tipo (reps y con peso); si no, la S solo duplica o quita
  *   setField       `(fila, i, campo, valor) → fila`; Preparar enlaza ahí peso y % o RPE
  *   kgText(i)      el peso que pone la app, en texto · `why(i)`: de dónde sale · `onPrepare`: el enlace a Preparar
  *   kgField(i)     las props del peso (y `hint`), donde se cambia (Preparar)
  *   goal           el % o el RPE que sale de un peso puesto a mano, en vez del de la fila
+ *   stepNote(i)    `stepText`: a qué RPE sale de verdad el peso redondeado al escalón
  *   est            `{ effort(i), text(i) }`: el RPE estimado y su explicación
  */
 export default function SeriesDock({
-  sel, onSel, rows, onRows, mode, timed, typed, startLabel, own, setField, kgText, why, onPrepare, kgField, goal, est,
+  sel, onSel, rows, onRows, mode, timed, typed, startLabel, own, setField, kgText, why, onPrepare, kgField, goal, stepNote, est,
 }) {
   const { t, i18n } = useTranslation();
   const th     = useTheme();
@@ -115,7 +116,26 @@ export default function SeriesDock({
   const type  = r.type ?? 'normal';
   const close = () => onSel(null);
 
-  const patch = (fn) => onRows(rows.map((x, j) => (j >= from && j <= to ? fn(x, j) : x)));
+  // Cómo estaban las series al empezar a cambiar esta celda. `b` nace con cada toque
+  // en la tabla (`pickCell`), así que dice si sigue siendo la misma.
+  const [snap, setSnap] = useState(null);
+  const was = snap?.b === b ? snap : null;
+  const patch = (fn) => {
+    setSnap((s) => (s?.b === b ? s : { b, rows, kg: kgText?.(i) }));
+    onRows(rows.map((x, j) => (j >= from && j <= to ? fn(x, j) : x)));
+  };
+  const setScope = (v) => {
+    if (was) onRows(rescope(rows, was.rows, i, b, v === 'all'));
+    onSel({ ...sel, all: v === 'all' });
+  };
+  // El peso que sale de lo que se cambia. Siempre a la vista: si saliera solo al
+  // cambiar, la hoja crecería y el + se movería bajo el dedo.
+  const kgNow  = c === 'target' || c === 'pct' || c === 'rpe' ? kgText?.(i) : null;
+  const kgLine = !kgNow ? null : was?.kg && was.kg !== kgNow ? d('kgWas', { kg: kgNow, was: was.kg }) : d('kgNow', { kg: kgNow });
+  // El escalón no siempre llega al RPE pedido: el RPE se queda y aquí se dice cuál saldrá.
+  const step = c === 'rpe' || c === 'kg' ? stepNote?.(i) : null;
+  const say = !was ? null : step?.off ? `${step.title}. ${step.sub}` : kgLine?.replaceAll('**', '') ?? null;
+  useEffect(() => { if (say && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(say); }, [say]);
   const set   = (field, v) => patch((x, j) => (setField ? setField(x, j, field, v) : { ...x, [field]: v }));
   // Un extremo del rango arrastra al otro si lo cruza.
   const setEnd = (k, v) => set('target', k === 0 ? [v, Math.max(v, r.target[1])] : [Math.min(v, r.target[0]), v]);
@@ -133,7 +153,7 @@ export default function SeriesDock({
               </Text>
             )}
             <DockHint
-              text={[o.bad ? null : o.rir >= 5 ? d('leftMany', ctx) : d('left', { count: o.rir, ...ctx }), est.text(i)].filter(Boolean).join(' ')}
+              text={[o.bad ? null : o.rir >= 5 ? d('leftMany', ctx) : d('left', { count: o.rir, ...ctx }), est.text(i), est.up?.(i) ? d('afterUp') : null].filter(Boolean).join(' ')}
             />
           </View>
         )}
@@ -146,8 +166,10 @@ export default function SeriesDock({
       style={styles.who} onPress={() => onSel({ ...sel, type: !sel.type })}
       accessibilityRole="button" accessibilityState={{ expanded: !!sel.type }}
     >
-      <Text style={styles.ix}>{`S${i + 1}`}</Text>
-      {typed && <Text style={styles.title}>{t(`exerciseEditor.rows.t${KEY[type]}`)}</Text>}
+      {typed && sel.type ? <Text style={styles.title}>{d('typeOf', { n: i + 1 })}</Text> : (<>
+        <Text style={styles.ix}>{`S${i + 1}`}</Text>
+        {typed && <Text style={styles.title}>{t(`exerciseEditor.rows.t${KEY[type]}`)}</Text>}
+      </>)}
       <Chevron open={!!sel.type} color={th.colors.accent} />
     </Pressable>
   );
@@ -156,12 +178,21 @@ export default function SeriesDock({
     const offWhy = (k) => (i === 0 && k !== 'normal' && k !== 'amrap' ? t('exerciseEditor.rows.offFirst')
       : mode === 'pct' && k === 'prev' ? t('exerciseEditor.rows.offPct') : null);
     const pick = (k) => {
-      const next = k === type ? rows : retype(rows, i, k, { mode });
-      if (next !== rows) onRows(next);
+      const end = sel.rest ? rows.length - 1 : i;
+      let next = rows;
+      for (let j = i; j <= end; j++) if ((next[j].type ?? 'normal') !== k) next = retype(next, j, k, { mode });
+      const name = t(`exerciseEditor.rows.t${KEY[k]}`);
+      if (next !== rows) onRows(next, end > i ? d('toastTypeMany', { a: i + 1, b: end + 1, type: name }) : d('toastType', { n: i + 1, type: name }));
       onSel(pickCell(next, i, 'target'));
     };
     return (
       <Dock title={title} onDone={close}>
+        {typed && i < rows.length - 1 && (
+          <Scope
+            many={i ? d('scopeSome', { a: i + 1, b: rows.length }) : d('scopeAll', { n: rows.length })} one={d('scopeOne', { n: i + 1 })}
+            value={sel.rest ? 'all' : 'one'} onChange={(v) => onSel({ ...sel, rest: v === 'all' })}
+          />
+        )}
         {typed && <Section style={styles.types}>
           {ROW_TYPES.map((k) => {
             const off = offWhy(k);
@@ -183,7 +214,7 @@ export default function SeriesDock({
             <Text style={styles.chipText}>{d('duplicate', { n: i + 1 })}</Text>
           </Pressable>
           {rows.length > 1 && (
-            <Pressable style={styles.chip} onPress={() => { onRows(removeRow(rows, i)); close(); }} accessibilityRole="button">
+            <Pressable style={styles.chip} onPress={() => { onRows(removeRow(rows, i), d('toastRemoved', { n: i + 1 })); close(); }} accessibilityRole="button">
               <Text style={[styles.chipText, styles.danger]}>{d('remove', { n: i + 1 })}</Text>
             </Pressable>
           )}
@@ -194,19 +225,10 @@ export default function SeriesDock({
 
   const key = `${i}${c}${type}`;   // otra celda, otro campo: el borrador del anterior se cierra
   const scope = b[1] > b[0] && (
-    <View style={styles.scope}>
-      <Text style={styles.scopeText}>{d('applyTo')}</Text>
-      <View style={styles.flex}>
-        <SegmentedControl
-          options={[
-            { id: 'all', label: b[1] - b[0] + 1 === rows.length ? d('scopeAll', { n: rows.length }) : d('scopeSome', { a: b[0] + 1, b: b[1] + 1 }) },
-            { id: 'one', label: d('scopeOne', { n: i + 1 }) },
-          ]}
-          value={all ? 'all' : 'one'}
-          onChange={(v) => onSel({ ...sel, all: v === 'all' })}
-        />
-      </View>
-    </View>
+    <Scope
+      many={b[1] - b[0] + 1 === rows.length ? d('scopeAll', { n: rows.length }) : d('scopeSome', { a: b[0] + 1, b: b[1] + 1 })}
+      one={d('scopeOne', { n: i + 1 })} value={all ? 'all' : 'one'} onChange={setScope}
+    />
   );
   const presets = (items, value, onPick) => <QuickRow items={items} value={value} onPick={onPick} />;
   const num = (n) => String(n).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
@@ -267,6 +289,7 @@ export default function SeriesDock({
         <View style={styles.info}>
           {kgText(i) ? <Text style={styles.say}><Text style={styles.big}>{kgText(i)}</Text>{` ${d('suggested')}`}</Text> : null}
           {why(i) ? <DockHint text={why(i)} /> : null}
+          {own ? <DockHint text={d('ownKg')} /> : null}
           {onPrepare && (
             <Pressable style={styles.linkRow} onPress={onPrepare} accessibilityRole="button" hitSlop={8}>
               <Text style={styles.hint}>{d('otherKg')} <Text style={styles.link}>{d('prepareLink')}</Text></Text>
@@ -276,7 +299,32 @@ export default function SeriesDock({
       </>
     );
   }
-  return <Dock title={title} onDone={close}>{body}{scope || null}</Dock>;
+  return (
+    <Dock title={title} onDone={close}>
+      {scope || null}
+      {body}
+      {step && (step.off || c === 'rpe') ? (
+        <View style={[styles.step, step.off && styles.stepOff]} accessibilityLiveRegion="polite">
+          {step.off ? <Text style={styles.stepTitle}>{step.title}</Text> : <DockHint text={kgLine} />}
+          <Text style={styles.stepSub}>{step.sub}</Text>
+        </View>
+      ) : kgLine ? <View accessibilityLiveRegion="polite"><DockHint text={kgLine} /></View> : null}
+    </Dock>
+  );
+}
+
+/** «Aplicar a»: encima de lo que se cambia, para verlo antes de tocar. */
+function Scope({ many, one, value, onChange }) {
+  const { t }  = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.scope}>
+      <Text style={styles.scopeText}>{t('exerciseEditor.dock.applyTo')}</Text>
+      <View style={styles.flex}>
+        <SegmentedControl options={[{ id: 'all', label: many }, { id: 'one', label: one }]} value={value} onChange={onChange} />
+      </View>
+    </View>
+  );
 }
 
 const makeStyles = (th) => StyleSheet.create({
@@ -286,12 +334,17 @@ const makeStyles = (th) => StyleSheet.create({
   },
   top:   { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: spacing.md },
   flex:  { flex: 1, minWidth: 0 },
-  // De arriba abajo: la fila que se cambia, sus valores habituales y a qué series va.
+  // De arriba abajo: a qué series va, la fila que se cambia, sus valores habituales y el peso que sale.
   body:  { gap: spacing.lg, paddingTop: spacing.xs2, paddingBottom: spacing.xxl },
   fields:    { gap: spacing.xs2 },
   field:     { backgroundColor: th.colors.surface, borderRadius: th.radius.md, paddingLeft: spacing.lg, paddingRight: spacing.xs2, paddingVertical: spacing.xs2 },
   fieldHint: { paddingRight: spacing.md, paddingBottom: spacing.sm2 },
   info:      { backgroundColor: th.colors.surface, borderRadius: th.radius.md, padding: spacing.lg, gap: spacing.sm2 },
+  // Mide lo mismo con aviso (título y dos líneas) y sin él: el + no se mueve bajo el dedo.
+  step:      { backgroundColor: th.colors.surface, borderRadius: th.radius.md, padding: spacing.lg, gap: spacing.xs2, minHeight: 92, justifyContent: 'center' },
+  stepOff:   { backgroundColor: withOpacity(th.colors.orange, 0.15) },
+  stepTitle: { ...textStyles.bodyStrong, color: th.colors.orange },
+  stepSub:   { ...textStyles.label, color: th.colors.mutedLight },
   say:       { ...textStyles.itemTitleQuiet, color: th.colors.text, lineHeight: 26 },
   linkRow:   { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.colors.border, paddingTop: spacing.md, marginTop: spacing.xs2 },
   scope:     { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
@@ -310,7 +363,7 @@ const makeStyles = (th) => StyleSheet.create({
   chipText:   { ...textStyles.bodyStrong, color: th.colors.text, fontVariant: ['tabular-nums'] },
   chipTextOn: { color: th.colors.accent },
   off:     { opacity: 0.35 },
-  danger:  { color: th.tint.red50 },
+  danger:  { color: th.colors.redText },
   example: { ...textStyles.labelStrong, color: th.colors.accent, fontVariant: ['tabular-nums'] },
 
   hint:    { ...textStyles.body, color: th.colors.mutedLight, lineHeight: lh(textStyles.body.fontSize, LINE.row) },

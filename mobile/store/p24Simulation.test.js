@@ -210,6 +210,13 @@ function judge(ex, ev, timed) {
 }
 const carry = (arr, n) => { let last = null; return Array.from({ length: n }, (_, i) => { if (arr[i] > 0) last = arr[i]; return last; }); };
 
+// El 1RM del peso de partida (24-dic): sin RPE apuntado, la serie cuenta como RPE 8;
+// si no llegó a las reps que pedía, como al fallo.
+const startRm = (log, id, now) => {
+  const { e1rm, exact, from } = workingRm(log, id, now);
+  return exact || !from ? e1rm : from.weight * (1 + (from.reps + (from.short ? 0 : 2)) / 30);
+};
+
 function oracleProg(rx, chip, recent, ctx, { exLog, exerciseId, now }) {
   const prog = rx.progression;
   if (rx.mode !== 'prog' || prog.up !== 'weight' || prog.deload || !recent.length) return;
@@ -220,28 +227,36 @@ function oracleProg(rx, chip, recent, ctx, { exLog, exerciseId, now }) {
   const today = rx.rows.map((r) => ({ floor: loOf(r.target), goal: rx.goalFloor ? loOf(r.target) : hiOf(r.target) }));
   const [last, ...rest] = recent;
   const cand = [last, ...rest.filter((ex) => !logExRx(ex).deload)];
-  const sameGoal = (ex) => {
+  // P26 (24-dic): cada fila de hoy es la de la última vez que pide lo mismo, la más
+  // cercana por serie; no la de su misma posición. -1 = ninguna.
+  const plus = (x) => ['amrap', 'drop', 'rp'].includes(x?.type);
+  const startOf = (rows, i) => rows.slice(0, i).reduce((n, r) => n + (r.sets ?? 0), 0);
+  const matchOf = (ex) => {
     const lrx = logExRx(ex);
-    if (!lrx?.rows?.some((r) => r.target != null)) return true;
-    if ((lrx.measure ? lrx.measure === 'time' : timed) !== timed) return false;
-    return lrx.rows.slice(0, today.length).every((r, i) => loOf(r.target) === today[i].floor
-      && (lrx.goalFloor ? loOf(r.target) : hiOf(r.target)) === today[i].goal);
+    if (!lrx?.rows?.some((r) => r.target != null)) return today.map((_, i) => i);
+    if ((lrx.measure ? lrx.measure === 'time' : timed) !== timed) return today.map(() => -1);
+    return today.map((g, i) => {
+      const goal = plus(rx.rows[i]) ? g.floor : g.goal;
+      let best = -1; let dist = Infinity;
+      lrx.rows.forEach((r, k) => {
+        if (loOf(r.target) !== g.floor || (lrx.goalFloor || plus(r) ? loOf(r.target) : hiOf(r.target)) !== goal) return;
+        const d = k === i ? -1 : Math.abs(startOf(lrx.rows, k) - startOf(rx.rows, i));
+        if (d < dist) { best = k; dist = d; }
+      });
+      return best;
+    });
   };
-  const kept = cand.filter(sameGoal);
+  const kept = cand.filter((ex) => matchOf(ex).some((k) => k >= 0));
   const kgs = (chip.rows ?? []).map((r) => r.kg);
   if (!kept.length) {
     const lastMax = carry(rx.rows.map((_, r) => Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === r).map((s) => parseFloat(s.weight) || 0))), rx.rows.length);
-    // P25-03: con 1RM (y peso por reps), peso de partida a RPE 8; la fila que no cambia sigue con el suyo.
+    // P25-03: con 1RM (y peso por reps), peso de partida a RPE 8.
     const o = rx.oneRm;
-    const ref = o?.kind === 'fixed' ? chip.oneRm : workingE1rm(exLog, exerciseId, now);
+    const ref = o?.kind === 'fixed' ? chip.oneRm : startRm(exLog, exerciseId, now);
     if (ref > 0 && !timed && !assist && rx.weighted) {
       check(chip.reason === 'start', 'I2-start', `objetivo cambiado con 1RM y reason=${chip.reason}`, ctx);
-      const was = logExRx(last).rows;
       rx.rows.forEach((r, i) => {
-        const keep = Math.max(0, ...logged(last.sets).filter((s) => (s.row ?? 0) === i).map((s) => parseFloat(s.weight) || 0));
-        const plus = (x) => ['amrap', 'drop', 'rp'].includes(x?.type);
-        const same = was[i] && loOf(was[i].target) === today[i].floor && (plus(was[i]) ? loOf(was[i].target) : hiOf(was[i].target)) === (plus(r) ? today[i].floor : today[i].goal);
-        const want = same && keep > 0 ? keep : round2(Math.round(ref / (1 + (today[i].floor + 2) / 30) / step) * step);
+        const want = round2(Math.round(ref / (1 + (today[i].floor + 2) / 30) / step) * step);
         if (!r.type || r.type === 'amrap') check(kgs[i] === want, 'I2-startKg', `fila ${i}: partida ${kgs[i]} ≠ ${want} (1RM ${ref})`, ctx);
       });
       return;
@@ -255,7 +270,18 @@ function oracleProg(rx, chip, recent, ctx, { exLog, exerciseId, now }) {
   const nLog = (logExRx(kept[0]).rows ?? []).reduce((a, r) => a + (r.sets ?? 0), 0);
   const evLog = { ...prog.evaluation, need: Math.floor(nLog / 2) + 1 };
   const j = judge(kept[0], evLog, timed);
-  const base = carry(j.wRows, rx.rows.length);
+  // La fila que pide otra cosa que la última vez no lleva regla: sale del 1RM.
+  const m = matchOf(kept[0]);
+  const wLast = carry(j.wRows, j.wRows.length);
+  const base = m.map((k) => (k >= 0 ? wLast[k] : null));
+  const rm = rx.oneRm?.kind === 'fixed' ? chip.oneRm : startRm(exLog, exerciseId, now);
+  if (rm > 0 && !timed && !assist && rx.weighted) {
+    m.forEach((k, i) => {
+      if (k >= 0 || (rx.rows[i].type && rx.rows[i].type !== 'amrap')) return;
+      const want = round2(Math.round(rm / (1 + (today[i].floor + 2) / 30) / step) * step);
+      check(kgs[i] === want, 'I2-startKg', `fila ${i}: partida ${kgs[i]} ≠ ${want} (1RM ${rm})`, ctx);
+    });
+  }
   const inc = (w) => (prog.increment.type === 'pct' ? Math.max(step, Math.round((w * prog.increment.pct) / 100 / step) * step) : prog.increment.value);
   const times = prog.evaluation.times ?? 1;
   const dirDown = (kg, b) => (assist ? kg > b + 1e-9 : kg < b - 1e-9);

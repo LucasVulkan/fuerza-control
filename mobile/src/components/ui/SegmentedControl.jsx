@@ -124,6 +124,9 @@ export default function SegmentedControl({ options, value, onChange }) {
             onPress={disabled ? undefined : () => onChange(id)}
             disabled={disabled}
             activeOpacity={0.75}
+            hitSlop={{ top: spacing.sm, bottom: spacing.sm }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active, disabled: !!disabled }}
           >
             {/* Un label largo (p. ej. "Pendiente · 12" en Facturación) partiría
                 el pill en dos líneas y desalinearía el highlight animado. */}

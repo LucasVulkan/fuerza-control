@@ -5,6 +5,7 @@
  */
 import { isPrepared } from './sessionOverride';
 import { resolveRx } from './rx';
+import { stepKg } from './weightGrid';
 import { isPlus, isDerived, splitRows, packRows, totalSets, rangeText, loOf, repsAt, repsAtPct } from './editorRows';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -96,6 +97,19 @@ export function effortWhy(t, { mode, row, kg, rm, rmTxt, pinned = false, own, kg
   const o = { rm: rmTxt, reps: loOf(row.target), context: own };
   if (mode === 'pct' && !pinned && !isDerived(row, mode)) return t('exerciseEditor.dock.estPct', { ...o, pct: num(row.pct), max: repsAtPct(row.pct) });
   return rm > 0 && kg > 0 ? t('exerciseEditor.dock.estKg', { ...o, kg: kgTxt(kg), max: repsAt(rm, kg) }) : null;
+}
+
+/** Lo que dice la hoja cuando el escalón no llega al RPE pedido (`stepOutcome`): `{ off, title, sub, note }` o null. */
+export function stepText(t, { o, want, kg, reps, step, kgTxt, num }) {
+  if (!o) return null;
+  const k = (key, x) => t(`exerciseEditor.dock.${key}`, { kg: kgTxt(kg), reps, step: kgTxt(stepKg(step)), ...x });
+  if (!o.off) return { off: false, sub: k('stepOk', { rpe: num(want) }) };
+  const say = (est) => (est <= 5 ? k('stepLow') : num(est));
+  return {
+    off: true, note: `≈ RPE ${o.est > 10 ? '10+' : o.est <= 5 ? '≤5' : num(o.est)}`,
+    title: `⚠ ${o.est > 10 ? k('stepNoReps') : k('stepOff', { rpe: say(o.est) })}`,
+    sub: !o.other ? k('stepWhy') : k(o.otherEst > 10 ? 'stepWhyNoReps' : 'stepWhyOther', { other: kgTxt(o.other), rpe: say(o.otherEst) }),
+  };
 }
 
 /**

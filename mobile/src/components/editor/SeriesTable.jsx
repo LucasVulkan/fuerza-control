@@ -6,12 +6,15 @@
  * Campos: `target` (reps o segundos), `pct`, `rpe`, `kg`, `est` (RPE estimado) y
  * `type` (la S). `rows` va separada, una fila por serie (`splitRows`).
  *
- *   sel      `{ i, c, b: [desde, hasta], all }` | null: lo que se está cambiando
+ *   sel      `{ i, c, b: [desde, hasta], all }` | null: lo que se está cambiando;
+ *            con `type`, su tipo (`rest`: también el de las de después)
  *   kg       por serie, el peso ya en texto o null («—»)
  *   effort   por serie, `rowOutcome`
- *   editKg   el peso se cambia (Preparar); `chg(i, campo)`: sale en naranja
+ *   editKg   el peso se cambia (Preparar); `chg(i, campo)`: sale en azul
+ *   El naranja es solo para avisos (`effort.bad`, `warn`).
  *   goal     por serie, el % o el RPE que sale de un peso puesto a mano, o null
  *   warn     por serie, el aviso de debajo o null
+ *   kgNote   por serie, «≈ RPE 8» bajo el peso si el escalón no llega al pedido, o null
  *   warm     `{ text, on, onPress }`: la línea de calentamiento
  *   held     por serie, `{ reps, kg, rpe }` | null: lo que hizo la última vez
  *   bare     sin fondo propio (dentro de la tarjeta de Preparar)
@@ -25,7 +28,7 @@ import { spacing, textStyles, withOpacity } from '../../theme';
 import { useTheme, useThemedStyles } from '../../useTheme';
 import { isDerived, isPlus, rangeText, fromText, effortText, MAX_SETS } from '../../utils/editorRows';
 
-const ROW_H  = 44;
+export const ROW_H = 44;
 const HEAD_H = 34;
 const IX_W   = 54;
 
@@ -35,7 +38,7 @@ export function SeriesHead({ n, title, onLess, onMore, children, bare }) {
   const styles = useThemedStyles(makeStyles);
   const btn = (plus, onPress, off) => (
     <Pressable
-      style={styles.cntBtn} onPress={onPress} disabled={off} accessibilityRole="button"
+      style={styles.cntBtn} hitSlop={spacing.xs} onPress={onPress} disabled={off} accessibilityRole="button"
       accessibilityLabel={t(`exerciseEditor.series.${plus ? 'more' : 'less'}`)}
     >
       <View style={[styles.cntFace, bare && styles.raised, off && styles.off]}>
@@ -60,7 +63,7 @@ export function SeriesHead({ n, title, onLess, onMore, children, bare }) {
 }
 
 export default function SeriesTable({
-  rows, mode, timed, weighted, unit, sel, onCell, kg, effort, editKg, chg, goal, warn, warm, held, bare,
+  rows, mode, timed, weighted, unit, sel, onCell, kg, effort, editKg, chg, goal, warn, kgNote, warm, held, bare,
 }) {
   const { t, i18n } = useTranslation();
   const th     = useTheme();
@@ -82,13 +85,14 @@ export default function SeriesTable({
     if (c === 'est') return { text: effortText(effort?.[i]).rpe, quiet: true, warn: effort?.[i]?.bad };
     if (c === 'kg') {
       const own = der && !(r.kg > 0);
-      return { text: kg[i] ?? '—', quiet: !editKg, note: !own ? null : r.type === 'rp' ? t(`${R}afterRest`, { sec: r.rest ?? 15 }) : fromText(r) };
+      return { text: kg[i] ?? '—', quiet: !editKg, note: !own ? kgNote?.[i] : r.type === 'rp' ? t(`${R}afterRest`, { sec: r.rest ?? 15 }) : fromText(r) };
     }
     if (goal?.[i]) return { text: goal[i], quiet: true, unit: c === 'pct' ? ' %' : null };
     if (der) return { text: '·', quiet: true, to: 'kg' };   // su peso sale de la serie de arriba
     return c === 'pct' ? { text: num(r.pct ?? 75), unit: ' %' } : { text: num(r.rpe ?? 8) };
   };
   const heldOf = (h, c) => ({ text: (h && { target: h.reps, kg: h.kg, est: h.rpe, rpe: h.rpe }[c]) ?? '—' });
+  const typeKey = { prev: 'tPrev', amrap: 'tAmrap', drop: 'tDrop', rp: 'tRp' };
   const tag = { amrap: 'tAmrap', drop: 'tDrop', rp: 'tagRp' };
 
   return (
@@ -100,7 +104,7 @@ export default function SeriesTable({
       {warm && (
         <Pressable style={[styles.tr, styles.line, warm.on && styles.warmOn]} onPress={warm.onPress} accessibilityRole="button">
           <View style={styles.ix}><Text style={[styles.s, styles.dim]}>C</Text></View>
-          <Text style={styles.warmText} numberOfLines={1}>{warm.text}</Text>
+          <Text style={[styles.warmText, warm.on && styles.litTone]} numberOfLines={1}>{warm.text}</Text>
           <View style={styles.warmGo}><ArrowIcon size={10} color={th.colors.mutedLight} /></View>
         </Pressable>
       )}
@@ -109,7 +113,8 @@ export default function SeriesTable({
           <View style={styles.tr}>
             <Pressable
               style={styles.ix} disabled={!!held} onPress={(e) => onCell(i, 'type', e)}
-              accessibilityRole="button" accessibilityLabel={`S${i + 1}`}
+              accessibilityRole="button" accessibilityLabel={`S${i + 1}, ${t(`${R}${typeKey[r.type] ?? 'tNormal'}`)}`}
+              accessibilityState={{ expanded: !!sel?.type && sel.i === i }}
             >
               {r.type === 'prev' && (
                 <Svg style={styles.prev} width={10} height={12} viewBox="0 0 13 15" fill="none" stroke={th.colors.accent} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
@@ -122,22 +127,27 @@ export default function SeriesTable({
             {cols.map((c) => {
               const v  = held ? heldOf(held[i], c) : valueOf(r, i, c);
               const on = !held && sel?.c === c;
+              // En la celda marcada el gris y el azul no llegan a 4,5:1: ahí va en claro.
+              const inIt = on && (sel.type ? !!sel.rest && i >= sel.i : sel.all && i >= sel.b[0] && i <= sel.b[1]);
+              const lit  = inIt || (on && sel.i === i);
+              const tone = v.warn ? styles.warnTone : lit ? styles.litTone : !held && chg?.(i, c) ? styles.chgTone : null;
               const text = (
-                <Text style={[v.quiet ? styles.calc : styles.val, (v.warn || (!held && chg?.(i, c))) && styles.warnTone]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {v.text}{v.unit ? <Text style={styles.unit}>{v.unit}</Text> : null}
+                <Text style={[v.quiet ? styles.calc : styles.val, tone]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {v.text}{v.unit ? <Text style={[styles.unit, lit && styles.litTone]}>{v.unit}</Text> : null}
                 </Text>
               );
               return (
                 <Pressable
                   key={c} style={styles.cell} disabled={!!held} accessibilityRole="button"
-                  accessibilityLabel={`S${i + 1} ${colName[c]} ${v.text}`} onPress={(e) => onCell(i, v.to ?? c, e)}
+                  accessibilityLabel={[`S${i + 1} ${colName[c]} ${v.text}`, c === 'kg' && kgNote?.[i], v.quiet && t('exerciseEditor.dock.a11yCalc')].filter(Boolean).join(', ')}
+                  accessibilityState={{ selected: !!lit }} onPress={(e) => onCell(i, v.to ?? c, e)}
                 >
-                  <View style={[styles.face, on && sel.all && i >= sel.b[0] && i <= sel.b[1] && styles.faceIn, on && sel.i === i && styles.faceOn]}>
+                  <View style={[styles.face, inIt && styles.faceIn, on && sel.i === i && styles.faceOn]}>
                     {/* El «+» en su caja, y otra igual vacía delante: el número queda en línea con los demás. */}
                     {v.plus ? (
                       <View style={styles.plusRow}><View style={styles.plus} />{text}<Text style={[styles.val, styles.plus]}>+</Text></View>
                     ) : text}
-                    {v.note ? <Text style={styles.note} numberOfLines={1}>{v.note}</Text> : null}
+                    {v.note ? <Text style={[styles.note, lit && styles.litTone]} numberOfLines={1}>{v.note}</Text> : null}
                   </View>
                 </Pressable>
               );
@@ -189,6 +199,8 @@ const makeStyles = (th) => StyleSheet.create({
   plusRow: { flexDirection: 'row', alignItems: 'center' },
   plus:    { width: 14 },
   warnTone: { color: th.colors.orange },
+  chgTone:  { color: th.colors.blue },
+  litTone:  { color: th.colors.text },
   warn:    { ...textStyles.label, color: th.colors.orange, paddingLeft: spacing.lg + IX_W, paddingRight: spacing.lg, paddingBottom: spacing.sm2, marginTop: -spacing.xs2 },
 
   warmOn:   { backgroundColor: withOpacity(th.colors.accent, 0.14) },

@@ -68,6 +68,17 @@ describe('P25-03 — peso de partida', () => {
     expect(kgForRpe(e1rm, 12, 8, 2.5)).toBeNull();
     expect(next(cfg(12), [last5]).suggestedWeight).toBe(85);
   });
+  it('sin RPE apuntado cuenta RPE 8, no al fallo: menos reps nunca bajan el peso', () => {
+    const noRpe = did(cfg(5), 100, 5, null);
+    for (const n of [3, 4, 6, 8]) {
+      expect(next(cfg(n), [noRpe]).suggestedWeight).toBe(next(cfg(n), [last5]).suggestedWeight);
+    }
+    expect(next(cfg(4), [noRpe]).suggestedWeight).toBeGreaterThan(100);   // antes, 97,5
+  });
+  it('si no llegó a las reps, sí fue al fallo', () => {
+    const c = next(cfg(8), [did(cfg(5), 100, 4, null)]);
+    expect(c.suggestedWeight).toBe(kgForRpe(100 * (1 + 4 / 30), 8, 8, 2.5));
+  });
   it('un RPE de partida mayor pide más peso', () => {
     const at10 = cfg(8, { progression: { up: 'weight', startRpe: 10 } });
     expect(next(at10, [last5]).suggestedWeight).toBeGreaterThan(next(cfg(8), [last5]).suggestedWeight);

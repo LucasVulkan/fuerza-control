@@ -2,7 +2,7 @@
  * NextPreview — la tarjeta «Próxima sesión» del editor (P26 §6.2): por qué sale
  * ese peso, qué hizo la última vez y el paso a Preparar. Con reps que no salen, en
  * su sitio va el aviso y el botón que lo arregla. Solo pinta: los textos vienen del
- * editor. `tone`: 'warn' (el aviso) · 'orange' (preparado) · 'accent' (sube) · null.
+ * editor. `tone`: 'warn' (el aviso) · 'blue' (preparado) · 'accent' (sube) · null.
  */
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Text } from '../ui/Text';
@@ -14,7 +14,7 @@ export default function NextPreview({ tone, title, sub, go, onPress }) {
   const warn = tone === 'warn';
   const body = (
     <View style={styles.meta}>
-      <Text style={[styles.title, tone === 'accent' && styles.accent, (warn || tone === 'orange') && styles.orange]}>{title}</Text>
+      <Text style={[styles.title, tone === 'accent' && styles.accent, tone === 'blue' && styles.blue, warn && styles.orange]}>{title}</Text>
       <Text style={styles.sub}>{sub}</Text>
     </View>
   );
@@ -43,6 +43,7 @@ const makeStyles = (th) => StyleSheet.create({
   sub:    { ...textStyles.label, color: th.colors.mutedLight },
   accent: { color: th.colors.accent },
   orange: { color: th.colors.orange },
+  blue:   { color: th.colors.blue },
   go:     { ...textStyles.button, color: th.colors.blue },
   fix:    { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: th.radius.md, backgroundColor: withOpacity(th.colors.accent, 0.14) },
   fixText: { ...textStyles.button, color: th.colors.accent },

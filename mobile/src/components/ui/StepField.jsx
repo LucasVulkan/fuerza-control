@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useTranslation } from 'react-i18next';
 import { Text, TextInput } from './Text';
 import { spacing, textStyles, withOpacity } from '../../theme';
 import { useThemedStyles } from '../../useTheme';
@@ -87,7 +88,9 @@ const BOX_INPUT_W = 64;
  * (regla 1). Con `side` es una FRANJA de todo el alto de la Caja, pegada a su
  * borde (`left` / `right`), y al pulsar se ilumina la franja entera.
  */
-function StepButton({ onPress, plus, sf, side, boxed, big }) {
+function StepButton({ onPress, plus, sf, side, boxed, big, label }) {
+  const { t } = useTranslation();
+  const name = [t(`exerciseEditor.series.${plus ? 'plus' : 'minus'}`), label].filter(Boolean).join(': ');
   const p = useSharedValue(0);
   const ring  = useAnimatedStyle(() => ({ opacity: p.get(), transform: [{ scale: 0.7 + 0.3 * p.get() }] }));
   const glyph = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.18 * p.get() }] }));
@@ -99,7 +102,7 @@ function StepButton({ onPress, plus, sf, side, boxed, big }) {
         onPress={onPress}
         onPressIn={() => p.set(1)}
         onPressOut={() => p.set(withTiming(0, { duration: 260 }))}
-        accessibilityRole="button"
+        accessibilityRole="button" accessibilityLabel={name}
       >
         <View style={[sf.boxFace, big && sf.bigFace]}>
           <Reanimated.View style={[sf.stripPress, fill]} />
@@ -118,7 +121,7 @@ function StepButton({ onPress, plus, sf, side, boxed, big }) {
       onPressIn={() => p.set(1)}
       onPressOut={() => p.set(withTiming(0, { duration: 260 }))}
       hitSlop={side ? 0 : 4}
-      accessibilityRole="button"
+      accessibilityRole="button" accessibilityLabel={name}
     >
       <Reanimated.View style={[side ? sf.stripPress : sf.stepRing, side ? fill : ring]} />
       <Reanimated.View style={[sf.glyphBox, glyph]}>
@@ -133,12 +136,12 @@ function StepButton({ onPress, plus, sf, side, boxed, big }) {
 // que sube de 2.5 en 2.5 y deja escribir 7.5).
 // `boxed` (P24-07): la variante del editor nuevo, siempre horizontal y sin celda
 // del número; el label es opcional (una fila que ya lo pinta aparte). `changed`
-// pone el número en naranja. `steps`: lista
+// pone el número en azul. `steps`: lista
 // de valores permitidos (0,5 · 1 · 1,25…); el − / + salta al vecino y lo
 // escrito se ajusta al más cercano.
 // Solo `boxed` (P25-08): `sub` va bajo el rótulo y `value` null es «—»: el primer + pone
 // `start`. `big`: el mismo, más grande, para cuando es lo único que se cambia (`SeriesDock`).
-export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, big, changed, steps, sub, start }) {
+export default function StepField({ label, value, onChange, min, max, step = 1, unit, horizontal, flat, decimal, boxed, big, changed, steps, sub, start, a11yLabel = label }) {
   const sf = useThemedStyles(makeSf);
   const swipeLock = useSwipeLock();   // un deslizamiento que empieza aquí no cambia de ejercicio (P16-04)
   const [draft, setDraft] = useState(String(value ?? ''));
@@ -168,6 +171,9 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   const numY  = useSharedValue(0);
   const numStyle = useAnimatedStyle(() => ({ opacity: numOp.get(), transform: [{ translateY: numY.get() }] }));
   const stepTimer  = useRef(null);
+  // Al avisar, el `onChange` de ahora: entre el toque y el aviso puede haber cambiado a qué series va.
+  const latest = useRef(onChange);
+  useEffect(() => { latest.current = onChange; });
   // Al desmontarse a medias (se toca otra celda o «Listo» con la cifra sin avisar o
   // escribiéndose) se escribe lo último: si no, se perdía.
   const flush = useRef(null);
@@ -196,7 +202,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
     numOp.set(withTiming(1, { duration: NUM_IN_MS }));
     numY.set(withTiming(0, { duration: NUM_IN_MS }));
     clearTimeout(stepTimer.current);
-    stepTimer.current = setTimeout(() => { pendingRef.current = null; onChange(to); }, COMMIT_MS);
+    stepTimer.current = setTimeout(() => { pendingRef.current = null; latest.current(to); }, COMMIT_MS);
   }
 
   // Los campos con mínimo negativo (los deltas del planificador: −3 reps,
@@ -224,12 +230,12 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
 
   const vText = boxed ? [sf.boxValueText, big && sf.bigValueText, changed && sf.changed] : sf.valueText;
   const valueCell = (
-      <Pressable style={boxed ? sf.boxValueWrap : sf.valueWrap} onPress={() => inputRef.current?.focus()}>
+      <Pressable accessible={false} style={boxed ? sf.boxValueWrap : sf.valueWrap} onPress={() => inputRef.current?.focus()}>
         <Reanimated.View style={[sf.valueRow, numStyle]}>
         {!!unit && (
           <Text
             style={[vText, sf.valueMirror]}
-            numberOfLines={1}
+            numberOfLines={1} accessible={false} importantForAccessibility="no"
             onLayout={(e) => setNumW(e.nativeEvent.layout.width)}
           >
             {draft || (value == null ? '—' : '0')}
@@ -237,6 +243,7 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
         )}
         <TextInput
           ref={inputRef}
+          accessibilityLabel={[a11yLabel, unit].filter(Boolean).join(', ') || undefined}
           style={[vText, sf.valueInput, boxed && sf.boxInput,
             !!unit && numW > 0 && { width: inputW }]}
           keyboardType={decimals ? 'decimal-pad' : (signed ? 'numbers-and-punctuation' : 'numeric')}
@@ -263,9 +270,9 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
           </View>
         )}
         <View style={sf.boxControls}>
-          <StepButton sf={sf} boxed big={big} onPress={() => stepBy(-1)} />
+          <StepButton sf={sf} boxed big={big} label={a11yLabel} onPress={() => stepBy(-1)} />
           {valueCell}
-          <StepButton sf={sf} boxed big={big} plus onPress={() => stepBy(1)} />
+          <StepButton sf={sf} boxed big={big} label={a11yLabel} plus onPress={() => stepBy(1)} />
         </View>
       </View>
     );
@@ -276,9 +283,9 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
       <View {...swipeLock} style={[sf.cardHorizontal, flat && sf.flatHorizontal]}>
         <Text style={sf.labelHorizontal} numberOfLines={1}>{label}</Text>
         <View style={sf.controlsHorizontal}>
-          <StepButton sf={sf} onPress={() => stepBy(-1)} />
+          <StepButton sf={sf} label={a11yLabel} onPress={() => stepBy(-1)} />
           {valueCell}
-          <StepButton sf={sf} plus onPress={() => stepBy(1)} />
+          <StepButton sf={sf} label={a11yLabel} plus onPress={() => stepBy(1)} />
         </View>
       </View>
     );
@@ -288,13 +295,13 @@ export default function StepField({ label, value, onChange, min, max, step = 1, 
   // pegadas a los bordes (prueba del 23-oct-2026).
   return (
     <View {...swipeLock} style={[sf.card, flat && sf.flat]}>
-      <StepButton sf={sf} side="left" onPress={() => stepBy(-1)} />
+      <StepButton sf={sf} label={a11yLabel} side="left" onPress={() => stepBy(-1)} />
       {/* ponytail: con las franjas el centro mide ~80 dp en un móvil de 360; un
           rótulo largo («Tiempo de inicio») encoge hasta un 75 %. Si no basta,
           franjas más estrechas o el rótulo en dos líneas con la caja más alta. */}
       <Text style={[sf.label, sf.labelBox]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text>
       {valueCell}
-      <StepButton sf={sf} side="right" plus onPress={() => stepBy(1)} />
+      <StepButton sf={sf} label={a11yLabel} side="right" plus onPress={() => stepBy(1)} />
     </View>
   );
 }
@@ -449,5 +456,5 @@ const makeSf = (th) => StyleSheet.create({
   bigBtn:       { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
   bigFace:      { width: 48, height: 48, borderRadius: th.radius.md },
   bigValueText: { ...textStyles.title },
-  changed:      { color: th.colors.orange },
+  changed:      { color: th.colors.blue },
 });

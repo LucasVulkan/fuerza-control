@@ -5,6 +5,7 @@
  */
 import { isDerived, isPlus, loOf } from './editorRows';
 import { rowOfSet } from './rx';
+import { stepKg, snapKg } from './weightGrid';
 
 /** Texto de «primera vez» de la hoja, según qué se busca (`firstTimeRx().kind`). */
 export const FIRST_TODAY = {
@@ -31,7 +32,7 @@ export function rowDelta({ rx, ri, kgs, lastSets, perSet, assist = false }) {
   const kg = num(kgs?.[ri]);
   const useKg = rx.weighted && kg > 0 && num(l.weight) > 0;
   const today = useKg ? kg : num(perSet?.[startOf(rx.rows, ri)] ?? loOf(rx.rows[ri].target));
-  const before = useKg ? num(l.weight) : num(timed ? l.time : l.reps);
+  const before = useKg ? snapKg(num(l.weight)) : num(timed ? l.time : l.reps);
   const d = Math.round((today - before) * 100) / 100;
   return {
     dir: d > 0 ? 'up' : d < 0 ? 'down' : 'same',
@@ -107,7 +108,7 @@ export function rowWhy(rx, ri, ctx) {
       // Solo el motivo y, si lo hay, lo que hace subir (21-dic, usuario): el «de dónde
       // sale el 1RM» ya lo dice «Tu 1RM».
       rule: o?.kind === 'fixed' && o.upOnSuccess > 0
-        ? t('workout.row.pctFixedUp', { kg: fmt(o.upOnSuccess), count: o.upEvery || 1 }) : '',
+        ? t('workout.row.pctFixedUp', { kg: fmt(stepKg(o.upOnSuccess)), count: o.upEvery || 1 }) : '',
     };
   }
   if (rx.prepared?.[ri] && Object.keys(rx.prepared[ri]).length) return { delta, why: '', rule: '' };

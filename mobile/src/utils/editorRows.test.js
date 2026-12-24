@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, refBelow, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs, sameBlock, retype } from './editorRows';
+import { switchMode, withRange, cleanRows, rowsLine, nextCheck, rowOutcome, refBelow, effortText, pctForReps, isRange, totalSets, splitRows, packRows, derivedKgs, sameBlock, retype, rescope, stepOutcome } from './editorRows';
 
 const rows = [{ sets: 2, target: 8 }, { sets: 2, target: 5 }, { sets: 1, target: 3 }];
 
@@ -161,4 +161,36 @@ describe('bajar a mano un peso calculado para un RPE', () => {
     expect(est(47.5)).toBe(9);
     expect(est(50)).toBe(10);
   });
+});
+
+describe('rescope: cambiar «Aplicar a» a mitad de un cambio', () => {
+  const was = [5, 5, 5, 8].map((target) => ({ sets: 1, target, rpe: 8 }));
+  const reps = (rows) => rows.map((r) => r.target);
+  it('a una sola: las demás del tramo vuelven a como estaban', () => {
+    const now = was.map((r, i) => (i < 3 ? { ...r, target: 7 } : r));
+    expect(reps(rescope(now, was, 1, [0, 2], false))).toEqual([5, 7, 5, 8]);
+  });
+  it('a todas: cogen solo lo cambiado en la tocada, y nada de fuera del tramo', () => {
+    const now = was.map((r, i) => (i === 1 ? { ...r, target: 7 } : r));
+    expect(rescope(now, was, 1, [0, 2], true)).toEqual([7, 7, 7, 8].map((target) => ({ sets: 1, target, rpe: 8 })));
+  });
+  it('un campo quitado (el peso a mano) también se copia', () => {
+    const kg = was.map((r) => ({ ...r, kg: 100 }));
+    const now = kg.map((r, i) => (i === 0 ? was[0] : r));
+    expect(rescope(now, kg, 0, [0, 1], true).map((r) => r.kg ?? null)).toEqual([null, null, 100, 100]);
+  });
+});
+
+describe('stepOutcome: el RPE que sale cuando el escalón no afina', () => {
+  const ref = 40 * (1 + 7 / 30);   // 40 kg × 5 a RPE 8
+  const o = (want, kg, step = 2.5) => stepOutcome({ want, reps: 5, kg, ref, step });
+  it('pide 9 y sale el mismo peso que a 8: avisa, y dice el del otro lado', () => {
+    expect(o(9, 40)).toEqual({ est: 8, off: true, other: 42.5, otherEst: 10 });
+    expect(o(7, 40)).toMatchObject({ est: 8, off: true, other: 37.5, otherEst: 6 });
+  });
+  it('si llega, no avisa; con un escalón menor, tampoco', () => {
+    expect(o(8, 40)).toMatchObject({ est: 8, off: false });
+    expect(o(9, 41.25, 1.25)).toMatchObject({ est: 9, off: false });
+  });
+  it('un peso que no sale de redondear no dice nada', () => expect(o(9, 45)).toBeNull());
 });

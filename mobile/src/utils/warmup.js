@@ -2,6 +2,7 @@
  * warmup — pure helpers for the warmup-set ramp (see docs/specs/T05-warmup-sets.md §1-2).
  */
 import { doneSets } from './sessionRecap';
+import { KG_TO_LB } from './weightGrid';
 
 const AUTO_RAMPS = {
   1: [{ pct: 60, reps: 5 }],
@@ -12,7 +13,6 @@ const AUTO_RAMPS = {
 
 const ROUND_KG = 2.5;
 const ROUND_LB = 5;
-const KG_TO_LB = 2.2046; // el mismo factor que useWeightUnit
 
 /**
  * Effective warmup steps for a given config.

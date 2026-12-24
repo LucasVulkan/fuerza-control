@@ -599,7 +599,7 @@ describe('P55 — progressionRule (§5.2)', () => {
     expect(progressionRule(rpe, BB, tk)).toContain('progression.rule.whenRpe');
     const pct = { ...bench, progression: { type: 'double', down: 'never', increment: { type: 'pct', pct: 5 } } };
     expect(progressionRule(pct, BB, tk, 'lb')).toContain('"inc":"5 %"');
-    expect(progressionRule(bench, BB, tk, 'lb')).toContain('"inc":"2.5 lb"');
+    expect(progressionRule(bench, BB, tk, 'lb')).toContain('"inc":"5 lb"');
   });
   it('short (QA P64): una línea, sin el «cuándo» ni la cola de bajar', () => {
     const s = { short: true };
@@ -981,10 +981,10 @@ describe('P24-04 — se juzga contra la rx del entreno, no la de hoy', () => {
 
   // P24-10: con otro objetivo que el de hoy no se suma: mantiene el peso («han cambiado las reps»).
   it('80 x 10 cumplido con objetivo 10; hoy pide 5: peso de partida del 1RM (P25-03)', () => {
-    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 87.5 });
+    expect(chipFor({ minReps: 5, maxReps: 5 }, logOf(80, 10, 10))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 90 });
   });
   it('100 x 5 cumplido con objetivo 5; hoy pide 8-12: peso de partida del 1RM (P25-03)', () => {
-    expect(chipFor({ minReps: 8, maxReps: 12 }, logOf(100, 5, 5))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 87.5 });
+    expect(chipFor({ minReps: 8, maxReps: 12 }, logOf(100, 5, 5))).toMatchObject({ type: 'hold', reason: 'start', suggestedWeight: 92.5 });
   });
   it('sin rx en el log (y sin totales), se juzga con lo de hoy', () => {
     const c = chipFor({ minReps: 8, maxReps: 12 }, { sets: sets(100, 5) });

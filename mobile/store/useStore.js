@@ -84,6 +84,7 @@ import i18n from '../src/i18n';
 
 // Navigation ref (wired up in App.js)
 import { navigateTo, navigationRef } from '../src/navigation/navigationRef';
+import { setGridUnit } from '../src/utils/weightGrid';
 import { newFlow, initialRouteFor, entryTab } from '../src/utils/onboardingFlow';
 
 /**
@@ -6316,6 +6317,11 @@ export const useStore = create(
     }
   )
 );
+
+// El motor redondea en la unidad del usuario. Antes que cualquier pantalla: se suscribe al crear el store.
+useStore.subscribe((s, prev) => {
+  if (s.profile?.weightUnit !== prev.profile?.weightUnit) setGridUnit(s.profile?.weightUnit);
+});
 
 // La sesión en curso, persistida por su cuenta. Sólo cuando cambia, y sólo
 // ella: ~5 KB por escritura en vez del blob entero.

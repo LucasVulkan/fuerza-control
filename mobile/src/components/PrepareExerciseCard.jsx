@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, TextInput } from './ui/Text';
 import { ClockIcon } from './ui/EditorIcons';
 import { Chevron } from './editor/Chevron';
-import SeriesTable, { SeriesHead } from './editor/SeriesTable';
+import SeriesTable, { SeriesHead, ROW_H } from './editor/SeriesTable';
 import SeriesDock from './editor/SeriesDock';
 import { collapseOut, FOLD_MS } from './ui/collapseOut';
 import { resolveRx, rowOfSet } from '../utils/rx';
@@ -23,10 +23,11 @@ import { progressionChip, referenceRm } from '../utils/progression';
 import { recentExerciseRefs } from '../utils/exerciseLinks';
 import { isPrepared } from '../utils/sessionOverride';
 import {
-  nextKgs, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, asNormal, isDerived, pickCell, refBelow, loOf,
+  nextKgs, lastByRow, stepOutcome, cleanRows, derivedKgs, rowOutcome, effortText, repsAt, repsAtPct, splitRows, packRows, asNormal, isDerived, pickCell, refBelow, loOf,
 } from '../utils/editorRows';
-import { patchRows, linkField, summaryRows, doneText, doneSets, effortWhy } from '../utils/prepare';
+import { patchRows, linkField, summaryRows, doneText, doneSets, effortWhy, stepText } from '../utils/prepare';
 import { variantLabel } from '../utils/variants';
+import { useStore } from '../../store/useStore';
 import { useWeightUnit } from '../hooks/useWeightUnit';
 import { spacing, textStyles, withOpacity } from '../theme';
 import { useTheme, useThemedStyles } from '../useTheme';
@@ -37,7 +38,8 @@ import { useTheme, useThemedStyles } from '../useTheme';
  */
 function usePrepared({ exConfig, def, log, program, templateId, getTemplate, entry, now, onWrite }) {
   const { t, i18n } = useTranslation();
-  const { label: unit, toDisplay, toKg } = useWeightUnit();
+  const { label: unit, toDisplay, toKg, stepShown } = useWeightUnit();
+  const showToast = useStore((s) => s.showToast);
   const num = (n) => String(Math.round(n * 100) / 100).replace('.', i18n.language?.startsWith('es') ? ',' : '.');
   const kgTxt = (kg) => `${num(toDisplay(kg))} ${unit}`;
 
@@ -61,7 +63,7 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   const atLeast = !exact && !fixed;   // sin RPE apuntado, el 1RM es una cota baja (P24-15 §18.4)
   const rmTxt = rm > 0 ? `${fixed ? '' : atLeast ? '≥ ' : '≈ '}${num(fixed ? toDisplay(rm) : Math.round(toDisplay(rm)))} ${unit}` : null;
   const step = rx.weightStep;
-  const { lastKgs, recKgs } = nextKgs(rows, lastEx?.sets, chip?.rows);
+  const { lastKgs, recKgs } = nextKgs(rows, lastByRow(lastEx?.sets, chip?.from), chip?.rows);
   const calc = rows.map((_, k) => recKgs[k] ?? lastKgs[k]);
   // Una fila que sale de la anterior sigue también a un peso puesto a mano en ella.
   const kgs = derivedKgs(rows, calc, { step, mode });
@@ -80,6 +82,12 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   const effort = (k) => (timed || !weighted || chip?.assist ? null : rowOutcome({
     mode, row: rows[k], kg: kgs[k], ref: refOf(k), atLeast: atLeast && !refRow(k), pinned: byHand(k), startRpe: startRpe(k),
   }));
+  // Con el peso puesto a mano, el RPE ya sale de él.
+  const stepOf = (k) => {
+    if (mode !== 'rpe' || timed || !weighted || chip?.assist || byHand(k) || isDerived(rows[k], mode)) return null;
+    const calcd = { want: rows[k].rpe, reps: loOf(rows[k].target), kg: kgs[k], step };
+    return stepText(t, { ...calcd, o: stepOutcome({ ...calcd, ref: refRow(k) ?? rm }), kgTxt, num });
+  };
   const pctOf = (k) => (rm > 0 && kgs[k] > 0 ? Math.round((kgs[k] / rm) * 100) : null);
 
   // Por serie: a qué fila va cada una y cómo estaba en el programa.
@@ -87,7 +95,12 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   const at = sets.map((_, i) => rowOfSet(rows, i));
 
   // Escribir = el parche de este ejercicio.
-  const write = (next) => { const p = patchRows(next, base); onWrite({ rows: p.rows, base: p.base }); };
+  // Con aviso lleva Deshacer: vuelve al parche de antes.
+  const write = (next, msg) => {
+    const p = patchRows(next, base);
+    onWrite({ rows: p.rows, base: p.base });
+    if (msg) showToast(msg, 5000, 'neutral', { label: t('editor.toastUndo'), onPress: () => onWrite({ rows: entry?.rows ?? null, base: entry?.base ?? null }) });
+  };
   const setField = (x, i, field, v) => {
     const c = calcOf(at[i]);
     // Volver al peso calculado es dejarlo sin poner.
@@ -103,8 +116,8 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   const kgField = (i) => {
     const k = at[i], kg = kgs[k], c = calcOf(k), pct = pctOf(k), e = effort(k);
     return {
-      unit, decimal: true, min: 0, max: toDisplay(600), step: toDisplay(step),
-      value: kg > 0 ? toDisplay(kg) : null, start: toDisplay(step * 4), changed: pinned(k),
+      unit, decimal: true, min: 0, max: toDisplay(600), step: stepShown(step),
+      value: kg > 0 ? toDisplay(kg) : null, start: stepShown(step * 4), changed: pinned(k),
       hint: [
         // Lo que sale del peso que se ve, y aparte el de la app: juntos, el % parecía del calculado.
         [
@@ -128,7 +141,7 @@ function usePrepared({ exConfig, def, log, program, templateId, getTemplate, ent
   };
   return {
     rx, rows, base, sets, was, at, mode, timed, weighted, live, refs, lastEx, rmTxt, kgs, unit, num, kgTxt, toDisplay, fixed,
-    pinned, pctOf, effort, goalOf, warnOf, write, setField, kgField, estText,
+    pinned, pctOf, effort, stepOf, goalOf, warnOf, write, setField, kgField, estText,
     typed: !timed && weighted, date: refs[0] && new Date(refs[0].timestamp),
   };
 }
@@ -142,7 +155,9 @@ export function PrepareDock({ sel, onSel, ...props }) {
     <SeriesDock
       sel={sel} onSel={onSel} rows={p.typed ? p.sets : p.sets.map(asNormal)} onRows={p.write} mode={p.mode} timed={p.timed} typed={p.typed}
       startLabel={p.rx.progression.up === 'reps' && !p.timed} setField={p.setField} kgField={p.kgField}
+      kgText={(i) => (p.kgs[p.at[i]] > 0 ? p.kgTxt(p.kgs[p.at[i]]) : null)}
       goal={goal == null ? null : p.mode === 'pct' ? Math.round(goal / 2.5) * 2.5 : Math.round(goal)}
+      stepNote={(i) => p.stepOf(p.at[i])}
       est={{ effort: (i) => p.effort(p.at[i]), text: p.estText }}
     />
   );
@@ -157,7 +172,10 @@ export default function PrepareExerciseCard({ replaces, clientName, open, onTogg
   const { rows, base, sets, was, at, mode, timed, weighted, typed, kgs, unit, num, toDisplay, lastEx, pinned, effort } = p;
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState(entry?.note ?? '');
-  const [held, setHeld] = useState(false);   // mientras se mantiene «Última vez»
+  // «Última vez»: mientras se mantiene, o con un toque hasta el siguiente.
+  const [pressing, setPressing] = useState(false);
+  const [latched, setLatched]   = useState(false);
+  const held = pressing || latched;
 
   const prepared = isPrepared(p.live);
   // Lo que sale de un peso puesto a mano: «≈ 7», «≤5» o, si no llega, «10+».
@@ -191,7 +209,7 @@ export default function PrepareExerciseCard({ replaces, clientName, open, onTogg
     if (c === 'kg') return x.kg > 0 || !same('from') || !same('rest');
     return c === 'target' ? !same('target') || !same('type') : !(x.kg > 0) && !same(c);
   };
-  const setSets = (next) => { onSel(null); p.write(next); };
+  const setSets = (next, msg) => { onSel(null); p.write(next, msg); };
 
   return (
     <View style={styles.wrap}>
@@ -223,14 +241,15 @@ export default function PrepareExerciseCard({ replaces, clientName, open, onTogg
             <View style={styles.pad}>
               <SeriesHead
                 bare n={sets.length} title={done ? day({ weekday: 'short', day: 'numeric', month: 'short' }) : null}
-                onLess={() => setSets(sets.slice(0, -1))}
+                onLess={() => setSets(sets.slice(0, -1), packRows(sets.slice(-2)).length > 1 ? t('exerciseEditor.dock.toastRemoved', { n: sets.length }) : null)}
                 onMore={() => setSets([...sets, { ...sets[sets.length - 1] }])}
               >
                 {lastEx && (
-                  // Mantener pulsado, como el reloj del Workout.
+                  // Mantener pulsado, como el reloj del Workout, o tocar para dejarlo puesto.
                   <Pressable
-                    style={[styles.clock, held && styles.clockOn]} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)}
-                    accessibilityRole="button" accessibilityLabel={t('workout.row.clock')}
+                    style={[styles.clock, held && styles.clockOn]} onPressIn={() => setPressing(true)} onPressOut={() => setPressing(false)}
+                    onPress={() => setLatched(!latched)} onLongPress={() => {}} hitSlop={spacing.xs}
+                    accessibilityRole="button" accessibilityState={{ selected: held }}
                   >
                     <ClockIcon size={16} color={held ? th.colors.onAccent : th.colors.mutedLight} />
                     <Text style={[styles.clockText, held && styles.clockTextOn]}>{t('nextSession.lastTime')}</Text>
@@ -242,10 +261,10 @@ export default function PrepareExerciseCard({ replaces, clientName, open, onTogg
             <SeriesTable
               bare editKg mode={mode} timed={timed} weighted={weighted} unit={unit}
               rows={done && done.length > shown.length ? [...shown, ...Array(done.length - shown.length).fill(asNormal(shown[0]))] : shown}
-              held={done} sel={sel} onCell={(i, c, e) => { onTap(e); onSel(pickCell(sets, i, c, c === 'est' ? null : c)); }}
+              held={done} sel={sel} onCell={(i, c, e) => { const next = pickCell(sets, i, c, c === 'est' ? null : c); onTap(e, (next.b[1] - i) * ROW_H); onSel(next); }}
               kg={at.map((k) => (kgs[k] > 0 ? num(toDisplay(kgs[k])) : null))} effort={at.map(effort)}
               goal={at.map((k) => aimed[k])}
-              chg={chg} warn={at.map(p.warnOf)}
+              chg={chg} warn={at.map(p.warnOf)} kgNote={at.map((k) => p.stepOf(k)?.note)}
             />
 
             <View style={[styles.pad, styles.end]}>
@@ -271,7 +290,7 @@ export default function PrepareExerciseCard({ replaces, clientName, open, onTogg
                   onChangeText={setNoteDraft}
                   onBlur={() => onWrite({ note: noteDraft.trim() })}
                   placeholder={t('nextSession.notePlaceholder')}
-                  placeholderTextColor={th.colors.muted}
+                  placeholderTextColor={th.colors.mutedLight}
                   multiline
                   autoFocus={noteOpen && !entry?.note}
                 />
@@ -293,9 +312,10 @@ const makeStyles = (th) => StyleSheet.create({
   name: { ...textStyles.itemTitleQuiet, color: th.colors.text },
   variant: { ...textStyles.label, color: th.colors.mutedLight },
   sum: { ...textStyles.label, color: th.colors.mutedLight, marginTop: spacing.xs, fontVariant: ['tabular-nums'] },
-  chg: { ...textStyles.labelStrong, color: th.colors.orange },
-  tag: { borderRadius: th.radius.full, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: withOpacity(th.colors.orange, 0.15) },
-  tagText: { ...textStyles.labelStrong, color: th.colors.orange },
+  // Lo cambiado, en azul: el mismo color con el que lo ve el cliente al entrenar.
+  chg: { ...textStyles.labelStrong, color: th.colors.blue },
+  tag: { borderRadius: th.radius.full, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: withOpacity(th.colors.blue, 0.15) },
+  tagText: { ...textStyles.labelStrong, color: th.colors.text },
 
   body: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.colors.border, paddingTop: spacing.md, paddingBottom: spacing.lg, gap: spacing.sm },
   pad:  { paddingHorizontal: spacing.lg },

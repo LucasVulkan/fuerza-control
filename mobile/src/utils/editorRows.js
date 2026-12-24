@@ -3,8 +3,9 @@
  * P24-programar-por-filas.md §11): cambiar de «Programar por», las filas de
  * volumen y el «¿salen?» de Próximo peso. La pantalla solo pinta.
  */
-import { MAX_RELIABLE_REPS, repsInReserve } from './oneRm';
+import { MAX_RELIABLE_REPS, repsInReserve, startKg } from './oneRm';
 import { rowOfSet } from './rx';
+import { roundToStep, addStep, snapKg } from './weightGrid';
 
 /** Los escalones de peso que ofrece el editor (§11.1.6). */
 export const STEP_VALUES = [0.5, 1, 1.25, 2, 2.5, 5];
@@ -75,6 +76,17 @@ export const pickCell = (rows, i, c, field = c) => (c === 'type'
   ? { i, c: 'target', b: sameBlock(rows, i, 'target'), all: true, type: true }
   : { i, c, b: field ? sameBlock(rows, i, field) : [i, i], all: true });
 
+/**
+ * Cambiar «Aplicar a» a mitad de un cambio: `was` = las series al empezarlo. A una
+ * sola, las demás del tramo vuelven a como estaban; a todas, cogen lo cambiado en `i`.
+ */
+export function rescope(rows, was, i, [a, b], all) {
+  const id = (v) => JSON.stringify(v ?? null);
+  const diff = Object.fromEntries(Object.keys({ ...was[i], ...rows[i] })
+    .filter((k) => id(rows[i][k]) !== id(was[i][k])).map((k) => [k, rows[i][k]]));
+  return rows.map((r, j) => (j === i || j < a || j > b ? r : all ? { ...was[j], ...diff } : was[j]));
+}
+
 /** La serie `i` con otro tipo (§20.1): conserva sus reps, y el % o el RPE si el tipo los lleva. */
 export function retype(rows, i, type, { mode }) {
   const r = rows[i];
@@ -93,7 +105,6 @@ export function retype(rows, i, type, { mode }) {
   return rows.map((x, j) => (j === i ? next : x));
 }
 
-const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
  * Los kg de cada fila con las derivadas rellenas (§20.3): `kgs` = los del motor
@@ -112,7 +123,7 @@ export function derivedKgs(rows, kgs, { sets, step = 2.5, mode } = {}) {
     if (i === 0 || !isDerived(r, mode) || r.kg > 0) { out.push(own); return; }
     const base = lifted(i - 1) || out[i - 1];
     if (!(base > 0)) { out.push(null); return; }
-    out.push(r.type === 'rp' ? base : round2(Math.round((base * (1 + (r.from ?? 0) / 100)) / step) * step));
+    out.push(r.type === 'rp' ? base : roundToStep(base * (1 + (r.from ?? 0) / 100), step));
   });
   return out;
 }
@@ -245,6 +256,24 @@ export function refBelow({ ref, kg, calc, reps, want }) {
   return Math.min(ref, calc * (1 + (reps + 10 - want) / 30));
 }
 
+/**
+ * El RPE que da de verdad un peso calculado para un RPE, si el escalón no deja
+ * afinar (P26, 24-dic). El RPE pedido no se toca: esto solo informa. `ref`: el 1RM
+ * de esa cuenta. `{ est, off, other, otherEst }` (`other`: el peso del otro lado) o
+ * null si ese peso no sale de redondear al escalón.
+ */
+export function stepOutcome({ want, reps, kg, ref, step }) {
+  if (!(want > 0) || !(kg > 0) || !(ref > 0) || startKg(ref, reps, want, step) !== kg) return null;
+  const est = 10 - repsInReserve(ref, kg, reps);
+  const off = Math.abs(est - want) >= 1;
+  const other = addStep(kg, est < want ? step : -step);
+  return { est, off, other: off && other > 0 ? other : null, otherEst: off && other > 0 ? 10 - repsInReserve(ref, other, reps) : null };
+}
+
+/** Las series de la última vez con la fila de hoy (`chip.from`), cuando cambiar una serie corre las demás. */
+export const lastByRow = (sets, from) => (!from ? sets
+  : from.flatMap((j, row) => (sets ?? []).filter((s) => (s.row ?? 0) === j).map((s) => ({ ...s, row }))));
+
 /** Los textos cortos de `rowOutcome`: RPE «8 · ≤5 · 10+» y recámara «2 · 5+ · −3». */
 export function effortText(o) {
   if (!o) return { rpe: '—', rir: '—' };
@@ -268,7 +297,7 @@ export function pctForReps({ reps, from }) {
  */
 export function nextKgs(rows, lastSets, chipRows) {
   const lastKgs = rows.reduce((acc, _, k) => {
-    const m = Math.max(0, ...(lastSets ?? []).filter((x) => (x.row ?? 0) === k).map((x) => parseFloat(x.weight) || 0));
+    const m = Math.max(0, ...(lastSets ?? []).filter((x) => (x.row ?? 0) === k).map((x) => snapKg(parseFloat(x.weight) || 0)));
     return [...acc, m > 0 ? m : acc[k - 1] ?? null];
   }, []);
   return { lastKgs, recKgs: rows.map((_, k) => chipRows?.[k]?.kg ?? null) };

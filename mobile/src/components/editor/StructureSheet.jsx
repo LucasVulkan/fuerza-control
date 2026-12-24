@@ -31,7 +31,7 @@ const MAX_USED = 6;
 export default function StructureSheet({ visible, onClose, title, ...body }) {
   const { t } = useTranslation();
   return (
-    <DragSheet visible={visible} onClose={onClose} title={title} doneLabel={t('common.accept')}>
+    <DragSheet visible={visible} onClose={onClose} title={title} doneLabel={t('exerciseEditor.dock.done')}>
       <Body {...body} />
     </DragSheet>
   );

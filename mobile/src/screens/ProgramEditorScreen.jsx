@@ -655,7 +655,7 @@ export default function ProgramEditorScreen({ navigation }) {
         visible={stageSheetOpen}
         onClose={() => { commitStageName(); setStageSheetOpen(false); }}
         title={t('editor.stageSheetTitle')}
-        doneLabel={t('common.accept')}
+        doneLabel={t('exerciseEditor.dock.done')}
       >
         {selectedStage && (
           <View>

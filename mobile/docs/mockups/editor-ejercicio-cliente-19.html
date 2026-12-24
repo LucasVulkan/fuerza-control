@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor de ejercicio · v19 · RPE y escalones</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Tokens y medidas del código: themes.js (formaFit), theme.js, SeriesTable, SeriesDock, StepField, NextPreview. */
+:root{--bg:#0f0f0f;--surface:#1f1f1f;--surface2:#272727;--line:#3a3a3a;--text:#e6e6e6;--ml:#949494;--accent:#aae216;--a14:rgba(170,226,22,.14);--orange:#fb923c;--o15:rgba(251,146,60,.15);--b12:rgba(76,133,255,.12);--blue:#4c85ff}
+*{box-sizing:border-box}body{margin:0;background:#080808;color:var(--text);font:500 14px/20px Inter,system-ui,sans-serif;padding:28px 16px 70px}
+button{all:unset;box-sizing:border-box;cursor:pointer}button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.page{max-width:1180px;margin:0 auto}h1{font:900 24px/1.2 Inter;margin:0 0 8px}h2{font:900 16px/1.3 Inter;margin:0 0 4px}
+.page>p,.col>p,li{color:#a5a5a5;line-height:1.55}.page>p{max-width:760px;margin:0 0 18px}.page b{color:var(--text)}.col>p{margin:0 0 12px;min-height:44px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:26px}.ctl>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ctl span{color:var(--ml);margin-right:4px}
+.ctl button{font:700 13px/18px Inter;background:var(--surface2);border-radius:99px;padding:8px 13px;color:var(--ml)}.ctl button.on{background:var(--accent);color:#000}
+.wrap{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}.col{width:375px;max-width:100%}.rec{color:var(--accent)}
+.phone{height:836px;background:var(--bg);border-radius:28px;border:1px solid #2a2a2a;overflow:hidden;display:flex;flex-direction:column}
+.scr{flex:1;padding:14px 14px 0;display:flex;flex-direction:column;gap:10px;overflow:hidden}.scr>*{flex-shrink:0}
+.name{font:900 18px/24px Inter;color:var(--accent)}.tiles{display:flex;gap:6px}.tile{flex:1;background:var(--surface);border-radius:10px;padding:9px 14px}.tile b{display:block;font:700 14px/18px Inter}.tile i{font:500 12px/16px Inter;color:var(--ml)}
+.tb{background:var(--surface);border-radius:10px;overflow:hidden}.tr{display:flex;align-items:center;height:44px;padding:0 10px 0 14px;border-top:1px solid var(--line)}.tr.h{height:34px;border:0;font:800 12px/16px Inter;letter-spacing:1.4px}
+.tr>*{flex:1;text-align:center}.tr>:first-child{flex:0 0 54px;text-align:left}.ix{font:700 14px/18px Inter;color:var(--accent)}
+.c{height:38px;margin:0 2px;border:1.5px solid transparent;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 18px/20px Inter;font-variant-numeric:tabular-nums}
+.c.calc{font:700 14px/17px Inter;color:var(--ml)}.c small{font:500 12px/15px Inter;color:var(--ml)}.c small.o{color:var(--orange)}.c.in{background:var(--a14)}.c.on{background:var(--a14);border-color:var(--accent)}.c.calc.on,.c.calc.on small:not(.o){color:var(--text)}
+.nx{background:var(--b12);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px}.nx div{flex:1}.nx b{display:block;font:700 14px/18px Inter}.nx i{font:500 12px/16px Inter;color:var(--ml)}.nx em{font:700 14px Inter;color:var(--blue)}
+.dock{border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:6px 14px 24px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;align-items:center;gap:8px;height:44px}.top em{font:800 18px Inter;color:var(--accent)}.top b{flex:1;font:700 14px Inter}.top button{font:900 14px Inter;color:var(--accent);padding:12px 0 12px 14px}
+.scope{display:flex;align-items:center;gap:14px;color:var(--ml)}.seg{flex:1;display:flex;gap:6px;background:var(--surface2);border-radius:10px;padding:4px}.seg button{flex:1;text-align:center;padding:8px 0;border-radius:6px;font:700 14px/18px Inter}.seg .on{background:var(--accent);color:#000}
+.field{background:var(--surface);border-radius:10px;padding:4px 4px 10px 14px}.st{display:flex;align-items:center}.st b{flex:1;font:700 14px Inter}.st strong{font:900 22px Inter;width:60px;text-align:center}.pm{width:60px;height:60px;display:grid;place-items:center}.pm span{width:48px;height:48px;border-radius:10px;background:var(--surface2);display:grid;place-items:center;font:700 22px Inter;color:var(--accent)}
+.hint{color:var(--ml)}.hint b{font-weight:700}
+.q{display:flex;gap:6px}.q button{flex:1;height:44px;border-radius:10px;background:var(--surface);text-align:center;font:700 14px/44px Inter}.q .on{background:var(--a14);color:var(--accent)}
+.kg{background:var(--surface);border-radius:10px;padding:11px 14px;min-height:92px;display:flex;align-items:center;gap:12px}.kg.w{background:var(--o15)}.kg div{flex:1}.kg b{display:block;font:700 14px/18px Inter;margin-bottom:3px}.kg.w b{color:var(--orange)}.kg i{font:500 12px/17px Inter;color:var(--ml);display:block}.kg.w i{color:#a9a29b}
+.fix{min-height:44px;padding:0 12px;display:grid;place-items:center;border-radius:10px;background:var(--a14);color:var(--accent);font:700 14px/18px Inter;white-space:nowrap}
+.notes{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:26px}.notes ul{margin:8px 0 0;padding-left:18px}.notes li{margin-bottom:7px}i{font-style:normal}
+table{border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}td,th{padding:7px 14px 7px 0;text-align:left;border-bottom:1px solid #262626;color:#a5a5a5;font-weight:500}th{color:var(--text);font-weight:700}td.o{color:var(--orange)}
+</style></head><body><div class="page">
+<h1>Cuando el escalón no llega al RPE que pides</h1>
+<p>El RPE que pones <b>no se toca nunca</b>. Si el peso redondeado se aparta 1 punto o más, la app lo dice. Prueba a <b>pasar el RPE de 8 a 9</b> con − y + en cualquiera de los dos teléfonos; los números salen con las cuentas reales de la app.</p>
+<div class="ctl"><div id="ex"><span>Ejercicio</span></div><div id="st"><span>Escalón</span></div><div id="nt"><span>Nota bajo el peso</span></div></div>
+<div class="wrap">
+ <div class="col"><h2>A · Avisa <span class="rec">(elegida)</span></h2><p>Dice a qué RPE saldrá de verdad y por qué no puede afinar más. No propone nada.</p><div class="phone" id="A"></div></div>
+ <div class="col"><h2>B · Avisa y ofrece cambiar las reps (descartada)</h2><p>Lo mismo, con un botón: con ese peso, las reps que sí llegan al RPE que pides.</p><div class="phone" id="B"></div></div>
+</div>
+<div class="notes">
+ <div><h2>Lo que hace hoy, con este ejercicio</h2><table id="tab"></table></div>
+ <div><h2>Dónde se vería</h2><ul><li><b>En la hoja del RPE</b>, al cambiarlo. La caja del peso está siempre y mide lo mismo: así el + no se mueve bajo el dedo.</li><li><b>En la tabla</b>, bajo el peso, con la hoja cerrada.</li><li><b>Al tocar el peso</b>, con la misma explicación.</li><li><b>En Preparar</b>, igual.</li></ul></div>
+ <div><h2>Qué decidir</h2><ul><li><b>A o B.</b></li><li><b>La nota de la tabla:</b> yo la dejaría en gris. Con pesos bajos sale a menudo y no es un error que haya que arreglar; en naranja parecería que sí.</li><li>Si el gimnasio tiene discos pequeños, <b>bajar el escalón</b> lo arregla de raíz: pruébalo arriba con 1,25.</li></ul></div>
+</div></div>
+<script>
+// Las mismas cuentas que utils/oneRm.js: Epley con las reps de recámara, al escalón más cercano.
+const EX = { 'Elevaciones laterales': [10, 12], 'Press militar': [40, 5], 'Sentadilla': [100, 5] };
+const s = { ex: 'Press militar', step: 2.5, note: 'gris', rpe: 8, reps: 5, c: 'rpe' };
+const f = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+const rm = () => EX[s.ex][0] * (1 + (EX[s.ex][1] + 2) / 30);          // la última vez, a RPE 8
+const kgAt = (rpe, reps = s.reps) => Math.round(rm() / (1 + (reps + 10 - rpe) / 30) / s.step) * s.step;
+const max = (kg) => Math.floor(30 * (rm() / kg - 1) + 0.25);
+const real = (kg, reps = s.reps) => 10 - (max(kg) - reps);             // > 10: no salen
+const say = (r) => (r <= 5 ? '5 o menos' : r);
+const left = (n) => (n === 0 ? 'No le quedaría ninguna repetición más: al fallo.' : n === 1 ? 'Le quedaría 1 repetición más.' : `Le quedarían ${n} repeticiones más.`);
+
+function look(fix) {
+  const kg = kgAt(s.rpe), r = real(kg), off = r !== s.rpe && !(r < 5 && s.rpe <= 5);
+  const other = kg + (r < s.rpe ? s.step : -s.step), ro = other > 0 ? real(other) : null;
+  const reps = max(kg) - (10 - s.rpe);
+  const box = !off
+    ? `<div class="kg"><div><b>Peso: ${f(kg)} kg</b><i>Saldrá a RPE ${s.rpe}, lo que pides.</i></div></div>`
+    : `<div class="kg w"><div><b>⚠ Con ${f(kg)} kg saldrá a RPE ${say(r)}</b><i>El escalón de ${f(s.step)} kg no permite afinar más${ro == null ? '' : ro > 10 ? `: con ${f(other)} kg no salen las ${s.reps} reps` : `: con ${f(other)} kg sería RPE ${say(ro)}`}.</i></div>${
+      fix && reps > 0 && reps !== s.reps ? `<button class="fix" data-reps="${reps}">Poner ${reps} reps</button>` : ''}</div>`;
+  return { kg, r, off, box };
+}
+function phone(id, fix) {
+  const { kg, r, off, box } = look(fix);
+  const cls = (c) => (s.c === c ? ' in' : '');
+  const note = off && s.note !== 'sin' ? `<small class="${s.note === 'naranja' ? 'o' : ''}">≈ RPE ${r <= 5 ? '≤5' : r}</small>` : '';
+  const rows = [1, 2, 3, 4].map((n) => `<div class="tr"><span class="ix">S${n}</span><span class="c">${s.reps}</span><button class="c${cls('rpe')}${s.c === 'rpe' && n === 1 ? ' on' : ''}" data-c="rpe" aria-label="S${n} RPE ${s.rpe}">${s.rpe}</button><button class="c calc${s.c === 'kg' && n === 1 ? ' on' : ''}" data-c="kg" aria-label="S${n} ${f(kg)} kg">${f(kg)}${note}</button></div>`).join('');
+  const top = `<div class="top"><em>S1</em><b>Normal</b><button data-c="">Listo</button></div>`;
+  const dock = s.c === 'rpe' ? `<div class="dock">${top}<div class="scope">Aplicar a<div class="seg"><button class="on">Las 4 series</button><button>Solo S1</button></div></div>
+    <div class="field"><div class="st"><b>RPE</b><button class="pm" data-d="-1" aria-label="Menos RPE"><span>−</span></button><strong>${s.rpe}</strong><button class="pm" data-d="1" aria-label="Más RPE"><span>+</span></button></div><div class="hint">RIR ${10 - s.rpe} · <b>${left(10 - s.rpe)}</b></div></div>
+    <div class="q">${[6, 7, 8, 9, 10].map((v) => `<button data-r="${v}" class="${v === s.rpe ? 'on' : ''}">${v}</button>`).join('')}</div>${box}</div>`
+    : s.c === 'kg' ? `<div class="dock">${top}${box}</div>` : '';
+  const [k0, r0] = EX[s.ex];
+  document.getElementById(id).innerHTML = `<div class="scr"><div class="name">${s.ex}</div><div class="tiles"><div class="tile"><b>RPE</b><i>El peso sale del 1RM</i></div><div class="tile"><b>≈ ${Math.round(rm())} kg</b><i>1RM estimado</i></div></div>
+    <div class="tb"><div class="tr h"><span></span><span>REPS</span><span>RPE</span><span>KG</span></div>${rows}</div>
+    <div class="nx"><div><b>Próxima sesión: según su 1RM</b><i>Última: lun 21 · 4 × ${r0} · ${f(k0)} kg a RPE 8</i></div><em>Preparar ›</em></div></div>${dock}`;
+}
+const opts = (id, list, key, label = (x) => x) => {
+  const el = document.getElementById(id);
+  el.querySelectorAll('button').forEach((b) => b.remove());
+  list.forEach((v) => { const b = document.createElement('button'); b.textContent = label(v); b.className = s[key] === v ? 'on' : ''; b.onclick = () => { s[key] = v; if (key === 'ex') { s.reps = EX[v][1]; s.rpe = 8; } draw(); }; el.append(b); });
+};
+function draw() {
+  opts('ex', Object.keys(EX), 'ex', (x) => `${x} · ${f(EX[x][0])} kg × ${EX[x][1]}`);
+  opts('st', [1.25, 2.5, 5], 'step', (x) => `${f(x)} kg`);
+  opts('nt', ['gris', 'naranja', 'sin'], 'note', (x) => (x === 'sin' ? 'Sin nota' : x[0].toUpperCase() + x.slice(1)));
+  phone('A', false); phone('B', true);
+  document.getElementById('tab').innerHTML = `<tr><th>Pides</th><th>Peso</th><th>Saldría a</th></tr>${[6, 7, 8, 9, 10].map((v) => { const k = kgAt(v), r = real(k); return `<tr><td>RPE ${v}</td><td>${f(k)} kg</td><td class="${r !== v ? 'o' : ''}">${r > 10 ? 'no salen las reps' : `RPE ${say(r)}`}</td></tr>`; }).join('')}`;
+}
+document.querySelector('.wrap').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.c !== undefined) s.c = d.c;
+  else if (d.d) s.rpe = Math.min(10, Math.max(6, s.rpe + +d.d));
+  else if (d.r) s.rpe = +d.r;
+  else if (d.reps) s.reps = +d.reps;
+  else return;
+  draw();
+});
+draw();
+</script></body></html>

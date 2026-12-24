@@ -130,7 +130,7 @@ export function Bold({ text, style, boldStyle }) {
 export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime, maxTime, onPatch, withStep = false, oneRm = null }) {
   const styles = useThemedStyles(makeStyles);
   const { t, i18n } = useTranslation();
-  const { label: weightLabel, toDisplay } = useWeightUnit();
+  const { label: weightLabel, toDisplay, stepShown, stepFrom } = useWeightUnit();
   const [openRow, setOpenRow] = useState(null);   // un apartado abierto como mucho
   const { def, sets } = ctx;
   const isTime    = ctx.metric === 'time';
@@ -162,7 +162,7 @@ export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime,
   );
   const stepControl = (
     <StepField horizontal flat label={t('exerciseEditor.stepSizeLabel')} unit={weightLabel}
-      value={step} onChange={(v) => onPatch({ step: v })} min={0.25} max={10} step={0.25} />
+      value={stepShown(step)} onChange={(v) => onPatch({ step: stepFrom(v) })} min={stepShown(0.25)} max={stepShown(10)} step={stepShown(0.25)} />
   );
   const upName = (id) => t(`exerciseEditor.sheet.tiles.${id === 'weight' && assist ? 'assist' : id}`);
   const offered = upOptions(ctx);
@@ -179,17 +179,17 @@ export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime,
     const pct = prog.incType === 'pct';
     rows.push({
       id: 'inc', title: rk(assist ? 'howMuchAssist' : 'howMuch'),
-      value: `${assist ? '' : '+'}${pct ? `${prog.incPct} %` : `${num(prog.incValue)} ${weightLabel}`}`,
+      value: `${assist ? '' : '+'}${pct ? `${prog.incPct} %` : `${num(stepShown(prog.incValue))} ${weightLabel}`}`,
       body: (<>
         {seg(['fixed', 'pct'], (id) => (id === 'pct' ? rk('optPct') : rk(`opt_${weightLabel}`)), prog.incType, (id) => onPatch({ incType: id }))}
         {pct ? (
           <View>
             <StepField horizontal flat unit="%" label={rk('each')} value={prog.incPct} onChange={(v) => onPatch({ incPct: v })} min={1} max={50} />
-            {hint(rk('roundTo', { step: num(step), unit: weightLabel }))}
+            {hint(rk('roundTo', { step: num(stepShown(step)), unit: weightLabel }))}
           </View>
         ) : (
-          <StepField horizontal flat decimal unit={weightLabel} label={rk('each')} value={prog.incValue}
-            onChange={(v) => onPatch({ incValue: v })} min={step} max={20} step={step} />
+          <StepField horizontal flat decimal unit={weightLabel} label={rk('each')} value={stepShown(prog.incValue)}
+            onChange={(v) => onPatch({ incValue: stepFrom(v) })} min={stepShown(step)} max={stepShown(20)} step={stepShown(step)} />
         )}
       </>),
     });
@@ -275,11 +275,11 @@ export default function ProgressionSheet({ prog, ctx, minReps, maxReps, minTime,
     }
     if (withStep) {
       rows.push({
-        id: 'step', title: rk('step'), value: `${num(step)} ${weightLabel}`,
+        id: 'step', title: rk('step'), value: `${num(stepShown(step))} ${weightLabel}`,
         body: (
           <View>
             {stepControl}
-            {hint(t('exerciseEditor.sheet.stepHint', { step, unit: weightLabel }))}
+            {hint(t('exerciseEditor.sheet.stepHint', { step: num(stepShown(step)), unit: weightLabel }))}
           </View>
         ),
       });
@@ -322,7 +322,7 @@ export function OneRmSheet({ oneRm, step, start, est, onChange }) {
   const styles = useThemedStyles(makeStyles);
   const th     = useTheme();
   const { t, i18n } = useTranslation();
-  const { label: weightLabel, toDisplay, toKg } = useWeightUnit();
+  const { label: weightLabel, toDisplay, toKg, stepShown } = useWeightUnit();
   const fixed = oneRm?.kind === 'fixed';
   const k = (key, o) => t(`exerciseEditor.oneRm.${key}`, o);
   const pick = (kind) => {
@@ -369,7 +369,7 @@ export function OneRmSheet({ oneRm, step, start, est, onChange }) {
             <View style={styles.oneRow}>
               <StepField
                 boxed label={k('rowKg')} unit={weightLabel} sub={est ? k('appSays', { kg: est.text }) : undefined}
-                value={toDisplay(oneRm.kg)} min={toDisplay(10)} max={toDisplay(600)} step={toDisplay(step)} decimal
+                value={toDisplay(oneRm.kg)} min={toDisplay(10)} max={toDisplay(600)} step={stepShown(step)} decimal
                 onChange={(v) => onChange({ ...oneRm, kg: toKg(v), setAt: new Date().toISOString() })}
               />
             </View>
@@ -385,7 +385,7 @@ export function OneRmSheet({ oneRm, step, start, est, onChange }) {
                   <Text style={styles.oneSub}>{k('upHint')}</Text>
                 </View>
                 <SegmentedControl
-                  options={[0, 2.5, 5].map((v) => ({ id: v, label: v ? k('upBy', { kg: String(v).replace('.', ','), unit: weightLabel }) : k('upNone') }))}
+                  options={[0, 2.5, 5].map((v) => ({ id: v, label: v ? k('upBy', { kg: num(stepShown(v)), unit: weightLabel }) : k('upNone') }))}
                   value={up}
                   onChange={(v) => onChange({ ...oneRm, upOnSuccess: v })}
                 />
