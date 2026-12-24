@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barra del entrenador y Hoy v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* v1 (16-dic-2026): barra propia del entrenador (Hoy · Clientes · Agenda · Biblioteca · Mi entreno)
+   y la pestaña Hoy como bandeja de lo que hacen los clientes. Tokens y piezas de agenda-3 y clientes-sin-app-14. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff; --green:#22c55e;
+  --orange15:rgba(251,146,60,.15); --blue15:rgba(76,133,255,.16); --accent15:rgba(170,226,22,.14);
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:980px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:84ch; margin:0}
+.lead b{color:var(--text)}
+.cases{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:18px 0 0}
+.cases > span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); width:80px}
+.ctl{all:unset; cursor:pointer; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:24px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:20px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p,.note li{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul{margin:0; padding-left:18px}
+.note b{color:var(--text)}
+.note code{font:600 12px ui-monospace,monospace; color:var(--text); background:var(--surface); padding:1px 5px; border-radius:4px}
+.note .new{font:800 10px var(--inter); letter-spacing:1px; color:var(--onAccent); background:var(--accent); border-radius:4px; padding:2px 5px; vertical-align:2px; margin-left:4px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 2px; font:500 11px var(--inter); color:var(--mutedLight)}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding-bottom:110px}
+.scroll::-webkit-scrollbar{display:none}
+svg.i{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+
+/* AppHeader real: logo · hora centrada · ? · menú */
+.ah3{display:flex; align-items:center; padding:var(--md) var(--xl) var(--sm); position:relative}
+.ah3 .side{min-width:44px; display:flex; align-items:center}
+.ah3 .clk{flex:1; text-align:center; font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.ah3 .side.r{justify-content:flex-end}
+.ah3 .hlp{position:absolute; right:calc(var(--xl) + 36px + var(--sm2)); top:0; bottom:0; display:grid; place-items:center; color:var(--text)}
+.ah3 svg{width:24px; height:24px; stroke-width:1.8}
+
+/* título de la pestaña (como CLIENTES · 6) */
+.th{display:flex; align-items:center; gap:var(--sm2); padding:var(--lg) var(--lg) 0}
+.th h2{flex:1; margin:0; font:900 22px/28px var(--inter); letter-spacing:-.5px; text-transform:uppercase}
+.th h2 .dot{color:var(--muted)} .th h2 .cnt{color:var(--accent)}
+.ib{width:42px; height:42px; border-radius:var(--r-sm); background:var(--surface2); display:grid; place-items:center; position:relative; color:var(--text)}
+.ib .dot{position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:4px; background:var(--green); border:1.5px solid var(--surface2)}
+
+/* tira de la semana */
+/* ── v2: tres cabeceras ── */
+/* 1 · frase: la fecha como ceja y una frase que dice qué hay */
+.hf{padding:var(--lg) var(--lg) 0}
+.hf .eb{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent)}
+.hf h2{margin:4px 0 0; font:800 20px/26px var(--inter); letter-spacing:-.4px; color:var(--mutedLight)}
+.hf h2 b{color:var(--text); font-weight:900}
+.hf .rule{display:flex; gap:3px; margin-top:var(--md)}
+.hf .rule i{height:3px; border-radius:2px; background:var(--accent); flex:0 0 22px}
+.hf .rule i:nth-child(2){flex:0 0 10px; opacity:.6} .hf .rule i:nth-child(3){flex:1; background:var(--surface2)}
+/* 2 · gente: quién ha entrenado, como una tira de avatares */
+.hg{padding:var(--lg) 0 0}
+.hg .caps{padding:0 var(--lg)}
+.strip{display:flex; gap:14px; overflow-x:auto; scrollbar-width:none; padding:var(--sm2) var(--lg) 2px}
+.strip::-webkit-scrollbar{display:none}
+.strip button{display:grid; justify-items:center; gap:5px; width:56px; flex-shrink:0}
+.strip .av{width:52px; height:52px; border-radius:26px; font-size:15px; box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--surface3)}
+.strip .un .av{box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--blue)}
+.strip .av .app{background:var(--bg); right:-3px; bottom:-3px}
+.strip .n{font:700 12px/14px var(--inter); max-width:56px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.strip .w{font:500 10px/12px var(--inter); color:var(--muted); margin-top:-3px}
+.strip .un .w{color:var(--blue)}
+.strip .add{color:var(--muted)}
+.strip .add .av{background:transparent; box-shadow:inset 0 0 0 1.5px var(--surface3); display:grid; place-items:center}
+.wo.flash{box-shadow:0 0 0 2px var(--blue)}
+/* 3 · sin título: la hora y la fecha ya están en la cabecera de la app */
+.hn{height:var(--sm)}
+
+/* segmentado (TabBar con píldora lima) */
+.seg{margin:var(--lg) var(--lg) 0; display:flex; background:var(--surface); border-radius:var(--r-md); padding:3px; gap:3px}
+.seg button{flex:1; text-align:center; padding:9px 2px; border-radius:var(--r-sm); font:700 14px/19px var(--inter); color:var(--mutedLight)}
+.seg button.on{background:var(--accent); color:var(--onAccent)}
+.seg button sup{font:800 11px var(--inter); margin-left:4px; vertical-align:1px}
+
+.sec{display:flex; align-items:center; justify-content:space-between; margin:var(--xl) var(--lg) var(--sm2)}
+.sec .lnk{font:700 13px var(--inter); color:var(--mutedLight)}
+
+/* pendientes (variante B) */
+.pend{margin:0 var(--lg); display:grid; gap:var(--xs2)}
+.pr{display:flex; align-items:center; gap:var(--md); padding:10px 12px; border-radius:var(--r-md); background:var(--surface); width:100%}
+.pr .ic{width:34px; height:34px; border-radius:var(--r-md); background:var(--surface2); display:grid; place-items:center; color:var(--mutedLight)}
+.pr .ic svg{width:18px; height:18px}
+.pr .ic.o{background:var(--orange15); color:var(--orange)}
+.pr .ic.b{background:var(--blue15); color:var(--blue)}
+.pr .ic.l{background:var(--accent15); color:var(--accent)}
+.pr .t{flex:1; min-width:0}
+.pr .n{font:700 14px/18px var(--inter); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pr .m{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.pr .go{font:800 12px var(--inter); padding:7px 11px; border-radius:999px; background:var(--surface2)}
+.agl{display:flex; align-items:center; gap:var(--sm2); margin:var(--md) var(--lg) 0; padding:9px 12px; border-radius:var(--r-md); border:1px dashed var(--surface3); font:600 13px/18px var(--inter); color:var(--mutedLight); width:calc(100% - 2*var(--lg))}
+.agl b{color:var(--text)} .agl svg{width:16px; height:16px} .agl .sp{flex:1}
+
+/* tarjeta de entreno */
+.av{width:38px; height:38px; border-radius:19px; display:grid; place-items:center; font:800 13px var(--inter); flex-shrink:0; position:relative}
+.av .app{position:absolute; right:-5px; bottom:-5px; width:19px; height:19px; border-radius:10px; background:var(--surface); display:grid; place-items:center; color:var(--text)}
+.av .app svg{width:12px; height:12px; stroke-width:2.4}
+.feed{margin:0 var(--lg); display:grid; gap:var(--sm2)}
+.wo{background:var(--surface); border-radius:var(--r-lg); overflow:hidden; transition:opacity .25s}
+.wo .top{display:flex; align-items:center; gap:var(--md); padding:12px 12px 0; width:100%}
+.wo .who{flex:1; min-width:0}
+.wo .nm{font:800 15px/20px var(--inter); display:flex; align-items:center; gap:6px}
+.wo .nm i{width:7px; height:7px; border-radius:4px; background:var(--blue)}
+.wo .ss{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.wo .ss .g{font:italic 800 15px var(--barlow); color:var(--text); margin-right:2px}
+.wo .cv{color:var(--muted); transition:transform .2s}
+.wo.open .cv{transform:rotate(90deg)}
+.marks{display:flex; flex-wrap:wrap; gap:var(--xs2); padding:var(--md) 12px 0}
+.mk{display:inline-flex; align-items:center; gap:4px; font:700 12px/16px var(--inter); padding:5px 9px; border-radius:999px; background:var(--surface2); color:var(--mutedLight)}
+.mk svg{width:13px; height:13px; stroke-width:2.4}
+.mk.up{background:var(--accent15); color:var(--accent)}
+.mk.warn{background:var(--orange15); color:var(--orange)}
+.quote{margin:var(--sm2) 12px 0; padding:8px 10px; border-radius:var(--r-sm); background:var(--bg); font:500 13px/18px var(--inter); color:var(--text); border-left:3px solid var(--orange)}
+.quote small{display:block; font:700 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:2px}
+.exs{display:none; padding:var(--sm2) 12px 0}
+.wo.open .exs{display:block}
+.ex{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--surface2); font:700 13px/18px var(--inter)}
+.ex:last-child{border-bottom:0}
+.ex .e{flex:1; min-width:0}
+.ex .e small{display:block; font:500 11px/14px var(--inter); color:var(--muted)}
+.ex .v{color:var(--mutedLight); font-weight:600; text-align:right}
+.ex .s{width:18px; text-align:center; font:800 13px var(--inter)}
+.ex .s.up{color:var(--accent)} .ex .s.warn{color:var(--orange)} .ex .s.eq{color:var(--muted)}
+.wacts{display:flex; gap:var(--xs2); padding:var(--md) 12px 12px}
+.wacts button{flex:1; height:40px; border-radius:var(--r-md); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:800 13px var(--inter)}
+.wacts button svg{width:16px; height:16px}
+.wacts button.pri{background:var(--accent); color:var(--onAccent)}
+.wacts button.ok{flex:0 0 40px}
+.wo.seen{background:transparent; box-shadow:inset 0 0 0 1px #1d1d1d}
+.wo.seen .nm i{display:none}
+.wo.seen .wacts button.ok{background:transparent; color:var(--accent)}
+.empty{margin:var(--lg); padding:var(--xl); text-align:center; font:500 13px/19px var(--inter); color:var(--mutedLight); border-radius:var(--r-lg); background:var(--surface)}
+.empty b{display:block; color:var(--text); font-weight:800; margin-bottom:4px}
+
+/* ── v3: tarjeta con menos ruido ──
+   Un solo tamaño de texto para el contenido (13/18), gris para lo secundario, color solo en el signo.
+   Los datos que viajan con el entreno van siempre en el mismo sitio: sRPE · Satisfacción · Duración. */
+.w3{background:var(--surface); border-radius:var(--r-lg); padding:12px 12px 0; overflow:hidden}
+.w3 .hd{display:flex; align-items:center; gap:var(--md); width:100%}
+.w3 .who{flex:1; min-width:0}
+.w3 .nm{font:800 15px/20px var(--inter)}
+.w3 .ss{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:1px}
+.w3 .when{align-self:flex-start; display:flex; align-items:center; gap:6px; font:600 12px/20px var(--inter); color:var(--mutedLight); white-space:nowrap}
+.w3 .when i{width:7px; height:7px; border-radius:4px; background:var(--blue)}
+.w3 .kpi{display:grid; grid-template-columns:repeat(3,1fr); margin-top:12px; padding:8px 0; border-radius:var(--r-md); background:var(--bg)}
+.w3 .kpi > div{display:grid; justify-items:center; gap:1px}
+.w3 .kpi > div + div{border-left:1px solid var(--surface)}
+.w3 .kpi b{font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.w3 .kpi b small{font:700 11px var(--inter); color:var(--muted); margin-left:1px}
+.w3 .kpi span{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.w3 .kpi .low b{color:var(--orange)}
+.w3 .kpi .na b{color:var(--muted)}
+.w3 .hl{margin-top:10px; display:grid; gap:6px}
+.w3 .hl > div{display:flex; align-items:baseline; gap:8px; font:600 13px/18px var(--inter)}
+.w3 .hl .gl{width:14px; text-align:center; font-weight:900; color:var(--muted)}
+.w3 .hl .up .gl{color:var(--accent)} .w3 .hl .warn .gl{color:var(--orange)}
+.w3 .hl .tx{flex:1; min-width:0}
+.w3 .hl .vv{color:var(--mutedLight); font-weight:600; white-space:nowrap}
+.w3 .hl > div:not(.up):not(.warn){color:var(--mutedLight)}
+.w3 .nt{margin-top:8px; padding-left:22px; font:500 13px/18px var(--inter); color:var(--mutedLight); font-style:italic}
+.w3 .exs{display:none; margin-top:8px; padding:0}
+.w3.open .exs{display:block}
+.w3 .ft{display:flex; margin:12px -12px 0; border-top:1px solid var(--surface2)}
+.w3 .ft button{flex:1; height:44px; display:flex; align-items:center; justify-content:center; gap:6px; font:700 13px var(--inter); color:var(--mutedLight)}
+.w3 .ft button + button{border-left:1px solid var(--surface2)}
+.w3 .ft button svg{width:16px; height:16px}
+.w3 .ft button:hover{color:var(--text)}
+.w3.seen{background:transparent; box-shadow:inset 0 0 0 1px #1d1d1d}
+.w3.seen .ft button.ok{color:var(--accent)}
+.w3.flash{box-shadow:0 0 0 2px var(--blue)}
+
+/* otras pestañas: marcador de lo que vive ahí */
+.ph{margin:var(--lg); padding:var(--lg); border-radius:var(--r-lg); background:var(--surface)}
+.ph p{margin:8px 0 0; font:500 13px/19px var(--inter); color:var(--mutedLight)}
+.ph p b{color:var(--text)}
+.ph ul{margin:8px 0 0; padding-left:18px; font:500 13px/20px var(--inter); color:var(--mutedLight)}
+.ptabs{display:flex; gap:var(--xl); margin:var(--lg) var(--lg) 0; border-bottom:1px solid var(--surface2)}
+.ptabs span{padding:0 0 10px; font:700 14px var(--inter); color:var(--mutedLight); position:relative}
+.ptabs span.on{color:var(--text)}
+.ptabs span.on::after{content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--accent); border-radius:2px}
+
+/* BottomTabBar (opción H) */
+.btb{position:absolute; left:0; right:0; bottom:0; padding:0 var(--sm2) 14px; background:var(--bg); z-index:3}
+.btb::before{content:''; position:absolute; left:0; right:0; top:-24px; height:24px; background:linear-gradient(transparent,var(--bg)); pointer-events:none}
+.btb .bar{background:rgba(31,31,31,.6); border-radius:var(--r-lg); display:flex; padding:0 2px 4px; position:relative}
+.btb .bar::after{content:''; position:absolute; top:0; left:calc(var(--on) * 20% + 10% - 13px); width:26px; height:2px; border-radius:0 0 2px 2px; background:var(--accent); transition:left .2s}
+.btb .t{flex:1; display:grid; justify-items:center; gap:3px; padding:10px 0 2px; font:500 11px var(--inter); color:var(--mutedLight); position:relative}
+.btb .t svg{width:22px; height:22px; stroke-width:1.7}
+.btb .t svg .a{stroke:var(--accent); opacity:.65}
+.btb .t.on{color:var(--accent)}
+.btb .t.on svg .a{opacity:1}
+.btb .t .bdg{position:absolute; top:5px; left:calc(50% + 6px); min-width:16px; height:16px; border-radius:8px; background:var(--blue); color:#fff; font:800 10px/16px var(--inter); text-align:center; padding:0 4px}
+
+/* hojas */
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:opacity .2s; z-index:8}
+.sheet{position:absolute; left:0; right:0; bottom:0; z-index:9; background:var(--surface); border-radius:24px 24px 0 0; padding:10px var(--xl) 24px; transform:translateY(105%); transition:transform .26s cubic-bezier(.2,.8,.2,1); max-height:88%; overflow-y:auto; scrollbar-width:none}
+.open-sheet .scrim{opacity:1; pointer-events:auto}
+.open-sheet .sheet{transform:none}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 16px}
+.shd{display:flex; align-items:center; gap:10px}
+.sheet h4{margin:0; font:900 20px/24px var(--inter); letter-spacing:-.4px; flex:1}
+.sd{margin:6px 0 0; font:500 13px/18px var(--inter); color:var(--mutedLight)}
+.msg{margin-top:12px; background:var(--bg); border-radius:var(--r-md); padding:12px 14px; font:500 14px/20px var(--inter); color:var(--text); white-space:pre-line; outline:none}
+.qk{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
+.qk button{font:700 13px var(--inter); padding:8px 12px; border-radius:999px; background:var(--surface2); color:var(--mutedLight)}
+.pex{margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface2); padding:10px 12px}
+.pex .n{font:800 15px/20px var(--inter); display:flex; align-items:center; gap:8px}
+.pex .n .sp{flex:1}
+.ptag{font:800 10px/14px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:3px 7px; border-radius:999px; white-space:nowrap}
+.ptag.rec{background:var(--accent15); color:var(--accent)}
+.ptag.cus{background:var(--orange15); color:var(--orange)}
+.prw{display:flex; align-items:center; gap:6px; padding:6px 0 0}
+.prw .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.prw .l small{display:block; font:500 11px/14px var(--inter); color:var(--muted)}
+.prw b{min-width:74px; text-align:center; font:900 16px/20px var(--inter)}
+.prw.chg b{color:var(--orange)}
+.prw button{width:34px; height:34px; border-radius:var(--r-sm); background:var(--surface3); display:grid; place-items:center; font:800 17px var(--inter)}
+.why{margin-top:6px; font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.foot{display:flex; gap:6px; margin-top:16px}
+.foot button{flex:1; height:50px; border-radius:var(--r-lg); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:900 15px var(--inter)}
+.foot button.pri{background:var(--accent); color:var(--onAccent)}
+.foot button svg{width:18px; height:18px}
+
+.toast{position:absolute; left:var(--lg); right:var(--lg); bottom:96px; z-index:7; background:var(--surface3); border-radius:var(--r-lg); padding:10px 10px 10px 14px; display:flex; align-items:center; gap:10px; font:700 14px var(--inter); transform:translateY(40px); opacity:0; pointer-events:none; transition:transform .25s, opacity .25s}
+.toast.on{transform:none; opacity:1; pointer-events:auto}
+.toast .okc{width:22px; height:22px; border-radius:11px; background:var(--accent); color:var(--onAccent); display:grid; place-items:center}
+.toast .okc svg{width:14px; height:14px; stroke-width:3}
+.toast span{flex:1}
+.toast button{font:800 13px var(--inter); color:var(--accent); padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barra del entrenador · Hoy v3</h1>
+  <p class="lead">El entrenador tiene su propia barra: <b>Hoy · Clientes · Agenda · Biblioteca · Mi entreno</b>. <b>Hoy</b> no repite la agenda: es lo que <b>han hecho</b> tus clientes, con las acciones encima de cada entreno. Las horas y las citas se quedan en Agenda. Toca un entreno para ver sus ejercicios, y prueba <b>Responder</b>, <b>Ajustar</b> y <b>✓ Visto</b>.</p>
+  <div class="cases"><span>Tarjeta</span>
+    <button class="ctl" data-k="v3" aria-pressed="true">v3 · Más limpia</button>
+    <button class="ctl" data-k="v2" aria-pressed="false">v2 · Antes</button>
+  </div>
+  <div class="cases"><span>Caso</span>
+    <button class="ctl" data-c="full" aria-pressed="true">Con entrenos nuevos</button>
+    <button class="ctl" data-c="empty" aria-pressed="false">Todo revisado</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="ph">
+      <div class="sb"><span>16:40</span><span>●●● 82%</span></div>
+      <div class="scroll" id="scroll"></div>
+      <div class="btb"><div class="bar" id="bar"></div></div>
+      <div class="toast" id="toast"><div class="okc"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div><span id="toastT"></span><button id="undo">Deshacer</button></div>
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="sheet"></div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>v3: tarjeta con menos ruido</h3>
+        <ul>
+          <li><b>Una sola letra para el contenido</b> (13 px), gris para lo secundario. El color está <b>solo en el signo</b> (★ ↑ en lima, ! en naranja), no en píldoras con fondo.</li>
+          <li><b>Lo que viaja con el entreno, siempre en el mismo sitio</b>: una tira con <b>sRPE · Satisfacción · Duración</b>. Si falta, sale «—» (Pablo no contestó el sRPE; a Lucía lo apuntaste tú). Una satisfacción de 2 o menos, en naranja.</li>
+          <li>La hora pasa arriba a la derecha, con el punto azul de «sin revisar».</li>
+          <li>Su nota va entre comillas, sin caja.</li>
+          <li>Las acciones, un pie de texto separado por rayas finas, sin botones de relleno: se ven, pero no compiten con el entreno.</li>
+        </ul>
+        <p>La <b>satisfacción</b> va del 1 al 5 en la maqueta. La escala está por decidir; el sRPE es el de la recapitulación (1–10).</p>
+        <p>El <b>móvil en la esquina del avatar</b> = entrena con la app. Es la insignia de <code>ClientAvatar</code>; en la v2 la había puesto como un punto lima, mal.</p>
+      </div>
+      <div class="note"><h3>v2: la B, sin cifras y con tres cabeceras</h3>
+        <p>Fuera las tres tarjetas de arriba: los récords en número absoluto no dicen nada, y las sesiones de la semana esperan a que revisemos cómo se programan. Fuera también «HOY · 5» en grande.</p>
+        <ul>
+          <li><b>1 · Una frase</b>: la fecha como ceja lima (la del <code>ScreenHeader</code> del programa) y una frase que dice qué hay: «5 entrenos por revisar y 4 cosas que decidir». Al acabar: «Todo al día».</li>
+          <li><b>2 · Quién ha entrenado</b>: la cabecera son las personas. Una tira de avatares; el aro azul marca a quien no has revisado. Al tocar uno, baja a su entreno y lo abre.</li>
+          <li><b>3 · Sin título</b>: la cabecera de la app ya dice la hora y el día. Se entra directo a la agenda y a «Te espera».</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Por qué Hoy no repite la agenda</h3>
+        <p>La agenda dice <b>qué va a pasar</b> (citas, horas, tareas). Hoy dice <b>qué ha pasado</b>: los entrenos que te llegan, de clientes con app o apuntados por ti. Ninguna cita sale aquí.</p>
+        <p>Hay como mucho una línea discontinua hacia la Agenda («3 citas hoy · la próxima, Marta 18:00»). Es un enlace, no una copia. Si sobra, se quita.</p>
+      </div>
+      <div class="note"><h3>Cada entreno, una tarjeta con sus acciones</h3>
+        <ul>
+          <li>Arriba, quién, qué sesión y cuándo. El <b>punto azul</b> = sin revisar (el mismo azul del aviso del tab de Clientes, que pasa a Hoy).</li>
+          <li>Debajo, solo lo que importa: <b>récords y subidas</b> en lima, <b>fallos o ejercicios saltados</b> en naranja, y <b>su nota</b> si la dejó.</li>
+          <li>Al tocar la tarjeta: los ejercicios, hecho contra previsto.</li>
+          <li>Acciones: <b>Responder</b> (WhatsApp con el texto ya escrito según lo que pasó), <b>Ajustar</b> (la próxima sesión, partiendo de la progresión) y <b>✓ Visto</b>.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Ajustar = el Preparar de la v14, en pequeño</h3>
+        <p>Abre solo los ejercicios que dieron guerra, con lo que recomienda la progresión (−10 % tras un fallo grande) y el − / + de la v14. «Más cambios» lleva a la pantalla de Preparar completa.</p>
+      </div>
+      <div class="note"><h3>Te espera</h3>
+        <p>Cosas que <b>no son un entreno</b> y te esperan: una etapa terminada, alguien que lleva días sin entrenar, una semana sin enviar o cobros pendientes. Hoy ya salen como avisos en las filas de Clientes. En la B se juntan aquí y la lista de Clientes queda más limpia.</p>
+      </div>
+      <div class="note"><h3>La barra</h3>
+        <ul>
+          <li><b>Hoy</b> <span class="new">NUEVO</span>: bandeja, icono de bandeja con flecha. Lleva el contador azul.</li>
+          <li><b>Clientes</b>: lista y ficha, sin cambios.</li>
+          <li><b>Agenda</b>: agenda-3 en su propia pestaña, en vez del selector lista | calendario.</li>
+          <li><b>Biblioteca</b>: lo que hoy es Plantillas.</li>
+          <li><b>Mi entreno</b>: Entreno · Programa · Progreso como páginas (los <b>PageTabs</b> de la ficha). Si el entrenador no entrena, no sale.</li>
+        </ul>
+        <p>El atleta sigue con sus pestañas de siempre.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const LOGO = `<svg height="16" viewBox="0 0 380 185" fill="none"><path fill="#e6e6e6" d="M72.87 52.61c9.64 0 16.87 2.83 21.7 8.48 4.98 5.49 7.48 13.47 7.48 23.94 0 4.16-.17 7.32-.5 9.48l-5.98 48.37c-1.67 13.13-5.82 23.44-12.47 30.92-6.48 7.31-15.29 10.97-26.43 10.97-9.14 0-15.96-3.16-20.45-9.48-.33-.33-.66-.42-1-.25-.33 0-.5.25-.5.75l-.5 3.99c-.16.83-.58 1.58-1.24 2.24-.5.5-1.17.75-2 .75H2.56c-.83 0-1.5-.25-2-.75-.5-.67-.66-1.41-.5-2.24L20.76 11.22c.17-.83.5-1.5 1-2 .66-.66 1.41-.99 2.24-.99h28.43c.83 0 1.5.33 2 .99.5.5.66 1.17.5 2l-6.24 50.62v.5c.66 0 1.41-.42 2.24-1.25 5.98-5.65 13.22-8.48 21.7-8.48zm-5.73 44.39c.5-4.16-.17-7.56-2-10.22-1.83-2.66-4.4-3.99-7.73-3.99-2.83 0-5.49 1-7.98 2.99-2.33 2-3.91 4.65-4.74 7.98l-5.98 49.87c0 3.33.91 5.98 2.74 7.98 1.83 2 4.24 2.99 7.23 2.99 3.33 0 6.15-1.33 8.48-3.99 2.49-2.66 3.99-6.07 4.49-10.22l5.49-43.39zM178.26 57.6c.17-.83.5-1.5 1-2 .66-.66 1.41-.99 2.24-.99h28.43c.83 0 1.5.33 2 .99.5.5.66 1.17.5 2l-14.96 122.18c-.17.83-.58 1.58-1.25 2.24-.5.5-1.16.75-2 .75h-28.43c-.83 0-1.5-.25-2-.75-.5-.67-.66-1.41-.5-2.24l.5-4.24c.17-.5.08-.83-.25-1-.33-.17-.66 0-1 .5-5.32 6.32-12.97 9.48-22.94 9.48-8.64 0-15.71-2.41-21.2-7.23-5.49-4.99-8.23-12.55-8.23-22.69 0-1.5.17-3.91.5-7.23l10.97-89.77c.17-.83.5-1.5 1-2 .66-.66 1.41-.99 2.24-.99h28.43c.83 0 1.5.33 2 .99.5.5.66 1.17.5 2l-9.97 82.04c-.17.83-.25 2.08-.25 3.74 0 3.66.75 6.48 2.24 8.48 1.66 1.83 3.99 2.74 6.98 2.74 3.66 0 6.65-1.41 8.98-4.24 2.33-2.83 3.82-6.65 4.49-11.47l9.97-81.29zM291.37 11.22c.17-.83.5-1.5 1-2 .66-.66 1.41-.99 2.24-.99h28.43c.83 0 1.5.33 2 .99.5.5.66 1.17.5 2l-20.7 168.56c-.17.83-.58 1.58-1.25 2.24-.5.5-1.16.75-2 .75h-28.43c-.83 0-1.5-.25-2-.75-.5-.67-.66-1.41-.5-2.24l.5-3.99c.17-.5.08-.75-.25-.75-.33-.17-.75-.08-1.25.25-6.15 6.32-13.71 9.48-22.69 9.48-9.81 0-17.12-2.83-21.94-8.48-4.82-5.82-7.23-13.88-7.23-24.19 0-3.99.17-7.07.5-9.23l5.98-48.37c1.66-13.47 5.82-23.77 12.47-30.92 6.65-7.31 15.46-10.97 26.43-10.97 3.66 0 7.31.75 10.97 2.24 3.66 1.33 6.81 3.82 9.48 7.48.33.33.66.5 1 .5.33-.17.5-.5.5-1l6.23-50.62zm-28.92 143.38c2.83 0 5.4-1 7.73-2.99 2.49-2 4.16-4.65 4.99-7.98l5.98-49.87c0-3.33-.91-5.98-2.74-7.98-1.83-2-4.24-2.99-7.23-2.99-3.33 0-6.23 1.33-8.73 3.99-2.33 2.66-3.74 6.07-4.24 10.22l-5.49 43.39c-.5 4.16.17 7.56 2 10.22 1.83 2.66 4.4 3.99 7.73 3.99z"/><path fill="#aae216" d="M358.11 39.4c-4.99 0-9.06-1.58-12.22-4.74-3.16-3.16-4.74-7.15-4.74-11.97 0-6.65 2.08-12.05 6.23-16.21C351.54 2.16 356.7 0 362.85 0c5.15 0 9.22 1.5 12.22 4.49 2.99 2.99 4.49 6.98 4.49 11.97 0 6.32-2.16 11.72-6.48 16.21-4.16 4.49-9.14 6.73-14.96 6.73zm-24.68 143.38c-.83 0-1.5-.25-2-.75-.5-.67-.66-1.41-.5-2.24l8.22-122.93c.17-.83.5-1.5 1-2 .66-.66 1.41-.99 2.24-.99h28.43c.83 0 1.5.33 2 .99.5.5.66 1.17.5 2l-22.69 122.93c-.17.83-.58 1.58-1.25 2.24-.5.5-1.16.75-2 .75h-13.96z"/></svg>`;
+const HELP = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>';
+const MENU = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const I = {
+  chev:'<svg class="i cv" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  up:'<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  star:'<svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  warn:'<svg class="i" viewBox="0 0 24 24"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>',
+  eq:'<svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>',
+  chat:'<svg class="i" viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>',
+  adj:'<svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  check:'<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  flag:'<svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  zz:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  send:'<svg class="i" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>',
+  euro:'<svg class="i" viewBox="0 0 24 24"><path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"/></svg>',
+  cal:'<svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/></svg>',
+  filter:'<svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+};
+const TABS = [
+  {id:'hoy', l:'Hoy', svg:'<path d="M3 13.5 5.5 6h13l2.5 7.5V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path class="a" d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5"/>'},
+  {id:'cli', l:'Clientes', svg:'<path d="M15 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/><path class="a" d="M22 20v-1.5a4 4 0 0 0-3-3.85M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/>'},
+  {id:'age', l:'Agenda', svg:'<path d="M4 5h16v15H4z"/><path class="a" d="M4 10h16M9 3v4M15 3v4"/>'},
+  {id:'bib', l:'Biblioteca', svg:'<rect x="4" y="14" width="16" height="6" rx="2"/><rect class="a" x="4" y="4" width="16" height="6" rx="2"/>'},
+  {id:'yo', l:'Mi entreno', svg:'<path d="M6.5 12h11M2.5 10v4M21.5 10v4"/><g class="a"><rect x="4.5" y="6.5" width="3" height="11" rx="1"/><rect x="16.5" y="6.5" width="3" height="11" rx="1"/></g>'},
+];
+
+// ── datos ── (avatar: color del cliente con su 16 % de fondo, como ClientAvatar)
+const FEED = [
+  {id:'ana', name:'Ana Ruiz', ini:'AR', col:'#4c85ff', app:true, day:'hoy', when:'hace 2 h', prog:'Fuerza base', g:'B', dur:'58 min', srpe:8, sat:5,
+   marks:[{k:'up', ic:'star', t:'Récord en sentadilla', v:'100 kg'}, {k:'up', ic:'up', t:'Suben press militar, remo y hip thrust'}],
+   ex:[['Sentadilla','4×5 · 100 kg','4×5 · 100 kg','star'],['Press militar','3×8 · 40 kg','3×8 · 40 kg','up'],['Remo con barra','3×10 · 60 kg','3×10 · 60 kg','up'],['Hip thrust','3×10 · 90 kg','3×10 · 90 kg','up'],['Plancha','3×45 s','3×45 s','eq']],
+   reply:'¡Récord en sentadilla, Ana! 100 kg limpios 💪\nEl jueves seguimos subiendo en press y remo.'},
+  {id:'mar', name:'Marcos Gil', ini:'MG', col:'#fb923c', app:true, day:'hoy', when:'hace 4 h', prog:'Hipertrofia 2', g:'A', dur:'1 h 12 min', srpe:9, sat:2,
+   marks:[{k:'warn', ic:'warn', t:'Press banca: 2 series sin completar', v:'6 · 5 de 8'}],
+   note:'Me molestó el hombro derecho en el press.',
+   ex:[['Press banca','4×8 · 70 kg','8 · 8 · 6 · 5','warn'],['Remo en polea','4×10 · 55 kg','4×10 · 55 kg','eq'],['Press inclinado','3×10 · 24 kg','3×10 · 24 kg','eq'],['Fondos','3×máx','12 · 10 · 9','eq']],
+   reply:'Gracias por avisar del hombro, Marcos. El próximo día bajamos el press banca y vemos qué tal. Si sigue molestando, lo cambiamos.'},
+  {id:'luc', name:'Lucía Pons', ini:'LP', col:'#a78bfa', app:false, day:'hoy', when:'apuntado por ti · 11:20', prog:'Tonificación', g:'C', dur:'50 min', srpe:null, sat:null,
+   marks:[{k:'', ic:'eq', t:'Todo como estaba previsto'}],
+   ex:[['Zancadas','3×12 · 12 kg','3×12 · 12 kg','eq'],['Jalón al pecho','3×12 · 35 kg','3×12 · 35 kg','eq'],['Puente de glúteo','3×15 · 40 kg','3×15 · 40 kg','eq']],
+   reply:'¡Bien hecho hoy, Lucía! La semana que viene subimos un poco las zancadas.'},
+  {id:'sar', name:'Sara Ibáñez', ini:'SI', col:'#22c55e', app:true, day:'ayer', when:'ayer · 19:05', prog:'Fuerza base', g:'A', dur:'1 h 02 min', srpe:7, sat:4,
+   marks:[{k:'up', ic:'up', t:'Sube peso muerto', v:'+5 kg'}, {k:'warn', ic:'warn', t:'Se saltó face pull'}],
+   ex:[['Peso muerto','3×5 · 85 kg','3×5 · 85 kg','up'],['Press banca','4×6 · 45 kg','4×6 · 45 kg','eq'],['Face pull','3×15','—','warn']],
+   reply:'¡Peso muerto a 85, Sara! 🔥 El face pull no te lo saltes, que cuida los hombros 😉'},
+  {id:'pab', name:'Pablo Ortega', ini:'PO', col:'#f472b6', app:true, day:'ayer', when:'ayer · 08:40', prog:'Hipertrofia 2', g:'D', dur:'48 min', srpe:null, sat:3,
+   marks:[{k:'', ic:'eq', t:'Repite pesos en todo'}],
+   ex:[['Prensa','4×10 · 140 kg','4×10 · 140 kg','eq'],['Curl femoral','3×12 · 40 kg','3×12 · 40 kg','eq']],
+   reply:'Buen entreno, Pablo. El próximo día toca subir en prensa.'},
+];
+const PEND = [
+  {ic:'flag', c:'l', n:'Marcos terminó la etapa 2', m:'Hipertrofia 2 · elegir: siguiente o repetir', go:'Decidir'},
+  {ic:'zz', c:'o', n:'Javier Soto', m:'9 días sin entrenar', go:'Escribir'},
+  {ic:'send', c:'b', n:'Elena y Rubén', m:'Sin sesiones enviadas esta semana', go:'Enviar'},
+  {ic:'euro', c:'', n:'2 cobros pendientes', m:'Lucía · Javier · 120 €', go:'Ver'},
+];
+const S = {v:'B', h:'gente', k:'v3', c:'full', tab:'hoy', seg:'new', open:null, seen:new Set(), sheet:null, adj:{}};
+
+const $ = (s) => document.querySelector(s);
+const PHONE = '<svg class="i" viewBox="0 0 24 24"><path d="M8.5 2.5h7a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM11 18h2"/></svg>';
+const av = (f) => `<div class="av" style="background:${f.col}2e;color:${f.col}">${f.ini}${f.app ? `<span class="app">${PHONE}</span>` : ''}</div>`;
+const unseen = () => S.c === 'empty' ? [] : FEED.filter((f) => !S.seen.has(f.id));
+
+const MOOD = '<svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.3 1.5 3.5 1.5 3.5-1.5 3.5-1.5M9 9.5h.01M15 9.5h.01"/></svg>';
+const GLYPH = {star:'★', up:'↑', warn:'!', eq:'='};
+function card3(f) {
+  const seen = S.seen.has(f.id) || S.c === 'empty';
+  const kpi = (v, unit, l, cls = '') => `<div class="${v == null ? 'na' : cls}"><b>${v ?? '—'}${v != null && unit ? `<small>${unit}</small>` : ''}</b><span>${l}</span></div>`;
+  return `<div class="w3 ${S.open === f.id ? 'open' : ''} ${seen ? 'seen' : ''}">
+    <button class="hd" data-a="open" data-id="${f.id}">${av(f)}
+      <div class="who"><div class="nm">${f.name}</div><div class="ss">Sesión ${f.g} · ${f.prog}</div></div>
+      <div class="when">${seen ? '' : '<i></i>'}${f.when}</div></button>
+    <div class="kpi">${kpi(f.srpe, '/10', 'sRPE')}${kpi(f.sat, '/5', 'Satisfacción', f.sat != null && f.sat <= 2 ? 'low' : '')}${kpi(f.dur, '', 'Duración')}</div>
+    <div class="hl">${f.marks.map((m) => `<div class="${m.k}"><span class="gl">${GLYPH[m.ic]}</span><span class="tx">${m.t}</span>${m.v ? `<span class="vv">${m.v}</span>` : ''}</div>`).join('')}</div>
+    ${f.note ? `<div class="nt">«${f.note}»</div>` : ''}
+    <div class="exs">${f.ex.map(([n, p, d, k]) => `<div class="ex"><div class="e">${n}<small>previsto ${p}</small></div><div class="v">${d}</div><div class="s ${k === 'star' ? 'up' : k}">${GLYPH[k]}</div></div>`).join('')}</div>
+    <div class="ft">
+      <button data-a="reply" data-id="${f.id}">${I.chat}Responder</button>
+      <button data-a="adj" data-id="${f.id}">${I.adj}Ajustar</button>
+      <button class="ok" data-a="seen" data-id="${f.id}">${I.check}Visto</button>
+    </div></div>`;
+}
+
+function card(f) {
+  if (S.k === 'v3') return card3(f);
+  const seen = S.seen.has(f.id) || S.c === 'empty';
+  return `<div class="wo ${S.open === f.id ? 'open' : ''} ${seen ? 'seen' : ''}">
+    <button class="top" data-a="open" data-id="${f.id}">${av(f)}
+      <div class="who"><div class="nm">${f.name}<i></i></div>
+      <div class="ss"><span class="g">${f.g}</span> ${f.prog} · ${f.dur} · ${f.when}</div></div>${I.chev}</button>
+    <div class="marks">${f.marks.map((m) => `<span class="mk ${m.k}">${I[m.ic]}${m.t}</span>`).join('')}</div>
+    ${f.note ? `<div class="quote"><small>Su nota</small>${f.note}</div>` : ''}
+    <div class="exs">${f.ex.map(([n, p, d, k]) => `<div class="ex"><div class="e">${n}<small>previsto ${p}</small></div><div class="v">${d}</div><div class="s ${k === 'star' ? 'up' : k}">${{star:'★', up:'↑', warn:'!', eq:'='}[k]}</div></div>`).join('')}</div>
+    <div class="wacts">
+      <button data-a="reply" data-id="${f.id}">${I.chat}Responder</button>
+      <button data-a="adj" data-id="${f.id}">${I.adj}Ajustar</button>
+      <button class="ok" data-a="seen" data-id="${f.id}" aria-label="Visto">${I.check}</button>
+    </div></div>`;
+}
+
+function hoy() {
+  const un = unseen();
+  const list = S.seg === 'new' ? un : (S.c === 'empty' ? FEED : FEED);
+  const byDay = (d) => list.filter((f) => f.day === d);
+  const np = S.c === 'empty' ? 0 : PEND.length;
+  let h = '';
+  if (S.h === 'frase') {
+    const parts = [un.length && `<b>${un.length} entreno${un.length > 1 ? 's' : ''}</b> por revisar`, np && `<b>${np} cosa${np > 1 ? 's' : ''}</b> que decidir`].filter(Boolean);
+    h += `<div class="hf"><div class="eb">Miércoles 16 dic</div><h2>${parts.length ? parts.join(' y ') : '<b>Todo al día.</b> Nada que revisar'}</h2><div class="rule"><i></i><i></i><i></i></div></div>`;
+  } else if (S.h === 'gente') {
+    const who = S.c === 'empty' ? FEED.slice(0, 3) : FEED;
+    h += `<div class="hg"><span class="caps">Han entrenado · ${who.length}</span><div class="strip">${who.map((f) => `<button class="${!S.seen.has(f.id) && S.c !== 'empty' ? 'un' : ''}" data-a="jump" data-id="${f.id}">${av(f)}<span class="n">${f.name.split(' ')[0]}</span><span class="w">${f.day === 'hoy' ? 'hoy' : 'ayer'}</span></button>`).join('')}<button class="add" data-a="tab" data-t="cli"><div class="av">${I.chev}</div><span class="n">Todos</span></button></div></div>`;
+  } else h += '<div class="hn"></div>';
+  h += `<button class="agl" data-a="tab" data-t="age">${I.cal}<span><b>3 citas hoy</b> · la próxima, Marta 18:00</span><span class="sp"></span>${I.chev}</button>`;
+  if (np) {
+    h += `<div class="sec"><span class="caps">Te espera · ${np}</span></div>
+      <div class="pend">${(np ? PEND : []).map((p) => `<div class="pr"><div class="ic ${p.c}">${I[p.ic]}</div><div class="t"><div class="n">${p.n}</div><div class="m">${p.m}</div></div><button class="go">${p.go}</button></div>`).join('')}</div>`;
+  }
+  h += `<div class="seg"><button data-a="seg" data-s="new" class="${S.seg === 'new' ? 'on' : ''}">Sin revisar${un.length ? `<sup>${un.length}</sup>` : ''}</button><button data-a="seg" data-s="all" class="${S.seg === 'all' ? 'on' : ''}">Todos</button></div>`;
+  if (!list.length) {
+    h += `<div class="empty"><b>Todo revisado</b>Cuando un cliente termine un entreno, saldrá aquí.<br>Los ya vistos están en «Todos».</div>`;
+  } else {
+    for (const [d, l] of [['hoy', 'Hoy'], ['ayer', 'Ayer']]) {
+      const g = byDay(d); if (!g.length) continue;
+      h += `<div class="sec"><span class="caps">Entrenos · ${l.toLowerCase()} · ${g.length}</span>${d === 'hoy' && S.seg === 'new' && g.length > 1 ? `<button class="lnk" data-a="allseen" data-d="${d}">Marcar todo visto</button>` : ''}</div><div class="feed">${g.map(card).join('')}</div>`;
+    }
+  }
+  return h;
+}
+
+const OTHER = {
+  cli: `<div class="th"><h2>Clientes <span class="dot">·</span> <span class="cnt">7</span></h2></div><div class="ph"><span class="caps">Sin cambios</span><p>La <b>lista</b> y la <b>ficha</b> de ahora (clients-dashboard-8, ficha-tabs C11-11). La ficha pasa a ser una pantalla propia: así Hoy y Agenda pueden abrirla directamente.</p><p>Sus avisos de fila (etapa terminada, sin entrenar…) se mudan a «Te espera».</p></div>`,
+  age: `<div class="th"><h2>Agenda</h2></div><div class="ph"><span class="caps">agenda-3.html</span><p>La agenda tal cual está en la v3, pero <b>en su propia pestaña</b>: sin el selector lista | calendario dentro de Clientes.</p></div>`,
+  bib: `<div class="th"><h2>Biblioteca</h2></div><div class="ph"><span class="caps">Lo que hoy es Plantillas</span><ul><li>Programas (lo de ahora)</li><li>Más adelante: sesiones sueltas, cuestionarios (C11-03), mensajes tipo</li></ul></div>`,
+  yo: `<div class="ptabs"><span class="on">Entreno</span><span>Programa</span><span>Progreso</span></div><div class="ph"><span class="caps">Tus tres pestañas de atleta</span><p>Entreno, Programa y Progreso, en páginas con los <b>PageTabs</b> de la ficha. Si el entrenador no entrena (<b>proTabsHidden</b> al revés), esta pestaña no sale.</p></div>`,
+};
+
+function bar() {
+  const n = unseen().length, i = TABS.findIndex((t) => t.id === S.tab);
+  $('#bar').style.setProperty('--on', i);
+  $('#bar').innerHTML = TABS.map((t) => `<button class="t ${S.tab === t.id ? 'on' : ''}" data-a="tab" data-t="${t.id}"><svg class="i" viewBox="0 0 24 24">${t.svg}</svg>${t.l}${t.id === 'hoy' && n ? `<span class="bdg">${n}</span>` : ''}</button>`).join('');
+}
+
+function render() {
+  $('#scroll').innerHTML = `<div class="ah3"><div class="side">${LOGO}</div><span class="clk">16:40 · mié 16 dic</span><span class="hlp">${HELP}</span><div class="side r">${MENU}</div></div>`
+    + (S.tab === 'hoy' ? hoy() : OTHER[S.tab]);
+  bar();
+}
+
+// ── hojas ──
+function sheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#ph').classList.add('open-sheet'); }
+function close() { $('#ph').classList.remove('open-sheet'); }
+const byId = (id) => FEED.find((f) => f.id === id);
+
+function replySheet(f) {
+  sheet(`<div class="shd">${av(f)}<h4>Responder a ${f.name.split(' ')[0]}</h4></div>
+    <p class="sd">Escrito a partir de su entreno. Cámbialo si quieres.</p>
+    <div class="msg" contenteditable>${f.reply}</div>
+    <div class="qk"><button>👏 Buen trabajo</button><button>¿Qué tal te has notado?</button><button>Te ajusto el próximo</button></div>
+    <div class="foot"><button class="pri" data-a="wa" data-id="${f.id}">${I.chat}Abrir WhatsApp</button></div>`);
+}
+
+function adjSheet(f) {
+  const a = S.adj[f.id] ?? (S.adj[f.id] = f.id === 'mar' ? 63 : 0);
+  const rows = f.id === 'mar'
+    ? `<div class="pex"><div class="n">Press banca<span class="sp"></span><span class="ptag ${a === 63 ? 'rec' : 'cus'}">${a === 63 ? '↓ Progresión · −10 %' : 'Personalizado'}</span></div>
+        <div class="prw ${a !== 70 ? 'chg' : ''}"><div class="l">Peso<small>hoy 70 kg · 8 · 8 · 6 · 5</small></div><button data-a="kg" data-d="-2.5" data-id="${f.id}">−</button><b>${String(a).replace('.', ',')} kg</b><button data-a="kg" data-d="2.5" data-id="${f.id}">+</button></div>
+        <div class="why">Fallo grande: baja al escalón anterior. Su nota habla del hombro.</div></div>
+       <div class="pex"><div class="n">Press inclinado<span class="sp"></span><span class="ptag rec">↑ Progresión · +2 kg</span></div>
+        <div class="prw"><div class="l">Peso<small>hoy 24 kg · 3×10</small></div><button>−</button><b>26 kg</b><button>+</button></div></div>`
+    : `<div class="pex"><div class="n">${f.ex[0][0]}<span class="sp"></span><span class="ptag rec">↑ Progresión</span></div><div class="why">Todo va según la progresión: no hace falta tocar nada.</div></div>`;
+  sheet(`<div class="shd">${av(f)}<h4>Próxima sesión ${f.g}</h4></div>
+    <p class="sd">${f.name} · solo los ejercicios que han cambiado. Lo demás sigue la progresión.</p>
+    ${rows}
+    <div class="foot"><button data-a="more">Más cambios</button><button class="pri" data-a="save" data-id="${f.id}">${I.check}${f.app ? 'Guardar y enviar' : 'Guardar'}</button></div>`);
+}
+
+let toastT, undoFn;
+function toast(t, undo) {
+  $('#toastT').textContent = t; undoFn = undo;
+  $('#undo').style.display = undo ? '' : 'none';
+  $('#toast').classList.add('on'); clearTimeout(toastT);
+  toastT = setTimeout(() => $('#toast').classList.remove('on'), 3200);
+}
+$('#undo').onclick = () => { undoFn?.(); $('#toast').classList.remove('on'); render(); };
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a],[data-v],[data-c],[data-h],[data-k]'); if (!b) return;
+  if (b.dataset.k) { S.k = b.dataset.k; document.querySelectorAll('[data-k]').forEach((x) => x.setAttribute('aria-pressed', x === b)); return render(); }
+  if (b.dataset.h) { S.h = b.dataset.h; document.querySelectorAll('[data-h]').forEach((x) => x.setAttribute('aria-pressed', x === b)); S.tab = 'hoy'; return render(); }
+  if (b.dataset.v) { S.v = b.dataset.v; document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); S.tab = 'hoy'; return render(); }
+  if (b.dataset.c) { S.c = b.dataset.c; document.querySelectorAll('[data-c]').forEach((x) => x.setAttribute('aria-pressed', x === b)); S.seen.clear(); S.tab = 'hoy'; return render(); }
+  const id = b.dataset.id, a = b.dataset.a;
+  if (a === 'tab') { S.tab = b.dataset.t; $('#scroll').scrollTop = 0; }
+  if (a === 'seg') S.seg = b.dataset.s;
+  if (a === 'jump') { S.open = id; S.seg = S.seen.has(id) ? 'all' : S.seg; render(); const c = document.querySelector(`[data-a=open][data-id=${id}]`).closest('.wo, .w3'); c.scrollIntoView({behavior:'smooth', block:'start'}); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); return; }
+  if (a === 'open') S.open = S.open === id ? null : id;
+  if (a === 'seen') {
+    if (S.seen.has(id)) S.seen.delete(id);
+    else { S.seen.add(id); toast(`${byId(id).name.split(' ')[0]} · visto`, () => S.seen.delete(id)); }
+  }
+  if (a === 'allseen') {
+    const ids = FEED.filter((f) => f.day === b.dataset.d && !S.seen.has(f.id)).map((f) => f.id);
+    ids.forEach((x) => S.seen.add(x)); toast(`${ids.length} entrenos vistos`, () => ids.forEach((x) => S.seen.delete(x)));
+  }
+  if (a === 'reply') return replySheet(byId(id));
+  if (a === 'adj') return adjSheet(byId(id));
+  if (a === 'kg') { S.adj[id] = Math.max(0, S.adj[id] + Number(b.dataset.d)); return adjSheet(byId(id)); }
+  if (a === 'wa') { close(); S.seen.add(id); toast('Mensaje listo en WhatsApp · visto', () => S.seen.delete(id)); }
+  if (a === 'save') { close(); S.seen.add(id); toast(byId(id).app ? 'Próxima sesión enviada · visto' : 'Próxima sesión guardada · visto', () => S.seen.delete(id)); }
+  if (a === 'more') { close(); toast('Abre Preparar (clientes-sin-app-14)'); }
+  render();
+});
+$('#scrim').onclick = close;
+render();
+</script>
+</body>
+</html>

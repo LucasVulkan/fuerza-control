@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etapas que siguen a la base v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,800;1,800&family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #070707; color: #e6e6e6; font-family: Inter, sans-serif; padding: 28px 16px 80px; }
+  h1 { font: 900 22px Inter; margin-bottom: 6px; }
+  .lead { color: #949494; font: 500 14px/1.5 Inter; max-width: 860px; margin-bottom: 18px; }
+  .wrap { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; margin-top: 10px; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .col > .cap { font: 800 12px Inter; letter-spacing: 1.6px; text-transform: uppercase; color: #aae216; }
+  .note { max-width: 420px; color: #949494; font: 500 13px/1.55 Inter; }
+  .note h3 { font: 800 14px Inter; color: #e6e6e6; margin: 18px 0 6px; } .note h3:first-child { margin-top: 0; }
+  .note b { color: #e6e6e6; }
+  .note ul { padding-left: 18px; } .note li { margin: 3px 0; }
+  .demo { background: #272727; color: #e6e6e6; border: 1px solid #3a3a3a; border-radius: 10px; padding: 8px 12px; font: 800 12px Inter; cursor: pointer; margin: 4px 6px 0 0; }
+  .demo:hover { border-color: #aae216; color: #aae216; }
+
+  .phone {
+    --bg: #0f0f0f; --surface: #1f1f1f; --surface2: #272727; --text: #e6e6e6;
+    --mutedLight: #949494; --muted: #585858; --accent: #aae216; --accent50: rgba(184,255,0,.5); --accent10: rgba(184,255,0,.1);
+    --onAccent: #000; --blue: #4c85ff; --red: #ff5e58; --r: 10px;
+    --out: cubic-bezier(.33, 1, .68, 1);
+    width: 375px; height: 780px; background: var(--bg); border-radius: 34px; border: 8px solid #1b1b1b;
+    position: relative; overflow: hidden; flex: none;
+  }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 60px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .caps { font: 800 12px Inter; letter-spacing: 1.6px; text-transform: uppercase; color: var(--mutedLight); }
+  .body { font: 500 14px/1.5 Inter; color: var(--mutedLight); }
+  .lbl { font: 500 12px/1.4 Inter; color: var(--mutedLight); }
+  .btn { font: 900 14px Inter; color: var(--accent); cursor: pointer; }
+
+  /* cabecera del editor (ScreenHeader editor) */
+  .hdr { display: flex; align-items: center; padding: 18px 0 12px; }
+  .hdr .x { font: 900 14px Inter; color: var(--mutedLight); width: 70px; }
+  .hdr .mid { flex: 1; text-align: center; }
+  .hdr .eb { font: 800 12px Inter; letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); }
+  .hdr .ti { font: 800 17px Inter; margin-top: 3px; }
+  .hdr .ok { width: 70px; text-align: right; font: 900 14px Inter; color: var(--accent); }
+
+  /* tarjeta de identidad */
+  .idc { background: var(--surface); border-radius: var(--r); padding: 14px; }
+  .idc .name { font: italic 800 28px/34px 'Barlow Condensed'; text-transform: uppercase; }
+  .stats { display: flex; gap: 22px; margin-top: 8px; }
+  .stats div { display: flex; align-items: baseline; gap: 5px; }
+  .stats b { font: italic 800 24px/1 'Barlow Condensed'; }
+
+  .lrow { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 0 8px; }
+
+  /* StageCards: 72×80, ETAPA / número / tramo */
+  .cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .cards::-webkit-scrollbar { display: none; }
+  .sc { flex: 0 0 72px; height: 80px; border-radius: var(--r); background: var(--surface); position: relative; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer; transition: background .3s var(--out), box-shadow .3s; }
+  .sc .w { font: 800 12px Inter; letter-spacing: 1.6px; text-transform: uppercase; color: var(--mutedLight); }
+  .sc .n { font: italic 800 28px/34px 'Barlow Condensed'; margin: -4px 0; padding-right: 2px; }
+  .sc .rg { font: 500 12px Inter; color: var(--mutedLight); }
+  .sc .mk { position: absolute; top: 35px; right: 6px; display: flex; }
+  .sc.dl .n { color: var(--blue); }
+  .sc.on { background: var(--accent); color: var(--onAccent); }
+  .sc.on .w, .sc.on .rg { color: rgba(0,0,0,.65); } .sc.on .n { color: var(--onAccent); }
+  .sc.on .mk svg * { stroke: rgba(0,0,0,.65) !important; }
+  .sc.ping { box-shadow: 0 0 0 2px var(--accent); }
+  .sc.add { background: none; border: 1.5px dashed var(--muted); color: var(--accent); font: 900 22px Inter; }
+
+  /* cabecera de etapa */
+  .sh { background: var(--surface); border-radius: var(--r); padding: 16px 14px 14px; margin-top: 12px; }
+  .sh .top { display: flex; gap: 10px; align-items: flex-start; }
+  .sh .tx { flex: 1; min-width: 0; }
+  .brow { font: 800 12px Inter; letter-spacing: 1.6px; text-transform: uppercase; }
+  .ttl { display: flex; align-items: flex-end; gap: 6px; margin-top: 4px; }
+  .ttl .g { font: italic 800 34px/39px 'Barlow Condensed'; color: var(--accent); padding-right: 2px; }
+  .ttl .nm { font: italic 800 28px/34px 'Barlow Condensed'; text-transform: uppercase; }
+  .gear { width: 36px; height: 36px; border-radius: var(--r); background: var(--surface2); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+
+  /* NUEVO · franja de vínculo bajo la cabecera, tras un corte */
+  .link { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--surface2); cursor: pointer; }
+  .link .ic { width: 28px; height: 28px; border-radius: 8px; background: var(--surface2); display: flex; align-items: center; justify-content: center; flex: none; }
+  .link .lt { flex: 1; min-width: 0; }
+  .link .l1 { font: 700 14px/1.3 Inter; color: var(--text); }
+  .link .l2 { font: 500 12px/1.4 Inter; color: var(--mutedLight); }
+  .link .chev { color: var(--muted); font: 500 18px Inter; }
+  .rx { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .rx span { font: 800 11px Inter; color: var(--accent); background: var(--accent10); border-radius: 4px; padding: 2px 6px; }
+
+  .stitle { margin: 20px 0 8px; }
+  .ses { background: var(--surface); border-radius: var(--r); padding: 14px; display: flex; gap: 12px; align-items: center; margin-bottom: 8px; cursor: pointer; }
+  .ses .lab { width: 34px; height: 34px; border-radius: 8px; background: var(--surface2); display: flex; align-items: center; justify-content: center;
+    font: italic 800 22px 'Barlow Condensed'; color: var(--accent); flex: none; }
+  .ses .t { flex: 1; min-width: 0; }
+  .ses .nm { font: 800 15px Inter; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .tag { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent50); border-radius: 4px; padding: 1px 5px; }
+  .ses .chev { color: var(--muted); font: 500 20px Inter; }
+  .addS { text-align: center; padding: 10px 0; font: 900 14px Inter; color: var(--accent50); }
+  .addS b { color: var(--accent); }
+
+  /* editor de sesión (dentro del móvil 2) */
+  .ex { background: var(--surface); border-radius: var(--r); padding: 12px 14px 14px; margin-bottom: 8px; position: relative; }
+  .ex .en { font: 800 15px Inter; display: flex; align-items: center; gap: 6px; }
+  .ex .fields { display: flex; gap: 8px; margin-top: 10px; }
+  .f { flex: 1; background: var(--bg); border-radius: 8px; padding: 7px 8px 6px; position: relative; cursor: pointer; }
+  .f .v { font: italic 800 24px/1 'Barlow Condensed'; }
+  .f .u { font: 500 11px Inter; color: var(--mutedLight); margin-top: 2px; }
+  .f.mod .v { color: var(--accent); }
+  .f.mod::after { content: ''; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 4px; background: var(--accent); }
+  .frozen .f.mod .v { color: var(--text); } .frozen .f.mod::after { display: none; }
+  .ex.hid { background: none; border: 1.5px dashed var(--surface2); }
+  .ex.hid .en { color: var(--muted); text-decoration: line-through; }
+  .ex .act { font: 900 12px Inter; color: var(--accent); margin-left: auto; cursor: pointer; text-decoration: none; }
+  .pop { display: none; background: var(--surface2); border-radius: 8px; padding: 10px 12px; margin-top: 8px; font: 500 12px/1.5 Inter; color: var(--mutedLight); }
+  .pop.open { display: block; }
+  .pop b { color: var(--text); }
+  .pop .row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+
+  .back { font: 900 14px Inter; color: var(--mutedLight); cursor: pointer; }
+
+  /* hoja (DragSheet) */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 5; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 18px 18px 0 0; border-top: 1px solid var(--surface2);
+    padding: 10px 16px 28px; transform: translateY(105%); transition: transform .35s var(--out); z-index: 6; }
+  .phone.sheetOpen .scrim { opacity: 1; pointer-events: auto; }
+  .phone.sheetOpen .sheet { transform: none; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--muted); margin: 0 auto 14px; }
+  .sheet h4 { font: 800 17px Inter; text-align: center; margin-bottom: 18px; }
+  .seg { display: flex; background: var(--surface); border-radius: var(--r); padding: 3px; gap: 3px; margin-top: 8px; }
+  .seg div { flex: 1; text-align: center; padding: 9px 4px; border-radius: 8px; font: 800 13px Inter; color: var(--mutedLight); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg div.on { background: var(--surface2); color: var(--text); }
+  .hint { font: 500 12px/1.5 Inter; color: var(--mutedLight); margin-top: 8px; }
+  .rowA { background: var(--surface); border-radius: var(--r); padding: 12px 14px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .rowA .a1 { font: 800 14px Inter; } .rowA .a2 { font: 500 12px Inter; color: var(--mutedLight); margin-top: 2px; }
+
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 22px; background: var(--surface2); border-radius: var(--r); padding: 12px 14px; font: 700 13px/1.4 Inter;
+    display: flex; gap: 10px; align-items: center; transform: translateY(140%); transition: transform .35s var(--out); z-index: 4; }
+  .toast.show { transform: none; }
+  .toast u { text-decoration: none; color: var(--accent); margin-left: auto; font-weight: 900; }
+</style>
+</head>
+<body>
+
+<h1>Etapas que siguen a la base · v1</h1>
+<p class="lead">Exploración, sin spec. Una etapa derivada no guarda sus ejercicios: guarda <b>de qué etapa parte</b>, <b>su regla</b> (rx) y <b>sus retoques</b>. Lo que se ve se calcula cada vez: la base con la regla aplicada y los retoques encima. <b>Congelar</b> hace lo que la app ya hace hoy: fija los valores y la etapa se olvida de la base. Las dos pantallas son el editor de programa de hoy (P14) con lo nuevo encima.</p>
+
+<div class="wrap">
+
+<!-- ═══════════ 1 · LA BASE ═══════════ -->
+<div class="col">
+<div class="cap">1 · La base, con la tira de etapas</div>
+<div class="phone" id="p1">
+  <div class="scroll">
+    <div class="hdr"><span class="x">Cancelar</span><div class="mid"><div class="eb">Programa</div></div><span class="ok">Guardar</span></div>
+
+    <div class="idc">
+      <div class="caps">Programa</div>
+      <div class="name">Fuerza 12 semanas</div>
+      <div class="stats"><div><b>11</b><span class="lbl">semanas</span></div><div><b>3</b><span class="lbl">sesiones/sem</span></div><div><b>4</b><span class="lbl">etapas</span></div></div>
+    </div>
+
+    <div class="lrow"><span class="caps">Etapas</span><span class="btn">Ver plan</span></div>
+    <div class="cards" id="cards1"></div>
+
+    <div class="sh">
+      <div class="top">
+        <div class="tx">
+          <div class="brow" style="color:var(--accent)">En curso · semana 2</div>
+          <div class="ttl"><span class="g">1</span><span class="nm">Acumulación</span></div>
+          <div class="body" style="margin-top:4px">4 semanas · 3 sesiones/sem</div>
+        </div>
+        <div class="gear"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#949494" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+      </div>
+      <div class="link" onclick="toast(1,'Etapas 2 y 3 se calculan desde esta. La 4 está congelada.')">
+        <div class="ic" data-ico="base"></div>
+        <div class="lt">
+          <div class="l1">Base de 2 etapas</div>
+          <div class="l2">Lo que cambies aquí llega a la 2 y la 3</div>
+        </div>
+        <span class="chev">›</span>
+      </div>
+    </div>
+
+    <div class="caps stitle">Sesiones de la etapa</div>
+    <div class="ses"><div class="lab">A</div><div class="t"><div class="nm">Pierna y empuje</div><div class="lbl" id="metaA">4 ejercicios · 15 series · 55 min</div></div><span class="chev">›</span></div>
+    <div class="ses"><div class="lab">B</div><div class="t"><div class="nm">Tirón</div><div class="lbl">4 ejercicios · 14 series · 50 min</div></div><span class="chev">›</span></div>
+    <div class="ses"><div class="lab">C</div><div class="t"><div class="nm">Cuerpo entero</div><div class="lbl">5 ejercicios · 16 series · 60 min</div></div><span class="chev">›</span></div>
+    <div class="addS">+ Añadir sesión a <b>Acumulación</b></div>
+  </div>
+  <div class="toast" id="t1"><span id="t1x"></span><u>Ver</u></div>
+</div>
+</div>
+
+<div class="note">
+<h3>Lo que hay de nuevo</h3>
+<ul>
+<li><b>Marca en cada ficha de etapa</b>, donde hoy va el punto: <span data-ico="link" style="display:inline-flex;vertical-align:-3px"></span> sigue a la base · <span data-ico="ice" style="display:inline-flex;vertical-align:-3px"></span> congelada · nada = es la base.</li>
+<li><b>Franja de vínculo</b> en la cabecera de la etapa, tras un corte: en la base dice cuántas etapas la siguen; en una derivada, a quién sigue y con qué regla (móvil 2).</li>
+<li>Al guardar un cambio en la base, el toast dice <b>a qué etapas ha llegado</b> y las fichas parpadean. Así el cambio nunca pasa sin avisar.</li>
+</ul>
+<button class="demo" onclick="demoBase()">▶ Cambiar Sentadilla a 5 series en la base</button>
+
+<h3>Reglas</h3>
+<ul>
+<li><b>Una sola base por programa</b>, nada de cadenas. Si la 3 sigue a la 2 y la 2 a la 1, ya no se sabe de dónde sale cada número.</li>
+<li><b>Una etapa que ya ha empezado se congela sola.</b> Si no, editar la base cambiaría por detrás lo que el cliente está haciendo. La base sí se puede editar en curso: es la etapa de hoy y lo editas sabiéndolo.</li>
+<li><b>Migración:</b> las etapas que ya existen pasan a congeladas. Se comportan exactamente como hoy.</li>
+</ul>
+
+<h3>Y la creación</h3>
+<p>Como las etapas se recalculan, <b>da igual cuándo las crees</b>: puedes declarar «4 etapas» antes de meter un solo ejercicio y las fichas se irán rellenando mientras construyes la base. Guardar a medias deja de importar. El creador de P15 pasa a ajustar el carácter de cada etapa: ya no es el paso que «genera» las etapas.</p>
+</div>
+</div>
+
+<!-- ═══════════ 2 · UNA ETAPA QUE LA SIGUE ═══════════ -->
+<div class="wrap">
+<div class="col">
+<div class="cap">2 · Una etapa que sigue a la base</div>
+<div class="phone" id="p2">
+  <!-- vista: etapa -->
+  <div class="scroll" id="v-stage">
+    <div class="hdr"><span class="x">Cancelar</span><div class="mid"><div class="eb">Programa</div></div><span class="ok">Guardar</span></div>
+    <div class="lrow" style="margin-top:6px"><span class="caps">Etapas</span><span class="btn">Ver plan</span></div>
+    <div class="cards" id="cards2"></div>
+
+    <div class="sh">
+      <div class="top">
+        <div class="tx">
+          <div class="brow" style="color:var(--muted)">Siguiente</div>
+          <div class="ttl"><span class="g">2</span><span class="nm">Intensidad</span></div>
+          <div class="body" style="margin-top:4px">3 semanas · 3 sesiones/sem</div>
+        </div>
+        <div class="gear" onclick="sheet(true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#949494" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+      </div>
+      <div class="link" onclick="sheet(true)">
+        <div class="ic" id="linkIc" data-ico="link"></div>
+        <div class="lt">
+          <div class="l1" id="linkL1">Sigue a Etapa 1 · 3 retoques</div>
+          <div class="rx" id="linkRx"><span>−2 reps</span><span>+5 % peso</span></div>
+          <div class="l2" id="linkL2" style="display:none"></div>
+        </div>
+        <span class="chev">›</span>
+      </div>
+    </div>
+
+    <div class="caps stitle">Sesiones de la etapa</div>
+    <div class="ses" onclick="view('session')"><div class="lab">A</div><div class="t"><div class="nm">Pierna y empuje <span class="tag mods">3 retoques</span></div><div class="lbl">4 ejercicios · 14 series · 50 min</div></div><span class="chev">›</span></div>
+    <div class="ses"><div class="lab">B</div><div class="t"><div class="nm">Tirón</div><div class="lbl">4 ejercicios · 14 series · 46 min</div></div><span class="chev">›</span></div>
+    <div class="ses"><div class="lab">C</div><div class="t"><div class="nm">Cuerpo entero</div><div class="lbl">5 ejercicios · 16 series · 55 min</div></div><span class="chev">›</span></div>
+    <div class="addS">+ Añadir sesión a <b>Intensidad</b></div>
+  </div>
+
+  <!-- vista: sesión A de la etapa 2 -->
+  <div class="scroll" id="v-session" style="display:none">
+    <div class="hdr"><span class="back" onclick="view('stage')">‹ Etapa 2</span><div class="mid"><div class="eb">Sesión A</div><div class="ti">Pierna y empuje</div></div><span class="ok">Listo</span></div>
+    <div class="link" style="border-top:0;padding-top:0;margin-top:4px">
+      <div class="ic" id="linkIc2" data-ico="link"></div>
+      <div class="lt"><div class="l2" id="sesHint">Valores calculados desde la Etapa 1. Los que llevan punto son retoques de esta etapa: tócalos para ver de dónde salen.</div></div>
+    </div>
+
+    <div id="exs" style="margin-top:14px"></div>
+  </div>
+
+  <div class="scrim" onclick="sheet(false)"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h4>Ajustes de etapa</h4>
+    <div class="caps">De dónde sale</div>
+    <div class="seg" id="seg">
+      <div class="on" onclick="setFrozen(false)"><span data-ico="link"></span>Sigue a Etapa 1</div>
+      <div onclick="setFrozen(true)"><span data-ico="ice"></span>Congelada</div>
+    </div>
+    <div class="hint" id="segHint">Lo que cambies en la Etapa 1 llega aquí con la regla aplicada. Tus 3 retoques se mantienen.</div>
+
+    <div class="caps" style="margin-top:22px">Regla</div>
+    <div class="rowA"><div><div class="a1">−2 reps · +5 % peso</div><div class="a2">Intensidad, desde la Etapa 1</div></div><span class="btn">Cambiar</span></div>
+
+    <div class="caps" style="margin-top:22px">Retoques</div>
+    <div class="rowA" id="resetAll"><div><div class="a1">Quitar los 3 retoques</div><div class="a2">Vuelve a ser la Etapa 1 con la regla, sin más</div></div><span class="btn" style="color:var(--red)">Quitar</span></div>
+  </div>
+
+  <div class="toast" id="t2"><span id="t2x"></span><u>Deshacer</u></div>
+</div>
+</div>
+
+<div class="note">
+<h3>Cómo se edita una etapa que sigue a otra</h3>
+<ul>
+<li><b>Cambias un campo</b> (reps de Press banca): ese campo es ahora un retoque. Lleva punto lima y deja de seguir a la base. Lo demás la sigue. Tócalo para ver el valor calculado y <b>Restablecer</b>.</li>
+<li><b>Añades un ejercicio</b> solo aquí: etiqueta «Solo en esta etapa».</li>
+<li><b>Quitas un ejercicio</b>: queda como «Quitado en esta etapa», con línea discontinua, y se puede volver a mostrar. Aunque la base lo cambie, aquí no vuelve.</li>
+<li><b>La base borra un ejercicio que tenías retocado</b>: se va con ella y el retoque se descarta, con aviso.</li>
+</ul>
+<button class="demo" onclick="view('session')">▶ Abrir la sesión A</button>
+<button class="demo" onclick="sheet(true)">▶ Abrir el engranaje</button>
+
+<h3>Congelar</h3>
+<p>En el engranaje, «De dónde sale»: <b>Sigue a Etapa 1 | Congelada</b>. Al congelar, los valores calculados quedan fijos y los puntos desaparecen, porque todo es ya de la etapa. Volver a «Sigue» pregunta si quieres mantener lo que difiera como retoques o empezar de cero. Si nadie ha tocado nada mientras estaba congelada, no pregunta.</p>
+
+<h3>Por decidir</h3>
+<ul>
+<li>¿«Congelada» se muestra siempre o solo cuando hay alguna que sigue? Con todas congeladas (lo de hoy), la franja sobra.</li>
+<li>Programas asignados: si el entrenador cambia la base, ¿las etapas futuras del cliente cambian sin más (lo que propongo) o se avisa al cliente?</li>
+<li>Requisito técnico: ids de ejercicio estables entre etapas. Sin eso no se sabe que la Sentadilla de la 2 es la de la 1.</li>
+<li>Es un cambio de modelo: encaja dentro del refactor de datos (P24 / R0–R5), no antes.</li>
+</ul>
+</div>
+</div>
+
+<script>
+const ICO = {
+  base: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v6" stroke="#949494"/><path d="M12 9 5 16M12 9l7 7M12 9v12" stroke="rgba(170,226,22,.65)"/><circle cx="12" cy="9" r="2" stroke="#949494"/></svg>',
+  link: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" stroke="#949494"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="rgba(170,226,22,.65)"/></svg>',
+  ice:  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" stroke="#949494"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2" stroke="rgba(76,133,255,.8)"/></svg>',
+};
+function icons(root = document) { root.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ICO[e.dataset.ico]; }); }
+
+// fichas de etapa (StageCards) — mk: base | link | ice
+const STAGES = [
+  { n: 1, rg: 'sem 1-4',  mk: 'base' },
+  { n: 2, rg: 'sem 5-7',  mk: 'link' },
+  { n: 3, rg: 'sem 8-10', mk: 'link' },
+  { n: 4, rg: 'sem 11',   mk: 'ice', dl: true },
+];
+function cards(el, sel) {
+  el.innerHTML = STAGES.map(s => `<div class="sc ${s.n === sel ? 'on' : ''} ${s.dl ? 'dl' : ''}" data-n="${s.n}">
+    <span class="w">Etapa</span><span class="n">${s.n}</span><span class="rg">${s.rg}</span>
+    ${s.mk !== 'base' ? `<span class="mk" data-ico="${s.mk}"></span>` : ''}</div>`).join('') + '<div class="sc add">+</div>';
+  icons(el);
+}
+
+function toast(p, text) {
+  const t = document.getElementById('t' + p);
+  document.getElementById('t' + p + 'x').textContent = text;
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function demoBase() {
+  document.getElementById('metaA').textContent = '4 ejercicios · 16 series · 58 min';
+  toast(1, 'Sentadilla 5 × 8 · llega a la Etapa 2 y 3');
+  document.querySelectorAll('#cards1 .sc[data-n="2"], #cards1 .sc[data-n="3"]').forEach((c, i) => {
+    setTimeout(() => { c.classList.add('ping'); setTimeout(() => c.classList.remove('ping'), 700); }, 150 + i * 160);
+  });
+}
+
+// ── móvil 2 ──
+// base = Etapa 1; regla = −2 reps, +5 % peso; mod = retoque { campo: [calculado, retocado] }
+const EXS = [
+  { name: 'Sentadilla', base: [4, 8, 80] },
+  { name: 'Press banca', base: [4, 8, 60], mod: { 1: 5 } },
+  { name: 'Peso muerto rumano', only: [3, 6, 70] },
+  { name: 'Remo con barra', base: [3, 10, 50], mod: { 2: 55 } },
+  { name: 'Plancha', base: [3, 40, 0], hidden: true, secs: true },
+];
+const UNITS = ['series', 'reps', 'kg'];
+let frozen = false;
+const calc = ([s, r, kg]) => [s, r - 2, Math.round(kg * 1.05 / 2.5) * 2.5];
+
+function renderExs() {
+  const root = document.getElementById('exs');
+  root.classList.toggle('frozen', frozen);
+  root.innerHTML = EXS.map((e, i) => {
+    if (e.hidden) {
+      return `<div class="ex hid"><div class="en">${e.name}<span class="act">Volver a mostrar</span></div>
+        <div class="lbl" style="margin-top:4px">Quitado en esta etapa. Sigue en la Etapa 1.</div></div>`;
+    }
+    const vals = e.only ? e.only : calc(e.base);
+    const fields = vals.map((v, k) => {
+      const m = e.mod && e.mod[k] != null;
+      return `<div class="f ${m ? 'mod' : ''}" ${m ? `onclick="pop(${i})"` : ''}><div class="v">${m ? e.mod[k] : v}</div><div class="u">${UNITS[k]}</div></div>`;
+    }).join('');
+    const modK = e.mod ? +Object.keys(e.mod)[0] : null;
+    const popEl = e.mod ? `<div class="pop" id="pop${i}">
+        Calculado: <b>${calc(e.base)[modK]} ${UNITS[modK]}</b> (Etapa 1: ${e.base[modK]}, ${modK === 1 ? '−2' : '+5 %'}).<br>Retocado a <b>${e.mod[modK]}</b> en esta etapa.
+        <div class="row"><span>Si la Etapa 1 cambia, este campo no.</span><span class="btn" onclick="resetMod(${i});event.stopPropagation()">Restablecer</span></div></div>` : '';
+    return `<div class="ex"><div class="en">${e.name}${e.only && !frozen ? ' <span class="tag">Solo en esta etapa</span>' : ''}</div><div class="fields">${fields}</div>${frozen ? '' : popEl}</div>`;
+  }).join('');
+}
+function pop(i) { if (frozen) return; document.getElementById('pop' + i)?.classList.toggle('open'); }
+function resetMod(i) { delete EXS[i].mod; renderExs(); updateCount(); toast(2, 'Vuelve al valor calculado'); }
+
+function modsCount() { return EXS.filter(e => e.mod || e.hidden || e.only).length; }
+function updateCount() {
+  const n = modsCount();
+  const word = n === 1 ? 'retoque' : 'retoques';
+  document.querySelectorAll('.mods').forEach(t => { t.textContent = `${n} ${word}`; t.style.display = n && !frozen ? '' : 'none'; });
+  if (!frozen) document.getElementById('linkL1').textContent = n ? `Sigue a Etapa 1 · ${n} ${word}` : 'Sigue a Etapa 1';
+  document.querySelector('#resetAll .a1').textContent = `Quitar los ${n} ${word}`;
+  document.getElementById('segHint').textContent = frozen
+    ? 'Los valores son fijos: lo que cambies en la Etapa 1 ya no llega aquí.'
+    : `Lo que cambies en la Etapa 1 llega aquí con la regla aplicada. Tus ${n} ${word} se mantienen.`;
+}
+
+function setFrozen(f) {
+  frozen = f;
+  document.querySelectorAll('#seg div').forEach((d, k) => d.classList.toggle('on', k === (f ? 1 : 0)));
+  STAGES[1].mk = f ? 'ice' : 'link';
+  cards(document.getElementById('cards2'), 2);
+  ['linkIc', 'linkIc2'].forEach(id => { const e = document.getElementById(id); e.dataset.ico = f ? 'ice' : 'link'; });
+  icons(document.getElementById('p2'));
+  document.getElementById('linkL1').textContent = f ? 'Congelada' : '';
+  document.getElementById('linkRx').style.display = f ? 'none' : '';
+  const l2 = document.getElementById('linkL2');
+  l2.style.display = f ? '' : 'none';
+  l2.textContent = 'Salió de la Etapa 1. Ya no cambia con ella.';
+  document.getElementById('resetAll').style.display = f ? 'none' : '';
+  document.getElementById('sesHint').textContent = f
+    ? 'Etapa congelada: estos valores son suyos y no cambian con la Etapa 1.'
+    : 'Valores calculados desde la Etapa 1. Los que llevan punto son retoques de esta etapa: tócalos para ver de dónde salen.';
+  renderExs(); updateCount();
+  toast(2, f ? 'Etapa 2 congelada' : 'La Etapa 2 vuelve a seguir a la 1');
+}
+
+function view(v) {
+  document.getElementById('v-stage').style.display = v === 'stage' ? '' : 'none';
+  document.getElementById('v-session').style.display = v === 'session' ? '' : 'none';
+}
+function sheet(open) { document.getElementById('p2').classList.toggle('sheetOpen', open); }
+
+document.getElementById('resetAll').onclick = () => {
+  EXS.forEach(e => { delete e.mod; e.hidden = false; });
+  EXS.splice(EXS.findIndex(e => e.only), 1);
+  renderExs(); updateCount(); sheet(false); toast(2, 'Retoques quitados');
+};
+
+cards(document.getElementById('cards1'), 1);
+cards(document.getElementById('cards2'), 2);
+icons();
+renderExs(); updateCount();
+</script>
+</body>
+</html>

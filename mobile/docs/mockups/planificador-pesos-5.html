@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparar · v5</title>
+<meta name="claude:search" content="Maqueta móvil de la pantalla Preparar de una app de entrenamiento, versión 4: tarjetas por ejercicio, series, reps, peso y RPE con controles de más y menos, filas de series que se añaden y quitan, porcentaje del 1RM y recámara estimada. Fondo oscuro con acento lima.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
+<style>
+/* Base: «Preparar sesiones» de clientes-sin-app-14.html (C13 §5). v4: una sola vez
+   (varias veces aparcado), RPE como cuarta cifra, recámara estimada en escala RPE,
+   filas con la misma forma que una sola fila. */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --red:#ff5e58;
+  --orange15:rgba(251,146,60,.15); --accent15:rgba(170,226,22,.14);
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px;
+  --r-sm:6px; --r-md:10px; --r-lg:16px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+.wrap{max-width:1000px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 320px; max-width:480px; display:grid; gap:14px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0; letter-spacing:-.5px}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:6px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.notes b{color:var(--text)}
+.cases{display:flex; flex-wrap:wrap; gap:6px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column}
+.shdr{display:flex; align-items:center; gap:12px; padding:44px var(--lg) 0}
+.back{width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; color:var(--mutedLight); font:800 18px var(--inter)}
+.shdr .eb{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent)}
+.shdr .tt{font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.sbody{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 var(--lg) var(--lg)}
+.sbody::-webkit-scrollbar{display:none}
+.top{position:sticky; top:0; z-index:2; background:var(--bg); padding:12px 0 8px}
+.pseg{display:flex; background:var(--surface2); border-radius:var(--r-md); padding:3px; gap:3px}
+.pseg button{flex:1; text-align:center; padding:8px 0; border-radius:var(--r-sm); font:italic 800 18px/20px var(--barlow); color:var(--mutedLight)}
+.pseg button.on{background:var(--accent); color:var(--onAccent)}
+
+.pex{margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface)}
+.pex > button{display:flex; align-items:center; gap:10px; width:100%; padding:12px}
+.pex .t{flex:1; min-width:0}
+.pex .n{font:800 15px/20px var(--inter)}
+.pex .m{font:600 13px/18px var(--inter); color:var(--mutedLight); margin-top:2px}
+.pex.chg .m{color:var(--orange)}
+/* Varias filas: una pastilla por fila, con la misma forma que una fila sola */
+.pills{display:flex; gap:4px; flex-wrap:wrap; margin-top:5px}
+.pills span{background:var(--surface2); border-radius:6px; padding:3px 7px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.pills span.c{color:var(--orange)}
+.cv{color:var(--muted); font:800 16px var(--inter); transition:transform .2s}
+.pex.on .cv{transform:rotate(90deg)}
+.pbody{display:none; padding:0 12px 12px}
+.pex.on .pbody{display:block}
+.ptag{font:800 10px/14px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:3px 7px; border-radius:999px; white-space:nowrap}
+.ptag.rec{background:var(--accent15); color:var(--accent)}
+.ptag.cus{background:var(--orange15); color:var(--orange)}
+.ptag.rep{background:var(--surface3); color:var(--text)}
+.recline{display:flex; align-items:center; margin:-4px 0 4px}
+.recline button{font:700 12px var(--inter); color:var(--mutedLight); min-height:44px; display:flex; align-items:center}
+
+/* v5: dos niveles como mucho. Tarjeta en surface; dentro, solo líneas surface2 y botones surface2 */
+.th, .tr{display:grid; align-items:center; gap:4px}
+.th{padding:4px 0; font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.th span, .tr > span{text-align:center}
+.th span:nth-child(3), .tr > span:nth-child(3){text-align:right; padding-right:6px}
+.tr{width:100%; height:48px; border-top:1px solid var(--surface2)}
+.tr > span{font:800 16px/20px var(--inter); color:var(--mutedLight)}
+.tr.on > span{color:var(--text)}
+.tr .c, .tr.on .c{color:var(--orange)}
+.tr .dim{color:var(--muted)}
+.tr .pc{font:700 13px var(--inter)}
+.tr .pc.w{color:var(--red)}
+.tr .ch{color:var(--muted); font:800 14px var(--inter); transition:transform .2s}
+.tr.on .ch{transform:rotate(90deg); color:var(--text)}
+.open{padding:0 0 4px}
+/* prw de C13 */
+.prw{display:flex; align-items:center; gap:6px; padding:5px 0; border-top:1px solid var(--surface2)}
+.prw .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.prw .l small{display:block; font:500 11px/14px var(--inter); color:var(--muted)}
+.prw b{min-width:88px; text-align:center; font:900 22px/26px var(--inter)}
+.prw b span{font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.prw b.dim{color:var(--muted)}
+.prw.chg b{color:var(--orange)}
+.prw > button{width:44px; height:44px; border-radius:var(--r-sm); background:var(--surface2); display:grid; place-items:center; font:800 18px var(--inter)}
+.sug{display:inline-block; white-space:nowrap; margin-top:4px; background:var(--accent15); color:var(--accent); border-radius:999px; padding:5px 9px; font:800 12px/16px var(--inter)}
+/* Lecturas: sin relleno, dos columnas con línea en medio, alto fijo */
+.read{display:grid; grid-template-columns:1fr 1px 1fr; border-top:1px solid var(--surface2)}
+.read > hr{all:unset; background:var(--surface3); margin:10px 0}
+.gauge{padding:10px 12px 10px 0; height:84px; display:flex; flex-direction:column}
+.gauge + hr + .gauge{padding:10px 0 10px 12px}
+.gauge .k{font:800 11px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--muted)}
+.gauge .v{font:900 18px/24px var(--inter); margin-top:2px; white-space:nowrap}
+.gauge .v span{font:700 12px var(--inter); color:var(--mutedLight); margin-left:3px}
+.gauge.w .v{color:var(--red)}
+.gauge .ft{margin-top:auto; font:600 12px/16px var(--inter); color:var(--mutedLight); white-space:nowrap}
+.gauge .ft .ok{color:var(--accent)}
+.bar{height:6px; border-radius:3px; background:var(--surface2); margin-top:auto; position:relative; overflow:hidden}
+.bar i{position:absolute; inset:0 auto 0 0; border-radius:3px; background:var(--accent)}
+/* Escala RPE 5–10: punto = lo que saldrá, raya = lo que pides */
+.scale{position:relative; height:6px; border-radius:3px; background:var(--surface2); margin-top:auto; margin-bottom:5px}
+.scale i{position:absolute; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:5px; background:var(--mutedLight)}
+.scale i.ok{background:var(--accent)}
+.gauge.w .scale i{background:var(--red)}
+.scale u{position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--text); border-radius:1px}
+.lnk{display:flex; align-items:center; min-height:44px; font:700 13px var(--inter); color:var(--mutedLight); border-top:1px solid var(--surface2); width:100%}
+.unit{display:flex; align-items:center; justify-content:space-between; margin-top:4px; font:700 12px/16px var(--inter); color:var(--mutedLight)}
+.useg{display:flex; background:var(--surface2); border-radius:999px; padding:3px; gap:3px}
+.useg button{padding:0 13px; height:32px; display:flex; align-items:center; border-radius:999px; font:800 12px var(--inter); color:var(--mutedLight)}
+.useg button.on{background:var(--accent); color:var(--onAccent)}
+.tools{display:flex; gap:6px; margin-top:10px}
+.tools button{flex:1; height:44px; border-radius:var(--r-md); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:800 13px var(--inter)}
+.last{margin:6px 0 8px; font:500 12px/16px var(--inter); color:var(--muted)}
+.sfoot{display:flex; gap:6px; padding:var(--md) var(--lg) 18px; border-top:1px solid #1d1d1d}
+.sfoot button{flex:1; height:50px; border-radius:var(--r-lg); background:var(--surface2); display:flex; align-items:center; justify-content:center; font:900 15px var(--inter)}
+.sfoot button.pri{background:var(--accent); color:var(--onAccent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="notes">
+  <h1>Preparar · v5</h1>
+  <p>Una sola vez (la próxima sesión). Cambios tras la v4 y la revisión de un diseñador de UI.</p>
+  <div class="cases" id="cases"></div>
+
+  <h2>Un solo color dentro de la tarjeta</h2>
+  <ul>
+    <li>Tarjeta en <b>surface</b>; dentro, solo líneas finas y los botones − / +. Fuera el fondo de la tabla, el de la fila abierta y el de las cajas.</li>
+    <li>La fila abierta se marca con sus cifras en blanco y el › girado. Debajo, el mismo bloque − / + que con una fila sola.</li>
+    <li>La columna RPE de la tabla solo sale si alguna fila lo lleva.</li>
+  </ul>
+
+  <h2>El peso dice cómo cuadrar el RPE</h2>
+  <ul>
+    <li>Con RPE marcado y un peso que no cuadra, bajo «Peso» sale una píldora: <b>↓ 50 kg · RPE 7</b>. Un toque la aplica. Si las reps no salen, sin RPE, también sugiere el peso.</li>
+    <li>La caja <b>Saldrá</b> habla en una unidad: <b>RPE ≈ 8</b>, «2 en recámara» debajo, y la escala con el punto (lima si cuadra con la raya de lo pedido).</li>
+  </ul>
+
+  <h2>Cajas fijas</h2>
+  <ul>
+    <li>1RM y Saldrá miden siempre lo mismo: rótulo, valor y pie, sin textos largos («−1 rep» en vez de «1 rep no sale»).</li>
+  </ul>
+
+  <h2>Más cosas</h2>
+  <ul>
+    <li>Cifras editables más grandes (22) y botones de 44: lo que tocas pesa más que lo que lees.</li>
+    <li>La píldora de progresión se queda en la cabecera, abierta o cerrada. «Volver a lo recomendado» solo si lo has cambiado.</li>
+    <li>Rojo = no le salen; naranja = lo has cambiado tú.</li>
+    <li>Última vez en una línea, arriba. Añadir y quitar fila como enlaces de texto.</li>
+    <li>«Carga en kg · % 1RM» aquí y en el editor del programa: son intercambiables. Al cliente le llega siempre peso.</li>
+  </ul>
+</div>
+
+<div class="phone">
+  <div class="shdr"><button class="back" aria-label="Volver">‹</button><div><div class="eb">Ana López</div><div class="tt">Preparar sesiones</div></div></div>
+  <div class="sbody" id="body"></div>
+  <div class="sfoot"><button>Guardar</button><button class="pri">Enviar</button></div>
+</div>
+</div>
+
+<script>
+{
+const fmt = (v) => (Math.round(v * 10) / 10).toLocaleString('es-ES');
+const r25 = (v) => Math.round(v / 2.5) * 2.5;
+const r05 = (v) => Math.round(v * 2) / 2;
+const epley = (w, r) => w * (1 + r / 30);
+const MAX_REPS = 12; // oneRm.js MAX_RELIABLE_REPS
+
+// rows[r] = lo del programa + pin (lo que cambia el entrenador). last.rows[r] = lo que hizo (null si la fila es nueva).
+const row = (sets, reps, pin = {}) => ({ sets, reps, rpe: null, pin });
+function base() {
+  return { ex: [
+    { n: 'Sentadilla con barra', inc: 2.5, unit: 'kg', rows: [row(3, 5, { load: 100 })],
+      last: { d: 'lun 8', rpe: 6, ok: true, rows: [{ kg: 95, reps: [5, 5, 5] }] } },
+    { n: 'Press banca con barra', inc: 2.5, unit: 'kg', rows: [row(4, 6)],
+      last: { d: 'lun 8', rpe: 7.5, ok: true, rows: [{ kg: 50, reps: [6, 6, 6, 6] }] } },
+    { n: 'Remo con barra', inc: 2.5, unit: 'kg', rows: [row(3, 10)],
+      last: { d: 'lun 8', rpe: 8, ok: true, rows: [{ kg: 50, reps: [10, 10, 10] }] } },
+  ] };
+}
+const CASES = {
+  normal: { label: 'Normal', make: base },
+  rows: { label: 'Con filas', make() {
+    const b = base();
+    b.ex.splice(1, 0, { n: 'Peso muerto', inc: 2.5, unit: 'kg', rows: [row(2, 10), row(2, 5), row(2, 3, { load: 110 })],
+      last: { d: 'lun 8', rpe: 8, ok: true, rows: [{ kg: 80, reps: [10, 10] }, { kg: 95, reps: [5, 5] }, { kg: 105, reps: [3, 3] }] } });
+    b.open = 1; b.row = 2;
+    return b;
+  } },
+  rpe: { label: 'Con RPE', make() {
+    const b = base();
+    b.ex[0].rows[0].pin.rpe = 8;
+    b.ex[2].rows[0].pin.rpe = 7;
+    b.open = 2;
+    return b;
+  } },
+  fail: { label: 'Tras un fallo', make() {
+    const b = base();
+    const sq = b.ex[0];
+    sq.rows[0].pin = {};
+    sq.last = { d: 'lun 15', rpe: 9.5, ok: false, e1: 123.5, rows: [{ kg: 100, reps: [5, 4, 3] }] };
+    return b;
+  } },
+  pct: { label: 'En % del 1RM', make() {
+    const b = base();
+    b.ex[0].unit = 'pct';
+    b.ex[0].rows[0].pin = { load: 80 };
+    return b;
+  } },
+};
+
+const S = {};
+function load(k) {
+  const b = CASES[k].make();
+  Object.assign(S, { c: k, d: b, orig: CASES[k].make(), open: b.open ?? 0, row: b.row ?? -1 });
+}
+
+const lastOf = (ex, r) => ex.last.rows[r] ?? ex.last.rows.filter(Boolean).at(-1);
+function e1rm(ex) {
+  if (ex.last.e1) return ex.last.e1;
+  const top = ex.last.rows.filter(Boolean).reduce((a, b) => (b.kg > a.kg ? b : a));
+  return epley(top.kg, Math.min(MAX_REPS, top.reps[0] + (10 - ex.last.rpe)));
+}
+// La regla rellena; lo preparado manda
+function rule(ex, r) {
+  const L = lastOf(ex, r);
+  const kg = ex.last.ok ? L.kg + ex.inc : L.kg;
+  return ex.unit === 'pct' ? r05((kg / e1rm(ex)) * 100) : kg;
+}
+function get(ex, r, f) {
+  const p = ex.rows[r].pin[f];
+  if (p !== undefined) return { v: p, cus: true };
+  return { v: f === 'load' ? rule(ex, r) : ex.rows[r][f], cus: false };
+}
+const kgOf = (ex, v) => ex.unit === 'pct' ? r25((v / 100) * e1rm(ex)) : v;
+const canDo = (one, kg) => Math.max(0, Math.floor(30 * (one / kg - 1) + 0.25));
+const custom = (ex) => ex.struct || ex.rows.some((r) => Object.keys(r.pin).length);
+
+function tag(ex) {
+  if (custom(ex)) return '<span class="ptag cus">Personalizado</span>';
+  if (!ex.last.ok) return '<span class="ptag rep">= Repite</span>';
+  return `<span class="ptag rec">↑ +${fmt(ex.inc)}${ex.unit === 'pct' ? ' %' : ' kg'}</span>`;
+}
+
+// Peso al que esas reps caen en el RPE pedido (Epley al revés con la recámara)
+const kgForRpe = (one, reps, rpe) => r25(one / (1 + (reps + 10 - rpe) / 30));
+// Lo que sale con lo puesto, y si hay que mover el peso (RPE marcado, o reps que no salen)
+function predict(ex, r) {
+  const one = e1rm(ex), reps = get(ex, r, 'reps').v, kg = kgOf(ex, get(ex, r, 'load').v);
+  const want = get(ex, r, 'rpe').v;
+  if (reps > MAX_REPS) return { one, kg, reps, want, na: true };
+  const rir = canDo(one, kg) - reps;
+  const est = Math.min(10, 10 - rir);
+  const target = want ?? (rir < 0 ? 10 : null);
+  const to = target == null ? kg : kgForRpe(one, reps, target);
+  return { one, kg, reps, want, rir, est, target, delta: to - kg, ok: want != null && Math.abs(est - want) <= 1 };
+}
+
+function reading(ex, r) {
+  const p = predict(ex, r);
+  const pct = Math.round((p.kg / p.one) * 100);
+  const first = `<div class="gauge"><div class="k">1RM ${fmt(Math.round(p.one))} <span style="text-transform:none">kg</span></div>
+    <div class="v tnum">${ex.unit === 'pct' ? `${fmt(p.kg)}<span>kg</span>` : `${pct}<span>% RM</span>`}</div>
+    <div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div></div><hr>`;
+  if (p.na) return `<div class="read">${first}<div class="gauge"><div class="k">Saldrá</div><div class="v">—</div><div class="ft">Sin cálculo con más de ${MAX_REPS} reps</div></div></div>`;
+  const pos = (x) => `${((Math.max(5, Math.min(10, x)) - 5) / 5) * 100}%`;
+  const bad = p.rir < 0;
+  return `<div class="read">${first}
+    <div class="gauge ${bad ? 'w' : ''}"><div class="k">Saldrá</div>
+      <div class="v tnum">${bad ? `${p.rir}<span>${p.rir === -1 ? 'rep' : 'reps'}</span>` : `RPE ≈ ${p.est}`}</div>
+      <div class="ft">${bad ? 'No le salen' : `${p.rir} en recámara`}</div>
+      <div class="scale"><i class="${p.ok ? 'ok' : ''}" style="left:${pos(p.est)}"></i>${p.want != null ? `<u style="left:${pos(p.want)}"></u>` : ''}</div></div>
+  </div>`;
+}
+
+const STEP = { sets: 1, reps: 1, load: 2.5, rpe: 0.5 };
+function prws(ex, r) {
+  const lab = { sets: 'Series', reps: 'Reps', load: ex.unit === 'pct' ? '% 1RM' : 'Peso', rpe: 'RPE' };
+  const p = predict(ex, r);
+  return ['sets', 'reps', 'load', 'rpe'].map((f) => {
+    const x = get(ex, r, f);
+    const unit = f === 'load' ? (ex.unit === 'pct' ? '%' : 'kg') : '';
+    const rec = f === 'load' ? rule(ex, r) : ex.rows[r][f];
+    let sub = '';
+    if (f === 'rpe') sub = x.v == null ? '<small>Lo apunta el cliente</small>' : '';
+    else if (x.cus) sub = `<small>recom. ${fmt(rec)}${unit ? ' ' + unit : ''}</small>`;
+    if (f === 'load' && !p.na && p.target != null && Math.abs(p.delta) >= 2.5) {
+      const to = p.kg + p.delta;
+      sub += `<button class="sug" data-fix="${r}:${p.target}">${p.delta < 0 ? '↓' : '↑'} ${fmt(to)} kg${p.want != null ? ` · RPE ${fmt(p.want)}` : ''}</button>`;
+    }
+    const v = x.v == null ? '<b class="dim">—</b>' : `<b class="tnum">${fmt(x.v)}${unit ? `<span>${unit}</span>` : ''}</b>`;
+    return `<div class="prw ${x.cus && f !== 'rpe' ? 'chg' : ''}"><span class="l">${lab[f]}${sub}</span>
+      <button data-bump="${r}:${f}:-1" aria-label="Menos ${lab[f]}">−</button>${v}<button data-bump="${r}:${f}:1" aria-label="Más ${lab[f]}">+</button></div>`;
+  }).join('') + reading(ex, r);
+}
+
+const sxr = (ex, r, rpe = true) => `${get(ex, r, 'sets').v}×${get(ex, r, 'reps').v} · ${fmt(kgOf(ex, get(ex, r, 'load').v))} kg${rpe && get(ex, r, 'rpe').v != null ? ` · @${fmt(get(ex, r, 'rpe').v)}` : ''}`;
+const doneTxt = (L) => (L.reps.every((x) => x === L.reps[0]) ? `${L.reps.length}×${L.reps[0]}` : L.reps.join('·')) + ` · ${fmt(L.kg)} kg`;
+const lastLine = (ex) => `<p class="last">Última vez · ${ex.last.d} · @${fmt(ex.last.rpe)} · ${ex.last.rows.filter(Boolean).map(doneTxt).join(' / ')}</p>`;
+
+function card(ex, i) {
+  const on = S.open === i, cus = custom(ex);
+  const multi = ex.rows.length > 1;
+  const one = e1rm(ex);
+  const head = multi
+    ? `<div class="pills">${ex.rows.map((rw, r) => `<span class="${Object.keys(rw.pin).length ? 'c' : ''}">${sxr(ex, r, false)}</span>`).join('')}</div>`
+    : `<div class="m tnum">${sxr(ex, 0).replace('×', ' × ')}</div>`;
+
+  let body;
+  if (!multi) {
+    body = `${prws(ex, 0)}<button class="lnk" data-add>+ Añadir fila</button>`;
+  } else {
+    const hasRpe = ex.rows.some((_, r) => get(ex, r, 'rpe').v != null);
+    const cols = `grid-template-columns:44px 44px 1fr ${hasRpe ? '40px ' : ''}52px 14px`;
+    body = `<div class="th" style="${cols}"><span>Series</span><span>Reps</span><span>kg</span>${hasRpe ? '<span>RPE</span>' : ''}<span>% RM</span><span></span></div>
+      ${ex.rows.map((rw, r) => {
+        const s = get(ex, r, 'sets'), re = get(ex, r, 'reps'), l = get(ex, r, 'load'), rp = get(ex, r, 'rpe');
+        const kg = kgOf(ex, l.v);
+        const over = re.v <= MAX_REPS && canDo(one, kg) < re.v;
+        return `<button class="tr ${S.row === r ? 'on' : ''}" data-row="${r}" style="${cols}">
+          <span class="${s.cus ? 'c' : ''}">${s.v}</span>
+          <span class="${re.cus ? 'c' : ''}">${re.v}</span>
+          <span class="tnum ${l.cus ? 'c' : ''}">${fmt(kg)}</span>
+          ${hasRpe ? `<span class="${rp.v == null ? 'dim' : ''}">${rp.v == null ? '—' : fmt(rp.v)}</span>` : ''}
+          <span class="pc tnum ${over ? 'w' : ''}">${Math.round((kg / one) * 100)} %</span><span class="ch">›</span></button>
+          ${S.row === r ? `<div class="open">${prws(ex, r)}<button class="lnk" data-del="${r}">✕ Quitar esta fila</button></div>` : ''}`;
+      }).join('')}
+      <button class="lnk" data-add>+ Añadir fila</button>`;
+  }
+
+  return `<div class="pex ${on ? 'on' : ''} ${cus ? 'chg' : ''}">
+    <button data-open="${i}"><span class="t"><div class="n">${ex.n}</div>${head}</span>${tag(ex)}<span class="cv">›</span></button>
+    <div class="pbody">
+      ${lastLine(ex)}
+      ${body}
+      ${cus ? '<div class="recline"><button data-rec>↺ Volver a lo recomendado</button></div>' : ''}
+      <div class="unit"><span>Carga en</span><span class="useg"><button data-unit="kg" class="${ex.unit === 'kg' ? 'on' : ''}">kg</button><button data-unit="pct" class="${ex.unit === 'pct' ? 'on' : ''}">% 1RM</button></span></div>
+      <div class="tools"><button>⇄ Sustituir</button><button>✎ Añadir nota</button></div>
+    </div></div>`;
+}
+
+function render() {
+  document.getElementById('cases').innerHTML = Object.entries(CASES).map(([k, c]) => `<button class="ctl" data-case="${k}" aria-pressed="${S.c === k}">${c.label}</button>`).join('');
+  document.getElementById('body').innerHTML = `
+    <div class="top"><div class="pseg">${['A', 'B', 'C'].map((x) => `<button class="${x === 'A' ? 'on' : ''}">${x}</button>`).join('')}</div></div>
+    ${S.d.ex.map(card).join('')}`;
+}
+
+function setPin(ex, r, f, v) {
+  const rw = ex.rows[r];
+  delete rw.pin[f];
+  const rec = f === 'load' ? rule(ex, r) : rw[f];
+  if (v !== rec) rw.pin[f] = v;
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-case],[data-open],[data-row],[data-bump],[data-unit],[data-rec],[data-add],[data-del],[data-fix]');
+  if (!b) return;
+  const ex = S.d.ex[S.open];
+  const ds = b.dataset;
+  if (ds.case) load(ds.case);
+  else if (ds.open) { const i = Number(ds.open); S.open = S.open === i ? -1 : i; S.row = -1; }
+  else if (ds.row) { const r = Number(ds.row); S.row = S.row === r ? -1 : r; }
+  else if (ds.unit) {
+    if (ex.unit !== ds.unit) {
+      const one = e1rm(ex);
+      for (const rw of ex.rows) if (rw.pin.load != null) rw.pin.load = ds.unit === 'pct' ? r05((rw.pin.load / one) * 100) : r25((rw.pin.load / 100) * one);
+      ex.unit = ds.unit;
+    }
+  }
+  else if ('rec' in ds) { S.d.ex[S.open] = structuredClone(S.orig.ex[S.open]); S.d.ex[S.open].rows.forEach((rw) => (rw.pin = {})); S.row = -1; }
+  else if ('add' in ds) {
+    const r = ex.rows.length - 1;
+    ex.rows.push(row(get(ex, r, 'sets').v, get(ex, r, 'reps').v, { ...ex.rows[r].pin }));
+    ex.last.rows.push(null);
+    ex.struct = true; S.row = ex.rows.length - 1;
+  }
+  else if (ds.del) {
+    const r = Number(ds.del);
+    ex.rows.splice(r, 1); ex.last.rows.splice(r, 1);
+    if (!ex.last.rows.some(Boolean)) ex.last.rows = [S.orig.ex[S.open].last.rows.at(-1)];
+    ex.struct = true; S.row = -1;
+  }
+  else if (ds.fix) {
+    const [r0, t] = ds.fix.split(':'); const r = Number(r0), one = e1rm(ex);
+    const kg = kgForRpe(one, get(ex, r, 'reps').v, Number(t));
+    setPin(ex, r, 'load', ex.unit === 'pct' ? r05((kg / one) * 100) : kg);
+  }
+  else if (ds.bump) {
+    const [r0, f, d] = ds.bump.split(':'); const r = Number(r0); const dir = Number(d);
+    const cur = get(ex, r, f).v;
+    let nv;
+    if (f === 'rpe') nv = cur == null ? (dir > 0 ? 8 : null) : cur + dir * STEP.rpe < 6 ? null : Math.min(10, cur + dir * STEP.rpe);
+    else nv = Math.max(1, cur + dir * STEP[f]);
+    setPin(ex, r, f, nv);
+  }
+  render();
+});
+load('normal');
+render();
+}
+</script>
+</body>
+</html>

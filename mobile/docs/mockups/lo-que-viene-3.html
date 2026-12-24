@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sesiones del cliente v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* v3 (17-dic-2026): las etapas de Programa como la pantalla Programa del atleta (ProgramStages, U14):
+   la en curso en ficha y la siguiente en fila; «Ver las N etapas» despliega el resto.
+   v2 (17-dic-2026): la pestaña Historial pasa a ser «Sesiones» (lo que viene + hecho, todo el historial);
+   Programa = programa y etapas + Preparar y Apuntar sesión (hoja con la sesión y el día). Cada tarjeta
+   futura: Preparar · Enviar · Empezar. La cola no se reordena: entrenar gasta la primera de esa sesión.
+   v1 (17-dic-2026): «Lo que viene» en la pestaña Programa del cliente. Arriba lo que viene (la siguiente
+   primero, una vuelta y «+ Otra vuelta»), debajo lo hecho (lo más reciente arriba). Filtro por sesión,
+   modo «solo» de un ejercicio, Preparar con «siguiente» y Enviar hasta aquí.
+   Estilos: los de clientes-sin-app-14 (ficha aprobada) + pastillas de editor-ejercicio-cliente-5. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --blue15:rgba(76,133,255,.16); --accent15:rgba(170,226,22,.14);
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:980px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:84ch; margin:0}
+.lead b{color:var(--text)}
+.cases{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:14px 0 0}
+.cases > span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); width:80px}
+.ctl{all:unset; cursor:pointer; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:24px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:20px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p,.note li{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul{margin:0; padding-left:18px}
+.note b{color:var(--text)}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; height:800px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 2px; font:500 11px var(--inter); color:var(--mutedLight)}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding-bottom:24px}
+.scroll::-webkit-scrollbar{display:none}
+svg.i{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+
+.dh{display:flex; align-items:center; gap:12px; padding:var(--md) var(--lg) 0}
+.back{width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; color:var(--mutedLight)}
+.dh .av{width:40px; height:40px; border-radius:20px; background:var(--surface2); display:grid; place-items:center; font:800 14px var(--inter); color:var(--mutedLight)}
+.dh .t{flex:1; min-width:0}
+.dh h2{margin:0; font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.dh .s{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.tabbar{margin:var(--lg) var(--lg) 0; display:flex; background:var(--surface); border-radius:var(--r-md); padding:3px; gap:3px}
+.tabbar span{flex:1; text-align:center; padding:9px 2px; border-radius:var(--r-sm); font:700 14px/19px var(--inter); color:var(--mutedLight)}
+.tabbar span.on{background:var(--accent); color:var(--onAccent)}
+
+.sec{margin:var(--lg) var(--lg) 0}
+.pgx{background:var(--surface); border-radius:var(--r-lg); padding:var(--lg)}
+.pn{font:900 16px/22px var(--inter); letter-spacing:-.2px}
+.pe{font:500 13px/18px var(--inter); color:var(--mutedLight); margin-top:2px}
+.bar{display:flex; gap:3px; margin-top:var(--md)}
+.bar i{flex:1; height:4px; border-radius:2px; background:var(--surface3)}
+.bar i.d{background:var(--accent)} .bar i.c{background:var(--accent); opacity:.4}
+.pacts{display:flex; gap:var(--xs2); margin-top:var(--xs2)}
+.pacts button{flex:1; display:grid; place-items:center; padding:var(--md) 0; background:var(--surface); border-radius:var(--r-md); font:800 12px/16px var(--inter); text-transform:uppercase; letter-spacing:.4px}
+.pacts button.dots{flex:0 0 52px; color:var(--mutedLight)}
+
+/* filtros */
+.filt{position:sticky; top:0; z-index:2; background:var(--bg); padding:var(--md) var(--lg) var(--sm2); display:flex; gap:6px; align-items:center}
+.fseg{display:flex; background:var(--surface); border-radius:var(--r-md); padding:3px; gap:3px; flex:1}
+.fseg button{flex:1; text-align:center; padding:6px 0; border-radius:var(--r-sm); font:700 13px/18px var(--inter); color:var(--mutedLight)}
+.fseg button.g{font:italic 800 17px/18px var(--barlow)}
+.fseg button.on{background:var(--accent); color:var(--onAccent)}
+.exb{height:30px; padding:0 10px; border-radius:var(--r-md); background:var(--surface); display:flex; align-items:center; gap:6px; font:700 13px var(--inter); color:var(--mutedLight); height:36px}
+.exb svg{width:16px; height:16px}
+.solo{margin:0 var(--lg) var(--sm2); display:flex; align-items:center; gap:8px; padding:8px 8px 8px 12px; border-radius:var(--r-md); background:var(--accent15); color:var(--accent); font:800 13px var(--inter)}
+.solo svg{width:16px; height:16px}
+.solo span{flex:1}
+.solo button{width:28px; height:28px; display:grid; place-items:center; border-radius:var(--r-sm)}
+
+/* secciones */
+.sh{display:flex; align-items:center; gap:8px; margin:var(--lg) var(--lg) var(--sm)}
+.sh .caps{flex:1}
+.sh .cv{color:var(--muted); transition:transform .2s; width:18px; height:18px}
+.sh.closed .cv{transform:rotate(-90deg)}
+.sh .cnt{font:700 12px var(--inter); color:var(--muted)}
+
+/* tarjetas de sesión */
+.ses{margin:var(--xs2) var(--lg) 0; border-radius:var(--r-md); background:var(--surface)}
+.ses > .top{display:flex; align-items:center; gap:12px; width:100%; padding:12px}
+.ses .g{font:italic 800 24px/24px var(--barlow); color:var(--mutedLight); width:18px; text-align:center}
+.ses .t{flex:1; min-width:0}
+.ses .n{font:800 15px/20px var(--inter); display:flex; align-items:center; gap:6px}
+.ses .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px}
+.ses .m.chg{color:var(--orange)}
+.ses .cv{color:var(--muted); transition:transform .2s; width:18px; height:18px}
+.ses.on .cv{transform:rotate(90deg)}
+.ses.next{box-shadow:inset 3px 0 0 var(--accent)}
+.ses.next .g{color:var(--accent)}
+.ses.done{background:transparent; box-shadow:inset 0 0 0 1px #1d1d1d}
+.ses.done .n{font-weight:700}
+.dt{width:34px; text-align:center; font:700 11px/13px var(--inter); color:var(--muted); text-transform:lowercase}
+.dt b{display:block; font:900 16px/18px var(--inter); color:var(--mutedLight)}
+.tag{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--accent)}
+.pill{font:800 11px/14px var(--inter); padding:5px 9px; border-radius:999px; white-space:nowrap; background:var(--surface2); color:var(--mutedLight)}
+.pill.prep{background:var(--orange15); color:var(--orange)}
+.pill.sent{background:var(--blue15); color:var(--blue)}
+.wait{margin:0 12px 10px; padding:8px 10px; border-radius:var(--r-sm); background:var(--orange15); color:var(--orange); font:600 12px/16px var(--inter)}
+
+/* cuerpo desplegado */
+.body{display:none; padding:0 12px 12px}
+.ses.on .body{display:block}
+.exr{display:flex; align-items:flex-start; gap:8px; padding:9px 0; border-top:1px solid var(--surface2)}
+.ses.done .exr{border-top-color:#1d1d1d}
+.exr .nm{flex:1; min-width:0}
+.exr .nm > div:first-child{font:700 14px/20px var(--inter)}
+.lst{display:flex; flex-wrap:wrap; gap:4px; margin-top:3px}
+.pl{background:var(--surface2); border-radius:6px; padding:3px 7px; font:600 12px/16px var(--inter); color:var(--mutedLight); white-space:nowrap}
+.pl b{color:var(--text); font-weight:800}
+.ses.done .pl{background:var(--surface)}
+.pl.proj{background:transparent; box-shadow:inset 0 0 0 1px var(--surface3); color:var(--muted)}
+.pl.proj b{color:var(--mutedLight)}
+.pl.fix{background:var(--orange15); color:var(--orange)} .pl.fix b{color:var(--orange)}
+.why{font:500 11px/14px var(--inter); color:var(--muted); margin-top:3px}
+.why.fix{color:var(--orange)}
+.sb2{width:32px; height:32px; margin:-4px -6px 0 0; display:grid; place-items:center; border-radius:var(--r-sm); color:var(--muted)}
+.sb2 svg{width:17px; height:17px}
+.sb2.on{color:var(--accent); background:var(--accent15)}
+.bacts{display:flex; gap:6px; margin-top:10px}
+.bacts button{flex:1; height:42px; border-radius:var(--r-md); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:800 13px var(--inter)}
+.bacts button svg{width:16px; height:16px}
+.bacts button.pri{background:var(--accent); color:var(--onAccent)}
+.soloLine{padding:0 12px 12px 42px; margin-top:-4px}
+.ses.done .soloLine{padding-left:58px}
+.more{display:flex; align-items:center; justify-content:center; gap:6px; margin:var(--sm) var(--lg) 0; height:42px; border-radius:var(--r-md); box-shadow:inset 0 0 0 1px var(--surface2); font:800 13px var(--inter); color:var(--mutedLight); width:calc(100% - 30px)}
+.more svg{width:16px; height:16px}
+.empty{margin:var(--xs2) var(--lg) 0; padding:12px; font:500 13px/18px var(--inter); color:var(--muted)}
+
+/* etapas como en ProgramStages (U14): ficha de la en curso y filas */
+.slabel{display:flex; align-items:baseline; gap:8px; margin:24px var(--lg) var(--md); padding:0 4px}
+.slabel .caps{color:var(--text)} .slabel .c{margin-left:auto; font:800 12px/16px var(--inter); letter-spacing:1.6px; color:var(--mutedLight)}
+.slist{display:grid; gap:var(--sm); margin:0 var(--lg)}
+.now{background:var(--surface); border-radius:var(--r-lg); padding:14px 16px 16px}
+.now .cp{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent)}
+.now .hd{display:flex; align-items:flex-end; gap:6px; margin-top:4px}
+.now .nn{font:italic 800 34px/39px var(--barlow); color:var(--accent); padding-right:2px}
+.now .nm{font:italic 800 28px/34px var(--barlow); text-transform:uppercase; flex:1}
+.now .mt{font:500 14px/20px var(--inter); color:var(--mutedLight); margin-top:2px}
+.now .ft{display:flex; align-items:center; gap:12px; margin-top:12px}
+.tk{display:flex; gap:4px; width:132px; flex-shrink:0}
+.tk i{flex:1; height:8px; border-radius:2px; background:var(--surface3); transform:skewX(-12deg)}
+.tk i.on{background:var(--accent)}
+.now .ses2{font:500 14px/20px var(--inter)} .now .ses2 b{font-weight:700}
+.srow{display:flex; align-items:center; gap:14px; min-height:66px; padding:11px 16px; border-radius:var(--r-lg); background:var(--surface); width:100%}
+.srow .nn{font:italic 800 28px/34px var(--barlow); min-width:20px; padding-right:2px}
+.srow .t{flex:1; min-width:0}
+.srow .n{font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.srow .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px}
+.srow.done .nn{color:var(--muted)} .srow.done .n{color:var(--mutedLight)}
+.srow .mk{width:22px; height:22px; border-radius:11px; display:grid; place-items:center; flex-shrink:0}
+.srow .mk.ring{border:2px solid var(--muted)}
+.srow .mk.ok{background:var(--surface3); color:var(--mutedLight)} .srow .mk svg{width:12px; height:12px; stroke-width:3}
+.srow .mk.lock{color:var(--muted)} .srow .mk.lock svg{width:14px; height:14px}
+.wsep{margin:12px var(--lg) 4px; font:700 12px/16px var(--inter); color:var(--muted)}
+.slink{display:block; margin:var(--sm2) auto 0; font:700 13px var(--inter); color:var(--mutedLight); padding:6px 10px}
+
+/* etapas (StageCards: 72×80, radio md, ETAPA / número Barlow / tramo) */
+.stg{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:var(--md) calc(-1 * var(--lg)) 0; padding:0 var(--lg)}
+.stg::-webkit-scrollbar{display:none}
+.stc{flex:0 0 72px; height:80px; border-radius:var(--r-md); background:var(--surface2); display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative}
+.stc .w{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.stc .nn{font:italic 800 28px/30px var(--barlow)}
+.stc .r{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.stc.done .nn{color:var(--mutedLight)}
+.stc.sel{background:var(--accent); color:var(--onAccent)} .stc.sel .w,.stc.sel .r{color:rgba(0,0,0,.62)}
+.stc .ok{position:absolute; top:6px; right:7px; width:7px; height:7px; border-radius:4px; background:var(--accent)}
+.sti{margin-top:var(--md); padding-top:var(--md); border-top:1px solid var(--surface2)}
+.sti .n{font:800 15px/20px var(--inter)}
+.sti .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px}
+.sti .ss{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap}
+.sti .ss span{font:700 12px var(--inter); padding:5px 9px; border-radius:999px; background:var(--surface2); color:var(--mutedLight)}
+.sti .ss span b{font:italic 800 15px var(--barlow); color:var(--text); margin-right:4px}
+.acts{display:grid; gap:var(--sm2)}
+.act{display:flex; align-items:center; gap:12px; min-height:64px; padding:12px 14px; border-radius:var(--r-lg); background:var(--surface); text-align:left}
+.act .ic{width:40px; height:40px; border-radius:var(--r-md); background:var(--surface2); display:grid; place-items:center}
+.act .t{flex:1; min-width:0}
+.act .n{font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.act .m{font:600 13px/18px var(--inter); color:var(--mutedLight); margin-top:1px}
+.act .m.chg{color:var(--orange)}
+.act .chev{color:var(--muted)}
+.tabbar span{cursor:pointer}
+.chips{display:flex; gap:6px; margin-top:12px}
+.chip{font:800 13px var(--inter); padding:8px 12px; border-radius:999px; background:var(--surface); color:var(--mutedLight)}
+.chip.on{background:var(--text); color:var(--bg)}
+.opt .tg{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--accent)}
+.bacts button.ic1{flex:0 0 auto; padding:0 14px}
+
+/* hojas */
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:opacity .2s; z-index:8}
+.sheet{position:absolute; left:0; right:0; bottom:0; z-index:9; background:var(--bg); border-radius:24px 24px 0 0; padding:10px var(--xl) 24px; transform:translateY(105%); transition:transform .26s cubic-bezier(.2,.8,.2,1); max-height:88%; overflow-y:auto; scrollbar-width:none}
+.open .scrim{opacity:1; pointer-events:auto}
+.sheet.on{transform:none}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 16px}
+.sheet h4{margin:0; font:900 20px/24px var(--inter); letter-spacing:-.4px}
+.sd{margin:6px 0 0; font:500 13px/18px var(--inter); color:var(--mutedLight)}
+.opt{display:flex; align-items:center; gap:12px; width:100%; padding:12px; margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface)}
+.opt .g{font:italic 800 22px/22px var(--barlow); color:var(--mutedLight); width:18px; text-align:center}
+.opt .t{flex:1; min-width:0}
+.opt .n{font:800 15px/20px var(--inter)}
+.opt .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:1px}
+.opt.sel{box-shadow:inset 0 0 0 1px var(--accent)}
+.msg{margin-top:12px; background:var(--surface); border-radius:var(--r-md); padding:12px 14px; font:500 13px/19px var(--inter); color:var(--mutedLight); white-space:pre-line}
+.msg b{color:var(--text)} .msg em{font-style:normal; color:var(--orange)}
+.big{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:16px; border-radius:var(--r-lg); background:var(--accent); color:var(--onAccent); font:900 15px var(--inter)}
+
+/* Preparar */
+.screen{position:absolute; inset:0; z-index:5; background:var(--bg); display:flex; flex-direction:column; transform:translateX(100%); transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.screen.on{transform:none}
+.shdr{display:flex; align-items:center; gap:12px; padding:var(--md) var(--lg) 0}
+.shdr .eb{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent)}
+.shdr .tt{font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.nav{display:flex; align-items:center; gap:6px; margin:var(--md) var(--lg) 0; background:var(--surface); border-radius:var(--r-md); padding:3px}
+.nav button{width:40px; height:40px; border-radius:var(--r-sm); display:grid; place-items:center; color:var(--text)}
+.nav button[disabled]{color:var(--muted); pointer-events:none}
+.nav .c{flex:1; text-align:center}
+.nav .c .a{font:800 15px/20px var(--inter); display:flex; align-items:center; justify-content:center; gap:8px}
+.nav .c .a .g{font:italic 800 22px/20px var(--barlow); color:var(--accent)}
+.nav .c .b{font:600 11px/14px var(--inter); color:var(--mutedLight)}
+.pdots{display:flex; justify-content:center; gap:5px; margin-top:8px}
+.pdots i{width:6px; height:6px; border-radius:3px; background:var(--surface3)}
+.pdots i.on{background:var(--accent); width:16px}
+.pdots i.p{background:var(--orange)}
+.sbody{flex:1; overflow-y:auto; scrollbar-width:none; padding:var(--sm2) var(--lg) var(--lg)}
+.sbody::-webkit-scrollbar{display:none}
+.pex{margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface); padding:12px}
+.pex .n{font:800 15px/20px var(--inter)}
+.pex .lst{margin-top:6px}
+.prw{display:flex; align-items:center; gap:6px; margin-top:8px}
+.prw .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.prw .l small{display:block; font:500 11px/14px var(--inter); color:var(--muted)}
+.prw b{min-width:84px; text-align:center; font:900 16px/20px var(--inter)}
+.prw.chg b, .prw.chg .l small{color:var(--orange)}
+.prw button{width:34px; height:34px; border-radius:var(--r-sm); background:var(--surface2); display:grid; place-items:center; font:800 17px var(--inter)}
+.ph{margin-top:12px; padding:12px; border-radius:var(--r-md); box-shadow:inset 0 0 0 1px var(--surface2); font:500 12px/17px var(--inter); color:var(--muted)}
+.sfoot{display:flex; gap:6px; padding:var(--md) var(--lg) 18px; border-top:1px solid #1d1d1d}
+.sfoot button{flex:1; height:50px; border-radius:var(--r-lg); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:900 15px var(--inter)}
+.sfoot button.pri{background:var(--accent); color:var(--onAccent)}
+
+.toast{position:absolute; left:var(--lg); right:var(--lg); bottom:18px; z-index:10; background:var(--surface3); border-radius:var(--r-lg); padding:12px 16px; display:flex; align-items:center; gap:10px; font:700 14px var(--inter); transform:translateY(150%); transition:transform .25s}
+.toast.on{transform:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sesiones del cliente · v3</h1>
+  <p class="lead"><b>v3:</b> las etapas de <b>Programa</b> salen como en la pantalla Programa del atleta: <b>la en curso</b> en ficha y <b>la siguiente</b> en fila; el resto, al desplegar.<br><b>v2:</b> la pestaña Historial pasa a ser <b>Sesiones</b> (lo de la v1: lo que viene y todo lo hecho). <b>Programa</b> queda con el programa, sus etapas y dos acciones: <b>Preparar</b> (la siguiente) y <b>Apuntar sesión</b>. Toca las pestañas Programa y Sesiones del teléfono.<br>v1: la pestaña de un cliente: arriba <b>lo que viene</b> (la siguiente primero, una vuelta y «+ Otra vuelta»), debajo <b>lo hecho</b> (lo más reciente arriba). Se filtra por sesión, se aísla un ejercicio con <b>◎</b>, se prepara pasando de una a la <b>siguiente</b> y se envía <b>hasta aquí</b>. Toca, despliega y prueba los casos.</p>
+  <div class="cases"><span>Cliente</span>
+    <button class="ctl" data-k="app" data-v="no">Sin app</button>
+    <button class="ctl" data-k="app" data-v="yes">Con app</button>
+  </div>
+  <div class="cases"><span>Orden</span>
+    <button class="ctl" data-k="order" data-v="rot">Rotación</button>
+    <button class="ctl" data-k="order" data-v="week">Semanal</button>
+  </div>
+  <div class="cases"><span>Siguiente</span>
+    <button class="ctl" data-k="lock" data-v="open">Abierta</button>
+    <button class="ctl" data-k="lock" data-v="locked">Cerrada (la abres tú)</button>
+  </div>
+  <div class="cases"><span>Caso</span>
+    <button class="ctl" data-k="kase" data-v="normal">Normal</button>
+    <button class="ctl" data-k="kase" data-v="skip">Hizo la D en vez de la C</button>
+    <button class="ctl" data-k="kase" data-v="new">Cliente nuevo</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="ph">
+      <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+      <div class="scroll" id="scroll"></div>
+
+      <div class="screen" id="scr">
+        <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+        <div class="shdr"><button class="back" onclick="closePrep()" aria-label="Volver"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div><div class="eb">Marta Ruiz</div><div class="tt">Preparar sesiones</div></div></div>
+        <div id="nav"></div>
+        <div class="sbody" id="sbody"></div>
+        <div class="sfoot" id="sfoot"></div>
+      </div>
+      <div class="scrim" id="scrim" onclick="closeSheet()"></div>
+      <div class="sheet" id="sheet"></div>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>v2 · Programa y Sesiones</h3>
+        <ul>
+          <li><b>Pestañas</b>: Programa · Sesiones · Progreso · Perfil. Sesiones sustituye a Historial: arriba lo que viene, debajo <b>todo</b> lo hecho.</li>
+          <li><b>Programa</b>: la tarjeta del programa con sus <b>etapas</b> como en la pantalla Programa del atleta: la en curso en ficha (semana, tramos, sesiones) y la siguiente en fila (o cerrada con candado); «Ver las N etapas» despliega el resto. Debajo, <b>Preparar</b> (abre Preparar en la siguiente, sin pasar por Sesiones) y <b>Apuntar sesión</b>.</li>
+          <li><b>Apuntar sesión</b>: hoja con el <b>día</b> (Hoy · Ayer · Otro día) y la <b>sesión</b> (la siguiente marcada, luego las demás del programa y «Sesión libre»). Abre el registro de siempre. Sirve para lo pasado y para lo que llega por WhatsApp; gasta la primera de esa sesión en la cola.</li>
+          <li><b>Empezar</b> en cada tarjeta de lo que viene: el entrenador entrena al cliente como si fuera su entreno. Con eso ya no hace falta la lista de sesiones que hay hoy en Programa.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Cómo se lee</h3>
+        <ul>
+          <li><b>Lo que viene</b> va en orden de llegada: arriba la <b>siguiente</b> (filo lima), luego las demás. Empieza con <b>una vuelta</b> (una de cada sesión); <b>+ Otra vuelta</b> (o <b>+ Otra semana</b> si el programa es semanal) añade más. Se pliega.</li>
+          <li><b>Hecho</b> es el historial de siempre, entero: lo más reciente arriba.</li>
+          <li>El peso de una sesión futura: la próxima vez de cada ejercicio, <b>lo recomendado</b> (pastilla normal). Las siguientes, <b>si cumple</b> (pastilla con borde): se recalculan con cada entreno, no se guardan. Lo que tú cambias, <b>fijado</b> (naranja), y ya no se mueve.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Filtro y ◎ solo</h3>
+        <ul>
+          <li><b>Todas · A · B · C · D</b> filtra las dos secciones: todas las A que vienen y todas las hechas. Se ven juntas; se prepara una a una.</li>
+          <li><b>◎</b> en un ejercicio (o el botón <b>Ejercicio</b>) lo aísla: cada tarjeta enseña solo ese ejercicio, sin abrirla, y las sesiones que no lo tienen se ocultan. Es la progresión del ejercicio de un vistazo. <b>✕</b> lo quita.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Preparar y enviar</h3>
+        <ul>
+          <li><b>Preparar</b> abre la pantalla de siempre (su contenido por ejercicio es el de P24-08, aquí resumido a peso). Arriba, <b>‹ siguiente ›</b> pasa por la cola en orden; con un filtro puesto, solo por esas sesiones.</li>
+          <li><b>Enviar hasta aquí</b> manda esa sesión y <b>todas las de antes</b> que no estén enviadas, también las que no tocaste (van como dice el programa). Sin app: un mensaje de WhatsApp. Con app: se suben.</li>
+          <li><b>Hizo la D en vez de la C</b>: toca la que más tiempo lleva sin hacerse (la regla de hoy, <code>sessionPlan</code>): la D baja a Hecho y pasa al final; la C sigue arriba como siguiente, preparada y enviada, sin aviso. En <b>semanal</b>: lo que falta de esta semana en orden y luego semanas enteras, sin días (el programa no los tiene).</li>
+          <li><b>Enviar otra vez</b> no reenvía lo ya enviado; solo lo que cambies después de enviarlo (al tocarla vuelve a «Preparada»).</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Sustituye a</h3>
+        <ul>
+          <li>La tarjeta <b>Sesiones</b> de C13 §7.3 (una fila por sesión) y el segmentado A · B · C de Preparar.</li>
+          <li>Fuera: sesiones libres en la cola (pausado).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('es-ES', { maximumFractionDigits: 2 });
+const $ = (id) => document.getElementById(id);
+const IC = {
+  chev: '<svg class="i cv" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  down: '<svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  solo: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+  x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  send: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  list: '<svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  play: '<svg class="i" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+  l: '<svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  r: '<svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+};
+
+// ── programa ──
+const EX = { sq: 'Sentadilla', bp: 'Press banca', row: 'Remo con barra', ohp: 'Press militar', pu: 'Dominadas lastradas',
+  rdl: 'Peso muerto rumano', lc: 'Curl femoral', cr: 'Crunch en polea', ht: 'Hip thrust', lp: 'Prensa' };
+const NORPE = { cr: true, lp: true };
+// [ejercicio, series, reps, kg de la última vez]
+const SES = {
+  A: { n: 'Torso pesado', ex: [['bp', 4, 5, 80], ['row', 4, 6, 70], ['ohp', 3, 8, 45], ['pu', 3, 6, 10]] },
+  B: { n: 'Pierna pesada', ex: [['sq', 4, 5, 100], ['rdl', 3, 8, 90], ['lc', 3, 10, 40], ['cr', 3, 12, 35]] },
+  C: { n: 'Torso ligero', ex: [['bp', 3, 10, 65], ['pu', 3, 8, 0], ['ohp', 3, 10, 37.5], ['row', 3, 10, 60]] },
+  D: { n: 'Pierna ligera', ex: [['sq', 3, 8, 85], ['ht', 3, 10, 110], ['lp', 3, 12, 160], ['cr', 3, 15, 30]] },
+};
+const ORDER = ['A', 'B', 'C', 'D'];
+const WDAY = { A: 1, B: 2, C: 4, D: 5 };             // semanal: lun, mar, jue, vie
+const DN = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const TODAY = new Date(2026, 11, 17);                // jue 17-dic
+
+const S = { lock: 'open', allStages: false, tab: 'prog', app: 'no', order: 'rot', kase: 'normal', filter: 'all', solo: null, rounds: 1, showFut: true, showDone: true,
+  open: new Set(), prep: {}, sent: new Set(), prepIdx: 0 };
+
+// ── lo hecho ──
+function history() {
+  if (S.kase === 'new') return [];
+  // de más reciente a más antiguo
+  const seq = S.kase === 'skip' ? ['D', 'B', 'A', 'D', 'C', 'B', 'A', 'D', 'C', 'B'] : ['B', 'A', 'D', 'C', 'B', 'A', 'D', 'C', 'B', 'A'];
+  const out = []; let d = new Date(2026, 11, 15); const occ = {};
+  seq.forEach((k, i) => {
+    occ[k] = (occ[k] || 0) + 1;
+    out.push({ k, date: new Date(d), age: occ[k] - 1 });
+    d.setDate(d.getDate() - (i % 2 ? 3 : 2));
+  });
+  return out;
+}
+function doneSets(k, e, age) {
+  const [id, sets, reps, kg0] = e; const kg = kg0 - age * 2.5;
+  const rp = NORPE[id] ? null : [7.5, 8, 8, 8.5, 9];
+  const out = [];
+  for (let i = 0; i < sets; i++) {
+    let r = reps, w = kg;
+    if (age === 1 && k === 'B' && id === 'sq' && i === sets - 1) r = reps - 1;     // una B antigua: la última serie se quedó en 4
+    out.push([w, r, rp ? rp[i] + (age % 2 ? .5 : 0) : null]);
+  }
+  return out;
+}
+function pills(sets, cls = '') {
+  const g = [];
+  for (const [kg, reps, rpe] of sets) {
+    const p = g.at(-1);
+    if (p && p.kg === kg && p.reps === reps) p.rpe.push(rpe); else g.push({ kg, reps, rpe: [rpe] });
+  }
+  return g.map((x) => `<span class="pl ${cls}">${x.rpe.length > 1 ? `<b>${x.rpe.length}×</b> ` : ''}${x.reps} · ${x.kg ? fmt(x.kg) + ' kg' : 'peso corp.'}${x.rpe.every((v) => v == null) ? '' : ` @${x.rpe.map(fmt).join('/')}`}</span>`).join('');
+}
+
+// ── lo que viene ──
+function upcoming() {
+  const h = history(); const out = [];
+  const n = 4 * S.rounds;
+  if (S.order === 'rot') {
+    // La regla de hoy (sessionPlan): toca la que más tiempo lleva sin hacerse. Una vuelta = las sesiones
+    // ordenadas así; las siguientes vueltas repiten ese orden. Hacer una la manda al final; el resto no se mueve.
+    const last = (k) => { const i = h.findIndex((x) => x.k === k); return i < 0 ? Infinity : i; };
+    const round = [...ORDER].sort((a, b) => last(b) - last(a));
+    for (let r = 0; r < S.rounds; r++) round.forEach((k) => out.push({ k }));
+  } else {
+    // Semanal («la semana empieza por la A»): lo que falta de esta semana en orden, y luego semanas enteras.
+    const monday = new Date(2026, 11, 14);
+    const doneWk = new Set(h.filter((x) => x.date >= monday).map((x) => x.k));
+    ORDER.filter((k) => !doneWk.has(k)).forEach((k) => out.push({ k, wk: 0 }));
+    for (let w = 1; w <= S.rounds; w++) ORDER.forEach((k) => out.push({ k, wk: w }));
+  }
+  const occ = {};
+  out.forEach((u, idx) => { occ[u.k] = (occ[u.k] || 0); u.q = occ[u.k]++; u.key = `${u.k}${u.q}`; u.idx = idx; });
+  return out;
+}
+// veces que sale cada ejercicio antes de esa sesión, para proyectar «si cumple»
+function futureKg(list, u, e) {
+  const id = e[0]; let ahead = 0;
+  for (const x of list) { if (x === u) break; if (x.k === u.k) ahead++; }
+  return S.kase === 'new' ? null : e[3] + 2.5 * (ahead + 1);
+}
+const prepOf = (u) => S.prep[u.key] || {};
+const isPrep = (u) => Object.keys(prepOf(u)).length > 0;
+
+function initState() {
+  S.prep = {}; S.sent = new Set(); S.open = new Set(); S.rounds = 1; S.filter = 'all'; S.solo = null;
+  if (S.kase === 'normal') { S.prep['D0'] = { 0: 87.5 }; }
+  if (S.kase === 'skip') { S.prep['C0'] = { 0: 70 }; S.sent.add('C0'); }
+  const u = upcoming(); if (u[0]) S.open.add(u[0].key);
+}
+
+// ── pintar ──
+function dLabel(d) { return `<div class="dt">${DN[d.getDay()]}<b>${d.getDate()}</b></div>`; }
+function stateText(u) {
+  const p = prepOf(u); const n = Object.keys(p).length;
+  if (S.sent.has(u.key)) return `<span class="pill sent">Enviada</span>`;
+  if (n) return `<span class="pill prep">Preparada</span>`;
+  return '';
+}
+function futExRow(list, u, e, i, inSolo) {
+  const p = prepOf(u); const fixed = p[i] != null;
+  const kg = fixed ? p[i] : futureKg(list, u, e);
+  const first = !list.slice(0, list.indexOf(u)).some((x) => x.k === u.k);
+  const sets = Array.from({ length: e[1] }, () => [kg, e[2], null]);
+  let cls = fixed ? 'fix' : first ? '' : 'proj';
+  let why = fixed ? '<div class="why fix">Fijado por ti</div>' : first ? '' : '<div class="why">Si cumple lo anterior</div>';
+  if (kg == null) { cls = 'proj'; why = '<div class="why">Primera vez: apunta el peso</div>'; }
+  const pl = kg == null ? `<span class="pl proj"><b>${e[1]}×</b> ${e[2]}</span>` : pills(sets, cls);
+  if (inSolo) return `<div class="lst">${pl}</div>${why}`;
+  return `<div class="exr"><div class="nm"><div>${EX[e[0]]}</div><div class="lst">${pl}</div>${why}</div>
+    <button class="sb2 ${S.solo === e[0] ? 'on' : ''}" onclick="event.stopPropagation(); setSolo('${e[0]}')" aria-label="Solo este ejercicio">${IC.solo}</button></div>`;
+}
+function doneExRow(h, e, inSolo) {
+  const pl = pills(doneSets(h.k, e, h.age));
+  if (inSolo) return `<div class="lst">${pl}</div>`;
+  return `<div class="exr"><div class="nm"><div>${EX[e[0]]}</div><div class="lst">${pl}</div></div>
+    <button class="sb2 ${S.solo === e[0] ? 'on' : ''}" onclick="event.stopPropagation(); setSolo('${e[0]}')" aria-label="Solo este ejercicio">${IC.solo}</button></div>`;
+}
+const passF = (k) => S.filter === 'all' || S.filter === k;
+const hasSolo = (k) => !S.solo || SES[k].ex.some((e) => e[0] === S.solo);
+
+function render() {
+  document.querySelectorAll('.ctl').forEach((b) => b.setAttribute('aria-pressed', S[b.dataset.k] === b.dataset.v));
+  const list = upcoming(); const h = history();
+  const fut = list.filter((u) => passF(u.k) && hasSolo(u.k));
+  const done = h.filter((x) => passF(x.k) && hasSolo(x.k));
+  const nextKey = list[0]?.key;
+
+  let html = `
+    <div class="dh">
+      <button class="back" aria-label="Volver">${IC.l}</button>
+      <div class="av">MR</div>
+      <div class="t"><h2>Marta Ruiz</h2><div class="s">${S.app === 'no' ? 'Sin app' : 'Con app'} · ${S.kase === 'new' ? 'aún no ha entrenado' : 'entrenó el martes'}</div></div>
+    </div>
+    <div class="tabbar"><span class="${S.tab === 'prog' ? 'on' : ''}" onclick="setTab('prog')">Programa</span><span class="${S.tab === 'ses' ? 'on' : ''}" onclick="setTab('ses')">Sesiones</span><span>Progreso</span><span>Perfil</span></div>`;
+  if (S.tab === 'prog') { $('scroll').innerHTML = html + progTab(list); return; }
+  html += `
+    <div class="filt">
+      <div class="fseg">${['all', ...ORDER].map((k) => `<button class="${k === 'all' ? '' : 'g'} ${S.filter === k ? 'on' : ''}" onclick="setFilter('${k}')">${k === 'all' ? 'Todas' : k}</button>`).join('')}</div>
+      <button class="exb" onclick="openExSheet()">${IC.list}Ejercicio</button>
+    </div>
+    ${S.solo ? `<div class="solo">${IC.solo}<span>Solo ${EX[S.solo]}</span><button onclick="setSolo(null)" aria-label="Quitar">${IC.x}</button></div>` : ''}`;
+
+  // lo que viene
+  html += `<button class="sh ${S.showFut ? '' : 'closed'}" style="display:flex;width:calc(100% - 30px)" onclick="S.showFut=!S.showFut;render()">
+    <span class="caps">Lo que viene</span><span class="cnt">${fut.length}</span>${IC.down}</button>`;
+  if (S.showFut) {
+    if (!fut.length) html += `<div class="empty">Ninguna sesión de lo que viene tiene ${EX[S.solo]}.</div>`;
+    let prevWk = null;
+    for (const u of fut) {
+      if (u.wk != null && u.wk !== prevWk) { prevWk = u.wk; html += `<div class="wsep">${u.wk === 0 ? 'Lo que falta de esta semana' : u.wk === 1 ? 'Semana que viene · 22 dic' : `Semana del ${22 + 7 * (u.wk - 1)} dic`}</div>`; }
+      const isNext = u.key === nextKey; const on = S.open.has(u.key) && !S.solo;
+      const nCh = Object.keys(prepOf(u)).length;
+      const meta = S.solo ? '' : nCh ? `<div class="m chg">${nCh} ${nCh > 1 ? 'cambios' : 'cambio'} · ${SES[u.k].ex.length} ejercicios</div>` : `<div class="m">${SES[u.k].ex.length} ejercicios · como el programa</div>`;
+      html += `<div class="ses ${isNext ? 'next' : ''} ${on ? 'on' : ''}">
+        <button class="top" onclick="toggle('${u.key}')">
+          ${u.date ? dLabel(u.date) : ''}<span class="g">${u.k}</span>
+          <div class="t">${isNext ? '<div class="tag">Siguiente</div>' : ''}<div class="n">${SES[u.k].n}</div>${meta}</div>
+          ${stateText(u)}${S.solo ? '' : IC.chev}
+        </button>
+        ${S.solo ? `<div class="soloLine" ${u.date ? 'style="padding-left:58px"' : ''}>${SES[u.k].ex.map((e, i) => e[0] === S.solo ? futExRow(list, u, e, i, true) : '').join('')}</div>` : ''}
+        <div class="body">
+          ${SES[u.k].ex.map((e, i) => futExRow(list, u, e, i, false)).join('')}
+          <div class="bacts">
+            <button onclick="openPrep('${u.key}')">${IC.edit}Preparar</button>
+            <button onclick="openSend('${u.key}')">${IC.send}Enviar</button>
+            <button class="${isNext ? 'pri' : ''}" onclick="startSes('${u.key}')">${IC.play}Empezar</button>
+          </div>
+        </div>
+      </div>`;
+    }
+    html += `<button class="more" onclick="S.rounds++;render()">${IC.plus}${S.order === 'rot' ? 'Otra vuelta' : 'Otra semana'}</button>`;
+  }
+
+  // hecho
+  html += `<button class="sh ${S.showDone ? '' : 'closed'}" style="display:flex;width:calc(100% - 30px);margin-top:22px" onclick="S.showDone=!S.showDone;render()">
+    <span class="caps">Hecho</span><span class="cnt">${h.length ? h.filter((x) => passF(x.k)).length : 0}</span>${IC.down}</button>`;
+  if (S.showDone) {
+    if (!h.length) html += `<div class="empty">Aún no ha entrenado. Lo que haga saldrá aquí.</div>`;
+    for (const x of done) {
+      const key = `h${h.indexOf(x)}`; const on = S.open.has(key) && !S.solo;
+      html += `<div class="ses done ${on ? 'on' : ''}">
+        <button class="top" onclick="toggle('${key}')">${dLabel(x.date)}<span class="g">${x.k}</span>
+          <div class="t"><div class="n">${SES[x.k].n}</div>${S.solo ? '' : `<div class="m">${SES[x.k].ex.length} ejercicios · ${48 + (h.indexOf(x) * 7) % 15} min</div>`}</div>${S.solo ? '' : IC.chev}</button>
+        ${S.solo ? `<div class="soloLine">${SES[x.k].ex.map((e) => e[0] === S.solo ? doneExRow(x, e, true) : '').join('')}</div>` : ''}
+        <div class="body">${SES[x.k].ex.map((e) => doneExRow(x, e, false)).join('')}</div>
+      </div>`;
+    }
+  }
+  $('scroll').innerHTML = html;
+}
+
+// ── Programa ──
+const STAGES = [
+  { n: 1, name: 'Base', r: 'Semanas 1-4', per: 4 },
+  { n: 2, name: 'Fuerza', r: 'Semanas 5-10', per: 4, weeks: 6, week: 4, done: 13, exp: 24 },
+  { n: 3, name: 'Descarga', r: 'Semana 11', per: 3, deload: true },
+  { n: 4, name: 'Pico', r: 'Semanas 12-13', per: 3 },
+];
+const CUR = 1;
+const ICK = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
+const ILK = '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function stageRow(x, i) {
+  const done = i < CUR, locked = i === CUR + 1 && S.lock === 'locked';
+  const mk = locked ? `<span class="mk lock">${ILK}</span>` : done ? `<span class="mk ok">${ICK}</span>` : '<span class="mk ring"></span>';
+  return `<button class="srow ${done ? 'done' : ''}"><span class="nn" style="${x.deload ? 'color:var(--blue)' : ''}">${x.n}</span>
+    <div class="t"><div class="n">${x.name}</div><div class="m">${locked ? 'Cerrada: la abres tú cuando toque' : `${x.r} · ${x.per} sesiones por semana`}</div></div>${mk}</button>`;
+}
+function stagesBlock() {
+  const c = STAGES[CUR];
+  const now = `<div class="now"><div class="cp">En curso · semana ${c.week} de ${c.weeks}</div>
+    <div class="hd"><span class="nn">${c.n}</span><span class="nm">${c.name}</span></div>
+    <div class="mt">${c.r} · ${c.per} sesiones por semana</div>
+    <div class="ft"><div class="tk">${Array.from({ length: c.weeks }, (_, i) => `<i class="${i < c.week ? 'on' : ''}"></i>`).join('')}</div>
+      <span class="ses2"><b>${c.done}</b> de ${c.exp} sesiones</span></div></div>`;
+  const rows = S.allStages ? STAGES.map((x, i) => i === CUR ? now : stageRow(x, i)) : [now, stageRow(STAGES[CUR + 1], CUR + 1)];
+  return `<div class="slabel"><span class="caps">Etapas</span><span class="c">${STAGES.length}</span></div>
+    <div class="slist">${rows.join('')}</div>
+    <button class="slink" onclick="S.allStages=!S.allStages;render()">${S.allStages ? 'Ver solo la actual y la siguiente' : `Ver las ${STAGES.length} etapas`}</button>`;
+}
+function progTab(list) {
+  const st = STAGES[S.stage ?? 1]; const nx = list[0];
+  const np = Object.keys(S.prep).length;
+  return `<div class="sec"><div class="pgx">
+      <div class="pn">Fuerza 4 días</div>
+      <div class="pe">13 semanas · 4 etapas · ${S.order === 'rot' ? 'en rotación' : 'por días de la semana'}</div>
+    </div>
+    <div class="pacts"><button>Editar</button><button>Ver programa</button><button class="dots" aria-label="Más">···</button></div></div>
+    ${stagesBlock()}
+    <div class="slabel"><span class="caps">Acciones</span></div>
+    <div class="sec" style="margin-top:0"><div class="acts">
+      <button class="act" onclick="openPrep('${nx.key}')"><span class="ic">${IC.edit}</span><div class="t"><div class="n">Preparar</div>
+        <div class="m ${np ? 'chg' : ''}">${np ? `${np} preparada${np > 1 ? 's' : ''} · la siguiente, ${nx.k}` : `La siguiente: ${nx.k} · ${SES[nx.k].n}`}</div></div>${IC.chev}</button>
+      <button class="act" onclick="openLog()"><span class="ic">${IC.plus}</span><div class="t"><div class="n">Apuntar sesión</div>
+        <div class="m">Una pasada o lo que te manda por WhatsApp</div></div>${IC.chev}</button>
+    </div></div>`;
+}
+function setTab(t) { S.tab = t; render(); $('scroll').scrollTop = 0; }
+function openLog(day = 'Hoy', pick) {
+  const list = upcoming(); const nx = list[0]; const h = history();
+  const sel = pick || nx.k;
+  const lastOf = (k) => h.find((x) => x.k === k);
+  openSheet(`<h4>Apuntar sesión</h4><p class="sd">Qué hizo y qué día. Se abre el registro de siempre.</p>
+    <div class="chips">${['Hoy', 'Ayer', 'Otro día…'].map((d) => `<button class="chip ${d === day ? 'on' : ''}" onclick="openLog('${d}','${sel}')">${d}</button>`).join('')}</div>
+    <div class="sh" style="margin:16px 0 6px"><span class="caps">Sesión</span></div>
+    ${[...new Set([...list.map((u) => u.k), ...ORDER])].map((k) => { const l = lastOf(k);
+      return `<button class="opt ${k === sel ? 'sel' : ''}" onclick="openLog('${day}','${k}')"><span class="g">${k}</span><div class="t">
+        ${k === nx.k ? '<div class="tg">Siguiente</div>' : ''}<div class="n">${SES[k].n}</div>
+        <div class="m">${l ? `Última · ${DN[l.date.getDay()]} ${l.date.getDate()}` : 'Aún no la ha hecho'}${S.prep[list.find((u) => u.k === k)?.key] ? ' · <span style="color:var(--orange)">preparada</span>' : ''}</div></div></button>`; }).join('')}
+    <button class="opt ${sel === 'L' ? 'sel' : ''}" onclick="openLog('${day}','L')"><span class="g">+</span><div class="t"><div class="n">Sesión libre</div><div class="m">Fuera del programa</div></div></button>
+    <button class="big" onclick="closeSheet(); toast('Se abre el registro: ${sel === 'L' ? 'sesión libre' : sel + ' · ' + SES[sel]?.n} · ${day.replace('…', '')}')">Apuntar ${sel === 'L' ? 'sesión libre' : sel}</button>`);
+}
+function startSes(key) { toast(`Empieza ${key[0]} · ${SES[key[0]].n}: el Workout, como si fuera tuyo`); }
+
+// ── acciones ──
+function toggle(k) { if (S.solo) return; S.open.has(k) ? S.open.delete(k) : S.open.add(k); render(); }
+function setFilter(k) { S.filter = k; render(); }
+function setSolo(id) { S.solo = S.solo === id ? null : id; closeSheet(); render(); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
+function openSheet(html) { $('sheet').innerHTML = `<div class="grab"></div>${html}`; $('sheet').classList.add('on'); $('ph').classList.add('open'); }
+function closeSheet() { $('sheet').classList.remove('on'); $('ph').classList.remove('open'); }
+
+function openExSheet() {
+  const ids = [...new Set(ORDER.flatMap((k) => SES[k].ex.map((e) => e[0])))];
+  openSheet(`<h4>Ver un ejercicio</h4><p class="sd">Sale solo ese ejercicio en cada sesión, hecha o por venir.</p>
+    ${ids.map((id) => `<button class="opt ${S.solo === id ? 'sel' : ''}" onclick="setSolo('${id}')"><div class="t"><div class="n">${EX[id]}</div>
+      <div class="m">En ${ORDER.filter((k) => SES[k].ex.some((e) => e[0] === id)).join(' y ')}</div></div></button>`).join('')}`);
+}
+
+function openSend(key) {
+  const list = upcoming(); const to = list.findIndex((u) => u.key === key);
+  const pend = list.slice(0, to + 1).filter((u) => !S.sent.has(u.key));
+  if (!pend.length) { toast('Ya está enviada, y las de antes también'); return; }
+  const msg = pend.map((u) => `<b>${u.k} · ${SES[u.k].n}</b>\n` + SES[u.k].ex.map((e, i) => {
+    const p = prepOf(u); const kg = p[i] ?? futureKg(list, u, e);
+    return `${EX[e[0]]}: ${e[1]}×${e[2]}${kg ? ` · ${p[i] != null ? `<em>${fmt(kg)} kg</em>` : fmt(kg) + ' kg'}` : ''}`;
+  }).join('\n')).join('\n\n');
+  openSheet(`<h4>Enviar ${pend.length > 1 ? `${pend.length} sesiones` : 'la sesión'}</h4>
+    <p class="sd">${pend.length > 1 ? 'Esta y las de antes que no se habían enviado.' : 'Las de antes ya estaban enviadas.'}</p>
+    ${pend.map((u) => `<div class="opt"><span class="g">${u.k}</span><div class="t"><div class="n">${SES[u.k].n}</div>
+      <div class="m">${isPrep(u) ? 'Con tus cambios' : 'Como el programa'}</div></div>${stateText(u)}</div>`).join('')}
+    ${S.app === 'no' ? `<div class="msg">${msg}</div>` : `<p class="sd" style="margin-top:12px">Le llegan a su app; cada una se gasta cuando la entrena.</p>`}
+    <button class="big" onclick="doSend('${key}')">${IC.send}${S.app === 'no' ? 'Enviar por WhatsApp' : 'Enviar a su app'}</button>`);
+}
+function doSend(key) {
+  const list = upcoming(); const to = list.findIndex((u) => u.key === key);
+  list.slice(0, to + 1).forEach((u) => S.sent.add(u.key));
+  closeSheet(); render(); toast(`${to + 1 > 1 ? `${to + 1} sesiones enviadas` : 'Sesión enviada'}`);
+}
+
+// ── Preparar ──
+function prepList() { return upcoming().filter((u) => passF(u.k) && hasSolo(u.k)); }
+function openPrep(key) { S.prepIdx = prepList().findIndex((u) => u.key === key); renderPrep(); $('scr').classList.add('on'); }
+function closePrep() { $('scr').classList.remove('on'); render(); }
+function movePrep(d) { S.prepIdx += d; renderPrep(); }
+function bump(key, i, d) {
+  const list = upcoming(); const u = list.find((x) => x.key === key); const e = SES[u.k].ex[i];
+  const rec = futureKg(list, u, e) ?? 20; const p = S.prep[key] = S.prep[key] || {};
+  const v = (p[i] ?? rec) + d * 2.5;
+  if (v === rec) delete p[i]; else p[i] = v;
+  if (!Object.keys(p).length) delete S.prep[key];
+  S.sent.delete(key);
+  renderPrep();
+}
+function renderPrep() {
+  const pl = prepList(); const list = upcoming(); const u = list.find((x) => x.key === pl[S.prepIdx].key);
+  const pos = list.indexOf(u);
+  const when = pos === 0 ? 'La siguiente' : `${pos + 1}.ª en la cola`;
+  $('nav').innerHTML = `<div class="nav">
+      <button onclick="movePrep(-1)" ${S.prepIdx ? '' : 'disabled'} aria-label="Anterior">${IC.l}</button>
+      <div class="c"><div class="a"><span class="g">${u.k}</span>${SES[u.k].n}</div><div class="b">${when}${u.date ? ` · ${DN[u.date.getDay()]} ${u.date.getDate()}` : ''}${S.filter !== 'all' ? ` · solo las ${S.filter}` : ''}</div></div>
+      <button onclick="movePrep(1)" aria-label="Siguiente">${IC.r}</button></div>
+    <div class="pdots">${pl.map((x, i) => `<i class="${i === S.prepIdx ? 'on' : isPrep(x) ? 'p' : ''}"></i>`).join('')}</div>`;
+  const h = history();
+  $('sbody').innerHTML = SES[u.k].ex.map((e, i) => {
+    const last = h.find((x) => SES[x.k].ex.some((y) => y[0] === e[0]) && x.k === u.k);
+    const p = prepOf(u); const rec = futureKg(list, u, e); const kg = p[i] ?? rec;
+    const chg = p[i] != null;
+    return `<div class="pex"><div class="n">${EX[e[0]]}</div>
+      ${last ? `<div class="lst"><span class="pl" style="background:transparent;padding-left:0">Última · ${DN[last.date.getDay()]} ${last.date.getDate()}</span>${pills(doneSets(last.k, e, last.age))}</div>` : ''}
+      <div class="prw ${chg ? 'chg' : ''}"><div class="l">Peso<small>${chg ? `Recomendado ${fmt(rec)} kg` : rec == null ? 'Lo apunta el primer día' : pos === list.findIndex((x) => x.k === u.k) ? 'Recomendado' : 'Si cumple lo anterior'}</small></div>
+        <button onclick="bump('${u.key}',${i},-1)">−</button><b>${kg == null ? '—' : fmt(kg) + ' kg'}</b><button onclick="bump('${u.key}',${i},1)">+</button></div>
+    </div>`;
+  }).join('') + `<div class="ph">Aquí va el resto de cada ejercicio tal como lo fija P24-08 (series, reps, RPE, 1RM y «Saldrá», sustituir, nota). La maqueta solo enseña el peso para probar la cola.</div>`;
+  const nxt = pl[S.prepIdx + 1];
+  $('sfoot').innerHTML = `<button onclick="closePrep()">Guardar</button>
+    ${nxt ? `<button onclick="movePrep(1)">Siguiente ${IC.r}</button>` : ''}
+    <button class="pri" onclick="closePrep(); openSend('${u.key}')">${IC.send}Enviar</button>`;
+}
+
+document.querySelectorAll('.ctl').forEach((b) => b.onclick = () => { S[b.dataset.k] = b.dataset.v; if (!['app', 'lock'].includes(b.dataset.k)) initState(); render(); });
+initState(); render();
+</script>
+</body>
+</html>

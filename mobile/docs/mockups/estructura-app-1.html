@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estructura de la app · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --blue15:rgba(76,133,255,.16); --accent15:rgba(170,226,22,.14);
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:1180px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+h2{font:900 22px/1.2 var(--inter); letter-spacing:-.3px; margin:56px 0 6px}
+h2 .n{font:italic 800 26px var(--barlow); color:var(--accent); margin-right:8px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:86ch; margin:0}
+.lead b,.note b{color:var(--text)}
+nav.toc{display:flex; flex-wrap:wrap; gap:6px; margin:18px 0 0}
+nav.toc a{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--text); background:var(--surface2); border-radius:999px; padding:9px 14px; text-decoration:none}
+nav.toc a:hover{background:var(--accent); color:var(--onAccent)}
+.caps{font:800 11px/16px var(--inter); letter-spacing:1.5px; text-transform:uppercase; color:var(--mutedLight)}
+.tag{display:inline-block; font:800 10px var(--inter); letter-spacing:1px; text-transform:uppercase; border-radius:4px; padding:2px 6px; vertical-align:1px}
+.tag.new{background:var(--accent); color:var(--onAccent)}
+.tag.chg{background:var(--orange15); color:var(--orange)}
+.tag.same{background:var(--surface3); color:var(--mutedLight)}
+.tag.spec{background:var(--blue15); color:var(--blue)}
+
+/* ── respuestas ── */
+.answers{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-top:18px}
+.ans{background:var(--surface); border-radius:16px; padding:18px}
+.ans .q{font:800 11px var(--inter); letter-spacing:1.4px; text-transform:uppercase; color:var(--mutedLight); margin-bottom:8px}
+.ans .a{font:900 17px/1.3 var(--inter); margin-bottom:8px}
+.ans .a em{font-style:normal; color:var(--accent)}
+.ans p{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0}
+
+/* ── mapa ── */
+.principle{margin-top:18px; display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch}
+.shell{background:var(--surface); border-radius:16px; padding:16px}
+.shell h3{font:900 15px var(--inter); margin:0 0 4px}
+.shell p{font:500 12.5px/1.55 var(--inter); color:var(--ink-dim); margin:0 0 10px}
+.mid{display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; min-width:150px}
+.mid .rooms{background:var(--accent); color:var(--onAccent); border-radius:16px; padding:14px; text-align:center; font:900 13px/1.35 var(--inter)}
+.mid .rooms small{display:block; font:600 11px/1.4 var(--inter); margin-top:4px}
+.arrow{color:var(--muted); font:700 18px var(--inter)}
+.bar{display:flex; gap:4px; margin:8px 0}
+.bar span{flex:1; text-align:center; font:800 10px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:9px 2px; background:var(--surface2); border-radius:8px; color:var(--mutedLight)}
+.bar span.on{background:var(--accent15); color:var(--accent)}
+.tree{font:500 12.5px/1.75 var(--inter); color:var(--ink-dim); margin:0; padding-left:0; list-style:none}
+.tree li{padding-left:14px; position:relative}
+.tree li::before{content:''; position:absolute; left:2px; top:11px; width:6px; height:1px; background:var(--muted)}
+.tree b{color:var(--text)}
+.tree ul{list-style:none; padding-left:10px; margin:0; border-left:1px solid var(--surface3)}
+
+.maptable{width:100%; border-collapse:collapse; margin-top:18px; font:500 12.5px/1.5 var(--inter)}
+.maptable th{font:800 11px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--mutedLight); text-align:left; padding:10px; border-bottom:1px solid var(--surface3)}
+.maptable td{padding:10px; border-bottom:1px solid var(--surface2); color:var(--ink-dim); vertical-align:top}
+.maptable td:first-child{color:var(--text); font-weight:800; white-space:nowrap}
+.maptable td b{color:var(--text)}
+
+/* ── flujos ── */
+.lanes{display:grid; gap:14px; margin-top:18px}
+.lane{background:var(--surface); border-radius:16px; padding:16px}
+.lane .who{display:flex; align-items:baseline; gap:10px; margin-bottom:12px}
+.lane .who b{font:900 15px var(--inter)}
+.lane .who span{font:600 12px var(--inter); color:var(--mutedLight)}
+.steps{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.st{background:var(--surface2); border-radius:10px; padding:9px 11px; font:700 12px/1.3 var(--inter); max-width:170px}
+.st small{display:block; font:500 11px/1.35 var(--inter); color:var(--mutedLight); margin-top:2px}
+.st.lime{background:var(--accent); color:var(--onAccent)}
+.st.lime small{color:#283a00}
+.st.end{background:var(--accent15); color:var(--accent)}
+.st.end small{color:var(--accent)}
+.st.out{background:transparent; border:1px dashed var(--muted); color:var(--mutedLight)}
+.to{color:var(--muted); font:700 14px var(--inter)}
+.cut{margin-top:12px; font:500 12px/1.6 var(--inter); color:var(--ink-dim)}
+.cut s{color:var(--muted)}
+
+/* ── wireframes ── */
+.phones{display:flex; flex-wrap:wrap; gap:26px; margin-top:22px}
+.fig{width:276px}
+.fig figcaption{margin-top:10px}
+.fig figcaption b{display:block; font:900 13px var(--inter)}
+.fig figcaption span{font:500 12px/1.5 var(--inter); color:var(--ink-dim)}
+.ph{width:276px; height:560px; background:var(--bg); border-radius:22px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column; position:relative}
+.hd{display:flex; align-items:center; justify-content:space-between; padding:14px 14px 6px}
+.logo{font:italic 800 17px var(--barlow); color:var(--accent)}
+.hd .ic{display:flex; gap:8px}
+.hd .ic i{width:18px; height:18px; border-radius:50%; background:var(--surface2)}
+.body{flex:1; padding:6px 12px; display:flex; flex-direction:column; gap:8px; overflow:hidden}
+.ttl{font:900 19px/1.1 var(--inter); letter-spacing:-.3px; margin:2px 2px 0}
+.ttl small{font:800 10px var(--inter); letter-spacing:1.4px; color:var(--accent); display:block; margin-bottom:3px}
+.ptabs{display:flex; gap:12px; border-bottom:1px solid var(--surface3); padding:0 2px}
+.ptabs span{font:800 10.5px var(--inter); letter-spacing:.4px; color:var(--mutedLight); padding:7px 0}
+.ptabs span.on{color:var(--text); box-shadow:inset 0 -2px 0 var(--accent)}
+.card{background:var(--surface); border-radius:12px; padding:10px}
+.card.lime{background:var(--accent); color:var(--onAccent)}
+.card.edge{box-shadow:inset 3px 0 0 var(--accent)}
+.card.blue{box-shadow:inset 3px 0 0 var(--blue)}
+.card.orange{box-shadow:inset 3px 0 0 var(--orange)}
+.row{display:flex; align-items:center; gap:8px}
+.av{width:24px; height:24px; border-radius:50%; background:var(--surface3); flex-shrink:0}
+.ln{height:7px; border-radius:4px; background:var(--surface3)}
+.ln.s{width:40%} .ln.m{width:62%} .ln.l{width:85%}
+.lime .ln{background:rgba(0,0,0,.22)}
+.t1{font:800 12px/1.3 var(--inter)}
+.t2{font:500 10.5px/1.4 var(--inter); color:var(--mutedLight)}
+.lime .t2{color:#2b3d00}
+.pill{font:800 9.5px var(--inter); letter-spacing:.6px; text-transform:uppercase; border-radius:999px; padding:5px 9px; background:var(--surface2); color:var(--text); white-space:nowrap}
+.pill.a{background:var(--accent); color:var(--onAccent)}
+.pill.b{background:var(--blue15); color:var(--blue)}
+.pill.o{background:var(--orange15); color:var(--orange)}
+.sec{font:800 9.5px var(--inter); letter-spacing:1.3px; text-transform:uppercase; color:var(--mutedLight); margin:4px 2px 0}
+.strip{display:flex; gap:6px}
+.strip .av{width:28px; height:28px; box-shadow:0 0 0 2px var(--accent)}
+.strip .av.off{box-shadow:none; opacity:.5}
+.grid7{display:grid; grid-template-columns:repeat(7,1fr); gap:3px}
+.grid7 i{height:28px; border-radius:6px; background:var(--surface)}
+.grid7 i.on{background:var(--accent15); box-shadow:inset 0 0 0 1px var(--accent)}
+.slot{border-radius:8px; background:var(--surface); padding:7px 9px; display:flex; gap:8px; align-items:center}
+.slot .h{font:800 10px var(--inter); color:var(--mutedLight); width:30px}
+.slot.free{background:transparent; border:1px dashed var(--surface3)}
+.tb{display:flex; justify-content:space-around; padding:9px 6px 14px; border-top:1px solid var(--surface2); background:var(--bg)}
+.tb span{display:flex; flex-direction:column; align-items:center; gap:4px; font:700 8.5px var(--inter); color:var(--muted)}
+.tb span::before{content:''; width:18px; height:18px; border-radius:6px; background:var(--surface3)}
+.tb span.on{color:var(--accent)}
+.tb span.on::before{background:var(--accent15); box-shadow:inset 0 0 0 1.5px var(--accent)}
+.fab{position:absolute; right:14px; bottom:66px; width:40px; height:40px; border-radius:50%; background:var(--accent); color:var(--onAccent); font:800 22px/40px var(--inter); text-align:center}
+.big{font:italic 800 34px/0.95 var(--barlow); text-transform:uppercase}
+.big em{font-style:inherit; color:var(--accent)}
+.choice{border-radius:14px; background:var(--surface); padding:12px; display:flex; gap:10px; align-items:center}
+.choice .dot{width:22px; height:22px; border-radius:50%; border:2px solid var(--muted); flex-shrink:0}
+.choice.on{background:var(--accent); color:var(--onAccent)}
+.choice.on .dot{border-color:#000; background:#000}
+.choice.on .t2{color:#2b3d00}
+.btn{border-radius:12px; background:var(--accent); color:var(--onAccent); font:800 12px var(--inter); text-align:center; padding:12px}
+.btn.g{background:var(--surface2); color:var(--text)}
+.chk{display:flex; gap:9px; align-items:center; padding:9px 10px; background:var(--surface); border-radius:10px}
+.chk i{width:18px; height:18px; border-radius:50%; border:2px solid var(--muted); flex-shrink:0}
+.chk.ok i{background:var(--accent); border-color:var(--accent)}
+.chk.ok .t1{color:var(--mutedLight); text-decoration:line-through}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:18px 18px 0 0; padding:12px; display:flex; flex-direction:column; gap:6px; box-shadow:0 -20px 40px rgba(0,0,0,.6)}
+.sheet .grab{width:34px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 4px}
+.dim{position:absolute; inset:0; background:rgba(0,0,0,.55)}
+
+.notes{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-top:18px}
+.note{background:var(--surface); border-radius:16px; padding:16px}
+.note h3{font:900 14px/1.3 var(--inter); margin:0 0 8px}
+.note p,.note li{font:500 12.5px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul,.note ol{margin:0; padding-left:18px}
+.note code{font:600 11.5px ui-monospace,monospace; color:var(--text); background:var(--surface2); padding:1px 5px; border-radius:4px}
+@media (max-width:760px){ .principle{grid-template-columns:1fr} .mid{flex-direction:row} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Estructura de la app · v1</h1>
+<p class="lead">Mapa completo con lo que ya está pensado: barra del entrenador (Hoy · Clientes · Agenda · Biblioteca · Mi entreno), ficha con pestañas, Sesiones/«lo que viene» (C14), Preparar · Enviar · Apuntar (C13), Agenda (C12) y un onboarding recortado. <b>Idea central: dos barras, las mismas habitaciones.</b> El entrenador y el atleta tienen distinta barra, pero las pantallas de entrenar (Entreno, Programa, Progreso, Workout, Recap) son las mismas piezas en los dos lados.</p>
+<nav class="toc">
+  <a href="#respuestas">Las 4 preguntas</a>
+  <a href="#mapa">Mapa</a>
+  <a href="#pantallas">Pantalla a pantalla</a>
+  <a href="#onboarding">Onboarding</a>
+  <a href="#flujos">Flujos del día</a>
+  <a href="#wire">Wireframes</a>
+  <a href="#abierto">Por decidir</a>
+</nav>
+
+<!-- ═══════════════ 1 ═══════════════ -->
+<h2 id="respuestas"><span class="n">1</span>Las 4 preguntas</h2>
+<div class="answers">
+  <div class="ans">
+    <div class="q">1 · ¿UI distinta para entrenadores?</div>
+    <div class="a">Sí: <em>otra barra</em>, no otra app.</div>
+    <p>Barra propia del entrenador con 5 pestañas. Todo lo de entrenar vive dentro de «Mi entreno» y en la ficha del cliente, hecho con los mismos componentes que ve el atleta. Se elige en el onboarding y se cambia en el menú («Modo entrenador»). Hoy existe a medias con <code style="font:600 11px monospace">proTabsHidden</code>: pasa a ser <b>un modo</b>, no dos pestañas que aparecen.</p>
+  </div>
+  <div class="ans">
+    <div class="q">2 · Onboarding</div>
+    <div class="a">3 caminos de <em>2–3 pantallas</em>. El resto, dentro de la app.</div>
+    <p>Fuera del onboarding: tema, nivel, objetivo, tiempo, crear cliente, constructor, «Aprende». El onboarding solo decide el modo y deja el primer programa (o el código). Lo que falta lo pide <b>el estado vacío de cada pantalla</b> («Primeros pasos» en Hoy). Así una feature nueva cambia una lista de pasos, no el recorrido.</p>
+  </div>
+  <div class="ans">
+    <div class="q">3 · ¿UI propia para quien tiene entrenador?</div>
+    <div class="a">No. <em>Estados</em> dentro de la misma UI.</div>
+    <p>Lo distinto cabe en piezas que ya existen: tira «De tu entrenador» en Entreno (quién, qué te preparó, nota, escribirle), «◎ Objetivo del entrenador» en el Workout (ya existe), candados de etapa en Programa (C03). Si deja al entrenador, la app no cambia: solo desaparece la tira.</p>
+  </div>
+  <div class="ans">
+    <div class="q">4 · ¿Cómo explica el entrenador la app?</div>
+    <div class="a">«Mi entreno» <em>es</em> la app del cliente.</div>
+    <p>Mismas pestañas, mismas pantallas, mismo orden. Y en la ficha, <b>⋯ › Ver como {cliente}</b>: abre la app del cliente con su programa, solo lectura, con un aviso arriba. Sirve aunque el entrenador no entrene. Además la ficha usa los mismos nombres de pestaña (Programa, Progreso).</p>
+  </div>
+</div>
+
+<!-- ═══════════════ 2 ═══════════════ -->
+<h2 id="mapa"><span class="n">2</span>Mapa</h2>
+<p class="lead">Un perfil decide la barra. «Con entrenador» no es un perfil: es el atleta con un vínculo. <span class="tag new">nuevo</span> <span class="tag chg">cambia</span> <span class="tag same">igual</span> <span class="tag spec">spec escrita</span></p>
+
+<div class="principle">
+  <div class="shell">
+    <h3>Atleta <span class="caps">· solo o con entrenador</span></h3>
+    <p>La app de hoy sin Clientes ni Plantillas.</p>
+    <div class="bar"><span class="on">Entreno</span><span>Programa</span><span>Progreso</span></div>
+    <ul class="tree">
+      <li><b>Entreno</b> <span class="tag same">igual</span>
+        <ul>
+          <li>sesión que toca · lista/pestañas (U13)</li>
+          <li>tira «De tu entrenador» <span class="tag new">nuevo</span> <span class="caps">si tiene</span></li>
+          <li>aviso fin de etapa · explicaciones U17</li>
+        </ul></li>
+      <li><b>Programa</b> <span class="tag same">igual</span>
+        <ul><li>etapas (U14) · editor · candados si es del entrenador</li></ul></li>
+      <li><b>Progreso</b> <span class="tag same">igual</span>
+        <ul><li>Historial · Ejercicios · Carga (T11)</li></ul></li>
+    </ul>
+  </div>
+
+  <div class="mid">
+    <span class="arrow">→</span>
+    <div class="rooms">Mismas habitaciones<small>Entreno · Programa · Progreso · Workout · Recap · editores</small></div>
+    <span class="arrow">←</span>
+  </div>
+
+  <div class="shell">
+    <h3>Entrenador</h3>
+    <p>Lo de gestionar arriba; lo de entrenar, dentro.</p>
+    <div class="bar"><span class="on">Hoy</span><span>Clientes</span><span>Agenda</span><span>Biblio&shy;teca</span><span>Mi entreno</span></div>
+    <ul class="tree">
+      <li><b>Hoy</b> <span class="tag new">nuevo</span> entrenos de la gente + «Te espera»</li>
+      <li><b>Clientes</b> <span class="tag chg">cambia</span> lista (sin selector de Agenda)
+        <ul><li><b>Ficha</b> (pantalla propia): Programa · Sesiones · Progreso · Perfil <span class="tag spec">C11-11 · C14</span></li>
+            <li>Preparar · Enviar · Apuntar <span class="tag spec">C13</span></li></ul></li>
+      <li><b>Agenda</b> <span class="tag chg">a pestaña</span> semana, citas, tareas <span class="tag spec">C12</span></li>
+      <li><b>Biblioteca</b> <span class="tag chg">= Plantillas</span> programas · sesiones · ejercicios</li>
+      <li><b>Mi entreno</b> <span class="tag new">nuevo</span> PageTabs Entreno · Programa · Progreso = la app del atleta
+        <ul><li>si no entrena: «Empezar a entrenar» (estado vacío), la pestaña no se esconde</li></ul></li>
+    </ul>
+  </div>
+</div>
+
+<table class="maptable">
+  <tr><th>Pantalla apilada</th><th>Se abre desde</th><th>Notas</th></tr>
+  <tr><td>Workout · Recap</td><td>Entreno, Mi entreno, Ficha › Empezar, Agenda › cita de hoy</td><td>Una sola. Con dueño cliente = el entrenador entrena al cliente (C05).</td></tr>
+  <tr><td>Ficha del cliente</td><td>Clientes, Hoy (tarjeta), Agenda (cita)</td><td>Sale de <code>ClientsScreen</code> a pantalla propia (requisito previo de todo).</td></tr>
+  <tr><td>Preparar</td><td>Ficha › Programa/Sesiones, Hoy › Ajustar</td><td>Pantalla de la v14 (cabecera cliente, segmentado, Guardar | Enviar).</td></tr>
+  <tr><td>Ver como cliente <span class="tag new">nuevo</span></td><td>Ficha › ⋯</td><td>La barra del atleta con sus datos, solo lectura, franja «Viendo como Ana · Salir».</td></tr>
+  <tr><td>Editores</td><td>Programa, Biblioteca, Ficha › Editar</td><td>Programa · etapas · sesión · ejercicio. Iguales para todos.</td></tr>
+  <tr><td>Pegar entreno</td><td>+ de Clientes, Ficha › Apuntar</td><td>C22/C13-06.</td></tr>
+  <tr><td>Menú ☰</td><td>AppHeader en todas</td><td>Mi cuenta / PRO · Ajustes (idioma, unidades, tema) · Copia Drive · Documentación · <b>Modo entrenador / Modo atleta</b> <span class="tag new">nuevo</span> · Conexión con entrenador (atleta).</td></tr>
+</table>
+
+<!-- ═══════════════ 3 ═══════════════ -->
+<h2 id="pantallas"><span class="n">3</span>Pantalla a pantalla (entrenador)</h2>
+<table class="maptable">
+  <tr><th>Pestaña</th><th>Qué es</th><th>Qué deja fuera</th></tr>
+  <tr><td>Hoy</td><td>Tira de quién ha entrenado · tarjetas de entreno (sRPE · Satisfacción · Duración, marcas) con <b>Responder · Ajustar · ✓ Visto</b> · «Te espera» (etapa terminada, días sin entrenar, sin enviar) · una línea con las citas de hoy → Agenda. Vacío = <b>Primeros pasos</b>.</td><td>Cifras arriba, el calendario (eso es Agenda).</td></tr>
+  <tr><td>Clientes</td><td>Lista C08 con avisos de fila (Preparar azul, etapa…) · buscar/filtrar · + (Nuevo cliente · Pegar entreno · Cita).</td><td>Selector Lista | Agenda y tarjeta «Hoy» del 10-dic: ya los cubren Agenda y Hoy.</td></tr>
+  <tr><td>Ficha</td><td>Cabecera del cliente + PageTabs <b>Programa</b> (tarjeta, etapas, Preparar · Enviar · Apuntar) · <b>Sesiones</b> (lo que viene + hecho) · <b>Progreso</b> (el mismo panel del atleta) · <b>Perfil</b> (medidas, objetivos, cuestionario, conexión).</td><td>—</td></tr>
+  <tr><td>Agenda</td><td>Semana + día por horas, citas/tareas/bloqueos, huecos que abren Añadir, «Empezar su sesión · B» en la cita de hoy (C12 v3).</td><td>Facturación, resumen semanal.</td></tr>
+  <tr><td>Biblioteca</td><td>Segmentado <b>Programas · Sesiones · Ejercicios</b>: plantillas, sesiones guardadas (C27) y ejercicios propios. Asignar desde aquí o desde la ficha.</td><td>—</td></tr>
+  <tr><td>Mi entreno</td><td>PageTabs <b>Entreno · Programa · Progreso</b> con las pantallas del atleta tal cual.</td><td>Nada nuevo dentro: es a propósito.</td></tr>
+</table>
+
+<!-- ═══════════════ 4 ═══════════════ -->
+<h2 id="onboarding"><span class="n">4</span>Onboarding: tres caminos cortos</h2>
+<p class="lead">Regla: <b>el onboarding solo pregunta lo que cambia la primera pantalla</b>. Todo lo demás tiene un sitio en la app y una fila en «Primeros pasos» o un aviso U17. Unidades se queda porque cambia los pesos que ve desde el minuto uno.</p>
+<div class="lanes">
+  <div class="lane">
+    <div class="who"><b>Bienvenida común</b><span>1 pantalla</span></div>
+    <div class="steps">
+      <div class="st lime">Bienvenida FF<small>panel lima (O04-07)</small></div><span class="to">→</span>
+      <div class="st">¿Cómo vas a usar Budi?<small>Entreno por mi cuenta · Me entrena alguien · Entreno a otros</small></div><span class="to">→</span>
+      <div class="st">Unidades<small>kg / lb</small></div>
+      <span class="to">·</span><div class="st out">«Ya tengo cuenta»<small>recuperar (aparte)</small></div>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="who"><b>Por mi cuenta</b><span>+2 pantallas</span></div>
+    <div class="steps">
+      <div class="st">¿Cuántos días entrenas?<small>única pregunta: filtra plantillas</small></div><span class="to">→</span>
+      <div class="st">Elige programa<small>carrusel de plantillas · «Lo monto yo»</small></div><span class="to">→</span>
+      <div class="st end">Entreno<small>U17 explica la pantalla</small></div>
+    </div>
+    <p class="cut">Fuera: <s>tema</s> <s>nivel</s> <s>objetivo</s> <s>tiempo</s> (lo ajusta la plantilla y luego el editor) <s>constructor de 4 pasos</s> (→ «Lo monto yo» abre el editor) <s>Aprende</s> (→ U17).</p>
+  </div>
+  <div class="lane">
+    <div class="who"><b>Me entrena alguien</b><span>+1–2 pantallas</span></div>
+    <div class="steps">
+      <div class="st">Tu código<small>12 caracteres · o enlace forma://join</small></div><span class="to">→</span>
+      <div class="st">Programa encontrado<small>nombre del entrenador + programa</small></div><span class="to">→</span>
+      <div class="st end">Entreno<small>con la tira del entrenador</small></div>
+    </div>
+    <p class="cut">Sin código: «Aún no lo tengo» → entra a Entreno vacío con «Mete el código de tu entrenador» arriba. <s>Crear su programa mientras</s> (si quiere, el vacío ofrece «Mientras, elige uno»).</p>
+  </div>
+  <div class="lane">
+    <div class="who"><b>Entreno a otros</b><span>+1 pantalla</span></div>
+    <div class="steps">
+      <div class="st">¿Entrenas tú también?<small>solo decide si Mi entreno trae programa</small></div><span class="to">→</span>
+      <div class="st end">Hoy · Primeros pasos<small>checklist dentro de la app</small></div>
+    </div>
+    <p class="cut">Fuera: <s>cuántos clientes</s> <s>grupos</s> <s>crear cliente</s> <s>cuenta</s> <s>programa del cliente</s> <s>invitar</s>. Todo eso son filas de Primeros pasos: <b>Añade tu primer cliente · Prepárale un programa · Envíale su sesión o invítale · Pon tu semana en la Agenda</b>. La cuenta (Apple/Google) se pide al generar el primer código, que es cuando hace falta.</p>
+  </div>
+</div>
+
+<!-- ═══════════════ 5 ═══════════════ -->
+<h2 id="flujos"><span class="n">5</span>Flujos del día</h2>
+<div class="lanes">
+  <div class="lane">
+    <div class="who"><b>Entrenador · revisar</b><span>lo que le gusta de Hoy</span></div>
+    <div class="steps">
+      <div class="st">Hoy<small>Ana entrenó B · ★ récord</small></div><span class="to">→</span>
+      <div class="st">Responder<small>WhatsApp redactado</small></div><span class="to">·</span>
+      <div class="st">Ajustar<small>Preparar su próxima</small></div><span class="to">·</span>
+      <div class="st">✓ Visto</div><span class="to">→</span>
+      <div class="st end">siguiente tarjeta</div>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="who"><b>Entrenador · cliente sin app</b><span>C13</span></div>
+    <div class="steps">
+      <div class="st">Clientes<small>fila «Preparar» azul</small></div><span class="to">→</span>
+      <div class="st">Ficha › Programa</div><span class="to">→</span>
+      <div class="st">Preparar<small>pesos, series, sustituir</small></div><span class="to">→</span>
+      <div class="st">Enviar<small>un WhatsApp</small></div><span class="to">→</span>
+      <div class="st">Apuntar<small>pegar respuesta</small></div><span class="to">→</span>
+      <div class="st end">Hoy la enseña</div>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="who"><b>Entrenador · sesión presencial</b><span>C12 + C05</span></div>
+    <div class="steps">
+      <div class="st">Agenda<small>cita 18:00 Ana</small></div><span class="to">→</span>
+      <div class="st">Empezar su sesión · B</div><span class="to">→</span>
+      <div class="st">Workout<small>dueño: Ana</small></div><span class="to">→</span>
+      <div class="st end">Recap → ficha</div>
+    </div>
+  </div>
+  <div class="lane">
+    <div class="who"><b>Cliente con app</b><span>igual que solo</span></div>
+    <div class="steps">
+      <div class="st">Entreno<small>tira: «Carlos te preparó la B»</small></div><span class="to">→</span>
+      <div class="st">Workout<small>◎ Objetivo del entrenador</small></div><span class="to">→</span>
+      <div class="st">Recap<small>sRPE · satisfacción</small></div><span class="to">→</span>
+      <div class="st end">aparece en Hoy del entrenador</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ 6 ═══════════════ -->
+<h2 id="wire"><span class="n">6</span>Wireframes</h2>
+<p class="lead">Baja fidelidad a propósito: estructura, no estilo. Tokens de la app; cada pieza ya tiene (o tendrá) su maqueta de detalle.</p>
+
+<div class="phones">
+
+  <!-- Onboarding: elegir -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="body" style="padding-top:30px; gap:10px">
+        <div class="t2" style="padding:0 2px">1 de 2</div>
+        <div class="big">¿Cómo vas a <em>usar</em> Budi?</div>
+        <div class="choice on"><span class="dot"></span><div><div class="t1">Entreno por mi cuenta</div><div class="t2">Un programa y tu progreso</div></div></div>
+        <div class="choice"><span class="dot"></span><div><div class="t1">Me entrena alguien</div><div class="t2">Tengo un código o un enlace</div></div></div>
+        <div class="choice"><span class="dot"></span><div><div class="t1">Entreno a otros</div><div class="t2">Clientes, programas y agenda</div></div></div>
+        <div style="flex:1"></div>
+        <div class="btn">Siguiente</div>
+        <div class="t2" style="text-align:center; padding-bottom:8px">Ya tengo cuenta</div>
+      </div>
+    </div>
+    <figcaption><b>Onboarding · la bifurcación</b><span>La única pregunta de verdad. El modo se cambia luego en el menú.</span></figcaption>
+  </figure>
+
+  <!-- Atleta Entreno -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="ttl"><small>SEMANA 3 · ETAPA 1</small>Fuerza 3 días</div>
+        <div class="card lime"><div class="t2">TE TOCA</div><div class="t1" style="font-size:15px">Sesión B</div><div class="ln m" style="margin-top:8px"></div><div class="ln s" style="margin-top:5px"></div><div class="row" style="margin-top:10px"><span class="pill" style="background:#000;color:var(--accent)">Empezar</span></div></div>
+        <div class="card"><div class="row"><span class="t1" style="flex:1">Sesión C</span><span class="t2">hace 2 d</span></div></div>
+        <div class="card"><div class="row"><span class="t1" style="flex:1">Sesión A</span><span class="t2">hace 4 d</span></div></div>
+      </div>
+      <div class="tb"><span class="on">Entreno</span><span>Programa</span><span>Progreso</span></div>
+    </div>
+    <figcaption><b>Atleta solo · Entreno</b><span>Como hoy. Tres pestañas: sin Clientes ni Plantillas.</span></figcaption>
+  </figure>
+
+  <!-- Atleta con entrenador -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="ttl"><small>SEMANA 3 · ETAPA 1</small>Fuerza 3 días</div>
+        <div class="card blue"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Carlos te preparó la B</div><div class="t2">«Hoy sube a 82,5 en sentadilla»</div></div><span class="pill b">Escribir</span></div></div>
+        <div class="card lime"><div class="t2">TE TOCA</div><div class="t1" style="font-size:15px">Sesión B · ◎</div><div class="ln m" style="margin-top:8px"></div><div class="ln s" style="margin-top:5px"></div><div class="row" style="margin-top:10px"><span class="pill" style="background:#000;color:var(--accent)">Empezar</span></div></div>
+        <div class="card"><div class="row"><span class="t1" style="flex:1">Sesión C</span><span class="t2">hace 2 d</span></div></div>
+      </div>
+      <div class="tb"><span class="on">Entreno</span><span>Programa</span><span>Progreso</span></div>
+    </div>
+    <figcaption><b>Atleta con entrenador · Entreno</b><span>Misma pantalla + una tira. Nada más cambia de sitio.</span></figcaption>
+  </figure>
+
+  <!-- Entrenador Hoy -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="strip"><span class="av"></span><span class="av"></span><span class="av"></span><span class="av off"></span><span class="av off"></span></div>
+        <div class="card edge">
+          <div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Ana · Sesión B</div><div class="t2">hace 1 h · ★ sentadilla 82,5</div></div></div>
+          <div class="row" style="margin-top:8px; gap:12px"><span class="t2">sRPE 7</span><span class="t2">Satisf. 4/5</span><span class="t2">52 min</span></div>
+          <div class="row" style="margin-top:8px; gap:12px"><span class="t1" style="font-size:10.5px">Responder</span><span class="t1" style="font-size:10.5px">Ajustar</span><span class="t1" style="font-size:10.5px;color:var(--accent)">✓ Visto</span></div>
+        </div>
+        <div class="card"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Luis · Sesión A</div><div class="t2">ayer · ! falló press</div></div></div></div>
+        <div class="sec">Te espera</div>
+        <div class="card orange"><div class="t1">Marta terminó la etapa 2</div><div class="t2">Decide la siguiente</div></div>
+        <div class="card blue"><div class="t1">Pedro · sin enviar</div><div class="t2">La C aún no ha salido</div></div>
+        <div class="t2" style="padding:2px">Hoy: 3 citas · la próxima 18:00 Ana ›</div>
+      </div>
+      <div class="tb"><span class="on">Hoy</span><span>Clientes</span><span>Agenda</span><span>Biblio.</span><span>Mi entreno</span></div>
+    </div>
+    <figcaption><b>Entrenador · Hoy</b><span>entrenador-hoy-3 (B + cabecera de avatares). Abre la app.</span></figcaption>
+  </figure>
+
+  <!-- Hoy vacío -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="ttl"><small>PRIMEROS PASOS · 1 DE 4</small>Monta tu equipo</div>
+        <div class="chk ok"><i></i><div class="t1">Elige cómo usas Budi</div></div>
+        <div class="chk"><i></i><div style="flex:1"><div class="t1">Añade tu primer cliente</div><div class="t2">Con app o por WhatsApp</div></div><span class="pill a">Añadir</span></div>
+        <div class="chk"><i></i><div style="flex:1"><div class="t1">Prepárale un programa</div><div class="t2">Desde una plantilla o de cero</div></div></div>
+        <div class="chk"><i></i><div style="flex:1"><div class="t1">Envíale su sesión</div><div class="t2">o invítale con su código</div></div></div>
+        <div class="chk"><i></i><div style="flex:1"><div class="t1">Pon tu semana en la Agenda</div></div></div>
+        <div class="t2" style="padding:6px 2px">Aquí saldrán los entrenos de tu gente.</div>
+      </div>
+      <div class="tb"><span class="on">Hoy</span><span>Clientes</span><span>Agenda</span><span>Biblio.</span><span>Mi entreno</span></div>
+    </div>
+    <figcaption><b>Hoy vacío = el onboarding del entrenador</b><span>Una feature nueva = una fila más aquí, no una pantalla más en el recorrido.</span></figcaption>
+  </figure>
+
+  <!-- Clientes -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="row"><div class="ttl" style="flex:1">Clientes · 6</div><span class="pill">⌕</span><span class="pill">Filtrar</span></div>
+        <div class="card"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Ana Ruiz</div><div class="t2">Fuerza 3d · sem 3</div></div><span class="pill b">Preparar</span></div></div>
+        <div class="card"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Luis Gil</div><div class="t2">Hipertrofia · sem 1</div></div></div></div>
+        <div class="card"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Marta Sanz</div><div class="t2">Etapa 2 terminada</div></div><span class="pill o">Etapa</span></div></div>
+        <div class="card"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Pedro León</div><div class="t2">sin app · WhatsApp</div></div><span class="pill b">Enviar</span></div></div>
+        <div class="card"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Grupo martes</div><div class="t2">clase · 8 personas</div></div></div></div>
+      </div>
+      <span class="fab">+</span>
+      <div class="tb"><span>Hoy</span><span class="on">Clientes</span><span>Agenda</span><span>Biblio.</span><span>Mi entreno</span></div>
+    </div>
+    <figcaption><b>Clientes</b><span>La lista C08. Pierde el selector Lista | Agenda: ahora es pestaña.</span></figcaption>
+  </figure>
+
+  <!-- Ficha -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="t1">‹</span><span class="ic"><i></i></span></div>
+      <div class="body">
+        <div class="row"><span class="av" style="width:36px;height:36px"></span><div style="flex:1"><div class="t1" style="font-size:15px">Ana Ruiz</div><div class="t2">con app · entrenó hace 1 h</div></div><span class="t1">⋯</span></div>
+        <div class="ptabs"><span class="on">Programa</span><span>Sesiones</span><span>Progreso</span><span>Perfil</span></div>
+        <div class="card"><div class="t2">PROGRAMA</div><div class="t1">Fuerza 3 días</div><div class="t2">Etapa 1 · semana 3 de 4</div></div>
+        <div class="row" style="gap:6px"><span class="pill" style="flex:1;text-align:center">Editar</span><span class="pill" style="flex:1;text-align:center">Ver programa</span><span class="pill">⋯</span></div>
+        <div class="btn">Preparar</div>
+        <div class="btn g">Enviar</div>
+        <div class="btn g">Apuntar</div>
+        <div class="sec">Etapas</div>
+        <div class="card edge"><div class="t1">Etapa 1 · Base</div><div class="t2">en curso</div></div>
+      </div>
+    </div>
+    <figcaption><b>Ficha · Programa</b><span>Pantalla propia. clientes-sin-app-14 + lo-que-viene-3 (C13, C14).</span></figcaption>
+  </figure>
+
+  <!-- Ver como cliente -->
+  <figure class="fig">
+    <div class="ph">
+      <div style="background:var(--blue); color:#fff; padding:9px 12px; display:flex; font:800 11px var(--inter)"><span style="flex:1">Viendo como Ana · solo lectura</span><span>Salir</span></div>
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="ttl"><small>SEMANA 3 · ETAPA 1</small>Fuerza 3 días</div>
+        <div class="card blue"><div class="row"><span class="av"></span><div style="flex:1"><div class="t1">Carlos te preparó la B</div><div class="t2">«Hoy sube a 82,5»</div></div></div></div>
+        <div class="card lime"><div class="t2">TE TOCA</div><div class="t1" style="font-size:15px">Sesión B · ◎</div><div class="ln m" style="margin-top:8px"></div></div>
+        <div class="card"><div class="row"><span class="t1" style="flex:1">Sesión C</span><span class="t2">hace 2 d</span></div></div>
+      </div>
+      <div class="tb"><span class="on">Entreno</span><span>Programa</span><span>Progreso</span></div>
+    </div>
+    <figcaption><b>Ficha › ⋯ › Ver como Ana</b><span>Lo que ella ve en su móvil. Para enseñarle la app aunque tú no entrenes.</span></figcaption>
+  </figure>
+
+  <!-- Agenda -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="row"><div class="ttl" style="flex:1">Diciembre ▾</div><span class="pill">Todo</span></div>
+        <div class="grid7"><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="sec">Sin hora</div>
+        <div class="slot"><span class="t1" style="flex:1">Llamar a Pedro</span><span class="t2">tarea</span></div>
+        <div class="slot"><span class="h">09:00</span><span class="av"></span><span class="t1" style="flex:1">Luis · A</span></div>
+        <div class="slot free"><span class="h">10:00</span><span class="t2">libre · añadir</span></div>
+        <div class="slot" style="box-shadow:inset 3px 0 0 var(--accent)"><span class="h">18:00</span><span class="av"></span><span class="t1" style="flex:1">Ana · B</span><span class="pill a">Empezar</span></div>
+        <div class="slot"><span class="h">19:00</span><span class="t1" style="flex:1">Grupo martes</span></div>
+      </div>
+      <span class="fab">+</span>
+      <div class="tb"><span>Hoy</span><span>Clientes</span><span class="on">Agenda</span><span>Biblio.</span><span>Mi entreno</span></div>
+    </div>
+    <figcaption><b>Agenda</b><span>C12 / agenda-3, ahora pestaña. Cita de hoy → Empezar su sesión.</span></figcaption>
+  </figure>
+
+  <!-- Biblioteca -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="ttl">Biblioteca</div>
+        <div class="ptabs"><span class="on">Programas</span><span>Sesiones</span><span>Ejercicios</span></div>
+        <div class="card"><div class="t1">Fuerza 3 días</div><div class="t2">3 etapas · usado por 3 clientes</div></div>
+        <div class="card"><div class="t1">Hipertrofia 4 días</div><div class="t2">2 etapas · 1 cliente</div></div>
+        <div class="card"><div class="t1">Recomposición</div><div class="t2">plantilla de Budi</div></div>
+        <div class="btn g">+ Nuevo programa</div>
+      </div>
+      <div class="tb"><span>Hoy</span><span>Clientes</span><span>Agenda</span><span class="on">Biblio.</span><span>Mi entreno</span></div>
+    </div>
+    <figcaption><b>Biblioteca</b><span>La pestaña Plantillas de hoy + sesiones guardadas (C27) + ejercicios propios.</span></figcaption>
+  </figure>
+
+  <!-- Mi entreno -->
+  <figure class="fig">
+    <div class="ph">
+      <div class="hd"><span class="logo">BUDI</span><span class="ic"><i></i><i></i></span></div>
+      <div class="body">
+        <div class="ptabs"><span class="on">Entreno</span><span>Programa</span><span>Progreso</span></div>
+        <div class="ttl"><small>SEMANA 5 · ETAPA 2</small>Mi fuerza</div>
+        <div class="card lime"><div class="t2">TE TOCA</div><div class="t1" style="font-size:15px">Sesión A</div><div class="ln m" style="margin-top:8px"></div><div class="ln s" style="margin-top:5px"></div><div class="row" style="margin-top:10px"><span class="pill" style="background:#000;color:var(--accent)">Empezar</span></div></div>
+        <div class="card"><div class="row"><span class="t1" style="flex:1">Sesión B</span><span class="t2">hace 3 d</span></div></div>
+      </div>
+      <div class="tb"><span>Hoy</span><span>Clientes</span><span>Agenda</span><span>Biblio.</span><span class="on">Mi entreno</span></div>
+    </div>
+    <figcaption><b>Mi entreno</b><span>Las 3 pestañas del atleta como PageTabs arriba. Idénticas por dentro.</span></figcaption>
+  </figure>
+
+</div>
+
+<!-- ═══════════════ 7 ═══════════════ -->
+<h2 id="abierto"><span class="n">7</span>Por decidir y orden</h2>
+<div class="notes">
+  <div class="note">
+    <h3>Decisiones que reabre</h3>
+    <ul>
+      <li><b>Agenda como pestaña</b> (9-dic se decidió selector dentro de Clientes). Con Hoy existiendo, la tarjeta «Hoy» de Clientes sobra.</li>
+      <li><b>Atleta sin Clientes/Plantillas</b>: quien entrena solo deja de ver esas pestañas (hoy salen salvo que las oculte).</li>
+      <li><b>«Mi entreno» siempre visible</b> (antes: oculta si no entrena). Propuesta: visible con estado vacío «Empezar a entrenar», para que la barra no cambie de forma.</li>
+      <li><b>Onboarding O03/O04</b>: se borran nivel, objetivo, tiempo, constructor guiado y Aprende del recorrido. ¿Se queda «¿cuántos días?» o directo al carrusel?</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Abierto</h3>
+    <ul>
+      <li>Nombres: ¿«Sesiones» en la ficha y «Entreno» en el atleta, o igualar? (el atleta no tiene «lo que viene» como pestaña).</li>
+      <li>¿Biblioteca también para el atleta (sus sesiones libres guardadas)? Propuesta: no, se quedan en Programa.</li>
+      <li>Grupos: ¿fila en Clientes (como hoy) o sección? No cambia la barra.</li>
+      <li>«Ver como» con clientes sin app: enseña la app que tendría con su programa (útil para venderle la app).</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Orden propuesto</h3>
+    <ol>
+      <li><b>Ficha a pantalla propia</b> (requisito de todo lo demás).</li>
+      <li><b>Modo + dos barras</b>: perfil <code>mode: athlete | trainer</code> sustituye a <code>proTabsHidden</code>; Mi entreno como PageTabs que montan Home/MyProgram/Stats.</li>
+      <li><b>Hoy</b> (entrenos + Te espera + Primeros pasos).</li>
+      <li><b>Onboarding corto</b> (borra más de lo que añade).</li>
+      <li>C13 · C14 · C12 en el orden ya pedido.</li>
+      <li>Ver como cliente (barato si Mi entreno ya monta las pantallas del atleta con otro dueño).</li>
+    </ol>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

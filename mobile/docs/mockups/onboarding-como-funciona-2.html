@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding · Cómo funciona · v2</title>
+<style>
+@font-face{font-family:BarlowC; font-weight:800; font-style:italic; src:url(../../node_modules/@expo-google-fonts/barlow-condensed/800ExtraBold_Italic/BarlowCondensed_800ExtraBold_Italic.ttf)}
+@font-face{font-family:InterL; font-weight:500; src:url(../../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf)}
+@font-face{font-family:InterL; font-weight:700; src:url(../../node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf)}
+@font-face{font-family:InterL; font-weight:800; src:url(../../node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf)}
+@font-face{font-family:InterL; font-weight:900; src:url(../../node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf)}
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --btn:#3a3a3a; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --a14:rgba(170,226,22,.14);
+  --inter:InterL,Inter,system-ui,sans-serif; --barlow:BarlowC,'Barlow Condensed','Arial Narrow',sans-serif;
+  --out:cubic-bezier(.22,.8,.3,1);
+}
+*{box-sizing:border-box}
+body{margin:0; background:#080808; color:var(--text); font:500 14px/21px var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 80px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--text); outline-offset:3px}
+.wrap{max-width:1180px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+h2{font:900 18px/1.3 var(--inter); letter-spacing:-.2px; margin:56px 0 6px}
+.lead{color:var(--mutedLight); max-width:72ch; margin:0}
+.pend b{color:var(--text); font-weight:700}
+.live{display:flex; flex-wrap:wrap; gap:48px; margin-top:32px}
+.col > h3{font:800 18px/1.3 var(--inter); letter-spacing:-.2px; margin:0 0 14px}
+
+/* ── pantalla del recorrido: FlowHeader · FlowTitle · FlowFooter ── */
+.phone{width:375px; height:760px; background:var(--bg); border:1px solid #232323; border-radius:28px; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.top{padding:26px 16px 6px}
+.hrow{display:flex; align-items:center; gap:12px; height:36px}
+.side{width:64px; display:flex}
+.side.r{justify-content:flex-end}
+.back{width:36px; height:36px; border-radius:10px; background:var(--surface2); display:grid; place-items:center}
+.back svg{width:16px; height:16px; fill:none; stroke:var(--text); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.hname{flex:1; text-align:center; color:var(--accent); white-space:nowrap}
+.skip{font:700 14px var(--inter); color:var(--mutedLight)}
+.bar{display:flex; gap:4px; margin-top:10px}
+.bar i{flex:1; height:6px; border-radius:3px; background:var(--surface2); overflow:hidden}
+.bar i::before{content:''; display:block; height:100%; border-radius:3px; background:var(--accent); width:0; transition:width .5s var(--out)}
+.bar i.on::before{width:100%}
+.main{flex:1; padding:18px 16px 0}
+.title{font:italic 800 34px/40px var(--barlow); text-transform:uppercase; margin:0 0 10px; padding-right:2px; text-wrap:balance}
+.title em{font-style:inherit; color:var(--accent)}
+.sub{margin:0 0 24px; color:var(--mutedLight)}
+.foot{padding:10px 16px 22px}
+.cta{display:block; width:100%; text-align:center; background:var(--accent); color:var(--onAccent); border-radius:10px; padding:17px; font:900 14px/18px var(--inter); text-transform:uppercase}
+.in{animation:in .35s var(--out) both}
+@keyframes in{from{opacity:0; transform:translateY(8px)}}
+.finger{position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; border:2px solid var(--text); background:rgba(230,230,230,.3); pointer-events:none; opacity:0; z-index:30; transition:left .5s var(--out), top .5s var(--out), opacity .25s, transform .15s}
+.finger.on{opacity:1}
+.finger.tap{transform:scale(.7)}
+
+/* ── el programa: SessionRow con ExerciseLines dentro ── */
+.stack{display:flex; flex-direction:column; gap:4px}
+.ph{display:flex; justify-content:space-between; align-items:baseline; padding:0 4px 8px}
+.ph b{font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.ses{background:var(--surface); border-radius:10px; overflow:hidden}
+.sh{display:flex; align-items:center; gap:8px; height:60px; width:100%; padding:0 14px}
+.sh i{font:900 22px/22px var(--inter); letter-spacing:-.5px; font-style:normal; color:var(--accent); min-width:24px}
+.sh b{flex:1; font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.sh span{font:500 12px var(--inter); color:var(--mutedLight)}
+.sb{padding:0 14px 6px}
+.ex{border-top:1px solid var(--surface3); padding:11px 0}
+.ex .l{display:flex; align-items:baseline; gap:10px}
+.ex .l b{flex:1; font:700 14px/18px var(--inter)}
+.ex .l span{font:800 14px/18px var(--inter); font-variant-numeric:tabular-nums}
+.rule{display:inline-block; margin-top:6px; background:var(--a14); color:var(--accent); border-radius:6px; padding:3px 8px; font:800 12px/16px var(--inter)}
+
+/* ── etapas ── */
+.tl{display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; margin-bottom:16px}
+.tl button{padding:2px 0 0}
+.tl b{display:block; font:800 18px/22px var(--inter); letter-spacing:-.2px; color:var(--mutedLight); transition:color .3s}
+.tl i{display:block; height:8px; border-radius:4px; background:var(--surface3); margin:9px 0 8px; overflow:hidden}
+.tl i::before{content:''; display:block; height:100%; width:0; background:var(--accent); border-radius:4px}
+.tl .on b{color:var(--text)}
+.tl .on i::before{width:100%; transition:width .6s var(--out)}
+.tl span{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.box{background:var(--surface); border-radius:16px; padding:15px}
+.kv{display:flex; align-items:center; gap:10px; min-height:54px; border-top:1px solid var(--surface3)}
+.box > .caps + .kv{border-top:0}
+.box > .caps .o{color:var(--accent)}
+.kv .m{flex:1; font:700 14px/18px var(--inter)}
+.kv .v{font:800 18px/22px var(--inter); letter-spacing:-.2px; text-align:right; white-space:nowrap}
+.kv .v small{display:block; font:500 12px/16px var(--inter); letter-spacing:0; color:var(--mutedLight)}
+
+/* ── preparar ── */
+.pr{display:flex; align-items:center; gap:10px; width:100%; min-height:62px; border-top:1px solid var(--surface3); padding:10px 0}
+.pr .m{flex:1; min-width:0}
+.pr b{display:block; font:700 14px/18px var(--inter)}
+.pr .now{display:block; font:500 14px/20px var(--inter); color:var(--mutedLight)}
+.pr .now.chg{color:var(--orange); font-weight:800}
+.pr .nt{display:block; font:500 12px/18px var(--inter); color:var(--text)}
+.pr .was{display:block; font:500 12px/18px var(--inter); color:var(--mutedLight)}
+.pr > .m + span{color:var(--muted); font:800 14px var(--inter)}
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.6); opacity:0; pointer-events:none; transition:opacity .3s; z-index:10}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--surface3); border-radius:18px 18px 0 0; padding:8px 16px 22px; transform:translateY(102%); visibility:hidden; transition:transform .38s var(--out), visibility 0s .38s; z-index:11}
+.phone.open .scrim{opacity:1; pointer-events:auto}
+.phone.open .sheet{transform:none; visibility:visible; transition:transform .38s var(--out)}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:4px auto 10px}
+.sheet h4{font:800 18px/22px var(--inter); letter-spacing:-.2px; margin:0 0 2px}
+.sheet p{margin:0 0 12px; color:var(--mutedLight)}
+.grp{border-radius:10px; overflow:hidden; background:var(--surface); margin-bottom:14px}
+.step{display:flex; align-items:center; gap:6px; min-height:56px; padding:0 9px 0 15px; border-top:1px solid var(--surface3)}
+.step:first-child{border-top:0}
+.step .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.step .n{min-width:78px; text-align:center; font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.step .n.chg{color:var(--orange)}
+.step .n small{font:500 12px var(--inter); color:var(--mutedLight); margin-left:3px}
+.step button{width:44px; height:44px; border:4px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:12px; display:grid; place-items:center; font:800 18px var(--inter); color:var(--accent)}
+.step .note{flex:3; font:500 14px/18px var(--inter); color:var(--text); text-align:right; padding-right:6px; min-height:18px}
+.step .note.e{color:var(--muted)}
+
+/* ── envía y recibe ── */
+.ends{display:flex; justify-content:space-between; margin-bottom:18px}
+.end{display:flex; align-items:center; gap:10px; font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.lane + .lane{margin-top:26px}
+.arrow{display:block; width:100%; height:16px; margin:12px 0 0}
+.tk{width:236px; background:var(--surface); border-radius:10px; padding:13px 15px}
+.lane.bk .tk{margin-left:auto}
+.tk b{display:block; font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.tk span{font:500 12px/18px var(--inter); color:var(--mutedLight)}
+
+/* ── TodayCard ── */
+.today{background:var(--accent); color:#000; border-radius:10px; overflow:hidden; margin-bottom:8px}
+.today .h{padding:14px 15px 11px}
+.today .caps{color:rgba(0,0,0,.6)}
+.today .nm{display:flex; align-items:flex-end; gap:6px; margin-top:6px; font:italic 800 28px/34px var(--barlow)}
+.today .nm i{font-size:34px; line-height:39px}
+.today .rl{height:2px; border-radius:2px; background:rgba(0,0,0,.85); margin:11px 0 9px}
+.go{display:flex; width:calc(100% - 20px); margin:0 10px 10px; justify-content:space-between; align-items:center; background:#000; color:var(--accent); border-radius:10px; padding:15px; font:900 14px/18px var(--inter)}
+/* ── tarjeta del Workout ── */
+.wo{background:var(--surface); border-radius:16px; overflow:hidden}
+.wo .band{background:var(--surface2); padding:14px 16px}
+.wo .band b{font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.wo .band b i{font-style:normal; color:var(--accent); font-weight:900; margin-right:10px}
+.wo .band div{font:700 14px/20px var(--inter); margin-top:6px}
+.wo .band em{font-style:normal; color:var(--accent)}
+.wb{padding:12px 16px 16px; display:flex; flex-direction:column; gap:8px}
+.r{display:flex; gap:10px; align-items:center}
+.r .k{width:26px; font:800 12px var(--inter); color:var(--mutedLight)}
+.r .c{flex:1; text-align:center}
+.r .cell{flex:1; height:46px; border-radius:11px; background:var(--bg); display:grid; place-items:center; font:700 16px var(--inter); color:#6a6a6a; transition:background-color .25s,color .25s}
+.r .ck{width:44px; height:46px; border-radius:11px; background:var(--btn); display:grid; place-items:center; color:var(--mutedLight); font:900 16px var(--inter); transition:background-color .25s}
+.r .ckw{width:44px}
+.r.done .cell{background:var(--a14); color:var(--accent); font-weight:800}
+.r.done .ck{background:var(--accent); color:#000}
+.r.done .k{color:var(--accent)}
+
+/* ── antes / ahora ── */
+.cmp{display:grid; grid-template-columns:1fr 1fr; column-gap:12px; padding:13px 0; border-top:1px solid var(--surface3)}
+.cmp b{grid-column:1/-1; font:700 14px/18px var(--inter); margin-bottom:5px}
+.cmp span:not(.caps){font:500 14px/20px var(--inter); color:var(--mutedLight)}
+.cmp strong{font:800 14px/20px var(--inter); color:var(--orange)}
+.cmp.h{border:0; padding:12px 0 6px}
+.cmp.h .caps:last-child{color:var(--orange)}
+.says{border-top:1px solid var(--surface3); padding-top:13px}
+.says b{display:block; font:800 12px/16px var(--inter); color:var(--blue); margin-bottom:3px}
+
+/* ── todas a la vez ── */
+.all{display:flex; flex-wrap:wrap; gap:18px; margin-top:16px}
+.thumb{width:263px; height:532px; overflow:hidden; border-radius:20px}
+.thumb .phone{transform:scale(.7); transform-origin:0 0; pointer-events:none}
+.still *{transition:none !important; animation:none !important}
+.pend{max-width:76ch; padding-left:20px; margin:10px 0 0; color:var(--mutedLight)}
+.pend li{margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important}}
+@media (max-width:420px){body{padding-inline:0} .wrap > h1,.wrap > h2,.wrap > .lead,.col > h3,.all,.pend{margin-left:16px; margin-right:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cómo funciona · v2</h1>
+  <p class="lead">Sin cuadraditos: cada pantalla enseña una pieza de la app. Los dos móviles se pueden tocar; donde hay algo que pulsar, primero lo hace solo el círculo.</p>
+
+  <div class="live">
+    <section class="col"><h3>Entrenador</h3><div id="trainer"></div></section>
+    <section class="col"><h3>Cliente</h3><div id="client"></div></section>
+  </div>
+
+  <h2>Entrenador, las cuatro</h2><div class="all" id="allT"></div>
+  <h2>Cliente, las tres</h2><div class="all" id="allC"></div>
+
+  <h2>Antes de publicarlo</h2>
+  <ul class="pend">
+    <li><b>El programa nuevo debe entrar solo.</b> Está previsto en la regla N-07 (tarea I04-09): se aplica al empezar la siguiente sesión y la app avisa de qué ha cambiado. Hoy todavía sale «Actualizar / Ahora no».</li>
+    <li><b>Cambiar un ejercicio solo ese día y programar por % del 1RM</b> dependen de P24.</li>
+  </ul>
+</div>
+
+<script>
+const PROGRAM={A:{n:'Pierna y empuje',ex:[['Sentadilla','3 × 5','Al 75 % de su 1RM'],['Press de banca','3 × 10-12','Sube 2,5 kg al cumplir']]},
+  B:{n:'Tracción',ex:[['Peso muerto','3 × 5','Al 75 % de su 1RM'],['Remo con barra','3 × 8-10','Sube 2,5 kg al cumplir']]},
+  C:{n:'Cuerpo completo',ex:[['Prensa','3 × 10-12','Sube 5 kg al cumplir'],['Dominadas','3 × 6-8','Sube 1 repetición al cumplir']]}};
+// `rules`: el entrenador ve la regla de cada ejercicio; el cliente, solo lo que tiene que hacer.
+const program=(open,rules)=>`<div class="ph"><b>Fuerza 3 días</b><span class="caps">${rules?'Programa':'De tu entrenador'}</span></div><div class="stack">`
+  +Object.entries(PROGRAM).map(([l,s])=>`<div class="ses"><button class="sh" data-open="${l}" aria-expanded="${l===open}"><i>${l}</i><b>${s.n}</b><span>${l===open?'':'5 ejercicios'}</span></button>`
+    +(l===open?`<div class="sb in">${s.ex.map(([n,x,r])=>`<div class="ex"><div class="l"><b>${n}</b><span>${x}</span></div>${rules?`<span class="rule">${r}</span>`:''}</div>`).join('')}</div>`:'')+`</div>`).join('')+'</div>';
+
+const STAGES=[
+  {n:'Base',w:'Semanas 1-4',goal:'Mejorar la técnica',a:['3 × 5','75 % de su 1RM'],b:['3 × 10-12','Sube 2,5 kg al cumplir']},
+  {n:'Fuerza',w:'Semanas 5-8',goal:'Subir los pesos',a:['5 × 3','85 % de su 1RM'],b:['4 × 6-8','Sube 2,5 kg al cumplir']},
+  {n:'Descarga',w:'Semana 9',goal:'Recuperar',a:['2 × 5','60 % de su 1RM'],b:['2 × 10','Mismo peso']}];
+const stages=k=>{const e=STAGES[k], v=x=>`<div class="v in">${x[0]}<small>${x[1]}</small></div>`;
+  return `<div class="tl">${STAGES.map((s,i)=>`<button data-stage="${i}" class="${i===k?'on':''}" aria-pressed="${i===k}"><b>${s.n}</b><i></i><span>${s.w}</span></button>`).join('')}</div>
+  <div class="box"><div class="kv" style="border:0"><div class="m">Objetivo</div><div class="v in">${e.goal}</div></div><div class="kv"><div class="m">Sentadilla</div>${v(e.a)}</div><div class="kv"><div class="m">Press de banca</div>${v(e.b)}</div></div>`;};
+
+const NOTE='Baja despacio', BASE={reps:5,kg:100,note:''};
+const kg=n=>String(n).replace('.',',');
+const prep=s=>{const c=s.saved, chg=c.reps!==BASE.reps||c.kg!==BASE.kg||c.note;
+  return `<div class="box"><div class="caps"><span class="o">Sesión A</span> · próxima</div>
+  <button class="pr" data-sheet style="border:0"><span class="m"><b>Sentadilla</b><span class="now ${chg?'chg':''}">3 × ${c.reps} · ${kg(c.kg)} kg</span>${chg?'<span class="was">Antes: 3 × 5 · 100 kg</span>':''}${c.note?`<span class="nt">Nota: ${c.note}</span>`:''}</span><span>›</span></button>
+  <div class="pr"><span class="m"><b>Press de banca</b><span class="now">3 × 10 · 60 kg</span></span></div>
+  <div class="pr"><span class="m"><b>Zancadas</b><span class="now">3 × 12 · 20 kg</span></span></div></div>`;};
+const sheet=s=>{const d=s.draft, st=(k,l,n,u)=>`<div class="step"><div class="l">${l}</div><button data-dec="${k}" aria-label="Menos ${l}">−</button><div class="n ${d[k]!==BASE[k]?'chg':''}">${n}${u?`<small>${u}</small>`:''}</div><button data-inc="${k}" aria-label="Más ${l}">+</button></div>`;
+  return `<div class="grab"></div><h4>Sentadilla</h4><p>Recomendado: 3 × 5 · 100 kg</p><div class="grp">${st('reps','Repeticiones',d.reps)}${st('kg','Peso',kg(d.kg),'kg')}<div class="step"><div class="l">Nota</div><div class="note ${d.note?'':'e'}">${d.note||'Añadir'}</div></div></div><button class="cta" data-save>Guardar</button>`;};
+
+const ARROW=(flip,c)=>`<svg class="arrow" viewBox="0 0 343 16" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${flip?'style="transform:scaleX(-1)"':''}><path d="M2 8h337M331 2l8 6-8 6"/></svg>`;
+const exchange=()=>`<div class="ends"><span class="end">Tú</span><span class="end">Tu cliente</span></div>
+  <div class="lane"><div class="tk"><b>Sesión A</b><span>Sentadilla · 3 × 8 · 90 kg</span></div>${ARROW(0,'var(--orange)')}</div>
+  <div class="lane bk"><div class="tk"><b>Entreno hecho</b><span>Sentadilla · 90 kg × 8, 8, 7</span></div>${ARROW(1,'var(--accent)')}</div>`;
+
+const today=()=>`<div class="today"><div class="h"><div class="caps">Hoy te toca</div><div class="nm"><i>A</i><span>Pierna y empuje</span></div><div class="rl"></div><div class="caps">5 ejercicios · 55 min</div></div><button class="go" data-go><span>EMPEZAR</span><span>›</span></button></div>
+  <div class="stack">${['B','C'].map(l=>`<div class="ses"><div class="sh"><i>${l}</i><b>${PROGRAM[l].n}</b><span>5 ejercicios</span></div></div>`).join('')}</div>`;
+const workout=n=>`<div class="wo in"><div class="band"><b><i>1</i>Sentadilla</b><div>Hoy: 3 × 5 · <em>100 kg</em></div></div><div class="wb"><div class="r"><span class="k"></span><span class="c caps">kg</span><span class="c caps">reps</span><span class="ckw"></span></div>
+  ${[5,5,4].map((r,i)=>`<div class="r ${i<n?'done':''}"><span class="k">S${i+1}</span><span class="cell">100</span><span class="cell">${i<n?r:5}</span><button class="ck" data-set="${i}" aria-label="Serie ${i+1} hecha">✓</button></div>`).join('')}</div></div>`;
+
+const compare=()=>`<div class="box"><div class="caps"><span class="o">Sesión A</span> · próxima</div><div class="cmp h"><span class="caps">Antes</span><span class="caps">Ahora</span></div>
+  <div class="cmp" style="border:0;padding-top:0"><b>Sentadilla</b><span>3 × 5 · 100 kg</span><strong>3 × 8 · 90 kg</strong></div>
+  <div class="cmp"><b>Tercer ejercicio</b><span>Zancadas</span><strong>Prensa</strong></div>
+  <div class="says"><b>Nota de tu entrenador</b>Baja despacio en la sentadilla.</div></div>`;
+
+/* Cada pantalla: título, texto, `view(estado)`, y `demo`, los toques que se hacen solos: [espera ms, selector | null, acción]. `end` = estado final para la tira fija. */
+const FLOWS={
+ trainer:[
+  {t:'Crea su <em>programa</em>', s:'Es la estructura de su entrenamiento: las sesiones, los ejercicios y una regla para que cada uno progrese.',
+   init:()=>({open:'A'}), view:s=>program(s.open,true)},
+  {t:'Divídelo en <em>etapas</em>', s:'Cada etapa dura unas semanas y tiene su objetivo. El programa se adapta a ella sin tener que crear otro.',
+   init:()=>({k:0}), view:s=>stages(s.k), end:s=>{s.k=1},
+   demo:[[2400,'[data-stage="1"]',s=>{s.k=1}],[2600,'[data-stage="2"]',s=>{s.k=2}]]},
+  {t:'Prepara cada <em>sesión</em>', s:'Ajusta solo lo que haga falta ese día: el peso, las repeticiones, un ejercicio o una nota. El programa no cambia.',
+   init:()=>({saved:{...BASE},draft:{...BASE},sheet:false}), view:prep, end:s=>{s.saved={reps:8,kg:90,note:NOTE}},
+   demo:[[1300,'[data-sheet]',s=>{s.sheet=true}],
+     [900,'[data-inc="reps"]',s=>{s.draft.reps=6}],[260,'[data-inc="reps"]',s=>{s.draft.reps=7}],[260,'[data-inc="reps"]',s=>{s.draft.reps=8}],
+     [600,'[data-dec="kg"]',s=>{s.draft.kg=97.5}],[260,'[data-dec="kg"]',s=>{s.draft.kg=95}],[260,'[data-dec="kg"]',s=>{s.draft.kg=92.5}],[260,'[data-dec="kg"]',s=>{s.draft.kg=90}],
+     [600,'.note',s=>{s.draft.note=NOTE}],[1000,'[data-save]',s=>{s.saved={...s.draft};s.sheet=false}]]},
+  {t:'Envía y <em>recibe</em>', s:'Tu cliente recibe la sesión y a ti te llega lo que ha hecho. Si no usa la app, puedes enviársela por WhatsApp.',
+   init:()=>({}), view:exchange},
+ ],
+ client:[
+  {t:'Recibe tu <em>programa</em>', s:'Lo crea tu entrenador para ti. Está dividido en sesiones, que irás haciendo cada semana.',
+   init:()=>({open:'A'}), view:s=>program(s.open,false)},
+  {t:'Haz la sesión de <em>hoy</em>', s:'Pulsa Empezar y anota el peso y las repeticiones de cada serie.',
+   init:()=>({go:false,n:0}), view:s=>s.go?workout(s.n):today(), end:s=>{s.go=true;s.n=2},
+   demo:[[1700,'[data-go]',s=>{s.go=true}],[1100,'[data-set="0"]',s=>{s.n=1}],[700,'[data-set="1"]',s=>{s.n=2}],[700,'[data-set="2"]',s=>{s.n=3}]]},
+  {t:'Tu entrenador <em>ajusta</em> tus sesiones', s:'Ve lo que haces y puede preparar cada una de las próximas para ti. Los cambios te llegan solos.',
+   init:()=>({}), view:compare},
+ ],
+};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function Phone(host,role,start,frozen){
+  const steps=FLOWS[role]; let i=start||0, st={}, timers=[];
+  host.innerHTML=`<div class="phone ${frozen?'still':''}" ${frozen?'inert':''}>
+    <div class="top"><div class="hrow"><div class="side"><button class="back" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div>
+      <div class="hname caps">Cómo funciona</div><div class="side r"><button class="skip">Saltar</button></div></div>
+      <div class="bar">${steps.map(()=>'<i></i>').join('')}</div></div>
+    <div class="main"><div class="txt" aria-live="polite"></div><div class="view"></div></div>
+    <div class="foot"><button class="cta next"></button></div>
+    <div class="scrim"></div><div class="sheet" role="dialog" aria-label="Ajustar sentadilla"></div><span class="finger"></span></div>`;
+  const $=s=>host.querySelector(s), phone=$('.phone'), finger=$('.finger');
+  const stop=()=>{timers.forEach(clearTimeout); timers=[]; finger.classList.remove('on','tap');};
+  const later=(ms,f)=>timers.push(setTimeout(f,ms));
+  let last='';
+  function draw(){
+    const h=steps[i].view(st); if(h!==last){$('.view').innerHTML=h; last=h;}
+    if(st.draft) $('.sheet').innerHTML=sheet(st);
+    phone.classList.toggle('open',!!st.sheet);
+  }
+  function demo(n){
+    const d=steps[i].demo; if(!d||!d[n]) {later(400,()=>finger.classList.remove('on')); return;}
+    const [ms,sel,act]=d[n];
+    later(Math.max(0,ms-520),()=>{const e=$(sel); if(!e)return; const a=e.getBoundingClientRect(), b=phone.getBoundingClientRect();
+      finger.style.left=a.left-b.left+a.width/2+'px'; finger.style.top=a.top-b.top+a.height/2+'px'; finger.classList.add('on');});
+    later(ms,()=>{finger.classList.add('tap'); later(130,()=>finger.classList.remove('tap')); act(st); draw(); demo(n+1);});
+  }
+  function show(n){
+    stop(); i=n; const s=steps[i]; st=s.init(); last='';
+    $('.txt').innerHTML=`<div class="in"><h4 class="title">${s.t}</h4><p class="sub">${s.s}</p></div>`;
+    host.querySelectorAll('.bar i').forEach((b,j)=>b.classList.toggle('on',j<=i));
+    $('.back').style.visibility=i?'visible':'hidden';
+    $('.next').textContent=i===steps.length-1?'Entendido':'Siguiente';
+    if((frozen||calm)&&s.end) s.end(st);
+    draw(); if(!frozen&&!calm) demo(0);
+  }
+  // Tocar la pieza corta la demostración: a partir de ahí manda quien la toca.
+  phone.addEventListener('click',e=>{
+    const b=e.target.closest('button'), d=b&&b.dataset;
+    if(e.target.closest('.scrim')){stop(); st.sheet=false; draw(); return;}
+    if(!b) return;
+    if(b.matches('.next')) return show(i===steps.length-1?0:i+1);
+    if(b.matches('.back')) return show(i-1);
+    if(b.matches('.skip')) return show(steps.length-1);
+    stop();
+    if(d.open) st.open=d.open;
+    if(d.stage) st.k=+d.stage;
+    if('sheet' in d){st.draft={...st.saved}; st.sheet=true;}
+    if(d.inc||d.dec){const k=d.inc||d.dec, by=(k==='kg'?2.5:1)*(d.inc?1:-1); st.draft[k]=Math.max(k==='kg'?0:1,st.draft[k]+by);}
+    if('save' in d){st.saved={...st.draft}; st.sheet=false;}
+    if('go' in d) st.go=true;
+    if(d.set) st.n=+d.set+1===st.n?+d.set:+d.set+1;
+    draw();
+  });
+  show(i);
+}
+Phone(document.getElementById('trainer'),'trainer');
+Phone(document.getElementById('client'),'client');
+[['allT','trainer'],['allC','client']].forEach(([id,role])=>FLOWS[role].forEach((_,n)=>{
+  const d=document.createElement('div'); d.className='thumb'; document.getElementById(id).append(d); Phone(d,role,n,true);
+}));
+</script>
+</body>
+</html>

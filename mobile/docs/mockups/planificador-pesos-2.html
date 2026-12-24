@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparar varias veces · v2</title>
+<meta name="claude:search" content="Maqueta móvil de la pantalla Preparar de una app de entrenamiento: preparar la próxima vez o las próximas tres de una sesión, ejercicio a ejercicio en tarjetas plegables, con series en filas, peso en kilos o en porcentaje del 1RM, la tira de pesos de un vistazo y qué pasa cuando el cliente falla y lo preparado se retrasa. Fondo oscuro con acento lima.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
+<style>
+/* Base: pantalla «Preparar sesiones» de clientes-sin-app-14.html (spec C13 §5), con
+   sus mismas piezas: pseg, pex plegable, last, recline, ptag, tools, sfoot. Nuevo:
+   la fila de veces bajo el segmentado, la tira de pesos en la tarjeta cerrada,
+   las filas de series como frase con cifras que se tocan (editor-volumen-1 B) y
+   «Carga en kg · % 1RM». */
+:root{
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --accent15:rgba(170,226,22,.14);
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px;
+  --r-sm:6px; --r-md:10px; --r-lg:16px; --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); padding:36px 16px 90px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:1000px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start}
+.notes{flex:1 1 320px; max-width:500px; display:grid; gap:14px; font:500 13.5px/1.6 var(--inter); color:var(--ink-dim)}
+.notes h1{font:900 24px/1.2 var(--inter); color:var(--text); margin:0; letter-spacing:-.5px}
+.notes h2{font:900 15px/1.3 var(--inter); color:var(--text); margin:6px 0 0}
+.notes ul{margin:0; padding-left:18px; display:grid; gap:5px}
+.notes b{color:var(--text)}
+.notes .q{background:var(--surface); border-radius:var(--r-md); padding:10px 12px; color:var(--text); font:600 13px/1.5 var(--inter)}
+.cases{display:flex; flex-wrap:wrap; gap:6px}
+.ctl{font:800 11px var(--inter); letter-spacing:1px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 13px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+
+.phone{flex:0 0 375px; width:375px; height:812px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; display:flex; flex-direction:column}
+.shdr{display:flex; align-items:center; gap:12px; padding:44px var(--lg) 0}
+.back{width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; color:var(--mutedLight); font:800 18px var(--inter)}
+.shdr .eb{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--accent)}
+.shdr .tt{font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.sbody{flex:1; overflow-y:auto; scrollbar-width:none; padding:0 var(--lg) var(--lg)}
+.sbody::-webkit-scrollbar{display:none}
+.top{position:sticky; top:0; z-index:2; background:var(--bg); padding-top:12px; padding-bottom:8px}
+.pseg{display:flex; background:var(--surface2); border-radius:var(--r-md); padding:3px; gap:3px}
+.pseg button{flex:1; text-align:center; padding:8px 0; border-radius:var(--r-sm); font:italic 800 18px/20px var(--barlow); color:var(--mutedLight); position:relative}
+.pseg button.on{background:var(--accent); color:var(--onAccent)}
+.pseg button i{position:absolute; top:6px; right:calc(50% - 16px); width:6px; height:6px; border-radius:3px; background:var(--orange)}
+/* Las veces: fila de fichas bajo el segmentado */
+.times{display:flex; gap:6px; margin-top:8px}
+.times button{flex:1; border-radius:var(--r-md); background:var(--surface); padding:7px 6px 6px; text-align:center; position:relative}
+.times button b{display:block; font:800 13px/16px var(--inter)}
+.times button span{display:block; font:500 11px/14px var(--inter); color:var(--mutedLight)}
+.times button.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.times button.on b{color:var(--accent)}
+.times button i{position:absolute; top:6px; right:7px; width:6px; height:6px; border-radius:3px; background:var(--orange)}
+.times button.add{flex:0 0 44px; display:grid; place-items:center; color:var(--mutedLight); font:800 18px var(--inter)}
+.sd{font:500 12px/16px var(--inter); color:var(--mutedLight); margin:8px 0 0}
+.sd b{color:var(--text)}
+.alert{margin-top:8px; border-radius:var(--r-md); background:var(--orange15); color:var(--orange); padding:9px 11px; font:600 12px/17px var(--inter)}
+
+.pex{margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface)}
+.pex > button{display:flex; align-items:center; gap:10px; width:100%; padding:12px}
+.pex .t{flex:1; min-width:0}
+.pex .n{font:800 15px/20px var(--inter)}
+.pex .n s{color:var(--muted); font-weight:600; margin-right:4px}
+.pex .m{font:600 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px}
+.pex.chg .m{color:var(--orange)}
+.cv{color:var(--muted); font:800 16px var(--inter); transition:transform .2s}
+.pex.on .cv{transform:rotate(90deg)}
+.pbody{display:none; padding:0 12px 12px}
+.pex.on .pbody{display:block}
+.ptag{font:800 10px/14px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:3px 7px; border-radius:999px; white-space:nowrap}
+.ptag.rec{background:var(--accent15); color:var(--accent)}
+.ptag.cus{background:var(--orange15); color:var(--orange)}
+.ptag.rep{background:var(--surface3); color:var(--text)}
+/* Tira: los pesos de las veces, de un vistazo */
+.strip{display:flex; align-items:center; gap:3px; margin-top:6px; font:700 12px/16px var(--inter); color:var(--mutedLight); font-variant-numeric:tabular-nums; flex-wrap:wrap}
+.strip .p{color:var(--muted)}
+.strip .p.ok{color:var(--mutedLight)} .strip .p.ko{color:var(--orange)}
+.strip .v{padding:1px 5px; border-radius:5px}
+.strip .v.cus{color:var(--orange)}
+.strip .v.cur{background:var(--surface3); color:var(--text)}
+.strip .v.cur.cus{color:var(--orange)}
+.strip .ar{color:var(--muted); font-weight:500}
+.last{display:flex; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:var(--r-sm); background:var(--surface2); font:500 12px/16px var(--inter); color:var(--muted)}
+.last b{color:var(--mutedLight); font-weight:700; text-align:right}
+.last b.ko{color:var(--orange)}
+.recline{display:flex; align-items:center; gap:8px; margin:8px 0 4px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.recline button{margin-left:auto; font:700 12px var(--inter); color:var(--text); padding:4px 0}
+/* Filas de series: frase con cifras que se tocan */
+.rx{background:var(--bg); border-radius:var(--r-md); padding:6px 10px; margin-top:6px}
+.line{display:flex; align-items:center; gap:4px; padding:5px 0; font:500 14px var(--inter); color:var(--mutedLight)}
+.line + .line{border-top:1px solid var(--surface)}
+.num{display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:40px; height:40px; padding:0 8px; background:var(--surface2); border-radius:8px; color:var(--text); font:900 16px/1 var(--inter); font-variant-numeric:tabular-nums; box-shadow:inset 0 0 0 1.5px transparent}
+.num small{font:600 10px/12px var(--inter); color:var(--mutedLight); margin-top:2px}
+.num.kg{min-width:76px; margin-left:auto}
+.num.cus{color:var(--orange)}
+.num.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.num.warn small{color:var(--orange)}
+.line .del{color:var(--muted); font:700 16px var(--inter); padding:0 2px 0 6px}
+.addrow{display:block; padding:8px 0 4px; font:700 12px var(--inter); color:var(--mutedLight)}
+/* La cifra elegida: StepField + su traducción */
+.edit{margin-top:8px; background:var(--surface2); border-radius:var(--r-md); padding:10px 12px}
+.edit .h{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.edit .l{font:700 14px/18px var(--inter)}
+.edit .l small{display:block; font:500 11px/14px var(--inter); color:var(--mutedLight)}
+.ctr{display:flex; align-items:center; gap:4px}
+.ctr button{width:34px; height:34px; border-radius:var(--r-sm); background:var(--surface3); display:grid; place-items:center; font:800 17px var(--inter)}
+.ctr b{min-width:84px; text-align:center; font:900 20px/24px var(--inter); font-variant-numeric:tabular-nums}
+.ctr b span{font:600 12px var(--inter); color:var(--mutedLight); margin-left:2px}
+.conv{margin-top:8px; display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding-top:8px; border-top:1px solid var(--surface3); font:600 13px/18px var(--inter); color:var(--mutedLight)}
+.conv b{color:var(--text); font:800 16px var(--inter)}
+.conv.warn{color:var(--orange)}
+.unit{display:flex; align-items:center; justify-content:space-between; margin-top:10px; font:700 12px/16px var(--inter); color:var(--mutedLight)}
+.useg{display:flex; background:var(--bg); border-radius:999px; padding:3px; gap:3px}
+.useg button{padding:5px 11px; border-radius:999px; font:800 12px var(--inter); color:var(--mutedLight)}
+.useg button.on{background:var(--accent); color:var(--onAccent)}
+.tools{display:flex; gap:6px; margin-top:8px}
+.tools button{flex:1; height:40px; border-radius:var(--r-md); background:var(--surface3); display:flex; align-items:center; justify-content:center; gap:6px; font:800 13px var(--inter)}
+.sfoot{display:flex; gap:6px; padding:var(--md) var(--lg) 18px; border-top:1px solid #1d1d1d}
+.sfoot button{flex:1; height:50px; border-radius:var(--r-lg); background:var(--surface2); display:flex; align-items:center; justify-content:center; font:900 15px var(--inter)}
+.sfoot button.pri{background:var(--accent); color:var(--onAccent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="notes">
+  <h1>Preparar una vez o varias</h1>
+  <p>La pantalla Preparar de la spec C13, con una fila más: <b>las veces</b>. Se elige la sesión arriba (A B C) y debajo cuál de sus próximas veces (Próxima · 22 dic · 29 dic · +). Cada vez es el Preparar de siempre: tarjetas que se abren con todo (series, reps, peso, sustituir, nota).</p>
+
+  <h2>Casos</h2>
+  <div class="cases" id="cases"></div>
+
+  <h2>De un vistazo sin rejilla</h2>
+  <ul>
+    <li>Cada tarjeta cerrada lleva <b>su tira</b>: lo último que hizo y los pesos de las veces preparadas, con la que estás mirando marcada. <span style="color:var(--orange)">Naranja</span> = lo has puesto tú; gris = lo pone la regla.</li>
+    <li>Las fichas de las veces llevan un punto si tienen algo preparado. Navegar = tocar otra ficha; la tarjeta abierta se queda abierta, así se ve un mismo ejercicio pasar de una vez a otra.</li>
+  </ul>
+
+  <h2>Filas de series</h2>
+  <ul>
+    <li>El ejercicio se escribe como se lee: <b>[3] × [5] · [100 kg]</b>, una línea por fila. Se toca una cifra y su contador sale debajo. «+ Añadir fila» para 2×10 · 2×5 · 2×3. Una fila sola es el ejercicio de hoy.</li>
+    <li>Cambiar filas o reps en una vez se queda en esa vez (como hoy); en el programa se cambian en el editor.</li>
+  </ul>
+
+  <h2>kg o % del 1RM: decides uno</h2>
+  <ul>
+    <li><b>«Carga en kg · % 1RM»</b> es del ejercicio, no de cada vez. Lo que eliges es lo que tocas y lo que se guarda; el otro se calcula y sale justo debajo, grande: «= 81 % de su 1RM (124 kg)» o «= 100 kg hoy».</li>
+    <li>En %, <b>los kilos los calcula la app que entrena</b>, el día que entrena, con su 1RM de ese día. El entrenador ve «hoy serían 100 kg».</li>
+    <li>Si lo que pides pasa de lo que su 1RM permite para esas reps, la traducción sale en naranja: «pide más de lo que tiene (≈4 reps a ese peso)».</li>
+  </ul>
+
+  <h2>Lo preparado va con el ejercicio, no con la fecha</h2>
+  <ul>
+    <li>Cada ejercicio lleva <b>su propia cuenta de veces</b>. «La 2.ª vez de la sentadilla» es un paso de la sentadilla, no el 22 de diciembre. La fecha de la ficha es solo una estimación.</li>
+    <li>La regla de progresión de siempre (todas / la mayoría / RPE máx., veces seguidas, bajar si falla mucho) decide <b>si se avanza al paso siguiente</b>. Si no avanza, el paso se repite <b>entero</b> (peso, series, sustituto, nota) y lo de después se corre una vez. Los demás ejercicios de la sesión siguen a lo suyo.</li>
+    <li>Si baja (fallo grande), repite el paso con −10 % y marca «Baja».</li>
+  </ul>
+
+  <h2>Quién lo calcula</h2>
+  <ul>
+    <li><b>Solo la app que guarda el entreno</b>: la del cliente, o la del entrenador si lo apunta él (cliente sin app). Escribe en el entreno, por ejercicio, <b>qué paso hizo, qué se le pidió y si avanza</b>. La otra app no recalcula: lo lee. Así nunca pueden discrepar, aunque tengan versiones distintas del motor.</li>
+    <li>Ejemplo del caso «Tras un fallo»: preparas 100 · 105 · 110. Falla el 100. Su app guarda «paso 1, no avanza». Su próxima sesión vuelve a pedir 100; las siguientes, 105 y 110. Tu Preparar lee ese entreno y enseña lo mismo.</li>
+  </ul>
+  <p class="q">Lo que ve el cliente en la tarjeta del Workout: «<b>Repite 100 kg</b> · la última vez no llegaste a 5 en todas. Lo que te preparó Lucas se retrasa una sesión.»</p>
+
+  <h2>Volver a preparar</h2>
+  <ul>
+    <li>Las fichas son siempre las veces <b>que faltan</b>: lo ya hecho no se edita, sale en «Última vez» (pedido frente a hecho). Todo lo que falta se puede cambiar hasta que el cliente lo haga; si estaba enviado, hay que reenviar (C13 §6.2).</li>
+  </ul>
+</div>
+
+<div class="phone">
+  <div class="shdr"><button class="back" aria-label="Volver">‹</button><div><div class="eb">Ana López</div><div class="tt">Preparar sesiones</div></div></div>
+  <div class="sbody" id="body"></div>
+  <div class="sfoot"><button>Guardar</button><button class="pri">Enviar</button></div>
+</div>
+</div>
+
+<script>
+{
+const fmt = (v) => (Math.round(v * 10) / 10).toLocaleString('es-ES');
+const r25 = (v) => Math.round(v / 2.5) * 2.5;
+const epley = (w, r) => w * (1 + r / 30);
+
+// Sesión A de Ana. `last` = lo que hizo; `pins[t]` = lo preparado para la vez t
+// (0 = la próxima) por fila: { sets?, reps?, load? }. Lo que falta lo pone la regla.
+function base() {
+  return {
+    times: [['Próxima', '15 dic'], ['2.ª', '22 dic'], ['3.ª', '29 dic']],
+    alert: null,
+    ex: [
+      { n: 'Sentadilla con barra', rows: [{ sets: 3, reps: 5 }], inc: 2.5, unit: 'kg',
+        last: { d: 'lun 8', loads: [95], reps: '5·5·5', rpe: 6, ok: true },
+        pins: { 0: { 0: { load: 100 } }, 1: { 0: { load: 105 } }, 2: { 0: { load: 110 } } } },
+      { n: 'Press banca con barra', rows: [{ sets: 4, reps: 6 }], inc: 2.5, unit: 'kg',
+        last: { d: 'lun 8', loads: [50], reps: '6·6·6·6', rpe: 7.5, ok: true }, pins: {} },
+      { n: 'Remo con barra', rows: [{ sets: 3, reps: '8–12', top: 12 }], inc: 2.5, unit: 'kg',
+        last: { d: 'lun 8', loads: [50], reps: '12·11·10', rpe: 8, ok: false, soft: true }, pins: {} },
+      { n: 'Plancha', rows: [{ sets: 3, reps: '45 s' }], noLoad: true, last: { d: 'lun 8', reps: '45·45·40 s' }, pins: {} },
+    ],
+  };
+}
+const CASES = {
+  normal: { label: 'Tres veces', make: base },
+  fail: { label: 'Tras un fallo', make() {
+    const b = base();
+    b.times = [['Próxima', '22 dic'], ['2.ª', '29 dic'], ['3.ª', '5 ene']];
+    b.alert = 'Sentadilla: el lun 15 no completó 100 kg (5·4·3). Repite, y lo que preparaste se corre una vez: 105 pasa a la 2.ª y 110 a la 3.ª.';
+    const sq = b.ex[0];
+    sq.last = { d: 'lun 15', loads: [100], asked: [100], reps: '5·4·3', rpe: 9.5, ok: false, e1: 123.5 };
+    sq.hold = true;
+    sq.pins = { 1: { 0: { load: 105 } }, 2: { 0: { load: 110 } } };
+    const bp = b.ex[1];
+    bp.last = { d: 'lun 15', loads: [52.5], asked: [52.5], reps: '6·6·6·6', rpe: 8, ok: true };
+    return b;
+  } },
+  reopen: { label: 'Reabrir (1.ª hecha)', make() {
+    const b = base();
+    b.times = [['Próxima', '22 dic'], ['2.ª', '29 dic']];
+    const sq = b.ex[0];
+    sq.last = { d: 'lun 15', loads: [100], asked: [100], reps: '5·5·5', rpe: 7, ok: true, e1: 126.7 };
+    sq.pins = { 0: { 0: { load: 105 } }, 1: { 0: { load: 110 } } };
+    b.ex[1].last = { d: 'lun 15', loads: [52.5], asked: [52.5], reps: '6·6·6·6', rpe: 8, ok: true };
+    return b;
+  } },
+  rows: { label: 'Filas', make() {
+    const b = base();
+    b.ex.splice(1, 0, { n: 'Peso muerto', rows: [{ sets: 2, reps: 10 }, { sets: 2, reps: 5 }, { sets: 2, reps: 3 }], inc: 2.5, unit: 'kg',
+      last: { d: 'lun 8', loads: [80, 95, 105], reps: '10·10 · 5·5 · 3·3', rpe: 8, ok: true },
+      pins: { 2: { 2: { load: 110 } } } });
+    b.open = 1; b.sel = { r: 2, f: 'load' }; b.t = 2;
+    return b;
+  } },
+  pct: { label: 'En % del 1RM', make() {
+    const b = base();
+    const sq = b.ex[0];
+    sq.unit = 'pct'; sq.inc = 2.5;
+    sq.pins = { 0: { 0: { load: 80 } }, 1: { 0: { load: 85 } }, 2: { 0: { load: 87.5 } } };
+    return b;
+  } },
+};
+
+const S = { c: 'normal' };
+function load(cKey) {
+  const b = CASES[cKey].make();
+  Object.assign(S, { c: cKey, d: b, t: b.t ?? 0, open: b.open ?? 0, sel: b.sel ?? { r: 0, f: 'load' } });
+}
+
+// 1RM: uno por ejercicio, de la fila más pesada con su RPE (programacion.md §3.2)
+function e1rm(ex) {
+  if (ex.noLoad) return null;
+  if (ex.last.e1) return ex.last.e1;
+  const k = ex.rows.length - 1;
+  const reps = typeof ex.rows[k].reps === 'number' ? ex.rows[k].reps : ex.rows[k].top;
+  return epley(ex.last.loads[k], Math.min(12, reps + (10 - ex.last.rpe)));
+}
+const repsOf = (row) => typeof row.reps === 'number' ? row.reps : row.top ?? null;
+
+// El valor de una cifra en la vez t: lo preparado manda; si no, la regla desde la vez anterior.
+function val(ex, t, r, f) {
+  const pin = ex.pins[t]?.[r]?.[f];
+  if (pin != null) return { v: pin, cus: true };
+  if (f !== 'load') return { v: ex.rows[r][f], cus: false };
+  const one = e1rm(ex);
+  if (t === 0) {
+    const lastKg = ex.last.loads[r];
+    const start = ex.last.ok ? lastKg + ex.inc : lastKg;
+    return { v: ex.unit === 'pct' ? r25p((start / one) * 100) : start, cus: false, rep: !ex.last.ok };
+  }
+  const prev = val(ex, t - 1, r, 'load').v;
+  return { v: prev + ex.inc, cus: false };
+}
+const r25p = (p) => Math.round(p * 2) / 2;
+const kgOf = (ex, v) => ex.unit === 'pct' ? r25((v / 100) * e1rm(ex)) : v;
+
+function strip(ex) {
+  if (ex.noLoad) return '';
+  const k = ex.rows.length - 1;
+  const L = ex.last;
+  const u = ex.unit === 'pct' ? ' %' : '';
+  const parts = [`<span class="p ${L.ok ? 'ok' : 'ko'}">${fmt(L.loads[k])} ${L.ok ? '✓' : '✗'}</span>`];
+  S.d.times.forEach((_, t) => {
+    const x = val(ex, t, k, 'load');
+    parts.push(`<span class="ar">›</span><span class="v ${x.cus ? 'cus' : ''} ${t === S.t ? 'cur' : ''}">${fmt(x.v)}${u}</span>`);
+  });
+  return `<div class="strip">${parts.join('')}</div>`;
+}
+
+function summary(ex, t) {
+  if (ex.noLoad) return ex.rows.map((r) => `${r.sets}×${r.reps}`).join(' · ');
+  return ex.rows.map((r, i) => {
+    const s = val(ex, t, i, 'sets').v, re = val(ex, t, i, 'reps').v, l = val(ex, t, i, 'load').v;
+    return `${s}×${re} · ${fmt(kgOf(ex, l))} kg`;
+  }).join(' · ');
+}
+const isCustom = (ex, t) => !!ex.pins[t] && Object.keys(ex.pins[t]).length > 0;
+
+function tagOf(ex, t) {
+  if (isCustom(ex, t)) return '<span class="ptag cus">Personalizado</span>';
+  if (ex.noLoad) return '';
+  if (t === 0 && !ex.last.ok) return '<span class="ptag rep">= Repite</span>';
+  return `<span class="ptag rec">↑ +${fmt(ex.inc)}${ex.unit === 'pct' ? ' %' : ' kg'}</span>`;
+}
+
+function card(ex, i) {
+  const t = S.t, on = S.open === i, cus = isCustom(ex, t);
+  const one = e1rm(ex);
+  const L = ex.last;
+  const lastTxt = ex.noLoad ? L.reps : `${L.asked && L.asked[0] !== L.loads[0] ? `pedido ${fmt(L.asked[0])} · ` : ''}${ex.rows.length > 1 ? L.loads.map(fmt).join(' / ') : fmt(L.loads[0])} kg × ${L.reps}${L.rpe ? ` @${fmt(L.rpe)}` : ''}`;
+  const why = ex.noLoad ? 'Sin carga' : (t === 0 && !L.ok)
+    ? (ex.hold ? 'No completó: repite el paso' : 'No llegó a 12 en todas: repite')
+    : `Regla: +${fmt(ex.inc)}${ex.unit === 'pct' ? ' %' : ' kg'} al completar`;
+
+  const lines = ex.rows.map((row, r) => {
+    const s = val(ex, t, r, 'sets'), re = val(ex, t, r, 'reps');
+    const n = (f, x, extra = '', cls = '') => `<button class="num ${cls} ${x.cus ? 'cus' : ''} ${on && S.sel.r === r && S.sel.f === f ? 'on' : ''}" data-sel="${r}:${f}" aria-label="${f}">${x.v}${extra}</button>`;
+    let kgBtn = '';
+    if (!ex.noLoad) {
+      const l = val(ex, t, r, 'load');
+      const kg = kgOf(ex, l.v);
+      const reps = typeof re.v === 'number' ? re.v : repsOf(row);
+      const over = 30 * (one / kg - 1) < reps;
+      const sub = ex.unit === 'pct' ? `${fmt(kg)} kg` : `${Math.round((kg / one) * 100)} %`;
+      kgBtn = `<button class="num kg ${l.cus ? 'cus' : ''} ${over ? 'warn' : ''} ${on && S.sel.r === r && S.sel.f === 'load' ? 'on' : ''}" data-sel="${r}:load">${fmt(l.v)}${ex.unit === 'pct' ? ' %' : ' kg'}<small>${over ? '⚠ ' : ''}${sub}</small></button>`;
+    }
+    return `<div class="line">${n('sets', s)}<span>×</span>${n('reps', re)}${kgBtn}${ex.rows.length > 1 ? `<button class="del" aria-label="Quitar fila">×</button>` : ''}</div>`;
+  }).join('');
+
+  // La cifra elegida
+  let edit = '';
+  if (on && !ex.noLoad) {
+    const { r, f } = S.sel;
+    const row = ex.rows[r];
+    const x = val(ex, t, r, f);
+    const label = f === 'load' ? (ex.unit === 'pct' ? 'Carga (% 1RM)' : 'Peso') : f === 'sets' ? 'Series' : 'Reps';
+    const unit = f === 'load' ? (ex.unit === 'pct' ? '%' : 'kg') : '';
+    let conv = '';
+    if (f === 'load') {
+      const kg = kgOf(ex, x.v);
+      const reps = typeof val(ex, t, r, 'reps').v === 'number' ? val(ex, t, r, 'reps').v : repsOf(row);
+      const can = 30 * (one / kg - 1);
+      const over = can < reps;
+      conv = ex.unit === 'pct'
+        ? `<div class="conv ${over ? 'warn' : ''}"><span>= hoy serían</span><b>${fmt(kg)} kg</b></div><div class="sd">Con su 1RM de hoy (${fmt(Math.round(one))} kg). Su app lo calcula el día que entrena, con el 1RM de ese día.</div>`
+        : `<div class="conv ${over ? 'warn' : ''}"><span>= de su 1RM (${fmt(Math.round(one))} kg)</span><b>${Math.round((kg / one) * 100)} %</b></div>`;
+      conv += over ? `<div class="sd" style="color:var(--orange)">Pide más de lo que tiene: a ese peso le salen ≈${Math.floor(can)} reps, no ${reps}.</div>`
+        : `<div class="sd">Le quedarían ≈${Math.max(0, Math.round(can - reps))} en recámara (≈RPE ${fmt(Math.max(6, Math.min(10, 10 - Math.round((can - reps) * 2) / 2)))}).</div>`;
+    }
+    edit = `<div class="edit"><div class="h"><span class="l">${label}${ex.rows.length > 1 ? `<small>fila ${row.sets}×${row.reps}</small>` : ''}${x.cus ? `<small style="color:var(--orange)">recom. ${fmt(f === 'load' ? ruleVal(ex, t, r) : row[f])}${unit ? ' ' + unit : ''}</small>` : ''}</span>
+      <span class="ctr"><button data-bump="-1" aria-label="Menos">−</button><b>${fmt(x.v)}<span>${unit}</span></b><button data-bump="1" aria-label="Más">+</button></span></div>${conv}</div>`;
+  }
+
+  return `<div class="pex ${on ? 'on' : ''} ${cus ? 'chg' : ''}">
+    <button data-open="${i}"><span class="t"><div class="n">${ex.n}</div><div class="m">${summary(ex, t)}</div>${strip(ex)}</span>${on ? '' : tagOf(ex, t)}<span class="cv">›</span></button>
+    <div class="pbody">
+      <div class="last"><span>Última vez · ${L.d}</span><b class="${L.ok === false && !L.soft ? 'ko' : ''}">${lastTxt}${L.ok === false && !L.soft ? ' ✗' : ''}</b></div>
+      <div class="recline">${cus ? `<span class="ptag cus">Personalizado</span><button data-rec>Volver a lo recomendado</button>` : `${tagOf(ex, t)}<span>${why}</span>`}</div>
+      <div class="rx">${lines}${ex.noLoad ? '' : '<button class="addrow">+ Añadir fila</button>'}</div>
+      ${edit}
+      ${ex.noLoad ? '' : `<div class="unit"><span>Carga en</span><span class="useg"><button data-unit="kg" class="${ex.unit === 'kg' ? 'on' : ''}">kg</button><button data-unit="pct" class="${ex.unit === 'pct' ? 'on' : ''}">% 1RM</button></span></div>`}
+      <div class="tools"><button>⇄ Sustituir</button><button>✎ Añadir nota</button></div>
+    </div></div>`;
+}
+function ruleVal(ex, t, r) {
+  const saved = ex.pins[t]?.[r]?.load; if (ex.pins[t]?.[r]) delete ex.pins[t][r].load;
+  const v = val(ex, t, r, 'load').v;
+  if (saved != null) ex.pins[t][r].load = saved;
+  return v;
+}
+
+function render() {
+  document.getElementById('cases').innerHTML = Object.entries(CASES).map(([k, c]) => `<button class="ctl" data-case="${k}" aria-pressed="${S.c === k}">${c.label}</button>`).join('');
+  const d = S.d;
+  const hasPrep = (t) => d.ex.some((ex) => isCustom(ex, t));
+  document.getElementById('body').innerHTML = `
+    <div class="top">
+      <div class="pseg">${['A', 'B', 'C'].map((x) => `<button class="${x === 'A' ? 'on' : ''}">${x}${x === 'A' ? '<i></i>' : ''}</button>`).join('')}</div>
+      <div class="times">${d.times.map(([a, b], t) => `<button data-t="${t}" class="${t === S.t ? 'on' : ''}"><b>${a}</b><span>${b}</span>${hasPrep(t) ? '<i></i>' : ''}</button>`).join('')}<button class="add" aria-label="Preparar una vez más">+</button></div>
+    </div>
+    <p class="sd"><b>Sesión A · Pierna y empuje</b> · ${S.t === 0 ? 'la próxima vez que la haga' : `la ${d.times[S.t][0]} vez desde hoy`}${d.times.length < 3 ? ' · ya hizo la del 15' : ''}</p>
+    ${d.alert ? `<div class="alert">${d.alert}</div>` : ''}
+    ${d.ex.map(card).join('')}`;
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-case],[data-t],[data-open],[data-sel],[data-bump],[data-unit],[data-rec]');
+  if (!b) return;
+  const ex = S.d?.ex[S.open];
+  if (b.dataset.case) load(b.dataset.case);
+  else if (b.dataset.t) S.t = Number(b.dataset.t);
+  else if (b.dataset.open) { const i = Number(b.dataset.open); S.open = S.open === i ? -1 : i; S.sel = { r: S.d.ex[i].rows.length - 1, f: 'load' }; }
+  else if (b.dataset.sel) { const [r, f] = b.dataset.sel.split(':'); S.sel = { r: Number(r), f }; }
+  else if (b.dataset.unit && ex) {
+    if (ex.unit !== b.dataset.unit) {
+      const one = e1rm(ex);
+      for (const t of Object.keys(ex.pins)) for (const r of Object.keys(ex.pins[t])) {
+        const p = ex.pins[t][r]; if (p.load == null) continue;
+        p.load = b.dataset.unit === 'pct' ? r25p((p.load / one) * 100) : r25((p.load / 100) * one);
+      }
+      ex.unit = b.dataset.unit;
+    }
+  }
+  else if ('rec' in b.dataset && ex) delete ex.pins[S.t];
+  else if (b.dataset.bump && ex) {
+    const { r, f } = S.sel;
+    const cur = val(ex, S.t, r, f).v;
+    const step = f === 'load' ? 2.5 : 1;
+    if (typeof cur !== 'number') return;
+    const nv = Math.max(1, cur + Number(b.dataset.bump) * step);
+    ((ex.pins[S.t] ??= {})[r] ??= {})[f] = nv;
+    // Igual a lo recomendado = no es preparado (como C13 hoy)
+    const rule = f === 'load' ? ruleVal(ex, S.t, r) : ex.rows[r][f];
+    if (nv === rule) delete ex.pins[S.t][r][f];
+    if (!Object.keys(ex.pins[S.t][r]).length) delete ex.pins[S.t][r];
+    if (!Object.keys(ex.pins[S.t]).length) delete ex.pins[S.t];
+  }
+  render();
+});
+load('normal');
+render();
+}
+</script>
+</body>
+</html>

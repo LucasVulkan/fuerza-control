@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding · Flujo completo · v2</title><style>
+@font-face{font-family:BarlowC; font-weight:800; font-style:italic; src:url(../../node_modules/@expo-google-fonts/barlow-condensed/800ExtraBold_Italic/BarlowCondensed_800ExtraBold_Italic.ttf)}
+@font-face{font-family:InterL; font-weight:500; src:url(../../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf)}
+@font-face{font-family:InterL; font-weight:700; src:url(../../node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf)}
+@font-face{font-family:InterL; font-weight:800; src:url(../../node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf)}
+@font-face{font-family:InterL; font-weight:900; src:url(../../node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf)}
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --btn:#3a3a3a; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --a14:color-mix(in srgb,var(--accent) 14%,transparent);
+  --inter:InterL,Inter,system-ui,sans-serif; --barlow:BarlowC,'Barlow Condensed','Arial Narrow',sans-serif;
+  --out:cubic-bezier(.22,.8,.3,1);
+}
+*{box-sizing:border-box}
+body{margin:0; background:#080808; color:var(--text); font:500 14px/21px var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 80px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--text); outline-offset:3px}
+.wrap{max-width:1180px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+h2{font:900 18px/1.3 var(--inter); letter-spacing:-.2px; margin:56px 0 6px}
+.lead{color:var(--mutedLight); max-width:72ch; margin:0}
+.pend b{color:var(--text); font-weight:700}
+.live{display:flex; flex-wrap:wrap; gap:48px; margin-top:32px}
+.col > h3{font:800 18px/1.3 var(--inter); letter-spacing:-.2px; margin:0 0 14px}
+
+/* ── pantalla del recorrido: FlowHeader · FlowTitle · FlowFooter ── */
+.phone{width:375px; height:760px; background:var(--bg); border:1px solid #232323; border-radius:28px; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.top{padding:26px 16px 6px}
+.hrow{display:flex; align-items:center; gap:12px; height:36px}
+.side{width:64px; display:flex}
+.side.r{justify-content:flex-end}
+.back{width:36px; height:36px; border-radius:10px; background:var(--surface2); display:grid; place-items:center}
+.back svg{width:16px; height:16px; fill:none; stroke:var(--text); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.hname{flex:1; text-align:center; color:var(--accent); white-space:nowrap}
+.skip{font:700 14px var(--inter); color:var(--mutedLight)}
+.bar{display:flex; gap:4px; margin-top:10px}
+.bar i{flex:1; height:6px; border-radius:3px; background:var(--surface2); overflow:hidden}
+.bar i::before{content:''; display:block; height:100%; border-radius:3px; background:var(--accent); width:0; transition:width .5s var(--out)}
+.bar i.on::before{width:100%}
+.main{flex:1; padding:10px 16px 0}
+.title{font:italic 800 34px/40px var(--barlow); text-transform:uppercase; margin:0 0 10px; padding-right:2px}
+.title em{font-style:inherit; color:var(--accent)}
+.sub{margin:0 0 18px; color:var(--mutedLight)}
+.foot{padding:10px 16px 22px}
+.cta{display:block; width:100%; text-align:center; background:var(--accent); color:var(--onAccent); border-radius:10px; padding:17px; font:900 14px/18px var(--inter); text-transform:uppercase}
+.in{animation:in .35s var(--out) both}
+@keyframes in{from{opacity:0; transform:translateY(8px)}}
+.finger{position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; border:2px solid var(--text); background:rgba(230,230,230,.3); pointer-events:none; opacity:0; z-index:30; transition:left .5s var(--out), top .5s var(--out), opacity .25s, transform .15s}
+.finger.on{opacity:1}
+.finger.tap{transform:scale(.7)}
+
+/* ── el programa: SessionRow con ExerciseLines dentro ── */
+.stack{display:flex; flex-direction:column; gap:4px}
+.ph{display:flex; justify-content:space-between; align-items:baseline; padding:0 4px 8px}
+.ph b{font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.ses{background:var(--surface); border-radius:10px; overflow:hidden}
+.sh{display:flex; align-items:center; gap:8px; height:60px; width:100%; padding:0 14px}
+.sh i{font:900 22px/22px var(--inter); letter-spacing:-.5px; font-style:normal; color:var(--accent); min-width:24px}
+.sh b{flex:1; font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.sh span{font:500 12px var(--inter); color:var(--mutedLight)}
+.sb{padding:0 14px 6px}
+
+.box{background:var(--surface); border-radius:16px; padding:15px}
+.kv{display:flex; align-items:center; gap:10px; min-height:54px; border-top:1px solid var(--surface3)}
+.box > .caps + .kv{border-top:0}
+.box > .caps .o{color:var(--accent)}
+.kv .m{flex:1; font:700 14px/18px var(--inter)}
+.kv .v{font:800 18px/22px var(--inter); letter-spacing:-.2px; text-align:right; white-space:nowrap}
+.kv .v small{display:block; font:500 12px/16px var(--inter); letter-spacing:0; color:var(--mutedLight)}
+
+/* ── preparar ── */
+.pr{display:flex; align-items:center; gap:10px; width:100%; min-height:62px; border-top:1px solid var(--surface3); padding:10px 0}
+.pr .m{flex:1; min-width:0}
+.pr b{display:block; font:700 14px/18px var(--inter)}
+.pr .now{display:block; font:500 14px/20px var(--inter); color:var(--mutedLight)}
+.pr .now.chg{color:var(--orange); font-weight:800}
+.pr .nt{display:block; font:500 12px/18px var(--inter); color:var(--text)}
+.pr .was{display:block; font:500 12px/18px var(--inter); color:var(--mutedLight)}
+.pr > .m + span{color:var(--muted); font:800 14px var(--inter)}
+.step{display:flex; align-items:center; gap:6px; min-height:56px; padding:0 9px 0 15px; border-top:1px solid var(--surface3)}
+.step:first-child{border-top:0}
+.step .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.step .n{min-width:78px; text-align:center; font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.step .n.chg{color:var(--orange)}
+.step .n small{font:500 12px var(--inter); color:var(--mutedLight); margin-left:3px}
+.step button{width:44px; height:44px; border:4px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:12px; display:grid; place-items:center; font:800 18px var(--inter); color:var(--accent)}
+.step .note{flex:3; font:500 14px/18px var(--inter); color:var(--text); text-align:right; padding-right:6px; min-height:18px}
+.step .note.e{color:var(--muted)}
+
+/* ── TodayCard ── */
+.today{background:var(--accent); color:var(--onAccent); border-radius:10px; overflow:hidden; margin-bottom:8px}
+.today .h{padding:14px 15px 11px}
+.today .caps{color:rgba(0,0,0,.6)}
+.today .nm{display:flex; align-items:flex-end; gap:6px; margin-top:6px; font:italic 800 28px/34px var(--barlow)}
+.today .nm i{font-size:34px; line-height:39px}
+.today .rl{height:2px; border-radius:2px; background:rgba(0,0,0,.85); margin:11px 0 9px}
+.go{display:flex; width:calc(100% - 20px); margin:0 10px 10px; justify-content:space-between; align-items:center; background:#000; color:var(--accent); border-radius:10px; padding:15px; font:900 14px/18px var(--inter)}
+/* ── v3 ── */
+/* El marco: lo de dentro es un dibujo */
+.view{border:1px solid #2c2c2c; border-radius:20px; padding:12px; background:#080808; overflow:hidden; pointer-events:none; user-select:none}
+.sh{height:46px}
+.ph{padding:2px 4px 8px}
+.sb{padding:0 14px 4px}
+.ex{display:flex; align-items:center; gap:10px; border-top:1px solid var(--surface3); padding:8px 0}
+.ex > div{flex:1}
+.ex b{display:block; font:700 14px/18px var(--inter)}
+.ex .x{font:800 14px/18px var(--inter)}
+.rule{display:block; font:800 12px/17px var(--inter); color:var(--accent)}
+.tl{display:grid; grid-template-columns:1fr 1fr 1fr; gap:3px; margin:6px 0 12px}
+.tl svg{display:block; width:100%; height:70px; margin-bottom:8px; overflow:visible}
+.tl .ar{fill:var(--surface2); transition:fill .4s}
+.tl .li{fill:none; stroke:var(--muted); stroke-width:3; stroke-linecap:round; transition:stroke .4s}
+.tl .on .ar{fill:color-mix(in srgb,var(--accent) 22%,transparent)} .tl .on .li{stroke:var(--accent)}
+.tl b{display:block; font:800 18px/22px var(--inter); letter-spacing:-.2px; color:var(--mutedLight)}
+.tl .on b{color:var(--text)}
+.tl span{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.box{padding:13px 14px}
+.box .kv{min-height:48px}
+.pr{min-height:56px; padding:8px 0}
+.pr b.chg{color:var(--orange); font-weight:800}
+.nt{font:500 12px/18px var(--inter); margin:-6px 0 8px}
+.edit{border-radius:10px; background:var(--surface2); overflow:hidden; animation:in .35s var(--out)}
+.edit .step{min-height:48px; padding:0 8px 0 12px; border-color:#3a3a3a}
+.step .b{width:36px; height:36px; border-radius:9px; background:var(--btn); display:grid; place-items:center; font:800 18px var(--inter); color:var(--accent)}
+.today{margin-bottom:4px}
+.sent{display:flex; align-items:center; justify-content:center; gap:8px; padding:13px 0 3px; font:700 14px/18px var(--inter)}
+.sent i{font-style:normal; color:var(--accent)}
+
+/* ── v4: tarjeta del ejercicio, medidas de P24-09 ── */
+.wo{background:var(--surface); border-radius:16px; overflow:hidden}
+.wo .hd{display:flex; align-items:flex-start; gap:6px; padding:14px 12px 0 16px; font:800 18px/24px var(--inter); letter-spacing:-.2px}
+.wo .hd i{font-style:normal; color:var(--accent)} .wo .hd b{flex:1; font-weight:800}
+.wo .hd svg{width:20px; height:20px; margin:2px 6px 0 0; fill:none; stroke:var(--mutedLight); stroke-width:1.7; stroke-linecap:round}
+.wb{padding:10px 12px 14px}
+.tn{background:rgba(76,133,255,.12); border-radius:10px; padding:9px 12px; margin-bottom:10px; font:500 14px/20px var(--inter)}
+.tn b{display:block; font:800 12px/16px var(--inter); color:var(--blue)}
+.gl{display:flex; align-items:center; min-height:38px; border-radius:11px; background:var(--surface2); padding:6px 8px 6px 12px; font:700 14px/20px var(--inter)}
+.gl span{display:flex; align-items:center} .gl em{font-style:normal}
+.gl s{text-decoration:none; margin:0 2px} .gl s,.gl small{color:var(--mutedLight)} .gl small{font:inherit; margin-left:3px}
+.gl u{width:4px; height:4px; border-radius:2px; background:var(--muted); margin:0 6px}
+.gl svg{width:8px; height:8px; margin-right:4px; fill:var(--accent)} .gl .ch{color:var(--accent)}
+.gl.off{background:none} .gl.off *{color:var(--muted)}
+.wo .r{display:flex; gap:10px; align-items:center; margin-top:8px}
+.wo .r.hh{margin:10px 0 -2px} .r.hh .caps{color:var(--muted)}
+.r .k{width:26px; font:800 12px var(--inter); color:var(--mutedLight)}
+.r .c{flex:1; text-align:center}
+.r .cell{flex:1; height:44px; border-radius:11px; background:var(--bg); display:grid; place-items:center; font:700 16px var(--inter); letter-spacing:-.2px; color:var(--muted)}
+.r .ck{width:42px; height:44px; border-radius:11px; background:var(--btn); display:grid; place-items:center; color:var(--mutedLight); font:900 16px var(--inter)}
+.r .ckw{width:42px}
+.r.cur .k{color:var(--accent)} .r.cur .cell{color:var(--mutedLight); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)} .r.cur .ck{color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.wo.co .hd i,.wo.co .gl .ch,.wo.co .cell{color:var(--blue)}
+.r.done .k{color:var(--accent)} .r.done .cell{background:color-mix(in srgb,var(--accent) 10%,transparent); color:var(--accent); font-weight:800} .r.done .ck{background:var(--accent); color:var(--onAccent)}
+
+/* ── v4: envía y recibe ── */
+.loop{display:grid; grid-template-columns:1fr 48px 1fr; justify-items:center; padding:10px 0 6px}
+.nd{text-align:center}
+.nd i{display:grid; place-items:center; width:72px; height:72px; margin:0 auto 8px; border-radius:16px; background:var(--surface2)}
+.nd svg{width:38px; height:38px; fill:none; stroke:var(--mutedLight); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.nd .a{stroke:var(--accent)}
+.nd b{font:700 14px/18px var(--inter); display:block}
+.to{width:48px; height:14px; fill:none; stroke:var(--text); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.to.r,.to.l{margin-top:29px} .to.l{transform:scaleX(-1)}
+.to.d,.to.u{width:36px; margin:20px 0} .to.d{transform:rotate(90deg)} .to.u{transform:rotate(-90deg)}
+
+/* ── todas a la vez ── */
+.all{display:flex; flex-wrap:wrap; gap:18px; margin-top:16px}
+.thumb{width:263px; height:532px; overflow:hidden; border-radius:20px}
+.thumb .phone{transform:scale(.7); transform-origin:0 0; pointer-events:none}
+.still *{transition:none !important; animation:none !important}
+.pend{max-width:76ch; padding-left:20px; margin:10px 0 0; color:var(--mutedLight)}
+.pend li{margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important}}
+@media (max-width:420px){body{padding-inline:0} .wrap > h1,.wrap > h2,.wrap > .lead,.col > h3,.all,.pend{margin-left:16px; margin-right:16px}}
+
+/* ── recorrido completo ── */
+.phone{height:760px}
+.main{overflow:hidden}
+.foot{display:flex; flex-direction:column; gap:4px}
+.sec{display:block; width:100%; text-align:center; padding:11px; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.cta[disabled]{background:var(--surface2); color:var(--muted); cursor:default}
+.opts{display:flex; flex-direction:column; gap:10px}
+.opt{display:flex; align-items:center; gap:15px; width:100%; min-height:72px; padding:13px 15px; border-radius:16px; background:var(--surface)}
+.opt i{width:24px; height:24px; border-radius:50%; border:2px solid var(--muted); flex:none}
+.opt span{flex:1} .opt b{display:block; font:700 16px/22px var(--inter); letter-spacing:-.2px}
+.opt small{display:block; font:500 14px/20px var(--inter); color:var(--mutedLight); margin-top:2px}
+.opt em{display:inline-block; font:800 12px/16px var(--inter); font-style:normal; color:var(--accent); margin-top:3px}
+.opt u{text-decoration:none; font:900 20px var(--inter); color:var(--muted)}
+.opt.on{background:var(--accent)} .opt.on b{color:var(--onAccent)} .opt.on small{color:color-mix(in srgb,var(--onAccent) 65%,transparent)} .opt.on i{border:7px solid var(--onAccent)}
+.tiles{display:grid; grid-template-columns:repeat(var(--c),1fr); gap:10px}
+.tile{background:var(--surface); border-radius:16px; padding:18px 6px; text-align:center}
+.tile b{display:block; font:italic 800 34px/38px var(--barlow)} .tile.word b{font-size:26px; line-height:30px; min-height:60px; display:grid; place-items:center; text-transform:uppercase}
+.tile small{font:800 12px/16px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--mutedLight)}
+.tile.on{background:var(--accent); color:var(--onAccent)} .tile.on small{color:color-mix(in srgb,var(--onAccent) 65%,transparent)}
+.imp{margin-top:18px} .imp p{margin:7px 0 0; padding-left:12px; position:relative; color:var(--mutedLight)} .imp p::before{content:'·'; position:absolute; left:0}
+.imp .new{color:var(--text)}
+.wel{height:100%; background:var(--accent); display:flex; flex-direction:column}
+.wtop{flex:1; display:flex; justify-content:space-between; padding:34px 18px; color:var(--onAccent); font:900 22px var(--inter)} .wtop span{font:800 12px/26px var(--inter)}
+.wsheet{background:var(--bg); border-radius:28px 28px 0 0; padding:40px 16px 22px; min-height:400px; display:flex; flex-direction:column; text-align:center}
+.wsheet > div:last-child{margin-top:auto}
+.note{background:rgba(76,133,255,.12); border-radius:10px; padding:11px 13px; text-align:left}
+.tpl{background:var(--surface); border-radius:16px; padding:16px} .tpl > b{display:block; font:900 22px/28px var(--inter); letter-spacing:-.5px; margin-top:4px}
+.tpl p{color:var(--mutedLight); margin:10px 0 0} .tpl .cta{margin-top:14px}
+.st{display:flex; gap:22px; margin-top:14px} .st span{font:500 12px/16px var(--inter); color:var(--mutedLight)} .st b{display:block; font:italic 800 28px/32px var(--barlow); color:var(--text)}
+.dots{display:flex; gap:6px; justify-content:center; padding:14px} .dots i{width:6px; height:6px; border-radius:3px; background:var(--muted)} .dots i:first-child{background:var(--accent)}
+.code{display:flex; gap:5px} .code i{flex:1; height:50px; border-radius:10px; background:var(--surface); display:grid; place-items:center; font:800 18px var(--inter); font-style:normal} .code s{width:6px}
+.lnk{display:block; margin-top:16px; font:700 14px/20px var(--inter); color:var(--accent)}
+.fnd{background:rgba(76,133,255,.12); border-radius:16px; padding:15px} .fnd small{display:block; font:800 12px/16px var(--inter); color:var(--blue)} .fnd b{font:900 22px/28px var(--inter); letter-spacing:-.5px}
+.fl{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-bottom:6px} .field{background:var(--surface); border-radius:10px; padding:15px; color:var(--muted); margin-bottom:14px}
+.mine{background:var(--surface); border-radius:16px; padding:22px 10px; text-align:center} .mine b{display:block; font:900 22px/28px var(--inter)} .mine small{color:var(--mutedLight)}
+.pair{display:flex; gap:10px; margin-top:10px} .pair span{flex:1; text-align:center; background:var(--surface2); border-radius:10px; padding:14px; font:900 14px var(--inter)}
+.apph{padding:34px 16px 10px; font:900 22px var(--inter); letter-spacing:-.5px}
+.blue{font:800 12px var(--inter); color:var(--blue)}
+.add{border:1.5px dashed var(--btn); border-radius:10px; padding:16px; margin-top:8px; text-align:center; font:900 14px var(--inter); color:var(--mutedLight)}
+.fs{display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--surface3)} .fs:nth-child(2){border:0}
+.fs i{width:26px; height:26px; border-radius:50%; background:var(--surface3); display:grid; place-items:center; font:800 12px var(--inter); font-style:normal} .fs:nth-child(2) i{background:var(--accent); color:var(--onAccent)}
+.fs span{flex:1} .fs b{display:block; font:700 14px/18px var(--inter)} .fs small{font:500 12px/16px var(--inter); color:var(--mutedLight)} .fs u{text-decoration:none; color:var(--muted)}
+.tabs{display:flex; border-top:1px solid var(--surface2); padding:14px 4px 22px; margin-top:auto} .tabs span{flex:1; text-align:center; font:700 11px var(--inter); color:var(--muted)} .tabs .on{color:var(--accent)}
+.again{color:var(--bg);position:absolute; left:16px; right:16px; bottom:66px; width:auto; text-align:center; background:var(--text); color:var(--onAccent); border-radius:10px; padding:13px; font:800 14px var(--inter)}
+.try{display:flex; flex-wrap:wrap; gap:40px; margin-top:28px} .try aside{flex:1; min-width:260px; max-width:420px}
+.try h2{margin-top:0} .try ol{margin:12px 0 0; padding-left:22px; color:var(--mutedLight)} .try li{padding:3px 0} .try li.on{color:var(--text); font-weight:700}
+.btns{display:flex; flex-wrap:wrap; gap:8px; margin:18px 0} .btns button{background:var(--surface2); border-radius:10px; padding:11px 14px; font:700 14px var(--inter)}
+section .lane{display:flex; flex-wrap:wrap; gap:24px 16px; margin-top:16px}
+figure{margin:0; width:202px} .thumb{width:202px; height:410px; border-radius:15px} .thumb .phone{transform:scale(.5387)}
+figcaption{padding:10px 2px 0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 8px} figcaption b{font:700 14px/20px var(--inter)}
+figcaption span{font:800 12px/20px var(--inter); color:var(--mutedLight)} .nueva figcaption span{color:var(--accent)} .cambia figcaption span{color:var(--orange)} .app figcaption span{color:var(--blue)}
+figcaption p{flex-basis:100%; margin:4px 0 0; font:500 13px/18px var(--inter); color:var(--mutedLight)}
+.tw{overflow-x:auto; margin-top:14px} table{border-collapse:collapse; width:100%; min-width:640px} th,td{text-align:left; vertical-align:top; padding:11px 16px 11px 0; border-bottom:1px solid var(--surface2)} th{font:800 12px var(--inter); color:var(--mutedLight)} td{color:var(--mutedLight)} td:first-child,td b{color:var(--text)} td:first-child{font-weight:700; min-width:180px}
+.title:not(:has(+ .sub)){margin-bottom:20px}
+
+.phone{color:var(--text); --a14:color-mix(in srgb,var(--accent) 14%,transparent)}
+.view{background:color-mix(in srgb,var(--bg) 93%,#000); border-color:var(--surface3)}
+.sws{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:15px}
+.sw{height:92px; border-radius:16px; border:2px solid transparent; padding:8px 10px; display:flex; flex-direction:column; justify-content:flex-end; gap:4px}
+.sw.on{border-color:var(--text)} .sw i{height:10px; border-radius:3px} .sw b{text-align:center; font:800 12px/18px var(--inter)}
+.tpl h5{margin:0; font:900 16px/20px var(--inter)} .tpl h5 + p{margin-top:3px} .pv{display:inline-block; background:var(--accent); color:var(--onAccent); border-radius:10px; padding:10px 16px; margin-top:12px; font:900 14px var(--inter)}
+.way{display:flex; align-items:center; gap:14px; background:var(--surface); border-radius:16px; padding:14px} .way + .way{margin-top:8px}
+.way i{width:52px; height:52px; flex:none; border-radius:10px; background:var(--surface2); display:grid; place-items:center}
+.way svg{width:28px; height:28px; fill:none; stroke:var(--mutedLight); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round} .way .a{stroke:var(--accent)}
+.way b{display:block; font:700 16px/22px var(--inter)} .way small{display:block; font:500 14px/19px var(--inter); color:var(--mutedLight)}
+</style></head><body><div class="wrap">
+<h1>Onboarding: flujo completo</h1>
+<p class="lead">Las pantallas van a nivel de estructura; las de «Cómo funciona» son las de la v4 ya revisada, más una nueva para el entrenador: «Con la app o sin ella». Elige en el móvil y sigue el camino que quieras.</p>
+<div class="try"><div class="phone" id="live"></div><aside><h2>Tu recorrido</h2><div class="btns"><button id="restart">Empezar de cero</button><button id="invite">Entrar con una invitación</button></div><ol id="trail"></ol></aside></div>
+<h2>Cuántas pantallas tiene cada camino</h2><div class="tw"><table><thead><tr><th>Camino</th><th>Hoy</th><th>Nuevo</th><th>Orden</th></tr></thead><tbody id="sum"></tbody></table></div>
+<div id="lanes"></div>
+<h2>Qué se quita y dónde queda</h2><div class="tw"><table><thead><tr><th>Pantalla de hoy</th><th>Qué pasa con ella</th></tr></thead><tbody><tr><td>Cuántos clientes · Clases grupales</td><td>Se quitan: son preguntas para nosotros, no cambian nada para el entrenador.</td></tr><tr><td>Primer cliente · su programa · catálogo · asignar · invitar</td><td>Primeros pasos, en Hoy. Se hace con las pantallas de la app, no con copias dentro del onboarding.</td></tr><tr><td>¿Y tú también entrenas?</td><td>Se quita: Mi entreno está siempre en la barra y, vacío, ofrece elegir programa.</td></tr><tr><td>Constructor guiado (4 pasos)</td><td>Se quita: «Crear el mío» abre el editor.</td></tr><tr><td>Buscando tu programa</td><td>Se quita: era una espera sin función.</td></tr><tr><td>Conectado con tu entrenador</td><td>Se quita: se conecta y se pasa a Cómo funciona.</td></tr><tr><td>Pedir el código · Cuando te llegue · Invítale</td><td>Una sola pantalla: «Aún no tengo código».</td></tr><tr><td>Lista o pestañas · Regla o deslizar</td><td>Preferencias, con los valores de ahora.</td></tr><tr><td>Tarjetas de Aprende</td><td>Cómo funciona (entrenador y cliente) y las explicaciones dentro de cada pantalla (U17).</td></tr><tr><td>Todo listo</td><td>Se quita: se entra directamente en la app.</td></tr></tbody></table></div>
+<h2>También desde dentro de la app</h2><ul class="pend"><li><b>Nuevo programa</b> usa estas mismas pantallas: plantilla (nivel, días, objetivo, duración) o editor vacío.</li><li><b>Pasar a modo entrenador</b> desde el menú abre Cómo funciona y Tu cuenta de entrenador.</li></ul>
+<h2>Qué tiene que existir antes</h2><ul class="pend"><li><b>La pestaña Hoy</b> y las dos barras, para que el entrenador llegue a Primeros pasos.</li><li><b>Los cambios de programa que entran solos</b> (I04-09): el texto de «Programa encontrado» ya lo dice así.</li><li><b>Avanzar de etapa al cumplirse los objetivos</b>, <b>el % del 1RM</b> y <b>cambiar un ejercicio solo ese día</b>, que salen en Cómo funciona.</li></ul>
+</div><script>
+const PROGRAM={A:{n:'Pierna y empuje',ex:[['Sentadilla','3 × 5','75 % de su 1RM'],['Press de banca','3 × 10-12','Sube 2,5 kg al cumplir'],['Prensa','3 × 10','RPE objetivo 8']]},
+  B:{n:'Tracción'},C:{n:'Cuerpo completo'}};
+// `rules`: el entrenador ve la regla de cada ejercicio; el cliente, solo lo que tiene que hacer.
+const program=rules=>`<div class="ph"><b>Fuerza 3 días</b></div><div class="stack">`
+  +Object.entries(PROGRAM).map(([l,s])=>`<div class="ses"><div class="sh"><i>${l}</i><b>${s.n}</b><span>${s.ex?'':'5 ejercicios'}</span></div>`
+    +(s.ex?`<div class="sb">${s.ex.map(([n,x,r])=>`<div class="ex"><div><b>${n}</b>${rules?`<span class="rule">${r}</span>`:''}</div><span class="x">${x}</span></div>`).join('')}</div>`:'')+`</div>`).join('')+'</div>';
+
+/* `y`: altura de la intensidad al empezar y al acabar la etapa (0-100), en línea con los % de la sentadilla. */
+const STAGES=[
+  {n:'Base',w:'Semanas 1-4',y:[38,58],goal:'Mejorar la técnica',a:['3 × 5','75 % de su 1RM'],b:['3 × 10-12','Sube 2,5 kg al cumplir']},
+  {n:'Fuerza',w:'Semanas 5-8',y:[64,96],goal:'Subir los pesos',a:['5 × 3','85 % de su 1RM'],b:['4 × 6-8','RPE objetivo 8']},
+  {n:'Descarga',w:'Semana 9',y:[30,24],goal:'Recuperar',a:['2 × 5','60 % de su 1RM'],b:['2 × 10','RPE objetivo 6']}];
+const curve=([p,q])=>{const a=70-p*.64, b=70-q*.64; return `M0 ${a}C40 ${a} 60 ${b} 100 ${b}`;};
+const stages=k=>{const e=STAGES[k], v=x=>`<div class="v in">${x[0]}<small>${x[1]}</small></div>`;
+  return `<div class="caps">Intensidad</div><div class="tl">${STAGES.map((s,i)=>`<div class="${i===k?'on':''}"><svg viewBox="0 0 100 70" preserveAspectRatio="none"><path class="ar" d="${curve(s.y)}V70H0Z"/><path class="li" d="${curve(s.y)}" vector-effect="non-scaling-stroke"/></svg><b>${s.n}</b><span>${s.w}</span></div>`).join('')}</div>
+  <div class="box"><div class="kv" style="border:0"><div class="m">Objetivo</div><div class="v in">${e.goal}</div></div><div class="kv"><div class="m">Sentadilla</div>${v(e.a)}</div><div class="kv"><div class="m">Press de banca</div>${v(e.b)}</div></div>`;};
+
+const NOTE='Baja despacio';
+const kg=n=>String(n).replace('.',',');
+const prep=s=>{const chg=s.reps!==5||s.kg!==100||s.note;
+  const st=(k,l,v,c)=>`<div class="step"><div class="l">${l}</div><span class="b" data-dec="${k}">−</span><div class="n ${c?'chg':''}">${v}</div><span class="b" data-inc="${k}">+</span></div>`;
+  return `<div class="box"><div class="caps"><span class="o">Sesión A</span> · próxima</div>
+  <div class="pr" data-row style="border:0"><span class="m"><b>Sentadilla</b><span class="now ${chg?'chg':''}">3 × ${s.reps} · ${kg(s.kg)} kg</span>${chg?'<span class="was">Antes: 3 × 5 · 100 kg</span>':''}</span></div>
+  ${s.open?`<div class="edit">${st('reps','Repeticiones',s.reps,s.reps!==5)}${st('kg','Peso',kg(s.kg)+'<small>kg</small>',s.kg!==100)}<div class="step"><div class="l">Nota</div><div class="note ${s.note?'':'e'}">${s.note||'Añadir'}</div></div></div>`
+    :`${s.note?`<div class="nt in">Nota: ${s.note}</div>`:''}<div class="pr"><span class="m"><b>Press de banca</b><span class="now">3 × 10 · 60 kg</span></span></div>
+  <div class="pr" data-swap><span class="m">${s.swap?'<b class="chg in">Prensa</b><span class="was">Antes: Zancadas</span>':'<b>Zancadas</b><span class="now">3 × 12 · 20 kg</span>'}</span></div>`}</div>`;};
+
+/* El recorrido de una sesión, en círculo. Iconos a dos colores como los de la app: gris (g) + lima (a). */
+const ICON={
+  prep:'<rect x="4" y="3.5" width="13" height="17" rx="2.5"/><path d="M7.5 8.5h6M7.5 12h3"/><path class="a" d="M20.5 10.5l-7 7-3 .8.8-3 7-7a1.55 1.55 0 0 1 2.2 2.2z"/>',
+  send:'<path d="M21 3L3 10l7 3.5L13.5 21z"/><path class="a" d="M21 3L10 13.5"/>',
+  lift:'<path d="M6.5 12h11M2.5 10v4M21.5 10v4"/><g class="a"><rect x="4.5" y="6.5" width="3" height="11" rx="1"/><rect x="16.5" y="6.5" width="3" height="11" rx="1"/></g>',
+  hist:'<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/><path class="a" d="M12 8v4l3 2"/>'};
+const node=(k,l)=>`<div class="nd"><i><svg viewBox="0 0 24 24">${ICON[k]}</svg></i><b>${l}</b></div>`;
+const to=dir=>`<svg class="to ${dir}" viewBox="0 0 48 14"><path d="M2 7h43M39 1.5L45 7l-6 5.5"/></svg>`;
+const exchange=()=>`<div class="loop">${node('prep','Preparas<br>la sesión')}${to('r')}${node('send','Se la envías<br>a tu cliente')}
+  ${to('u')}<span></span>${to('d')}
+  ${node('hist','Te llega a<br>su historial')}${to('l')}${node('lift','Tu cliente<br>la hace')}</div>`;
+
+const today=()=>`<div class="today"><div class="h"><div class="caps">Hoy te toca</div><div class="nm"><i>A</i><span>Pierna y empuje</span></div><div class="rl"></div><div class="caps">5 ejercicios · 55 min</div></div><div class="go"><span>EMPEZAR</span><span>›</span></div></div>
+  <div class="stack">${['B','C'].map(l=>`<div class="ses"><div class="sh"><i>${l}</i><b>${PROGRAM[l].n}</b><span>5 ejercicios</span></div></div>`).join('')}</div>`;
+/* La tarjeta del ejercicio implementada en P24-09 (ExerciseCard + RowGoalLine + SetRow). Preparada: número, cifras cambiadas y nota de hoy en azul. */
+const workout=({n=0,coach})=>{const w=coach?90:100, r=coach?8:5, got=coach?[]:[5,5,4];
+  return `<div class="wo ${coach?'co':''}"><div class="hd"><i>1</i><b>Sentadilla</b><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></div><div class="wb">
+   ${coach?'<div class="tn"><b>Solo hoy · Tu entrenador</b>Baja despacio</div>':''}
+   <div class="gl ${n>=3?'off':''}"><span>3<s>×</s><em class="${coach?'ch':''}">${r}</em><small>reps</small></span><u></u><span>${coach||n>=3?'':'<svg viewBox="0 0 8 8"><path d="M4 1 7.5 7H.5Z"/></svg>'}<em class="ch">${w}</em><small>kg</small></span></div>
+   <div class="r hh"><span class="k"></span><span class="c caps">kg</span><span class="c caps">reps</span><span class="ckw"></span></div>
+   ${[0,1,2].map(i=>`<div class="r ${i<n?'done':i===n?'cur':''}"><span class="k">S${i+1}</span><span class="cell">${w}</span><span class="cell">${i<n?got[i]:r}</span><span class="ck" data-set="${i}">✓</span></div>`).join('')}</div></div>
+   ${n>=3?`<div class="sent in"><i>✓</i>Enviada a tu entrenador</div>`:''}`;};
+
+/* Cada pantalla: título, texto, `view(estado)` y `demo`: [espera ms, dónde pulsa el círculo | null, qué cambia]. Nada se puede tocar. */
+const FLOWS={
+ trainer:[
+  {t:'Crea un <em>programa</em>', s:'Te permite crear la estructura del entrenamiento sobre la que tu cliente va a trabajar. Podrás establecer reglas y objetivos que te ayudarán con su progresión, recomendando el peso en cada sesión. Siempre podrás ajustarlas de forma individual.',
+   init:()=>({}), view:()=>program(true)},
+  {t:'Divídelo en <em>etapas</em>', s:'Podrás dividir el programa en etapas con objetivos propios, que modificarán su estructura sin necesidad de crear uno nuevo. Tu cliente avanza de una etapa a otra al cumplirse los objetivos o cuando tú lo consideres.',
+   init:()=>({k:0}), view:s=>stages(s.k), end:s=>{s.k=1},
+   demo:[[2600,null,s=>{s.k=1}],[2800,null,s=>{s.k=2}]]},
+  {t:'Prepara sus <em>sesiones</em>', s:'Puedes adaptar las próximas sesiones de tu cliente para cambiar ejercicios de forma puntual o ajustar los pesos, repeticiones u objetivos de ese día, sin afectar al programa. Es donde llevarás la programación del día a día, ajustando solo lo que haga falta.',
+   init:()=>({reps:5,kg:100,note:'',open:false,swap:false}), view:prep, end:s=>Object.assign(s,{reps:8,kg:90,note:NOTE,swap:true}),
+   demo:[[1500,'[data-row]',s=>{s.open=true}],
+     [1000,'[data-inc="reps"]',s=>{s.reps=6}],[280,'[data-inc="reps"]',s=>{s.reps=7}],[280,'[data-inc="reps"]',s=>{s.reps=8}],
+     [800,'[data-dec="kg"]',s=>{s.kg=97.5}],[280,'[data-dec="kg"]',s=>{s.kg=95}],[280,'[data-dec="kg"]',s=>{s.kg=92.5}],[280,'[data-dec="kg"]',s=>{s.kg=90}],
+     [800,'.note',s=>{s.note=NOTE}],[1300,null,s=>{s.open=false}],[1200,'[data-swap]',s=>{s.swap=true}]]},
+  {t:'Envía y <em>recibe</em>', s:'Tu cliente recibirá los cambios de programa y las sesiones que prepares, y a ti te llegarán sus entrenos. Si no tiene la app, podrás enviarle las sesiones por WhatsApp.',
+   init:()=>({}), view:exchange},
+ ],
+ client:[
+  {t:'Recibe tu <em>programa</em>', s:'Es el plan de entrenamiento que crea tu entrenador para ti, dividido en sesiones que irás haciendo cada semana.',
+   init:()=>({}), view:()=>program(false)},
+  {t:'Completa las <em>sesiones</em>', s:'Pulsa Empezar en la sesión que te toque y cumple con los objetivos marcados o apunta lo que hagas. Una vez terminada, le llegará a tu entrenador.',
+   init:()=>({go:false,n:0}), view:s=>s.go?workout(s):today(), end:s=>{s.go=true;s.n=3},
+   demo:[[1900,'.go',s=>{s.go=true}],[1300,'[data-set="0"]',s=>{s.n=1}],[800,'[data-set="1"]',s=>{s.n=2}],[800,'[data-set="2"]',s=>{s.n=3}]]},
+  {t:'Tu entrenador <em>ajusta</em> tus sesiones', s:'Tu entrenador puede preparar cada una de tus sesiones, ajustándola a tus necesidades de ese día. Los cambios te llegarán solos.',
+   init:()=>({}), view:()=>workout({coach:true})},
+ ],
+};
+/* ── El recorrido: cada pantalla una vez; los caminos solo dicen en qué orden salen. ── */
+const slide=(s)=>{const st=s.init(); s.end&&s.end(st); return `<div class="view" aria-hidden="true">${s.view(st)}</div>`;};
+const pick=(a,k,opts)=>`<div class="opts">${opts.map(([v,t,d])=>`<button class="opt ${a[k]===v?'on':''}" data-k="${k}" data-v="${v}" aria-pressed="${a[k]===v}"><i></i><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span></button>`).join('')}</div>`;
+const list=opts=>`<div class="opts">${opts.map(([to,t,d,tag])=>`<button class="opt" data-to="${to}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}${tag?`<em>${tag}</em>`:''}</span><u>›</u></button>`).join('')}</div>`;
+const tiles=(a,k,opts,cols)=>`<div class="tiles" style="--c:${cols}">${opts.map(([v,b,l])=>`<button class="tile ${a[k]===v?'on':''} ${l?'':'word'}" data-k="${k}" data-v="${v}" aria-pressed="${a[k]===v}"><b>${b}</b>${l?`<small>${l}</small>`:''}</button>`).join('')}</div>`;
+const implies=pts=>`<div class="imp"><div class="caps">Qué implica</div>${pts.map(p=>`<p>${p}</p>`).join('')}</div>`;
+const tabs=(names,on)=>`<div class="tabs">${names.map(n=>`<span class="${n===on?'on':''}">${n}</span>`).join('')}</div>`;
+const ATH=['Entreno','Programa','Progreso','Plantillas'], TRA=['Mi entreno','Plantillas','Hoy','Clientes','Agenda'];
+const field=(l,v)=>`<div class="fl">${l}</div><div class="field">${v}</div>`;
+const codeBox=v=>`<div class="code">${[...v].map(c=>c==='-'?'<s></s>':`<i>${c}</i>`).join('')}</div>`;
+
+/* est: igual · cambia · nueva. bar: [bloque, pantalla, de cuántas]. go: adónde lleva el botón. */
+const how=(role,i,last,nm)=>{const s=FLOWS[role][i], n=FLOWS[role].length, p=role[0]==='t'?'t':'c';
+  return {nm, est:'nueva', bar:['Cómo funciona',i+1,n], skip:last, t:s.t, s:s.s, body:()=>slide(s), cta:i===n-1?'Entendido':'Siguiente', go:()=>i===n-1?last(LIVE.a):p+(i+2)};};
+const AFTER_T=()=>'account', AFTER_C=a=>a.connected?'home_c':'home_nc';
+const LIVE={a:{}};
+/* Los seis temas de themes.js, en el orden de THEME_ORDER: bg, surface, surface2, surface3, text, mutedLight, muted, accent, onAccent, btnFill */
+const VARS=['bg','surface','surface2','surface3','text','mutedLight','muted','accent','onAccent','btn'];
+const THEMES={
+  formaFit:['Budi','#0f0f0f #1f1f1f #272727 #333333 #e6e6e6 #949494 #585858 #aae216 #000000 #3a3a3a'],
+  earthy:['Earthy','#e3dccf #f5f1e9 #d6ccb9 #cbbfa8 #2a2318 #5e5444 #8a7f6d #55613a #ffffff #d0c6b3'],
+  dark:['Golden','#0c0b0a #1d1c1a #2b2a27 #383633 #ececee #9c9ca1 #68676a #e2bb6c #0c0b0a #393734'],
+  space:['Space','#edf2f9 #ffffff #dbe3f0 #d3e0fb #121826 #4f5b70 #8a95a8 #2a78c8 #ffffff #d3ddee'],
+  steel:['Steel','#191b20 #25282e #2e3138 #383b43 #ececee #b4b7bd #7d8087 #ff6a3d #1c1d20 #3e4149'],
+  midnight:['Midnight','#0a0d13 #151a23 #1c222d #252c39 #e4e7ec #9aa3b2 #636d7e #8fb3ff #0a0d13 #2f3747']};
+const themeOf=a=>a.theme||'formaFit';
+const swatches=a=>`<div class="sws">${Object.entries(THEMES).map(([id,[n,c]])=>{c=c.split(' ');return `<button class="sw ${themeOf(a)===id?'on':''}" data-k="theme" data-v="${id}" aria-pressed="${themeOf(a)===id}" style="background:${c[0]};color:${c[4]}"><i style="background:${c[1]}"></i><i style="background:${c[7]};width:60%"></i><b>${n}</b></button>`;}).join('')}</div><div class="tpl"><h5>Sesión A · Empuje</h5><p>5 ejercicios · ~55 min</p><span class="pv">Empezar</span></div>`;
+
+/* Quinta de «Cómo funciona» del entrenador. Lo de los mensajes sale de la cuarta para no decirlo dos veces. */
+FLOWS.trainer[3].s='Tu cliente recibirá los cambios de programa y las sesiones que prepares, y a ti te llegarán sus entrenos.';
+const way=(ic,n,d)=>`<div class="way"><i><svg viewBox="0 0 24 24">${ic}</svg></i><span><b>${n}</b><small>${d}</small></span></div>`;
+FLOWS.trainer.push({t:'Con la app o <em>sin ella</em>',s:'Tus clientes no necesitan tener la app. También podrás enviarles las sesiones por mensaje o apuntar tú sus entrenamientos, y llevar su programa y su progreso igual que con los demás.',init:()=>({}),
+  view:()=>way('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path class="a" d="M9 12l2.2 2.2L15.2 10"/>','Con la app','Recibe sus sesiones y te llegan sus entrenos')
+    +way('<path d="M20.5 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.5a8 8 0 1 1 15-4z"/><path class="a" d="M9 10h7M9 13.5h4"/>','Por mensajes','Le envías la sesión y apuntas lo que te responda')
+    +way('<path d="M13 4H6.500a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path class="a" d="M20.500 6.500l-7.500 7.500-3 .8.8-3 7.500-7.500a1.550 1.550 0 0 1 2.200 2.200z"/>','Lo apuntas tú','Registras lo que hace, por ejemplo si entrena contigo')});
+const S={
+  welcome:{nm:'Bienvenida',est:'igual',note:'El idioma sigue arriba.',raw:a=>`<div class="wel"><div class="wtop"><b>Budi</b><span>ES · EN</span></div><div class="wsheet"><h4 class="title">¡Bienvenido/a a <em>Budi</em>!</h4><p class="sub">Configura tu perfil en dos minutos</p>${a.invite?'<div class="note">Tu entrenador te ha invitado. Al final de los ajustes te conectamos.</div>':''}<div><button class="cta" data-to="${a.invite?'units':'role'}">Empezar</button><button class="sec" data-to="recover">Ya tengo cuenta</button></div></div></div>`},
+  role:{nm:'Cómo vas a usarla',est:'cambia',note:'Pasa a ser lo primero que se pregunta.',bar:['Ajustes',1,3],t:'¿Cómo vas a <em>usar</em> Budi?',s:'Siempre puedes cambiarlo más adelante.',
+    body:a=>pick(a,'role',[['self','Por mi cuenta','Sigo un programa o creo el mío'],['coached','Con un entrenador','Alguien me prepara el programa'],['trainer','Soy entrenador/a','Preparo programas para mis clientes']]),need:'role',cta:'Continuar',go:()=>'units'},
+  units:{nm:'Kilos o libras',est:'igual',bar:a=>['Ajustes',a.invite?1:2,a.invite?2:3],t:'¿Kilos o <em>libras</em>?',s:'Elige la unidad de peso que quieres usar. Puedes cambiarla siempre que quieras en el menú.',
+    body:a=>tiles(a,'unit',[['kg','KG','Kilos'],['lb','LB','Libras']],2),need:'unit',cta:'Siguiente',go:()=>'theme'},
+  theme:{nm:'Estilo de la app',est:'igual',note:'Los seis de ahora. En el móvil de arriba puedes probarlos.',bar:a=>['Ajustes',a.invite?2:3,a.invite?2:3],t:'Elige tu <em>estilo</em>',s:'Toca para probarlo.',body:swatches,cta:'Siguiente',go:a=>a.invite?'found':({self:'choice',coached:'code',trainer:'t1'})[a.role||'self']},
+
+  choice:{nm:'Plantilla o el mío',est:'cambia',note:'«Crear el mío» abre el editor, sin pasos guiados.',bar:a=>['Tu programa',1,a.path==='own'?1:6],t:'Elige tu <em>programa</em>',s:'Todos los programas se pueden editar, ya sean plantillas o creados desde cero.',
+    body:a=>pick(a,'path',[['template','Elegir plantilla','Un programa ya hecho, según tu nivel, tus días y tu objetivo'],['own','Crear el mío','Desde cero: sesiones, ejercicios y progresión']]),need:'path',cta:'Continuar',go:a=>a.path==='own'?'editor':'level'},
+  level:{nm:'Nivel',est:'igual',bar:['Tu programa',2,6],skip:()=>'props',t:'¿Cuánto llevas <em>entrenando</em>?',body:a=>pick(a,'level',[['b','Estoy empezando','Menos de 6 meses'],['i','Llevo un tiempo','De 6 meses a 2 años'],['x','Tengo experiencia','Más de 2 años']])+implies(['Más series que en el nivel inicial','Primero subes repeticiones y después peso']),need:'level',cta:'Siguiente',go:()=>'days'},
+  days:{nm:'Días',est:'igual',bar:['Tu programa',3,6],skip:()=>'props',t:'¿Cuántos días a la <em>semana</em>?',s:'Cada día de entrenamiento es una sesión.',body:a=>tiles(a,'days',['1','2','3','4','5','6','7'].map(n=>[n,n,n==='1'?'día':'días']),4)+implies(['Cuerpo completo, o empuje, tracción y pierna','Al menos un día de descanso entre sesiones']),need:'days',cta:'Siguiente',go:()=>'goal'},
+  goal:{nm:'Objetivo',est:'igual',bar:['Tu programa',4,6],skip:()=>'props',t:'¿Qué <em>buscas</em>?',body:a=>tiles(a,'goal',[['m','Ganar músculo'],['s','Ponerte fuerte'],['g','Glúteo y pierna'],['c','Calistenia']],2),need:'goal',cta:'Siguiente',go:()=>'time'},
+  time:{nm:'Duración',est:'igual',bar:['Tu programa',5,6],skip:()=>'props',t:'¿Cuánto <em>dura</em> tu sesión?',body:a=>tiles(a,'time',['30','45','60','90'].map(n=>[n,n,'min']),2),need:'time',cta:'Ver plantillas',go:()=>'props'},
+  props:{nm:'Plantillas',est:'cambia',note:'Sale directa, sin «Buscando tu programa».',bar:['Tu programa',6,6],t:'Elige tu <em>programa</em>',body:()=>`<div class="tpl"><div class="caps">La que mejor encaja</div><b>Fuerza 3 días</b><div class="st"><span><b>3</b>sesiones</span><span><b>60</b>min</span><span><b>9</b>semanas</span></div><p>A · Pierna y empuje<br>B · Tracción<br>C · Cuerpo completo</p></div><div class="dots"><i></i><i></i><i></i></div>`,cta:'Empezar con esta',go:()=>'home',sec:['Ver todas las plantillas','']},
+
+  code:{nm:'Tu código',est:'cambia',note:'Solo el código. Lo demás pasa a «Aún no tengo código».',bar:['Tu entrenador',1,2],t:'Conecta con tu <em>entrenador</em>',s:'Introduce el código que te ha pasado para recibir su programa.',body:()=>codeBox('K7PM-2QXA')+'<button class="lnk" data-to="r_client">¿Ya estabas conectado? Entra con tu cuenta</button>',cta:'Continuar',go:()=>'found',sec:['Aún no tengo código','nocode']},
+  found:{nm:'Programa encontrado',est:'cambia',note:'Conecta y sigue, sin la pantalla «Conectado». Los avisos y la elección de historial se quedan.',bar:a=>['Tu entrenador',a.invite?1:2,a.invite?1:2],t:'Programa <em>encontrado</em>',body:()=>`<div class="fnd"><small>De tu entrenador</small><b>Fuerza 3 días</b></div><div class="imp"><div class="caps">Qué pasa al conectar</div><p>Se carga en Entreno y lo sigues tal cual. Lo cambia tu entrenador, no tú.</p><p>Tu entrenador verá las sesiones que completes, con el peso que anotes.</p><p class="new">Si cambia el programa, te llegará solo y te avisaremos.</p><p>Puedes desconectarte cuando quieras.</p></div><span class="lnk">Política de privacidad</span>`,cta:'Conectar',go:a=>{a.connected=1;return 'c1';}},
+  nocode:{nm:'Aún no tengo código',est:'nueva',note:'Junta tres pantallas de ahora en una.',bar:['Tu entrenador',2,2],t:'¿Aún no tienes <em>código</em>?',s:'Tu entrenador lo genera en su app y te lo manda. Podrás introducirlo más tarde desde Entreno.',body:()=>list([['','Pedírselo','Envíale un mensaje ya escrito'],['','Invitarle a la app','Si tu entrenador todavía no usa Budi'],['editor','Crear yo el programa','Añade sus sesiones y ejercicios para llevar el registro']]),cta:'Seguir sin código',go:a=>{a.connected=0;return 'c1';}},
+
+  account:{nm:'Tu cuenta de entrenador',est:'cambia',note:'El alta de ahora, para todos los entrenadores y sin crear antes un cliente. Se puede dejar para más tarde.',bar:a=>['Tu cuenta',1,a.acc==='code'?2:1],t:'Tu cuenta de <em>entrenador</em>',s:'Para que tus clientes reciban sus programas y no los pierdas si cambias de móvil.',body:()=>field('Tu nombre · lo ven tus clientes','Ej. Lucas García')+list([['today','Crear con Apple'],['today','Crear con Google','','Recomendado'],['tcode','Con un código personal','Tienes que guardarlo por si te desconectas']]),sec:['Ya tengo cuenta de entrenador','r_trainer'],sec2:['Crearla más tarde','today']},
+  tcode:{nm:'Tu código personal',est:'igual',bar:['Tu cuenta',2,2],t:'Tu código <em>personal</em>',s:'Es la llave de tu cuenta: con él recuperas a tus clientes si cambias de móvil o reinstalas la app.',body:()=>`<div class="mine"><b>H4RT-9KQ2-MX7P</b><small>Tu código de entrenador</small></div><div class="pair"><span>✓ Copiado</span><span>Enviármelo</span></div>`,cta:'Ya lo he guardado',go:()=>'today',sec:['Prefiero Google o Apple','account']},
+
+  recover:{nm:'Recuperar',est:'igual',t:'Recupera lo <em>tuyo</em>',s:'¿Qué tenías en el otro móvil?',body:()=>list([['r_trainer','Mi cuenta de entrenador','Con Apple, Google o tu código. Vuelven tus clientes'],['r_client','Entreno con un entrenador','Con la cuenta que vinculaste. Vuelve tu programa'],['home','Una copia de seguridad','De Google Drive o un archivo .fitdata']])},
+  r_trainer:{nm:'Cómo entrabas',est:'igual',t:'¿Cómo <em>entrabas</em>?',s:'Elige lo que usabas en el otro móvil',body:()=>list([['today','Con Google'],['today','Con Apple'],['r_code','Con mi código personal','El de 12 caracteres']])},
+  r_code:{nm:'Código personal',est:'igual',t:'Tu código <em>personal</em>',s:'Son doce caracteres; los guiones se ponen solos.',body:()=>codeBox('H4RT-9KQ2-MX7P'),cta:'Entrar',go:()=>'today'},
+  r_client:{nm:'Cómo te conectabas',est:'igual',t:'¿Cómo te <em>conectabas</em>?',s:'Elige lo que usabas con tu entrenador',body:()=>list([['home_c','Con Google'],['home_c','Con Apple'],['code','Con el código de mi entrenador']])},
+
+  home:{nm:'Entreno',est:'app',note:'Las explicaciones de la pantalla salen aquí (U17).',app:['Entreno',ATH,'Entreno'],body:()=>`<div class="ph"><b>Fuerza 3 días</b></div>`+today()},
+  home_c:{nm:'Entreno',est:'app',note:'Con el programa de tu entrenador.',app:['Entreno',ATH,'Entreno'],body:()=>`<div class="ph"><b>Fuerza 3 días</b><span class="blue">De tu entrenador</span></div>`+today()},
+  home_nc:{nm:'Entreno, sin programa',est:'app',note:'El código sigue a mano.',app:['Entreno',ATH,'Entreno'],body:()=>`<div class="tpl"><b>Conecta con tu entrenador</b><p>Introduce el código que te pase para recibir su programa.</p><button class="cta" data-to="code">Introducir código</button></div><button class="sec" data-to="choice">Elegir un programa mientras tanto</button>`},
+  editor:{nm:'Editor de programa',est:'app',note:'El editor de siempre, vacío.',app:['Mi programa',ATH,'Programa'],body:()=>`<div class="stack"><div class="ses"><div class="sh"><i>A</i><b>Sesión A</b><span>Sin ejercicios</span></div></div></div><div class="add">+ Añadir sesión</div>`},
+  today:{nm:'Hoy, primeros pasos',est:'app',note:'El cliente, su programa y la invitación se hacen aquí, con las pantallas de la app.',app:['Hoy',TRA,'Hoy'],body:()=>`<div class="tpl"><div class="caps">Primeros pasos</div>${[['Añade tu primer cliente','Su nombre y si usará la app'],['Crea su programa','Desde cero o con una plantilla'],['Prepara su próxima sesión','Ajusta solo lo que haga falta'],['Envíasela','Por la app o por WhatsApp']].map(([t,d],i)=>`<div class="fs"><i>${i+1}</i><span><b>${t}</b><small>${d}</small></span><u>›</u></div>`).join('')}</div>`},
+};
+['Crea un programa','Divídelo en etapas','Prepara sus sesiones','Envía y recibe','Con app o sin ella'].forEach((n,i)=>S['t'+(i+1)]=how('trainer',i,AFTER_T,n));
+['Recibe tu programa','Completa las sesiones','Tu entrenador ajusta'].forEach((n,i)=>S['c'+(i+1)]=how('client',i,AFTER_C,n));
+
+const IN=['welcome','role','units','theme'];
+/* was: pantallas de hoy en ese mismo camino, contadas en onboardingFlow.js. `from`: dónde empieza lo propio. */
+const PATHS=[
+  {k:'self',n:'Por mi cuenta, con plantilla',a:{role:'self',path:'template',unit:'kg',level:'i',days:'3',goal:'s',time:'60'},ids:[...IN,'choice','level','days','goal','time','props','home'],from:4,was:14},
+  {k:'own',n:'Por mi cuenta, creando el mío',a:{role:'self',path:'own',unit:'kg'},ids:[...IN,'choice','editor'],from:4,was:13},
+  {k:'coached',n:'Con un entrenador',a:{role:'coached',unit:'kg',connected:1},ids:[...IN,'code','found','c1','c2','c3','home_c'],from:4,was:11},
+  {k:'nocode',n:'Con un entrenador, aún sin código',a:{role:'coached',unit:'kg',connected:0},ids:[...IN,'code','nocode','c1','c2','c3','home_nc'],from:4,only:['nocode','home_nc'],was:11},
+  {k:'invite',n:'Con la invitación de su entrenador',a:{role:'coached',invite:1,unit:'kg',connected:1},ids:['welcome','units','theme','found','c1','c2','c3','home_c'],from:0,only:['welcome','units','theme','found'],was:10},
+  {k:'trainer',n:'Soy entrenador/a',a:{role:'trainer',unit:'kg',acc:'google'},ids:[...IN,'t1','t2','t3','t4','t5','account','today'],from:4,was:15},
+  {k:'tcode',n:'Entrenador/a, con código personal',a:{role:'trainer',unit:'kg',acc:'code'},ids:[...IN,'t1','t2','t3','t4','t5','account','tcode','today'],from:4,only:['account','tcode','today'],was:16},
+  {k:'recover',n:'Ya tengo cuenta',a:{},ids:['welcome','recover','r_trainer','r_code','today'],from:1,only:['recover','r_trainer','r_code','r_client'],was:4},
+];
+const isApp=id=>S[id].est==='app', LBL={igual:'Igual',cambia:'Cambia',nueva:'Nueva',app:'Ya en la app'};
+const val=(x,a)=>typeof x==='function'?x(a):x;
+
+function render(id,a){
+  const s=S[id]; if(s.raw) return s.raw(a);
+  if(s.app) return `<div class="apph"><b>${s.app[0]}</b></div><div class="main">${s.body(a)}</div>${tabs(s.app[1],s.app[2])}`;
+  const b=val(s.bar,a);
+  return `<div class="top"><div class="hrow"><div class="side"><button class="back" data-back aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div><div class="hname caps">${b?b[0]:''}</div><div class="side r">${s.skip?'<button class="skip" data-skip>Saltar</button>':''}</div></div>
+    ${b?`<div class="bar">${Array.from({length:b[2]},(_,i)=>`<i class="${i<b[1]?'on':''}"></i>`).join('')}</div>`:''}</div>
+    <div class="main"><h4 class="title">${s.t}</h4>${s.s?`<p class="sub">${s.s}</p>`:''}${s.body(a)}</div>
+    <div class="foot">${s.cta?`<button class="cta" data-cta ${s.need&&!a[s.need]?'disabled':''}>${s.cta}</button>`:''}${[s.sec,s.sec2].filter(Boolean).map(x=>`<button class="sec" data-to="${x[1]}">${x[0]}</button>`).join('')}</div>`;
+}
+
+/* ── el móvil que se recorre ── */
+const live=document.getElementById('live'), trail=document.getElementById('trail');
+let cur='welcome', hist=[], path=PATHS[0];
+function draw(){
+  THEMES[themeOf(LIVE.a)][1].split(' ').forEach((c,i)=>live.style.setProperty('--'+VARS[i],c));
+  live.innerHTML=render(cur,LIVE.a);
+  if(isApp(cur)) live.insertAdjacentHTML('beforeend','<button class="again" data-again>Fin del recorrido · empezar otra vez</button>');
+  const seen=[...hist,cur];
+  trail.innerHTML=seen.map((id,i)=>`<li class="${i===seen.length-1?'on':''}">${S[id].nm}</li>`).join('');
+}
+function go(id){ if(!id||!S[id]) return; hist.push(cur); cur=id; draw(); }
+live.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset, s=S[cur];
+  if('back' in d){ if(hist.length){cur=hist.pop(); draw();} }
+  else if('again' in d){ start(null); }
+  else if('skip' in d) go(s.skip(LIVE.a));
+  else if('cta' in d) go(s.go(LIVE.a));
+  else if(d.k){ LIVE.a[d.k]=d.v; draw(); }
+  else if('to' in d){ if(cur==='account') LIVE.a.acc=d.to==='tcode'?'code':'google'; if(d.to==='home_c') LIVE.a.connected=1; go(d.to); }
+});
+function start(p){ LIVE.a=p&&p.a.invite?{invite:1,role:'coached'}:{}; hist=[]; cur='welcome'; draw(); }
+document.getElementById('invite').onclick=()=>start(PATHS.find(p=>p.k==='invite'));
+document.getElementById('restart').onclick=()=>start(null);
+
+/* ── los caminos, pantalla a pantalla ── */
+const card=(id,a)=>`<figure class="${S[id].est}"><div class="thumb"><div class="phone still" inert>${render(id,a)}</div></div><figcaption><b>${S[id].nm}</b><span>${LBL[S[id].est]}</span>${S[id].note?`<p>${S[id].note}</p>`:''}</figcaption></figure>`;
+const count=p=>p.ids.filter(id=>!isApp(id)).length;
+document.getElementById('sum').innerHTML=PATHS.filter(p=>p.k!=='recover').map(p=>`<tr><td>${p.n}</td><td>${p.was}</td><td><b>${count(p)}</b></td><td>${p.ids.map(id=>S[id].nm).join(' → ')}</td></tr>`).join('');
+document.getElementById('lanes').innerHTML=`<section><h2>La entrada, igual para todos</h2><div class="lane">${IN.map(id=>card(id,{role:'self',unit:'kg'})).join('')}</div></section>`
+  +PATHS.map(p=>{const ids=p.only||p.ids.slice(p.from), rest=p.only&&p.k!=='recover';
+    return `<section><h2>${p.n}</h2>${rest?`<p class="lead">Orden completo: ${p.ids.map(id=>S[id].nm).join(' → ')}. Aquí, solo lo que cambia respecto al camino anterior.</p>`:''}<div class="lane">${ids.map(id=>card(id,p.a)).join('')}</div></section>`;}).join('');
+start(null);
+</script></body></html>

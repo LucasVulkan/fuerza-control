@@ -8,7 +8,7 @@
 > Fase U17-03 · hecho · Recorridos de Editar programa y del editor de sesión · §5
 > Fase U17-04 · hecho · Recorridos de Clientes, ficha del cliente y Plantillas · §6
 > Fase U17-05 · pendiente · Avisos puntuales · §7
-> Fase U17-06 · pendiente · Quitar las tarjetas explicativas del onboarding · §8
+> Fase U17-06 · aparcado · Quitar las tarjetas explicativas del onboarding · §8
 >
 > Estado: **spec escrita, sin implementar** (3-nov-2026). Sale de la idea U17
 > de `ideas.md` («mensajes de pantalla la primera vez»). Maqueta:
@@ -277,6 +277,9 @@ La sesión libre y la próxima sesión del cliente ya van en los recorridos (§4
 - [ ] Cada aviso sale una sola vez, también en entrenos siguientes
 
 ## 8. U17-06 · Quitar las tarjetas explicativas del onboarding
+
+> **Sustituida por [O05](O05-onboarding-por-modos.md)** (22-dic-2026): se quita el
+> tramo entero, también Lista/Pestañas y la regla, que quedan en Preferencias.
 
 Va la última, cuando U17-02…05 cubren lo que enseñaban. Decisión del usuario
 (3-nov): **se quedan las dos elecciones** del tramo — `a_home` (Lista o Pestañas,

@@ -31,6 +31,8 @@ En el historial de sesiones, poder copiar una sesión como texto, con el mismo f
 
 explorar si es posible que una etapa dure hasta que consigas X objetivos de rendimeinto. % de mejora, de reps, de un ejercicio o del global, volumen, carga determinada.
 
+24-dic: también al permanecer en un rango de fatiga o de estancamiento. Siempre con un mínimo y un máximo de semanas. Es un sistema de reglas que **recomienda** pasar a la siguiente etapa. Tipos de regla ya anotados en P24 §14 (tiempo, adherencia, fuerza, rendimiento, esfuerzo, carga, estancamiento).
+
 ## Backup en la Landing
 
 Hablar del backup con drive y del backup y sistema de archivos en la landing.
@@ -49,3 +51,19 @@ Mensaje al abrir la app por primera vez o después de una actualización: bienve
 
 - Si ya lo ha enseñado, no lo vuelve a enseñar.
 - Si ya lo enseñó pero el texto ha cambiado y es de una actualización que coincide con la versión de la app, lo enseña otra vez.
+
+## P27 · Etapas relativas y congeladas
+
+Una etapa relativa sigue a la etapa de la que parte: si cambias la base, cambia ella (con su regla y tus retoques encima). Congelada = como hoy, valores fijos. Los pesos se adaptan: si al pasar de etapa cambian las repeticiones, cambia el peso que toca. Maqueta `mockups/etapas-vivas-1.html` (19-dic). Va con P15 (cómo se crean las etapas) y P17 (cuándo se pasa).
+
+## C15 · Hoy: los entrenos de tus clientes
+
+La ventana donde el entrenador ve los entrenos que han hecho sus clientes y actúa sobre ellos (Responder, Ajustar, Visto), con «Te espera» debajo. Maqueta `mockups/entrenador-hoy-3.html`. Va después de U19.
+
+## U19 · Barra del entrenador y ficha en pantalla propia
+
+Barra del entrenador (Mi entreno · Plantillas · Hoy · Clientes · Agenda), barra del atleta sin Clientes, y la ficha del cliente fuera de `ClientsScreen`, en su propia pantalla. Es la base de Hoy (C15), la agenda (C12) y la ficha (C14). Maqueta `mockups/estructura-app-2.html`.
+
+## T14 · Progreso: que se entienda y sirva para decidir
+
+Revisar cómo se muestra el progreso de los ejercicios, las sesiones hechas, las gráficas y sobre todo Carga. Más visual, que se entienda y que al entrenador le sirva para tomar decisiones. Puede que no haya que cambiar tanto: primero revisar.

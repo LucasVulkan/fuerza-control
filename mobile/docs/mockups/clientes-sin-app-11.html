@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clientes sin app v11</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* v11 (15-dic-2026): Preparar deja de depender de la hoja de la sesión: es la tercera acción global
+   y además se ajusta cada sesión desde la hoja de Enviar («Ajustar» en cada fila marcada).
+   v10 (15-dic-2026): v9 + «Editar programa» como botón propio en la tarjeta y tres pruebas de contraste
+   para lo que va dentro de las tarjetas (selector «Contraste»).
+   v9 (8-dic-2026): vuelta a la UI de la app (superficies, TabBar lima, caps, radios del tema) por tarjetas,
+   con lo bueno de la v8: acciones globales con protagonismo, cada sesión abre una hoja con el entreno y sus acciones.
+   Nuevo: «Preparar» como hoja propia y los cambios preparados se leen en la fila y en la hoja. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --blue15:rgba(76,133,255,.16); --accent15:rgba(170,226,22,.14);
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:960px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:84ch; margin:0}
+.lead b{color:var(--text)}
+.cases{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:18px 0 0}
+.cases > span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); width:80px}
+.ctl{all:unset; cursor:pointer; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:24px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:20px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p,.note li{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul{margin:0; padding-left:18px}
+.note b{color:var(--text)}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; height:800px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 2px; font:500 11px var(--inter); color:var(--mutedLight)}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding-bottom:24px}
+.scroll::-webkit-scrollbar{display:none}
+svg.i{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+
+/* cabecera del detalle */
+.dh{display:flex; align-items:center; gap:12px; padding:var(--md) var(--lg) 0}
+.back{width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; color:var(--mutedLight)}
+.dh .av{width:40px; height:40px; border-radius:20px; background:var(--surface2); display:grid; place-items:center; font:800 14px var(--inter); color:var(--mutedLight)}
+.dh .t{flex:1; min-width:0}
+.dh h2{margin:0; font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.dh .s{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.tabbar{margin:var(--lg) var(--lg) 0; display:flex; background:var(--surface); border-radius:var(--r-md); padding:3px; gap:3px}
+.tabbar span{flex:1; text-align:center; padding:9px 2px; border-radius:var(--r-sm); font:700 14px/19px var(--inter); color:var(--mutedLight)}
+.tabbar span.on{background:var(--accent); color:var(--onAccent)}
+
+/* tarjetas */
+.card{margin:var(--md) var(--lg) 0; background:var(--surface); border-radius:var(--r-lg); padding:var(--lg)}
+.card .hd{display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--md)}
+.lnk{font:700 13px var(--inter); color:var(--mutedLight); display:flex; align-items:center; gap:2px}
+.lnk svg{width:16px; height:16px}
+
+/* programa */
+.pn{font:900 16px/22px var(--inter); letter-spacing:-.2px}
+.pe{font:500 13px/18px var(--inter); color:var(--mutedLight); margin-top:2px}
+.bar{display:flex; gap:3px; margin-top:var(--md)}
+.bar i{flex:1; height:4px; border-radius:2px; background:var(--surface3)}
+.bar i.d{background:var(--accent)}
+.bar i.c{background:var(--accent); opacity:.4}
+
+.edit{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:46px; margin-top:var(--lg); border-radius:var(--r-md); background:var(--surface2); font:800 14px var(--inter)}
+.edit svg{width:18px; height:18px}
+
+/* ── contraste de lo anidado ──
+   A · filas claras: lo de dentro sube a surface3, sus píldoras bajan a surface2
+   B · filo: lo de dentro sigue en surface2 pero con borde de 1px
+   C · sin anidar: las secciones pierden el fondo y solo las filas lo llevan */
+.cA .row:not(.done), .cA .act:not(.lime):not(.blue), .cA .edit{background:var(--surface3)}
+.cA .act:not(.lime):not(.blue) .ic{background:#444}
+.cA .row .pill:not(.prep):not(.sent):not(.done){background:var(--surface2)}
+.cB .row:not(.done), .cB .act:not(.lime):not(.blue), .cB .edit{box-shadow:inset 0 0 0 1px #3d3d3d}
+.cB .row.now{box-shadow:inset 3px 0 0 var(--accent), inset 0 0 0 1px #3d3d3d}
+.cC .card{background:transparent; padding:var(--lg) 0 0; margin:var(--sm) var(--lg) 0}
+.cC .card + .card{border-top:1px solid #1d1d1d}
+.cC .row:not(.done), .cC .act:not(.lime):not(.blue), .cC .edit{background:var(--surface)}
+.cC .act:not(.lime):not(.blue) .ic{background:var(--surface2)}
+.pgx{} .cC .pgx{background:var(--surface); border-radius:var(--r-lg); padding:var(--lg)}
+.cC .edit{background:var(--surface2)}
+
+.act.sm{min-height:52px; padding:8px 14px}
+.act.sm .ic{width:34px; height:34px}
+.act.sm .n{font-size:15px}
+.adj{font:800 12px var(--inter); padding:7px 10px; border-radius:999px; background:var(--surface3); color:var(--text)}
+.opt.sel .adj{background:var(--orange15); color:var(--orange)}
+/* acciones globales */
+.acts{display:grid; gap:var(--sm2)}
+.act{display:flex; align-items:center; gap:12px; min-height:64px; padding:12px 14px; border-radius:var(--r-lg); background:var(--surface2); transition:transform .12s}
+.act:active{transform:scale(.98)}
+.act .ic{width:40px; height:40px; border-radius:var(--r-md); background:var(--surface3); display:grid; place-items:center}
+.act .t{flex:1; min-width:0}
+.act .n{font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.act .m{font:600 13px/18px var(--inter); color:var(--mutedLight); margin-top:1px}
+.act .m.ok{color:var(--accent)}
+.act .chev{color:var(--muted)}
+.act.lime{background:var(--accent); color:var(--onAccent)}
+.act.lime .ic{background:rgba(0,0,0,.12)} .act.lime .m,.act.lime .chev{color:rgba(0,0,0,.62)}
+.act.blue{background:var(--blue); color:#fff}
+.act.blue .ic{background:rgba(255,255,255,.16)} .act.blue .m,.act.blue .chev{color:rgba(255,255,255,.78)}
+
+/* sesiones */
+.row{display:flex; align-items:center; gap:12px; width:100%; padding:12px; margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface2)}
+.row:first-of-type{margin-top:0}
+.row .g{font:italic 800 24px/24px var(--barlow); color:var(--mutedLight); width:18px; text-align:center}
+.row .t{flex:1; min-width:0}
+.row .n{font:800 15px/20px var(--inter); display:flex; align-items:center; gap:6px}
+.row .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.row .m.chg{color:var(--orange)}
+.row.now{box-shadow:inset 3px 0 0 var(--accent)}
+.row.now .g{color:var(--accent)}
+.row.done{background:transparent; padding:9px 12px}
+.row.done .n{color:var(--mutedLight); font-weight:700}
+.tag{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--accent)}
+.pill{font:800 11px/14px var(--inter); padding:5px 9px; border-radius:999px; white-space:nowrap; background:var(--surface3); color:var(--mutedLight)}
+.pill.prep{background:var(--orange15); color:var(--orange)}
+.pill.sent{background:var(--blue15); color:var(--blue)}
+.pill.done{background:transparent; color:var(--accent); padding-right:0}
+.sub{margin:var(--lg) 0 var(--xs2) 2px}
+
+/* hojas */
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:opacity .2s}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:24px 24px 0 0; padding:10px var(--xl) 24px; transform:translateY(105%); transition:transform .26s cubic-bezier(.2,.8,.2,1); max-height:88%; overflow-y:auto; scrollbar-width:none}
+.open .scrim{opacity:1; pointer-events:auto}
+.sheet.on{transform:none}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 16px}
+.shd{display:flex; align-items:center; gap:10px}
+.shd .bk{width:32px; height:32px; border-radius:var(--r-md); background:var(--surface2); display:grid; place-items:center; color:var(--mutedLight)}
+.shd .bk svg{width:18px; height:18px}
+.sheet h4{margin:0; font:900 20px/24px var(--inter); letter-spacing:-.4px; flex:1}
+.sheet h4 .g{font:italic 800 26px var(--barlow); color:var(--accent); margin-right:8px}
+.sd{margin:6px 0 0; font:500 13px/18px var(--inter); color:var(--mutedLight); display:flex; align-items:center; gap:8px}
+.opt{display:flex; align-items:center; gap:12px; width:100%; padding:12px; margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface2)}
+.opt .ic{width:38px; height:38px; border-radius:var(--r-md); background:var(--surface3); display:grid; place-items:center}
+.opt.rec .ic{background:var(--accent); color:var(--onAccent)}
+.opt .t{flex:1; min-width:0}
+.opt .n{font:800 15px/20px var(--inter)}
+.opt .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:1px}
+.chk{width:22px; height:22px; border-radius:11px; border:2px solid var(--surface3); display:grid; place-items:center}
+.opt.sel .chk{background:var(--accent); border-color:var(--accent); color:var(--onAccent)}
+.chk svg{width:14px; height:14px; stroke-width:3; opacity:0}
+.opt.sel .chk svg{opacity:1}
+.chips{display:flex; gap:6px; margin-top:12px}
+.chip{font:800 13px var(--inter); padding:8px 12px; border-radius:999px; background:var(--surface2); color:var(--mutedLight)}
+.chip.on{background:var(--text); color:var(--bg)}
+.msg{margin-top:12px; background:var(--bg); border-radius:var(--r-md); padding:12px 14px; font:500 13px/19px var(--inter); color:var(--mutedLight); white-space:pre-line}
+.msg b{color:var(--text)} .msg em{font-style:normal; color:var(--orange)}
+.ex{display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--surface2); font:700 14px/20px var(--inter)}
+.ex:last-child{border-bottom:0}
+.ex .nm{flex:1}
+.ex .v{color:var(--mutedLight); font-weight:600}
+.ex .v s{color:var(--muted); margin-right:6px}
+.ex.chg .v b{color:var(--orange)}
+.step{display:flex; align-items:center; gap:4px}
+.step button{width:32px; height:32px; border-radius:var(--r-md); background:var(--surface2); display:grid; place-items:center; font:800 16px var(--inter)}
+.step span{min-width:62px; text-align:center; font:800 14px var(--inter)}
+.ex.chg .step span{color:var(--orange)}
+.big{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:16px; border-radius:var(--r-lg); background:var(--accent); color:var(--onAccent); font:900 15px var(--inter)}
+.trio{display:flex; gap:6px; margin-top:16px}
+.trio button{flex:1; height:48px; border-radius:var(--r-md); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:800 14px var(--inter)}
+.trio button svg{width:18px; height:18px}
+.trio button.pri{background:var(--accent); color:var(--onAccent)}
+.note-in{margin-top:12px; padding:10px 12px; border-radius:var(--r-md); background:var(--orange15); color:var(--orange); font:600 12px/17px var(--inter)}
+
+.toast{position:absolute; left:var(--lg); right:var(--lg); bottom:18px; background:var(--surface3); border-radius:var(--r-lg); padding:10px 10px 10px 16px; display:flex; align-items:center; gap:10px; font:700 14px var(--inter); transform:translateY(150%); transition:transform .25s}
+.toast.on{transform:none}
+.toast .ok{width:22px; height:22px; border-radius:11px; background:var(--accent); color:var(--onAccent); display:grid; place-items:center}
+.toast .ok svg{width:14px; height:14px; stroke-width:3}
+.toast span{flex:1}
+.toast button{font:800 13px var(--inter); color:var(--accent); padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ficha de cliente sin app · v11</h1>
+  <p class="lead">Vuelta a la UI de la app, <b>por tarjetas</b>: Programa, Acciones y Sesiones. De la v8 se queda lo que funcionaba: <b>dos acciones globales grandes</b> que cambian con el estado, y <b>cada sesión abre una hoja</b> con el entreno y sus acciones. Preparar tiene su hoja y los cambios se leen en la fila.</p>
+  <div class="cases"><span>Contraste</span>
+    <button class="ctl cx" data-c="cA">A · Filas claras</button>
+    <button class="ctl cx" data-c="cB">B · Con filo</button>
+    <button class="ctl cx" data-c="cC">C · Sin anidar</button>
+    <button class="ctl cx" data-c="">Como v9</button>
+  </div>
+  <div class="cases"><span>Estado</span>
+    <button class="ctl" data-s="none">Nada</button>
+    <button class="ctl" data-s="prep">C preparada</button>
+    <button class="ctl" data-s="sent">C enviada</button>
+    <button class="ctl" data-s="sent2">C y D enviadas</button>
+    <button class="ctl" data-s="part">C hecha, falta D</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="ph">
+      <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+      <div class="scroll">
+        <div class="dh">
+          <button class="back" aria-label="Volver"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="av">MR</div>
+          <div class="t"><h2>Marta Ruiz</h2><div class="s">Sin app · entrenó hace 2 días</div></div>
+        </div>
+        <div class="tabbar"><span class="on">Programa</span><span>Historial</span><span>Progreso</span><span>Perfil</span></div>
+
+        <div class="card">
+          <div class="hd"><span class="caps">Programa</span></div>
+          <div class="pgx">
+          <div class="pn">Fuerza 4 días</div>
+          <div class="pe">Etapa 2 · Fuerza · semana 4 de 6</div>
+          <div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i></div>
+          <button class="edit"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Editar programa</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="caps">Acciones</span></div>
+          <div class="acts" id="acts"></div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="caps">Sesiones</span><span class="caps" style="color:var(--muted)">4</span></div>
+          <div id="rows"></div>
+        </div>
+      </div>
+
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="sheet"></div>
+      <div class="toast" id="toast"><div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><span id="tt"></span><button id="undo">Deshacer</button></div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>Preparar, sin pasar por la sesión</h3>
+        <ul>
+          <li><b>Tercera acción global</b>, «Preparar sesión», más baja que las otras dos: eliges la sesión y ajustas sus pesos. El subtítulo dice cuáles están preparadas.</li>
+          <li><b>Dentro de Enviar</b>: cada sesión lleva «Ajustar». Te lleva a sus pesos y «Listo, volver a enviar» te devuelve con lo que tenías marcado y el mensaje ya actualizado.</li>
+          <li>Desde la hoja de la sesión sigue estando Preparar.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Qué cambia respecto a la v9</h3>
+        <ul>
+          <li><b>«Editar programa»</b> es un botón propio, a lo ancho, al pie de la tarjeta del programa.</li>
+          <li><b>Contraste</b>: A sube las filas a un gris más claro; B las deja como estaban con un filo fino; C quita el fondo a las secciones y solo lo llevan las filas, así no hay tarjeta dentro de tarjeta.</li>
+          <li>Al apuntar la sesión, deja de estar preparada y enviada: pasa a Hecha y sus cambios se consumen.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Tarjetas</h3>
+        <ul>
+          <li><b>Programa</b>: nombre, etapa y semana, con Editar a la vista.</li>
+          <li><b>Acciones</b>: Enviar sesión y Apuntar sesión, grandes. Se rellena de color la que te toca (lima enviar, azul apuntar) y el subtítulo dice qué hará.</li>
+          <li><b>Sesiones</b>: filas con la letra y una píldora de estado. La que toca lleva el filo lima. Las hechas bajan a «Hechas esta semana», sin fondo.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Preparadas, más legibles</h3>
+        <ul>
+          <li>La fila dice <b>qué cambia</b> en naranja: «Prensa 150 kg · Hip thrust 85 kg».</li>
+          <li>En la hoja de la sesión se ve el valor anterior tachado y el nuevo en naranja.</li>
+          <li>El mensaje de WhatsApp lleva los valores preparados.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Cómo se llega a cada sitio</h3>
+        <ul>
+          <li>Todo se hace desde <b>dos puertas</b>: las acciones de arriba o pulsando una sesión. Ambas abren hojas, nunca otra pantalla.</li>
+          <li>Las hojas encadenan: sesión → Preparar → «Guardar y enviar» → Enviar. La flecha de la hoja vuelve atrás.</li>
+          <li>Al terminar, aviso abajo con Deshacer y la ficha ya muestra el siguiente paso en las acciones.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SES = {
+  A:{n:'Pierna fuerza', ex:[['Sentadilla','4×5',90],['Peso muerto rumano','3×8',70],['Zancada','3×10',16]]},
+  B:{n:'Torso fuerza', ex:[['Press banca','4×5',55],['Remo con barra','4×6',50],['Press militar','3×8',30]]},
+  C:{n:'Pierna volumen', ex:[['Prensa','4×10',140],['Hip thrust','4×10',80],['Curl femoral','3×12',35],['Gemelo','3×15',40]]},
+  D:{n:'Torso volumen', ex:[['Press inclinado','4×10',20],['Jalón','4×10',45],['Elevación lateral','3×15',6]]},
+};
+const ICON = {
+  send:'<svg class="i" viewBox="0 0 24 24"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
+  log:'<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+  paste:'<svg class="i" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h2"/></svg>',
+  play:'<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',
+  tune:'<svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 18h4M12 18h8"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="18" r="2"/></svg>',
+  chk:'<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+  chev:'<svg class="i chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>',
+  back:'<svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+};
+const CASES = {
+  none:{C:'none',D:'none'}, prep:{C:'prep',D:'none'}, sent:{C:'sent',D:'none'},
+  sent2:{C:'sent',D:'sent'}, part:{C:'done',D:'sent'}, done:{C:'done',D:'none'},
+};
+let S = {}, CH = {}, prevS, prevCH;          // S: estado por sesión · CH: cambios preparados {C:{0:150}}
+const $ = id => document.getElementById(id);
+const st = k => S[k] || 'done';
+const pend = () => ['C','D'].filter(k => st(k)!=='done');
+const toca = () => pend()[0];
+const kg = (k,i) => CH[k]?.[i] ?? SES[k].ex[i][2];
+const nCh = k => Object.keys(CH[k]||{}).length;
+const chText = k => Object.entries(CH[k]||{}).map(([i,v]) => `${SES[k].ex[i][0]} ${v} kg`).join(' · ');
+const DONE = {A:'lun', B:'mié', C:'jue', D:'vie'};
+const PILL = {none:'Sin enviar', prep:'Preparada', sent:'Enviada', done:'Hecha'};
+const plural = ks => ks.join(' y ') + (ks.length>1 ? ' enviadas' : ' enviada');
+
+function setCase(c){
+  S = {A:'done', B:'done', ...CASES[c]};
+  CH = (c==='prep' || c==='sent') ? {C:{0:150,1:85}} : {};
+  render();
+}
+
+function prepSub(){
+  const p = pend().filter(x => nCh(x));
+  return p.length ? `<span style="color:var(--orange)">${p.map(x => x+' preparada').join(' · ')}</span>` : 'Ajusta la próxima, sin tocar el programa';
+}
+function render(){
+  const k = toca(), sentK = pend().filter(x => st(x)==='sent'), unsent = pend().filter(x => st(x)!=='sent');
+  // Enviar
+  const sendSub = unsent.length
+    ? `<div class="m">${unsent.map(x => x + (st(x)==='prep' ? ' preparada' : '')).join(' · ')} · sin enviar</div>`
+    : `<div class="m ok">✓ ${plural(sentK)} · dom 18:02</div>`;
+  const logSub = sentK.length ? `Esperando ${sentK.join(' y ')} · pega su respuesta` : 'Pega su respuesta o apunta a mano';
+  const yourMove = st(k)==='sent' ? 'log' : 'send';
+  $('acts').innerHTML = `
+    <button class="act ${yourMove==='send'?'lime':''}" onclick="openSend()"><span class="ic">${ICON.send}</span><span class="t"><div class="n">Enviar sesión</div>${sendSub}</span>${ICON.chev}</button>
+    <button class="act sm" onclick="openPick()"><span class="ic">${ICON.tune}</span><span class="t"><div class="n">Preparar sesión</div><div class="m">${prepSub()}</div></span>${ICON.chev}</button>
+    <button class="act ${yourMove==='log'?'blue':''}" onclick="openLog()"><span class="ic">${ICON.log}</span><span class="t"><div class="n">Apuntar sesión</div><div class="m">${logSub}</div></span>${ICON.chev}</button>`;
+  // Sesiones
+  const open = ['C','D','A','B'].filter(x => st(x)!=='done'), done = ['C','D','A','B'].filter(x => st(x)==='done');
+  const row = x => {
+    const s = st(x);
+    const meta = s==='done' ? `${SES[x].ex.length} ejercicios`
+      : nCh(x) ? `<span class="m chg">${chText(x)}</span>`
+      : `${SES[x].ex.length} ejercicios · última hace 8 días`;
+    return `<button class="row ${x===k?'now':''} ${s==='done'?'done':''}" onclick="openSes('${x}')">
+      <span class="g">${x}</span>
+      <span class="t"><div class="n">${SES[x].n}${x===k?' <span class="tag">· toca</span>':''}</div><div class="m">${meta}</div></span>
+      <span class="pill ${s}">${s==='done' ? '✓ '+DONE[x] : s==='sent' ? 'Enviada · dom' : PILL[s]}</span></button>`;
+  };
+  $('rows').innerHTML = open.map(row).join('') + `<div class="caps sub" style="font-size:11px;color:var(--muted)">Hechas esta semana</div>` + done.map(row).join('');
+  document.querySelectorAll('.ctl:not(.cx)').forEach(b => b.setAttribute('aria-pressed', CASES[b.dataset.s] && JSON.stringify({A:'done',B:'done',...CASES[b.dataset.s]})===JSON.stringify(S)));
+}
+
+const head = (title, back) => `<div class="grab"></div><div class="shd">${back ? `<button class="bk" onclick="${back}" aria-label="Atrás">${ICON.back}</button>` : ''}<h4>${title}</h4></div>`;
+function sheet(html){ $('sheet').innerHTML = html; $('sheet').classList.add('on'); $('ph').classList.add('open'); $('sheet').scrollTop = 0; }
+function closeSheet(){ $('sheet').classList.remove('on'); $('ph').classList.remove('open'); }
+$('scrim').onclick = closeSheet;
+
+// Hoja de sesión: el entreno + Empezar · Preparar · Enviar
+function openSes(k){
+  const s = st(k);
+  sheet(head(`<span class="g">${k}</span>${SES[k].n}`) + `
+    <p class="sd"><span class="pill ${s}">${s==='done' ? '✓ Hecha · '+DONE[k] : s==='sent' ? 'Enviada · dom 18:02' : PILL[s]}</span>${nCh(k) ? `${nCh(k)} cambios preparados` : ''}</p>
+    <div style="margin-top:8px">${SES[k].ex.map((e,i) => {
+      const c = CH[k]?.[i] != null;
+      return `<div class="ex ${c?'chg':''}"><span class="nm">${e[0]}</span><span class="v">${e[1]} · ${c ? `<s>${e[2]}</s><b>${kg(k,i)} kg</b>` : e[2]+' kg'}</span></div>`;
+    }).join('')}</div>
+    ${s==='done' ? `<div class="trio"><button>Ver en Historial</button></div>`
+      : `<div class="trio"><button class="pri" onclick="closeSheet()">${ICON.play}Empezar</button><button onclick="openPrep('${k}')">${ICON.tune}Preparar</button><button onclick="openSend('${k}')">${ICON.send}${s==='sent'?'Reenviar':'Enviar'}</button></div>`}`);
+}
+
+// Hoja para elegir qué sesión preparar (entrada global)
+function openPick(){
+  sheet(head('Preparar sesión') + `<p class="sd">Solo cambia la próxima vez que la haga. El programa no cambia.</p>
+    <div style="margin-top:10px">${pend().map(x => `<button class="opt" onclick="openPrep('${x}','openPick()')">
+      <span class="ic" style="font:italic 800 20px var(--barlow)">${x}</span>
+      <span class="t"><div class="n">${SES[x].n}${x===toca()?' <span class="tag">· toca</span>':''}</div><div class="m">${nCh(x) ? `<span style="color:var(--orange)">${chText(x)}</span>` : st(x)==='sent' ? 'Enviada · dom 18:02' : 'Sin cambios'}</div></span>${ICON.chev}</button>`).join('')}</div>`);
+}
+// Hoja de preparar: cambia pesos para la próxima vez
+let draft;
+function openPrep(k, back){
+  back = back || `openSes('${k}')`; window.prepBack = back;
+  draft = {...(CH[k]||{})};
+  const body = () => SES[k].ex.map((e,i) => {
+    const c = draft[i] != null;
+    return `<div class="ex ${c?'chg':''}"><span class="nm">${e[0]}<div style="font:500 12px var(--inter);color:var(--mutedLight)">${e[1]}${c ? ` · antes ${e[2]} kg` : ''}</div></span>
+      <span class="step"><button onclick="bump('${k}',${i},-2.5)">−</button><span>${draft[i] ?? e[2]} kg</span><button onclick="bump('${k}',${i},2.5)">+</button></span></div>`;
+  }).join('');
+  window.prepBody = body;
+  sheet(head(`Preparar la ${k}`, back) + `
+    <p class="sd">Solo para la próxima vez que haga la ${k}. El programa no cambia.</p>
+    ${st(k)==='sent' ? `<div class="note-in">La ${k} ya está enviada. Si cambias algo, tendrás que reenviarla.</div>` : ''}
+    <div id="pb" style="margin-top:8px">${body()}</div>
+    ${back.startsWith('openSend') ? `<button class="big" onclick="savePrep('${k}', 'back')">${ICON.chk}Listo, volver a enviar</button>`
+    : `<button class="big" onclick="savePrep('${k}', true)">${ICON.send}Guardar y enviar</button>
+    <button class="big" style="background:var(--surface2);color:var(--text);margin-top:6px" onclick="savePrep('${k}')">Guardar</button>`}`);
+}
+function bump(k,i,d){ const base = SES[k].ex[i][2], v = (draft[i] ?? base) + d; if (v===base) delete draft[i]; else draft[i] = v; $('pb').innerHTML = prepBody(); }
+function savePrep(k, thenSend){
+  snap(); CH[k] = draft; if (!nCh(k)) delete CH[k];
+  S[k] = nCh(k) ? 'prep' : (st(k)==='prep' ? 'none' : st(k));
+  render();
+  if (thenSend==='back') eval(window.prepBack); else if (thenSend) openSend(k); else { closeSheet(); toast(`${k} preparada`); }
+}
+
+// Hoja de enviar: elegir sesiones, ver el mensaje
+function openSend(only){
+  const ks = pend(), pre = Array.isArray(only) ? only : only ? [only] : ks.filter(x => st(x)!=='sent').slice(0,1);
+  if (Array.isArray(only)) only = null;
+  sheet(head('Enviar por WhatsApp', only ? `openSes('${only}')` : '') + `<p class="sd">Marca las que van. Salen todas en un mensaje.</p>
+    ${ks.map(x => `<button class="opt ${pre.includes(x)?'sel':''}" data-k="${x}" onclick="this.classList.toggle('sel');msg()">
+      <span class="ic" style="font:italic 800 20px var(--barlow)">${x}</span>
+      <span class="t"><div class="n">${SES[x].n}</div><div class="m">${st(x)==='sent' ? 'Ya enviada · dom 18:02' : nCh(x) ? `Preparada · ${chText(x)}` : 'Sin enviar'}</div></span><span class="adj" onclick="event.stopPropagation(); window.sendSel = selNow(); openPrep('${x}', 'openSend(window.sendSel)')">Ajustar</span><span class="chk">${ICON.chk}</span></button>`).join('')}
+    <div class="msg" id="msg"></div>
+    <button class="big" onclick="doSend()">${ICON.send}Abrir WhatsApp</button>`);
+  msg();
+}
+function selNow(){ return [...document.querySelectorAll('.opt.sel')].map(b => b.dataset.k); }
+function msg(){
+  const ks = [...document.querySelectorAll('.opt.sel')].map(b => b.dataset.k);
+  $('msg').innerHTML = ks.length ? ks.map(x => `<b>Sesión ${x} · ${SES[x].n}</b>\n` + SES[x].ex.map((e,i) => `${e[0]} ${e[1]} · ${CH[x]?.[i]!=null ? `<em>${kg(x,i)} kg</em>` : e[2]+' kg'}`).join('\n')).join('\n\n') : 'Marca al menos una sesión.';
+}
+function doSend(){
+  const ks = [...document.querySelectorAll('.opt.sel')].map(b => b.dataset.k);
+  if (!ks.length) return;
+  snap(); ks.forEach(x => S[x] = 'sent'); closeSheet(); render(); toast(plural(ks));
+}
+
+// Hoja de apuntar: qué sesión y cómo
+function openLog(pick){
+  const sentK = pend().filter(x => st(x)==='sent'), k = pick || sentK[0] || toca();
+  sheet(head('Apuntar sesión') + `
+    <div class="chips">${pend().map(x => `<button class="chip ${x===k?'on':''}" onclick="openLog('${x}')">${x} · ${st(x)==='sent'?'enviada':'sin enviar'}</button>`).join('')}</div>
+    <div style="margin-top:10px">
+    <button class="opt rec" onclick="doLog('${k}')"><span class="ic">${ICON.paste}</span><span class="t"><div class="n">Pegar su respuesta</div><div class="m">Copia lo que te contestó a la ${k}</div></span>${ICON.chev}</button>
+    <button class="opt" onclick="doLog('${k}')"><span class="ic">${ICON.log}</span><span class="t"><div class="n">Apuntar a mano</div><div class="m">Lo que hizo y qué día</div></span>${ICON.chev}</button>
+    <button class="opt" onclick="closeSheet()"><span class="ic">${ICON.play}</span><span class="t"><div class="n">Empezar ahora con ella</div><div class="m">Está contigo: entreno en vivo</div></span>${ICON.chev}</button>
+    </div>`);
+}
+function doLog(k){ snap(); S[k] = 'done'; delete CH[k]; closeSheet(); render(); toast(`${k} apuntada · jue`); }
+
+let tt;
+function snap(){ prevS = {...S}; prevCH = JSON.parse(JSON.stringify(CH)); }
+function toast(t){ $('tt').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 4000); }
+$('undo').onclick = () => { $('toast').classList.remove('on'); S = prevS; CH = prevCH; render(); };
+document.querySelectorAll('.ctl:not(.cx)').forEach(b => b.onclick = () => { closeSheet(); setCase(b.dataset.s); });
+function setContrast(c){ const ph = $('ph'); ph.classList.remove('cA','cB','cC'); if (c) ph.classList.add(c); document.querySelectorAll('.cx').forEach(b => b.setAttribute('aria-pressed', b.dataset.c===c)); }
+document.querySelectorAll('.cx').forEach(b => b.onclick = () => setContrast(b.dataset.c));
+setContrast('cC'); // elegido 15-dic: sin anidar, como el resto de la app
+setCase('none');
+</script>
+</body>
+</html>

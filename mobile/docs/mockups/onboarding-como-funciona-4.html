@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding · Cómo funciona · v4</title>
+<style>
+@font-face{font-family:BarlowC; font-weight:800; font-style:italic; src:url(../../node_modules/@expo-google-fonts/barlow-condensed/800ExtraBold_Italic/BarlowCondensed_800ExtraBold_Italic.ttf)}
+@font-face{font-family:InterL; font-weight:500; src:url(../../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf)}
+@font-face{font-family:InterL; font-weight:700; src:url(../../node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf)}
+@font-face{font-family:InterL; font-weight:800; src:url(../../node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf)}
+@font-face{font-family:InterL; font-weight:900; src:url(../../node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf)}
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --btn:#3a3a3a; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858; --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --a14:rgba(170,226,22,.14);
+  --inter:InterL,Inter,system-ui,sans-serif; --barlow:BarlowC,'Barlow Condensed','Arial Narrow',sans-serif;
+  --out:cubic-bezier(.22,.8,.3,1);
+}
+*{box-sizing:border-box}
+body{margin:0; background:#080808; color:var(--text); font:500 14px/21px var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 80px}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--text); outline-offset:3px}
+.wrap{max-width:1180px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+h2{font:900 18px/1.3 var(--inter); letter-spacing:-.2px; margin:56px 0 6px}
+.lead{color:var(--mutedLight); max-width:72ch; margin:0}
+.pend b{color:var(--text); font-weight:700}
+.live{display:flex; flex-wrap:wrap; gap:48px; margin-top:32px}
+.col > h3{font:800 18px/1.3 var(--inter); letter-spacing:-.2px; margin:0 0 14px}
+
+/* ── pantalla del recorrido: FlowHeader · FlowTitle · FlowFooter ── */
+.phone{width:375px; height:760px; background:var(--bg); border:1px solid #232323; border-radius:28px; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.top{padding:26px 16px 6px}
+.hrow{display:flex; align-items:center; gap:12px; height:36px}
+.side{width:64px; display:flex}
+.side.r{justify-content:flex-end}
+.back{width:36px; height:36px; border-radius:10px; background:var(--surface2); display:grid; place-items:center}
+.back svg{width:16px; height:16px; fill:none; stroke:var(--text); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+.hname{flex:1; text-align:center; color:var(--accent); white-space:nowrap}
+.skip{font:700 14px var(--inter); color:var(--mutedLight)}
+.bar{display:flex; gap:4px; margin-top:10px}
+.bar i{flex:1; height:6px; border-radius:3px; background:var(--surface2); overflow:hidden}
+.bar i::before{content:''; display:block; height:100%; border-radius:3px; background:var(--accent); width:0; transition:width .5s var(--out)}
+.bar i.on::before{width:100%}
+.main{flex:1; padding:10px 16px 0}
+.title{font:italic 800 34px/40px var(--barlow); text-transform:uppercase; margin:0 0 10px; padding-right:2px}
+.title em{font-style:inherit; color:var(--accent)}
+.sub{margin:0 0 18px; color:var(--mutedLight)}
+.foot{padding:10px 16px 22px}
+.cta{display:block; width:100%; text-align:center; background:var(--accent); color:var(--onAccent); border-radius:10px; padding:17px; font:900 14px/18px var(--inter); text-transform:uppercase}
+.in{animation:in .35s var(--out) both}
+@keyframes in{from{opacity:0; transform:translateY(8px)}}
+.finger{position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; border:2px solid var(--text); background:rgba(230,230,230,.3); pointer-events:none; opacity:0; z-index:30; transition:left .5s var(--out), top .5s var(--out), opacity .25s, transform .15s}
+.finger.on{opacity:1}
+.finger.tap{transform:scale(.7)}
+
+/* ── el programa: SessionRow con ExerciseLines dentro ── */
+.stack{display:flex; flex-direction:column; gap:4px}
+.ph{display:flex; justify-content:space-between; align-items:baseline; padding:0 4px 8px}
+.ph b{font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.ses{background:var(--surface); border-radius:10px; overflow:hidden}
+.sh{display:flex; align-items:center; gap:8px; height:60px; width:100%; padding:0 14px}
+.sh i{font:900 22px/22px var(--inter); letter-spacing:-.5px; font-style:normal; color:var(--accent); min-width:24px}
+.sh b{flex:1; font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.sh span{font:500 12px var(--inter); color:var(--mutedLight)}
+.sb{padding:0 14px 6px}
+
+.box{background:var(--surface); border-radius:16px; padding:15px}
+.kv{display:flex; align-items:center; gap:10px; min-height:54px; border-top:1px solid var(--surface3)}
+.box > .caps + .kv{border-top:0}
+.box > .caps .o{color:var(--accent)}
+.kv .m{flex:1; font:700 14px/18px var(--inter)}
+.kv .v{font:800 18px/22px var(--inter); letter-spacing:-.2px; text-align:right; white-space:nowrap}
+.kv .v small{display:block; font:500 12px/16px var(--inter); letter-spacing:0; color:var(--mutedLight)}
+
+/* ── preparar ── */
+.pr{display:flex; align-items:center; gap:10px; width:100%; min-height:62px; border-top:1px solid var(--surface3); padding:10px 0}
+.pr .m{flex:1; min-width:0}
+.pr b{display:block; font:700 14px/18px var(--inter)}
+.pr .now{display:block; font:500 14px/20px var(--inter); color:var(--mutedLight)}
+.pr .now.chg{color:var(--orange); font-weight:800}
+.pr .nt{display:block; font:500 12px/18px var(--inter); color:var(--text)}
+.pr .was{display:block; font:500 12px/18px var(--inter); color:var(--mutedLight)}
+.pr > .m + span{color:var(--muted); font:800 14px var(--inter)}
+.step{display:flex; align-items:center; gap:6px; min-height:56px; padding:0 9px 0 15px; border-top:1px solid var(--surface3)}
+.step:first-child{border-top:0}
+.step .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.step .n{min-width:78px; text-align:center; font:800 18px/22px var(--inter); letter-spacing:-.2px}
+.step .n.chg{color:var(--orange)}
+.step .n small{font:500 12px var(--inter); color:var(--mutedLight); margin-left:3px}
+.step button{width:44px; height:44px; border:4px solid transparent; background:var(--surface2); background-clip:padding-box; border-radius:12px; display:grid; place-items:center; font:800 18px var(--inter); color:var(--accent)}
+.step .note{flex:3; font:500 14px/18px var(--inter); color:var(--text); text-align:right; padding-right:6px; min-height:18px}
+.step .note.e{color:var(--muted)}
+
+/* ── TodayCard ── */
+.today{background:var(--accent); color:#000; border-radius:10px; overflow:hidden; margin-bottom:8px}
+.today .h{padding:14px 15px 11px}
+.today .caps{color:rgba(0,0,0,.6)}
+.today .nm{display:flex; align-items:flex-end; gap:6px; margin-top:6px; font:italic 800 28px/34px var(--barlow)}
+.today .nm i{font-size:34px; line-height:39px}
+.today .rl{height:2px; border-radius:2px; background:rgba(0,0,0,.85); margin:11px 0 9px}
+.go{display:flex; width:calc(100% - 20px); margin:0 10px 10px; justify-content:space-between; align-items:center; background:#000; color:var(--accent); border-radius:10px; padding:15px; font:900 14px/18px var(--inter)}
+/* ── v3 ── */
+/* El marco: lo de dentro es un dibujo */
+.view{border:1px solid #2c2c2c; border-radius:20px; padding:12px; background:#080808; overflow:hidden; pointer-events:none; user-select:none}
+.sh{height:46px}
+.ph{padding:2px 4px 8px}
+.sb{padding:0 14px 4px}
+.ex{display:flex; align-items:center; gap:10px; border-top:1px solid var(--surface3); padding:8px 0}
+.ex > div{flex:1}
+.ex b{display:block; font:700 14px/18px var(--inter)}
+.ex .x{font:800 14px/18px var(--inter)}
+.rule{display:block; font:800 12px/17px var(--inter); color:var(--accent)}
+.tl{display:grid; grid-template-columns:1fr 1fr 1fr; gap:3px; margin:6px 0 12px}
+.tl svg{display:block; width:100%; height:70px; margin-bottom:8px; overflow:visible}
+.tl .ar{fill:var(--surface2); transition:fill .4s}
+.tl .li{fill:none; stroke:var(--muted); stroke-width:3; stroke-linecap:round; transition:stroke .4s}
+.tl .on .ar{fill:rgba(170,226,22,.22)} .tl .on .li{stroke:var(--accent)}
+.tl b{display:block; font:800 18px/22px var(--inter); letter-spacing:-.2px; color:var(--mutedLight)}
+.tl .on b{color:var(--text)}
+.tl span{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.box{padding:13px 14px}
+.box .kv{min-height:48px}
+.pr{min-height:56px; padding:8px 0}
+.pr b.chg{color:var(--orange); font-weight:800}
+.nt{font:500 12px/18px var(--inter); margin:-6px 0 8px}
+.edit{border-radius:10px; background:var(--surface2); overflow:hidden; animation:in .35s var(--out)}
+.edit .step{min-height:48px; padding:0 8px 0 12px; border-color:#3a3a3a}
+.step .b{width:36px; height:36px; border-radius:9px; background:var(--btn); display:grid; place-items:center; font:800 18px var(--inter); color:var(--accent)}
+.today{margin-bottom:4px}
+.sent{display:flex; align-items:center; justify-content:center; gap:8px; padding:13px 0 3px; font:700 14px/18px var(--inter)}
+.sent i{font-style:normal; color:var(--accent)}
+
+/* ── v4: tarjeta del ejercicio, medidas de P24-09 ── */
+.wo{background:var(--surface); border-radius:16px; overflow:hidden}
+.wo .hd{display:flex; align-items:flex-start; gap:6px; padding:14px 12px 0 16px; font:800 18px/24px var(--inter); letter-spacing:-.2px}
+.wo .hd i{font-style:normal; color:var(--accent)} .wo .hd b{flex:1; font-weight:800}
+.wo .hd svg{width:20px; height:20px; margin:2px 6px 0 0; fill:none; stroke:var(--mutedLight); stroke-width:1.7; stroke-linecap:round}
+.wb{padding:10px 12px 14px}
+.tn{background:rgba(76,133,255,.12); border-radius:10px; padding:9px 12px; margin-bottom:10px; font:500 14px/20px var(--inter)}
+.tn b{display:block; font:800 12px/16px var(--inter); color:var(--blue)}
+.gl{display:flex; align-items:center; min-height:38px; border-radius:11px; background:var(--surface2); padding:6px 8px 6px 12px; font:700 14px/20px var(--inter)}
+.gl span{display:flex; align-items:center} .gl em{font-style:normal}
+.gl s{text-decoration:none; margin:0 2px} .gl s,.gl small{color:var(--mutedLight)} .gl small{font:inherit; margin-left:3px}
+.gl u{width:4px; height:4px; border-radius:2px; background:var(--muted); margin:0 6px}
+.gl svg{width:8px; height:8px; margin-right:4px; fill:var(--accent)} .gl .ch{color:var(--accent)}
+.gl.off{background:none} .gl.off *{color:var(--muted)}
+.wo .r{display:flex; gap:10px; align-items:center; margin-top:8px}
+.wo .r.hh{margin:10px 0 -2px} .r.hh .caps{color:var(--muted)}
+.r .k{width:26px; font:800 12px var(--inter); color:var(--mutedLight)}
+.r .c{flex:1; text-align:center}
+.r .cell{flex:1; height:44px; border-radius:11px; background:var(--bg); display:grid; place-items:center; font:700 16px var(--inter); letter-spacing:-.2px; color:var(--muted)}
+.r .ck{width:42px; height:44px; border-radius:11px; background:var(--btn); display:grid; place-items:center; color:var(--mutedLight); font:900 16px var(--inter)}
+.r .ckw{width:42px}
+.r.cur .k{color:var(--accent)} .r.cur .cell{color:var(--mutedLight); box-shadow:inset 0 0 0 1px rgba(170,226,22,.4)} .r.cur .ck{color:rgba(170,226,22,.5)}
+.wo.co .hd i,.wo.co .gl .ch,.wo.co .cell{color:var(--blue)}
+.r.done .k{color:var(--accent)} .r.done .cell{background:rgba(170,226,22,.1); color:var(--accent); font-weight:800} .r.done .ck{background:var(--accent); color:#000}
+
+/* ── v4: envía y recibe ── */
+.loop{display:grid; grid-template-columns:1fr 48px 1fr; justify-items:center; padding:10px 0 6px}
+.nd{text-align:center}
+.nd i{display:grid; place-items:center; width:72px; height:72px; margin:0 auto 8px; border-radius:16px; background:var(--surface2)}
+.nd svg{width:38px; height:38px; fill:none; stroke:var(--mutedLight); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.nd .a{stroke:var(--accent)}
+.nd b{font:700 14px/18px var(--inter); display:block}
+.to{width:48px; height:14px; fill:none; stroke:var(--text); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.to.r,.to.l{margin-top:29px} .to.l{transform:scaleX(-1)}
+.to.d,.to.u{width:36px; margin:20px 0} .to.d{transform:rotate(90deg)} .to.u{transform:rotate(-90deg)}
+
+/* ── todas a la vez ── */
+.all{display:flex; flex-wrap:wrap; gap:18px; margin-top:16px}
+.thumb{width:263px; height:532px; overflow:hidden; border-radius:20px}
+.thumb .phone{transform:scale(.7); transform-origin:0 0; pointer-events:none}
+.still *{transition:none !important; animation:none !important}
+.pend{max-width:76ch; padding-left:20px; margin:10px 0 0; color:var(--mutedLight)}
+.pend li{margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important}}
+@media (max-width:420px){body{padding-inline:0} .wrap > h1,.wrap > h2,.wrap > .lead,.col > h3,.all,.pend{margin-left:16px; margin-right:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cómo funciona · v4</h1>
+  <p class="lead">La tarjeta del ejercicio es la que ya está implementada en la rama claude/p24-master-3dafb3 (P24-09). «Envía y recibe» es ahora un solo recorrido conectado. Los dibujos no se pueden tocar: pulsa Siguiente.</p>
+
+  <div class="live">
+    <section class="col"><h3>Entrenador</h3><div id="trainer"></div></section>
+    <section class="col"><h3>Cliente</h3><div id="client"></div></section>
+  </div>
+
+  <h2>Entrenador, las cuatro</h2><div class="all" id="allT"></div>
+  <h2>Cliente, las tres</h2><div class="all" id="allC"></div>
+
+  <h2>Antes de publicarlo</h2>
+  <ul class="pend">
+    <li><b>Avanzar de etapa al cumplirse los objetivos</b> hay que añadirlo a la app: hoy avanza por semanas o a mano.</li>
+    <li><b>Los cambios de programa que entran solos</b> son la tarea I04-09.</li>
+    <li><b>El % del 1RM y cambiar un ejercicio solo ese día</b> dependen de P24.</li>
+  </ul>
+</div>
+
+<script>
+const PROGRAM={A:{n:'Pierna y empuje',ex:[['Sentadilla','3 × 5','75 % de su 1RM'],['Press de banca','3 × 10-12','Sube 2,5 kg al cumplir'],['Prensa','3 × 10','RPE objetivo 8']]},
+  B:{n:'Tracción'},C:{n:'Cuerpo completo'}};
+// `rules`: el entrenador ve la regla de cada ejercicio; el cliente, solo lo que tiene que hacer.
+const program=rules=>`<div class="ph"><b>Fuerza 3 días</b></div><div class="stack">`
+  +Object.entries(PROGRAM).map(([l,s])=>`<div class="ses"><div class="sh"><i>${l}</i><b>${s.n}</b><span>${s.ex?'':'5 ejercicios'}</span></div>`
+    +(s.ex?`<div class="sb">${s.ex.map(([n,x,r])=>`<div class="ex"><div><b>${n}</b>${rules?`<span class="rule">${r}</span>`:''}</div><span class="x">${x}</span></div>`).join('')}</div>`:'')+`</div>`).join('')+'</div>';
+
+/* `y`: altura de la intensidad al empezar y al acabar la etapa (0-100), en línea con los % de la sentadilla. */
+const STAGES=[
+  {n:'Base',w:'Semanas 1-4',y:[38,58],goal:'Mejorar la técnica',a:['3 × 5','75 % de su 1RM'],b:['3 × 10-12','Sube 2,5 kg al cumplir']},
+  {n:'Fuerza',w:'Semanas 5-8',y:[64,96],goal:'Subir los pesos',a:['5 × 3','85 % de su 1RM'],b:['4 × 6-8','RPE objetivo 8']},
+  {n:'Descarga',w:'Semana 9',y:[30,24],goal:'Recuperar',a:['2 × 5','60 % de su 1RM'],b:['2 × 10','RPE objetivo 6']}];
+const curve=([p,q])=>{const a=70-p*.64, b=70-q*.64; return `M0 ${a}C40 ${a} 60 ${b} 100 ${b}`;};
+const stages=k=>{const e=STAGES[k], v=x=>`<div class="v in">${x[0]}<small>${x[1]}</small></div>`;
+  return `<div class="caps">Intensidad</div><div class="tl">${STAGES.map((s,i)=>`<div class="${i===k?'on':''}"><svg viewBox="0 0 100 70" preserveAspectRatio="none"><path class="ar" d="${curve(s.y)}V70H0Z"/><path class="li" d="${curve(s.y)}" vector-effect="non-scaling-stroke"/></svg><b>${s.n}</b><span>${s.w}</span></div>`).join('')}</div>
+  <div class="box"><div class="kv" style="border:0"><div class="m">Objetivo</div><div class="v in">${e.goal}</div></div><div class="kv"><div class="m">Sentadilla</div>${v(e.a)}</div><div class="kv"><div class="m">Press de banca</div>${v(e.b)}</div></div>`;};
+
+const NOTE='Baja despacio';
+const kg=n=>String(n).replace('.',',');
+const prep=s=>{const chg=s.reps!==5||s.kg!==100||s.note;
+  const st=(k,l,v,c)=>`<div class="step"><div class="l">${l}</div><span class="b" data-dec="${k}">−</span><div class="n ${c?'chg':''}">${v}</div><span class="b" data-inc="${k}">+</span></div>`;
+  return `<div class="box"><div class="caps"><span class="o">Sesión A</span> · próxima</div>
+  <div class="pr" data-row style="border:0"><span class="m"><b>Sentadilla</b><span class="now ${chg?'chg':''}">3 × ${s.reps} · ${kg(s.kg)} kg</span>${chg?'<span class="was">Antes: 3 × 5 · 100 kg</span>':''}</span></div>
+  ${s.open?`<div class="edit">${st('reps','Repeticiones',s.reps,s.reps!==5)}${st('kg','Peso',kg(s.kg)+'<small>kg</small>',s.kg!==100)}<div class="step"><div class="l">Nota</div><div class="note ${s.note?'':'e'}">${s.note||'Añadir'}</div></div></div>`
+    :`${s.note?`<div class="nt in">Nota: ${s.note}</div>`:''}<div class="pr"><span class="m"><b>Press de banca</b><span class="now">3 × 10 · 60 kg</span></span></div>
+  <div class="pr" data-swap><span class="m">${s.swap?'<b class="chg in">Prensa</b><span class="was">Antes: Zancadas</span>':'<b>Zancadas</b><span class="now">3 × 12 · 20 kg</span>'}</span></div>`}</div>`;};
+
+/* El recorrido de una sesión, en círculo. Iconos a dos colores como los de la app: gris (g) + lima (a). */
+const ICON={
+  prep:'<rect x="4" y="3.5" width="13" height="17" rx="2.5"/><path d="M7.5 8.5h6M7.5 12h3"/><path class="a" d="M20.5 10.5l-7 7-3 .8.8-3 7-7a1.55 1.55 0 0 1 2.2 2.2z"/>',
+  send:'<path d="M21 3L3 10l7 3.5L13.5 21z"/><path class="a" d="M21 3L10 13.5"/>',
+  lift:'<path d="M6.5 12h11M2.5 10v4M21.5 10v4"/><g class="a"><rect x="4.5" y="6.5" width="3" height="11" rx="1"/><rect x="16.5" y="6.5" width="3" height="11" rx="1"/></g>',
+  hist:'<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/><path class="a" d="M12 8v4l3 2"/>'};
+const node=(k,l)=>`<div class="nd"><i><svg viewBox="0 0 24 24">${ICON[k]}</svg></i><b>${l}</b></div>`;
+const to=dir=>`<svg class="to ${dir}" viewBox="0 0 48 14"><path d="M2 7h43M39 1.5L45 7l-6 5.5"/></svg>`;
+const exchange=()=>`<div class="loop">${node('prep','Preparas<br>la sesión')}${to('r')}${node('send','Se la envías<br>a tu cliente')}
+  ${to('u')}<span></span>${to('d')}
+  ${node('hist','Te llega a<br>su historial')}${to('l')}${node('lift','Tu cliente<br>la hace')}</div>`;
+
+const today=()=>`<div class="today"><div class="h"><div class="caps">Hoy te toca</div><div class="nm"><i>A</i><span>Pierna y empuje</span></div><div class="rl"></div><div class="caps">5 ejercicios · 55 min</div></div><div class="go"><span>EMPEZAR</span><span>›</span></div></div>
+  <div class="stack">${['B','C'].map(l=>`<div class="ses"><div class="sh"><i>${l}</i><b>${PROGRAM[l].n}</b><span>5 ejercicios</span></div></div>`).join('')}</div>`;
+/* La tarjeta del ejercicio implementada en P24-09 (ExerciseCard + RowGoalLine + SetRow). Preparada: número, cifras cambiadas y nota de hoy en azul. */
+const workout=({n=0,coach})=>{const w=coach?90:100, r=coach?8:5, got=coach?[]:[5,5,4];
+  return `<div class="wo ${coach?'co':''}"><div class="hd"><i>1</i><b>Sentadilla</b><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></div><div class="wb">
+   ${coach?'<div class="tn"><b>Solo hoy · Tu entrenador</b>Baja despacio</div>':''}
+   <div class="gl ${n>=3?'off':''}"><span>3<s>×</s><em class="${coach?'ch':''}">${r}</em><small>reps</small></span><u></u><span>${coach||n>=3?'':'<svg viewBox="0 0 8 8"><path d="M4 1 7.5 7H.5Z"/></svg>'}<em class="ch">${w}</em><small>kg</small></span></div>
+   <div class="r hh"><span class="k"></span><span class="c caps">kg</span><span class="c caps">reps</span><span class="ckw"></span></div>
+   ${[0,1,2].map(i=>`<div class="r ${i<n?'done':i===n?'cur':''}"><span class="k">S${i+1}</span><span class="cell">${w}</span><span class="cell">${i<n?got[i]:r}</span><span class="ck" data-set="${i}">✓</span></div>`).join('')}</div></div>
+   ${n>=3?`<div class="sent in"><i>✓</i>Enviada a tu entrenador</div>`:''}`;};
+
+/* Cada pantalla: título, texto, `view(estado)` y `demo`: [espera ms, dónde pulsa el círculo | null, qué cambia]. Nada se puede tocar. */
+const FLOWS={
+ trainer:[
+  {t:'Crea un <em>programa</em>', s:'Te permite crear la estructura del entrenamiento sobre la que tu cliente va a trabajar. Podrás establecer reglas y objetivos que te ayudarán con su progresión, recomendando el peso en cada sesión. Siempre podrás ajustarlas de forma individual.',
+   init:()=>({}), view:()=>program(true)},
+  {t:'Divídelo en <em>etapas</em>', s:'Podrás dividir el programa en etapas con objetivos propios, que modificarán su estructura sin necesidad de crear uno nuevo. Tu cliente avanza de una etapa a otra al cumplirse los objetivos o cuando tú lo consideres.',
+   init:()=>({k:0}), view:s=>stages(s.k), end:s=>{s.k=1},
+   demo:[[2600,null,s=>{s.k=1}],[2800,null,s=>{s.k=2}]]},
+  {t:'Prepara sus <em>sesiones</em>', s:'Puedes adaptar las próximas sesiones de tu cliente para cambiar ejercicios de forma puntual o ajustar los pesos, repeticiones u objetivos de ese día, sin afectar al programa. Es donde llevarás la programación del día a día, ajustando solo lo que haga falta.',
+   init:()=>({reps:5,kg:100,note:'',open:false,swap:false}), view:prep, end:s=>Object.assign(s,{reps:8,kg:90,note:NOTE,swap:true}),
+   demo:[[1500,'[data-row]',s=>{s.open=true}],
+     [1000,'[data-inc="reps"]',s=>{s.reps=6}],[280,'[data-inc="reps"]',s=>{s.reps=7}],[280,'[data-inc="reps"]',s=>{s.reps=8}],
+     [800,'[data-dec="kg"]',s=>{s.kg=97.5}],[280,'[data-dec="kg"]',s=>{s.kg=95}],[280,'[data-dec="kg"]',s=>{s.kg=92.5}],[280,'[data-dec="kg"]',s=>{s.kg=90}],
+     [800,'.note',s=>{s.note=NOTE}],[1300,null,s=>{s.open=false}],[1200,'[data-swap]',s=>{s.swap=true}]]},
+  {t:'Envía y <em>recibe</em>', s:'Tu cliente recibirá los cambios de programa y las sesiones que prepares, y a ti te llegarán sus entrenos. Si no tiene la app, podrás enviarle las sesiones por WhatsApp.',
+   init:()=>({}), view:exchange},
+ ],
+ client:[
+  {t:'Recibe tu <em>programa</em>', s:'Es el plan de entrenamiento que crea tu entrenador para ti, dividido en sesiones que irás haciendo cada semana.',
+   init:()=>({}), view:()=>program(false)},
+  {t:'Completa las <em>sesiones</em>', s:'Pulsa Empezar en la sesión que te toque y cumple con los objetivos marcados o apunta lo que hagas. Una vez terminada, le llegará a tu entrenador.',
+   init:()=>({go:false,n:0}), view:s=>s.go?workout(s):today(), end:s=>{s.go=true;s.n=3},
+   demo:[[1900,'.go',s=>{s.go=true}],[1300,'[data-set="0"]',s=>{s.n=1}],[800,'[data-set="1"]',s=>{s.n=2}],[800,'[data-set="2"]',s=>{s.n=3}]]},
+  {t:'Tu entrenador <em>ajusta</em> tus sesiones', s:'Tu entrenador puede preparar cada una de tus sesiones, ajustándola a tus necesidades de ese día. Los cambios te llegarán solos.',
+   init:()=>({}), view:()=>workout({coach:true})},
+ ],
+};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function Phone(host,role,start,frozen){
+  const steps=FLOWS[role]; let i=start||0, st={}, timers=[];
+  host.innerHTML=`<div class="phone ${frozen?'still':''}" ${frozen?'inert':''}>
+    <div class="top"><div class="hrow"><div class="side"><button class="back" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div>
+      <div class="hname caps">Cómo funciona</div><div class="side r"><button class="skip">Saltar</button></div></div>
+      <div class="bar">${steps.map(()=>'<i></i>').join('')}</div></div>
+    <div class="main"><div class="txt" aria-live="polite"></div><div class="view" aria-hidden="true"></div></div>
+    <div class="foot"><button class="cta next"></button></div><span class="finger"></span></div>`;
+  const $=s=>host.querySelector(s), phone=$('.phone'), finger=$('.finger');
+  const later=(ms,f)=>timers.push(setTimeout(f,ms));
+  const draw=()=>{$('.view').innerHTML=steps[i].view(st);};
+  function demo(n){
+    const d=steps[i].demo; if(!d||!d[n]) {later(400,()=>finger.classList.remove('on')); return;}
+    const [ms,sel,act]=d[n];
+    if(sel) later(Math.max(0,ms-520),()=>{const e=$(sel); if(!e)return; const a=e.getBoundingClientRect(), b=phone.getBoundingClientRect();
+      finger.style.left=a.left-b.left+a.width/2+'px'; finger.style.top=a.top-b.top+a.height/2+'px'; finger.classList.add('on');});
+    else finger.classList.remove('on');
+    later(ms,()=>{if(sel){finger.classList.add('tap'); later(130,()=>finger.classList.remove('tap'));} act(st); draw(); demo(n+1);});
+  }
+  function show(n){
+    timers.forEach(clearTimeout); timers=[]; finger.classList.remove('on','tap');
+    i=n; const s=steps[i]; st=s.init();
+    $('.txt').innerHTML=`<div class="in"><h4 class="title">${s.t}</h4><p class="sub">${s.s}</p></div>`;
+    host.querySelectorAll('.bar i').forEach((b,j)=>b.classList.toggle('on',j<=i));
+    $('.back').style.visibility=i?'visible':'hidden';
+    $('.next').textContent=i===steps.length-1?'Entendido':'Siguiente';
+    if((frozen||calm)&&s.end) s.end(st);
+    draw(); if(!frozen&&!calm) demo(0);
+  }
+  $('.next').onclick=()=>show(i===steps.length-1?0:i+1);
+  $('.back').onclick=()=>show(i-1);
+  $('.skip').onclick=()=>show(steps.length-1);
+  show(i);
+}
+Phone(document.getElementById('trainer'),'trainer');
+Phone(document.getElementById('client'),'client');
+[['allT','trainer'],['allC','client']].forEach(([id,role])=>FLOWS[role].forEach((_,n)=>{
+  const d=document.createElement('div'); d.className='thumb'; document.getElementById(id).append(d); Phone(d,role,n,true);
+}));
+</script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planificador de pesos</title>
+<meta name="claude:search" content="Maqueta móvil del planificador de pesos de un ejercicio en una app de entrenamiento de fuerza: rejilla con las últimas veces hechas y las próximas planificadas, pesos que rellena la regla de progresión y casillas fijadas por el entrenador, 1RM estimado, porcentaje y RPE estimado, ejercicios vinculados, series en filas y qué pasa si el cliente falla. Fondo oscuro con acento lima.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: src/themes.js (formaFit) y src/theme.js. Piezas reales:
+     EditorIdentityCard, SegmentedControl, StepField horizontal, optGroup (radio md
+     fuera, xxs y 2 px entre filas), celda del valor bg r8 (la de SetRow).
+     Azul = lo del entrenador, como el `source: 'coach'` de setPlan. */
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1f1f1f; --surface2: #272727; --border: #3a3a3a;
+    --text: #e6e6e6; --mutedLight: #949494; --muted: #585858;
+    --accent: #aae216; --onAccent: #000; --accent10: rgba(184,255,0,.1);
+    --blue: #4c85ff; --blue30: rgba(0,62,195,.3); --orange: #fb923c; --page: #070707;
+    --xs: 2px; --xs2: 4px; --sm: 6px; --sm2: 8px; --md: 10px; --lg: 15px; --xl: 20px; --xxl: 28px;
+    --r-xxs: 2px; --r-sm: 6px; --r-md: 10px;
+    color-scheme: dark;
+  }
+  .t-heading { font: 800 18px/1.15 Inter, system-ui, sans-serif; letter-spacing: -.2px; }
+  .t-itemTitle { font: 900 16px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.2px; }
+  .t-body { font: 500 14px/1.45 Inter, system-ui, sans-serif; }
+  .t-bodyStrong { font: 700 14px/1.35 Inter, system-ui, sans-serif; }
+  .t-label { font: 500 12px/1.4 Inter, system-ui, sans-serif; }
+  .t-caps { font: 800 12px/1.2 Inter, system-ui, sans-serif; letter-spacing: 1.6px; text-transform: uppercase; }
+
+  body { background: var(--page); color: var(--text); font-family: Inter, system-ui, sans-serif; padding: 32px 16px 80px; overflow-x: clip; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; justify-content: center; }
+  .notes { flex: 1 1 320px; max-width: 480px; display: grid; gap: 14px; color: var(--mutedLight); font: 500 14px/1.55 Inter, sans-serif; }
+  .notes h1 { color: var(--text); font: 900 22px/1.2 Inter, sans-serif; letter-spacing: -.5px; }
+  .notes h2 { color: var(--text); font: 800 14px Inter, sans-serif; margin-top: 6px; }
+  .notes ul { padding-left: 18px; display: grid; gap: 6px; }
+  .notes b { color: var(--text); }
+  .ctl { display: grid; gap: 8px; }
+  .ctl .seg { flex-wrap: wrap; border-radius: 18px; }
+  .ctl .seg button { flex: 1 1 40%; }
+
+  .phone { width: 375px; max-width: 100%; background: var(--bg); border-radius: 28px; border: 1px solid #1a1a1a; overflow: hidden; flex: none; padding: 52px var(--lg) var(--xxl); display: grid; gap: var(--md); }
+  .muted { color: var(--mutedLight); }
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  .id { background: var(--surface); border-radius: var(--r-md); padding: var(--lg); display: grid; gap: var(--xs2); }
+  .id .name { color: var(--accent); }
+  .sec { color: var(--mutedLight); padding-top: var(--md); display: flex; justify-content: space-between; align-items: baseline; }
+  .sec .legend { display: flex; gap: var(--md); text-transform: none; letter-spacing: 0; font: 500 11px Inter, sans-serif; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+
+  .seg { display: flex; background: var(--surface2); border-radius: 999px; padding: var(--xs2); gap: var(--xs2); }
+  .seg button { flex: 1; text-align: center; padding: var(--sm2) var(--xs2); border-radius: 999px; color: var(--text); font: 700 14px/1.2 Inter, sans-serif; min-height: 36px; }
+  .seg button.on { background: var(--accent); color: var(--onAccent); }
+
+  .group { border-radius: var(--r-md); overflow: hidden; display: grid; gap: var(--xs); }
+  .row { background: var(--surface); border-radius: var(--r-xxs); min-height: 52px; padding: var(--sm2) var(--lg); display: flex; align-items: center; justify-content: space-between; gap: var(--md); }
+  .row .meta { display: grid; gap: var(--xs); }
+  .row .val { color: var(--mutedLight); text-align: right; }
+  .up { color: var(--accent); }
+
+  /* Rejilla: columnas = veces, filas = filas de series */
+  .gridwrap { background: var(--surface); border-radius: var(--r-md); overflow-x: auto; scrollbar-width: none; }
+  .gridwrap::-webkit-scrollbar { display: none; }
+  table { border-collapse: separate; border-spacing: 0; }
+  th, td { padding: 0; }
+  .lab { position: sticky; left: 0; z-index: 1; background: var(--surface); padding: 0 var(--sm2) 0 var(--md); text-align: left; white-space: nowrap; }
+  .colh { padding: var(--md) var(--xs2) var(--sm); text-align: center; white-space: nowrap; }
+  .colh .s { display: block; font: 800 12px/1.2 Inter, sans-serif; }
+  .colh .d { display: block; font: 500 11px/1.3 Inter, sans-serif; color: var(--mutedLight); }
+  .colh.now .s { color: var(--accent); }
+  td.c { padding: var(--xs2); }
+  .cell { width: 64px; min-height: 52px; border-radius: 8px; background: var(--bg); display: grid; align-content: center; justify-items: center; gap: 1px; padding: var(--xs2) 0; box-shadow: inset 0 0 0 1.5px transparent; }
+  .cell .kg { font: 900 15px/1.1 Inter, sans-serif; font-variant-numeric: tabular-nums; }
+  .cell .sub { font: 500 10px/1.2 Inter, sans-serif; color: var(--mutedLight); font-variant-numeric: tabular-nums; }
+  .cell.rule .kg { color: var(--mutedLight); }
+  .cell.pin .kg { color: var(--blue); }
+  .cell.pin { background: var(--blue30); }
+  .cell.sel { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .cell.over .sub { color: var(--orange); }
+  .cell.done { background: transparent; }
+  .cell.done .kg { color: var(--text); }
+  .cell.done .plan { font: 500 10px/1.2 Inter, sans-serif; color: var(--muted); text-decoration: line-through; }
+  .ok { color: var(--accent); font: 800 11px Inter, sans-serif; }
+  .ko { color: var(--orange); font: 800 11px Inter, sans-serif; }
+  .sep { width: 0; border-left: 1px dashed var(--border); }
+  .stageEnd { border-left: 2px solid var(--muted); }
+  .tag { display: block; font: 800 9px/1.2 Inter, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+  .tag.hold { color: var(--orange); }
+
+  /* Barra de la casilla elegida: StepField horizontal */
+  .edit { background: var(--surface); border-radius: var(--r-md); padding: var(--md) var(--lg); display: grid; gap: var(--sm2); }
+  .edit .top { display: flex; align-items: center; justify-content: space-between; gap: var(--md); }
+  .pm { width: 34px; height: 34px; position: relative; border-radius: 50%; flex: none; }
+  .pm::before, .pm.plus::after { content: ""; position: absolute; width: 13px; height: 2px; left: 10.5px; top: 16px; border-radius: 1px; background: var(--accent); }
+  .pm.plus::after { transform: rotate(90deg); }
+  .val2 { width: 76px; height: 34px; background: var(--bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: var(--xs); }
+  .ctr { display: flex; align-items: center; gap: var(--xs2); }
+  .link { color: var(--accent); font: 700 13px Inter, sans-serif; }
+  .warn { color: var(--orange); }
+  .banner { background: rgba(251,146,60,.12); border-radius: var(--r-sm); padding: var(--sm2) var(--md); color: var(--orange); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="notes">
+    <h1>Planificador de pesos</h1>
+    <p>Se abre desde el editor del ejercicio (fila nueva en <b>Programación</b>: «Pesos · 80 → 82,5 → 85») y en el ejercicio de un cliente. Toca cualquier casilla de la derecha.</p>
+
+    <h2>Por qué no encasilla</h2>
+    <ul>
+      <li><b>No es un modo del ejercicio.</b> Toda progresión ya es una escalera: la regla dice qué pesará cada vez. Aquí solo se <b>ve</b> y se <b>fija</b> donde quieras. Un ejercicio sin nada fijado es exactamente el de hoy.</li>
+      <li><b>Fijar es puntual.</b> Fijas una casilla (azul, como lo del entrenador en el Workout) y las siguientes siguen la regla <b>desde ella</b>. «Volver a la regla» la suelta. No hay escalera que mantener a mano.</li>
+      <li><b>Lo que guarda es mínimo:</b> los fijados por vez (<code>{ 3: 85 }</code>) y qué hacer si falla. Cambiar la regla, las series o el descanso no los toca.</li>
+      <li><b>Cambiar reps o filas, o pasar de etapa:</b> los fijados se traducen por el 1RM a las reps nuevas, y se avisa. Nunca bloquean una edición.</li>
+      <li><b>La primera columna es lo preparado.</b> Fijar la próxima vez = preparar su peso. Una sola cosa, no dos.</li>
+    </ul>
+
+    <h2>Lo que necesita ver el entrenador</h2>
+    <ul>
+      <li><b>De dónde viene:</b> las 3 últimas veces a la izquierda, con lo planificado tachado si no coincidió y ✓ / ✗.</li>
+      <li><b>Cuánto pesa de verdad:</b> bajo cada peso, el <b>% del 1RM</b> y el <b>RPE estimado</b> para esas reps. Si pide más de lo que su 1RM de hoy permite, en naranja: la regla sube sin fin y el % dice dónde se acaba. Se calcula con el 1RM de hoy, así que es prudente.</li>
+      <li><b>Cuándo cae:</b> sesión y fecha estimada de cada vez (por cómo toca cada sesión), y la raya del <b>fin de etapa</b>.</li>
+      <li><b>Dónde más está:</b> vinculado = una sola escalera con las veces de las dos sesiones intercaladas. Sin vincular = otra escalera, aquí solo de contexto.</li>
+    </ul>
+
+    <h2>Una escalera, tres puertas</h2>
+    <ul>
+      <li><b>Preparar · Próxima</b> (un día): la columna 1 de cada ejercicio. Es el Preparar de C13.</li>
+      <li><b>Preparar · Próximas 3</b> (un periodo): las mismas escaleras, una fila por ejercicio, solo las veces de esa sesión. Para planificar el mes de un cliente sin entrar ejercicio a ejercicio.</li>
+      <li><b>El ejercicio</b> (desde el editor o tocando un peso en Preparar): todas sus veces, con historial, 1RM y vinculados. Para pensar una progresión.</li>
+      <li>Las tres escriben lo mismo (los fijados), así que no hay que elegir dónde se planifica ni sincronizar nada.</li>
+    </ul>
+
+    <h2>Casos</h2>
+    <div class="ctl" id="ctl"></div>
+    <p class="t-label">Sin contexto del resto de la sesión a propósito: se programa un ejercicio. El volumen de la semana y la carga viven en sus pantallas.</p>
+  </div>
+  <div class="phone" id="phone"></div>
+</div>
+
+<script>
+{
+const CASES = {
+  simple: {
+    label: 'Sencillo', name: 'Sentadilla con barra', where: 'Ana · Sesión A · Ejercicio 1',
+    rows: [{ sets: 3, reps: 5 }], step: 2.5, perWeek: 1, stageLeft: 4,
+    next: [['A','15 dic'],['A','22 dic'],['A','29 dic'],['A','5 ene'],['A','12 ene'],['A','19 ene']],
+    past: [
+      { s: 'A', d: '24 nov', plan: [75],   done: [75],   ok: true,  rpe: 6 },
+      { s: 'A', d: '1 dic',  plan: [77.5], done: [77.5], ok: true,  rpe: 6.5 },
+      { s: 'A', d: '8 dic',  plan: [80],   done: [80],   ok: true,  rpe: 7 },
+    ],
+    context: { kind: 'other', text: 'También en Sesión C, sin vincular', val: '3 × 10 · 62,5 kg' },
+    pins: {},
+  },
+  fail: {
+    label: 'Falla y espera', name: 'Sentadilla con barra', where: 'Ana · Sesión A · Ejercicio 1',
+    rows: [{ sets: 3, reps: 5 }], step: 2.5, perWeek: 1, stageLeft: 4,
+    next: [['A','15 dic'],['A','22 dic'],['A','29 dic'],['A','5 ene'],['A','12 ene'],['A','19 ene']],
+    past: [
+      { s: 'A', d: '24 nov', plan: [77.5], done: [77.5], ok: true,  rpe: 7.5 },
+      { s: 'A', d: '1 dic',  plan: [80],   done: [80],   ok: true,  rpe: 8 },
+      { s: 'A', d: '8 dic',  plan: [82.5], done: [82.5], ok: false, rpe: 9.5, reps: '5 · 4 · 3' },
+    ],
+    context: { kind: 'other', text: 'También en Sesión C, sin vincular', val: '3 × 10 · 62,5 kg' },
+    pins: { 2: [87.5] },
+  },
+  linked: {
+    label: 'Vinculado (A y C)', name: 'Press banca con barra', where: 'Ana · Sesiones A y C',
+    rows: [{ sets: 4, reps: 6 }], step: 2.5, perWeek: 2, stageLeft: 3,
+    next: [['A','15 dic'],['C','19 dic'],['A','22 dic'],['C','26 dic'],['A','29 dic'],['C','2 ene']],
+    past: [
+      { s: 'C', d: '5 dic',  plan: [57.5], done: [57.5], ok: true, rpe: 7 },
+      { s: 'A', d: '8 dic',  plan: [60],   done: [60],   ok: true, rpe: 7.5 },
+      { s: 'C', d: '12 dic', plan: [62.5], done: [62.5], ok: true, rpe: 8 },
+    ],
+    context: { kind: 'linked', text: 'Vinculado con Sesión C', val: 'una escalera para las dos' },
+    pins: {},
+  },
+  rows: {
+    label: 'Filas (2×10 · 2×5 · 2×3)', name: 'Peso muerto', where: 'Luis · Sesión B · Ejercicio 1',
+    rows: [{ sets: 2, reps: 10 }, { sets: 2, reps: 5 }, { sets: 2, reps: 3 }], step: 2.5, perWeek: 1, stageLeft: 4,
+    next: [['B','17 dic'],['B','24 dic'],['B','31 dic'],['B','7 ene'],['B','14 ene'],['B','21 ene']],
+    past: [
+      { s: 'B', d: '26 nov', plan: [95, 115, 125],     done: [95, 115, 125],     ok: true, rpe: 7.5 },
+      { s: 'B', d: '3 dic',  plan: [97.5, 117.5, 127.5], done: [97.5, 117.5, 127.5], ok: true, rpe: 8 },
+      { s: 'B', d: '10 dic', plan: [100, 120, 130],    done: [100, 120, 130],    ok: true, rpe: 8 },
+    ],
+    context: null,
+    pins: { 3: [null, null, 140] },
+  },
+};
+const FUTURE = 6;
+const S = { view: 'ex', c: 'simple', sel: 0, sel_r: 0, onFail: 'hold', pinsBy: Object.fromEntries(Object.entries(CASES).map(([k, v]) => [k, structuredClone(v.pins)])) };
+
+const fmt = (v) => (Math.round(v * 10) / 10).toLocaleString('es-ES');
+const epley = (w, r) => w * (1 + r / 30);
+
+// 1RM estimado por fila: de la última vez, con su RPE (reps + recámara, como oneRm.js).
+function e1rmOf(C) {
+  const last = C.past[C.past.length - 1];
+  const prev = C.past[C.past.length - 2];
+  const src = last.ok ? last : prev;
+  // Uno por ejercicio (§3.2): el de la fila más pesada; el RPE apuntado es el de esa fila.
+  const k = C.rows.length - 1;
+  const one = epley(src.done[k], Math.min(12, C.rows[k].reps + (10 - src.rpe)));
+  return C.rows.map(() => one);
+}
+
+// Fechas estimadas: los próximos días de entreno de las sesiones del ejercicio
+// (de sessionPlan y las sesiones por semana). Fijas por caso en la maqueta.
+const futureDates = (C) => C.next.map(([s, d]) => ({ s, d }));
+
+// La regla rellena; un fijado manda y las siguientes siguen la regla desde él.
+function plan(C, key = S.c) {
+  const last = C.past[C.past.length - 1];
+  const hold = !last.ok && S.onFail === 'hold';
+  const cols = [];
+  let prev = last.done.slice();
+  let step = 0;
+  for (let i = 0; i < FUTURE; i++) {
+    if (i === 0 && hold) { cols.push({ vals: prev.slice(), pinned: C.rows.map(() => false), hold: true }); continue; }
+    step += 1;
+    const pin = (S.pinsBy[key] ?? {})[step] ?? [];
+    const vals = C.rows.map((_, r) => pin[r] ?? prev[r] + C.step);
+    cols.push({ vals, pinned: C.rows.map((_, r) => pin[r] != null), step });
+    prev = vals;
+  }
+  return cols;
+}
+
+function render() {
+  if (S.view === 'ses') return renderSession();
+  const C = CASES[S.c];
+  document.getElementById('ctl').innerHTML = `<div class="seg" role="group"><button type="button" data-view="ex" class="${S.view === 'ex' ? 'on' : ''}">Un ejercicio</button><button type="button" data-view="ses" class="${S.view === 'ses' ? 'on' : ''}">Preparar · periodo</button></div><div class="seg" role="group">${Object.entries(CASES).map(([k, v]) => `<button type="button" data-case="${k}" class="${S.c === k ? 'on' : ''}" aria-pressed="${S.c === k}">${v.label}</button>`).join('')}</div>`;
+
+  const e1 = e1rmOf(C);
+  const cols = plan(C);
+  const dates = futureDates(C);
+  const rowsLabel = C.rows.map((r) => `${r.sets}×${r.reps}`);
+  const multi = C.rows.length > 1;
+  const stageAt = C.stageLeft; // columna futura donde empieza la etapa siguiente
+
+  const head = `<tr>${multi ? '<th class="lab"></th>' : ''}
+    ${C.past.map((p) => `<th class="colh"><span class="s">${p.s}</span><span class="d">${p.d}</span></th>`).join('')}
+    <th class="sep"></th>
+    ${cols.map((c, i) => `<th class="colh ${i === 0 ? 'now' : ''} ${i === stageAt ? 'stageEnd' : ''}"><span class="s">${i === 0 ? 'Próxima' : dates[i].s}</span><span class="d">${dates[i].s} · ${dates[i].d}</span>${c.hold ? '<span class="tag hold">Espera</span>' : i === stageAt ? '<span class="tag">Etapa 3</span>' : ''}</th>`).join('')}
+  </tr>`;
+
+  const body = C.rows.map((r, ri) => `<tr>
+    ${multi ? `<th class="lab t-label muted tnum">${rowsLabel[ri]}</th>` : ''}
+    ${C.past.map((p) => {
+      const same = p.plan[ri] === p.done[ri];
+      return `<td class="c"><div class="cell done">${same ? '' : `<span class="plan tnum">${fmt(p.plan[ri])}</span>`}<span class="kg">${fmt(p.done[ri])}</span>${ri === C.rows.length - 1 ? (p.ok ? `<span class="ok">✓ @${fmt(p.rpe)}</span>` : `<span class="ko">✗ ${p.reps}</span>`) : ''}</div></td>`;
+    }).join('')}
+    <td class="sep"></td>
+    ${cols.map((c, ci) => {
+      const v = c.vals[ri];
+      const pct = Math.round((v / e1[ri]) * 100);
+      const possible = 30 * (e1[ri] / v - 1);
+      const rir = possible - r.reps;
+      const over = rir < 0;
+      const rpeRaw = 10 - rir; const rpe = Math.max(6, Math.min(10, rpeRaw));
+      const cls = ['cell', c.pinned[ri] ? 'pin' : 'rule', S.sel === ci && S.sel_r === ri ? 'sel' : '', over ? 'over' : ''].join(' ');
+      return `<td class="c ${ci === stageAt ? 'stageEnd' : ''}"><button class="${cls}" data-cell="${ci}:${ri}" aria-label="Vez ${ci + 1}${multi ? `, ${rowsLabel[ri]}` : ''}: ${fmt(v)} kg"><span class="kg">${fmt(v)}</span><span class="sub">${pct} %</span><span class="sub">${over ? 'por encima' : (rpeRaw < 6 ? '≈RPE ≤6' : `≈RPE ${fmt(Math.round(rpe * 2) / 2)}`)}</span></button></td>`;
+    }).join('')}
+  </tr>`).join('');
+
+  // Casilla elegida
+  const col = cols[S.sel]; const ri = S.sel_r; const v = col.vals[ri];
+  const pinned = col.pinned[ri];
+  const pct = Math.round((v / e1[ri]) * 100);
+  const possible = 30 * (e1[ri] / v - 1);
+  const rir = possible - C.rows[ri].reps;
+  const editInfo = col.hold
+    ? `<span class="t-label warn">Repite el peso que no completó. Lo planificado se desplaza una vez.</span>`
+    : `<span class="t-label muted tnum">${pct} % de su 1RM est. (${fmt(Math.round(e1[ri]))} kg) · ${rir < 0 ? `<span class="warn">pide ${fmt(Math.round(-rir * 10) / 10)} reps más de las que tiene</span>` : `le quedarían ≈${fmt(Math.round(rir * 2) / 2)} en recámara`}</span>`;
+  const editor = `<div class="edit">
+    <div class="top"><span class="meta" style="display:grid;gap:2px"><span class="t-bodyStrong">${S.sel === 0 ? 'Próxima vez' : `Vez ${S.sel + 1}`}${multi ? ` · ${rowsLabel[ri]}` : ''}</span><span class="t-label muted">${dates[S.sel].s} · ${dates[S.sel].d} · ${pinned ? '<span style="color:var(--blue)">fijado por ti</span>' : col.hold ? 'espera' : 'lo pone la regla'}</span></span>
+      <span class="ctr"><button class="pm" data-step="-1" aria-label="Menos peso" ${col.hold ? 'disabled' : ''}></button><span class="val2"><span class="t-itemTitle tnum">${fmt(v)}</span><span class="t-label muted">kg</span></span><button class="pm plus" data-step="1" aria-label="Más peso" ${col.hold ? 'disabled' : ''}></button></span></div>
+    ${editInfo}
+    ${pinned ? `<button class="link" data-unpin>Volver a la regla</button>` : col.hold ? '' : `<span class="t-label muted">Si lo cambias, las siguientes siguen la regla desde aquí.</span>`}
+  </div>`;
+
+  const last = C.past[C.past.length - 1];
+  const failNote = !last.ok
+    ? `<div class="banner t-label">El ${last.d} no completó ${fmt(last.done[0])} kg (${last.reps}). ${S.onFail === 'hold' ? 'La próxima repite y todo lo planificado se corre una vez.' : 'Sigue lo planificado como si lo hubiera completado.'}</div>`
+    : '';
+
+  const ctx = C.context ? `<div class="row"><span class="meta"><span class="t-bodyStrong">${C.context.text}</span></span><span class="val t-label">${C.context.val}</span></div>` : '';
+  const e1rows = multi
+    ? `<div class="row"><span class="meta"><span class="t-bodyStrong">1RM estimado</span><span class="t-label muted">de la serie más pesada, con su RPE</span></span><span class="val t-bodyStrong tnum">${fmt(Math.round(Math.max(...e1)))} kg <span class="up">↑ 6</span></span></div>`
+    : `<div class="row"><span class="meta"><span class="t-bodyStrong">1RM estimado</span><span class="t-label muted">${fmt(last.ok ? last.done[0] : C.past[1].done[0])} × ${C.rows[0].reps} @${fmt(last.ok ? last.rpe : C.past[1].rpe)}</span></span><span class="val t-bodyStrong tnum">${fmt(Math.round(e1[0]))} kg <span class="up">↑ ${C.c === 'linked' ? 3 : 4}</span></span></div>`;
+
+  document.getElementById('phone').innerHTML = `
+    <div class="id"><span class="t-caps muted">${C.where}</span><span class="t-heading name">${C.name}</span>
+      <span class="t-label muted tnum">${C.rows.map((r) => `${r.sets} × ${r.reps}`).join(' · ')} · +${fmt(C.step)} kg al completar todas</span></div>
+    <div class="group">${e1rows}${ctx}</div>
+    ${failNote}
+    <span class="t-caps sec">Pesos<span class="legend"><span><span class="dot" style="background:var(--text)"></span>Hecho</span><span><span class="dot" style="background:var(--mutedLight)"></span>Regla</span><span><span class="dot" style="background:var(--blue)"></span>Tuyo</span></span></span>
+    <div class="gridwrap" id="gw"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>
+    ${editor}
+    <span class="t-caps sec">Si no completa</span>
+    <div class="seg" role="group"><button type="button" data-fail="hold" class="${S.onFail === 'hold' ? 'on' : ''}">Espera</button><button type="button" data-fail="go" class="${S.onFail === 'go' ? 'on' : ''}">Sigue igual</button></div>
+    <span class="t-label muted">${S.onFail === 'hold' ? 'Repite el peso hasta completarlo; lo planificado se corre. Si falla por mucho, baja un 10 % (como hoy).' : 'Sigue lo planificado pase lo que pase. Para olas y descargas.'}</span>
+    <div class="group"><div class="row"><span class="meta"><span class="t-bodyStrong">Regla</span><span class="t-label muted">Rellena lo que no fijas</span></span><span class="val t-label">+${fmt(C.step)} kg al completar ${C.rows.map((r) => r.reps).join('/')} ›</span></div></div>`;
+
+  const gw = document.getElementById('gw');
+  gw.scrollLeft = S.scroll ?? (C.rows.length > 1 ? 150 : 120);
+}
+
+// Preparar con periodo: las mismas escaleras, una fila por ejercicio, solo las
+// veces de ESTA sesión. «Próxima» = la columna 1 = lo que hoy es Preparar.
+function renderSession() {
+  document.getElementById('ctl').innerHTML = `<div class="seg" role="group"><button type="button" data-view="ex">Un ejercicio</button><button type="button" data-view="ses" class="on">Preparar · periodo</button></div>`;
+  const n = S.span === 1 ? 1 : 3;
+  const dates = ['15 dic', '22 dic', '29 dic'];
+  const exs = [
+    { key: 'simple', name: 'Sentadilla con barra', rx: '3 × 5', idx: [0, 1, 2] },
+    { key: 'linked', name: 'Press banca con barra', rx: '4 × 6 · vinculado con C', idx: [0, 2, 4] },
+    { key: null, name: 'Remo con barra', rx: '3 × 8–12', fixed: [{ v: 60 }, { v: 60 }, { v: 62.5 }] },
+    { key: null, name: 'Plancha', rx: '3 × 45 s', none: true },
+  ];
+  const cellOf = (ex, i) => {
+    if (ex.none) return `<td class="c"><div class="cell rule"><span class="sub">sin peso</span></div></td>`;
+    if (!ex.key) { const f = ex.fixed[i]; return `<td class="c"><div class="cell rule"><span class="kg">${fmt(f.v)}</span><span class="sub">regla</span></div></td>`; }
+    const C = CASES[ex.key]; const cols = plan(C, ex.key); const ci = ex.idx[i]; const c = cols[ci];
+    return `<td class="c"><button class="cell ${c.pinned[0] ? 'pin' : 'rule'}" data-case="${ex.key}" data-col="${ci}" aria-label="${ex.name}, ${dates[i]}: ${fmt(c.vals[0])} kg"><span class="kg">${fmt(c.vals[0])}</span><span class="sub">${c.pinned[0] ? 'tuyo' : 'regla'}</span></button></td>`;
+  };
+  document.getElementById('phone').innerHTML = `
+    <div class="id"><span class="t-caps muted">Ana · Preparar</span><span class="t-heading name">Sesión A</span><span class="t-label muted">Toca un peso para abrir su escalera.</span></div>
+    <div class="seg" role="group"><button type="button" data-span="1" class="${n === 1 ? 'on' : ''}">Próxima</button><button type="button" data-span="3" class="${n === 3 ? 'on' : ''}">Próximas 3</button></div>
+    <div class="gridwrap"><table><thead><tr><th class="lab"></th>${dates.slice(0, n).map((d, i) => `<th class="colh ${i === 0 ? 'now' : ''}"><span class="s">${i === 0 ? 'Próxima' : 'A'}</span><span class="d">A · ${d}</span></th>`).join('')}</tr></thead>
+    <tbody>${exs.map((ex) => `<tr><th class="lab" style="white-space:normal;width:${n === 1 ? 220 : 120}px;padding:var(--sm2) var(--sm2) var(--sm2) var(--md)"><span class="t-bodyStrong" style="display:block">${ex.name}</span><span class="t-label muted">${ex.rx}</span></th>${dates.slice(0, n).map((_, i) => cellOf(ex, i)).join('')}</tr>`).join('')}</tbody></table></div>
+    <span class="t-label muted">«Próxima» es el Preparar de C13 (también series, sustituir, notas). Con «Próximas 3» solo cambian los pesos: lo demás de un día concreto sigue en Próxima.</span>
+    <div class="group"><div class="row"><span class="meta"><span class="t-bodyStrong">Enviar a Ana</span><span class="t-label muted">Lo fijado de las 3 viaja con el programa</span></span><span class="val t-label">›</span></div></div>`;
+}
+
+document.addEventListener('click', (e) => {
+  const sp = e.target.closest('[data-span]');
+  if (sp) { S.span = Number(sp.dataset.span); render(); return; }
+  const b = e.target.closest('[data-view],[data-case],[data-cell],[data-step],[data-unpin],[data-fail]');
+  if (!b) return;
+  const gw = document.getElementById('gw');
+  if (gw) S.scroll = gw.scrollLeft;
+  const C = CASES[S.c];
+  if (b.dataset.view) { S.view = b.dataset.view; S.scroll = undefined; }
+  else if (b.dataset.case) { S.view = 'ex'; S.c = b.dataset.case; S.sel = Number(b.dataset.col ?? 0); S.sel_r = 0; S.onFail = 'hold'; S.scroll = undefined; }
+  else if (b.dataset.cell) { const [c, r] = b.dataset.cell.split(':').map(Number); S.sel = c; S.sel_r = r; }
+  else if (b.dataset.fail) { S.onFail = b.dataset.fail; }
+  else {
+    const col = plan(C)[S.sel];
+    if (col.hold) return;
+    const pins = S.pinsBy[S.c]; const pin = (pins[col.step] ??= C.rows.map(() => null));
+    if ('unpin' in b.dataset) { pin[S.sel_r] = null; if (pin.every((x) => x == null)) delete pins[col.step]; }
+    else pin[S.sel_r] = col.vals[S.sel_r] + Number(b.dataset.step) * C.step;
+  }
+  render();
+});
+render();
+}
+</script>
+</body>
+</html>

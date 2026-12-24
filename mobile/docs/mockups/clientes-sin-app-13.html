@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clientes sin app v13</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@500;600;700;800;900&display=swap">
+<style>
+/* v11 (15-dic-2026): Preparar deja de depender de la hoja de la sesión: es la tercera acción global
+   y además se ajusta cada sesión desde la hoja de Enviar («Ajustar» en cada fila marcada).
+   v10 (15-dic-2026): v9 + «Editar programa» como botón propio en la tarjeta y tres pruebas de contraste
+   para lo que va dentro de las tarjetas (selector «Contraste»).
+   v9 (8-dic-2026): vuelta a la UI de la app (superficies, TabBar lima, caps, radios del tema) por tarjetas,
+   con lo bueno de la v8: acciones globales con protagonismo, cada sesión abre una hoja con el entreno y sus acciones.
+   Nuevo: «Preparar» como hoja propia y los cambios preparados se leen en la fila y en la hoja. */
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --surface:#1f1f1f; --surface2:#272727; --surface3:#333333; --text:#e6e6e6;
+  --mutedLight:#949494; --muted:#585858;
+  --accent:#aae216; --onAccent:#000; --orange:#fb923c; --blue:#4c85ff;
+  --orange15:rgba(251,146,60,.15); --blue15:rgba(76,133,255,.16); --accent15:rgba(170,226,22,.14);
+  --xs2:4px; --sm:6px; --sm2:8px; --md:10px; --lg:15px; --xl:20px;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  --page:#080808; --ink-dim:#8a8a8a;
+  --inter:Inter,system-ui,sans-serif; --barlow:'Barlow Condensed','Arial Narrow',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--text); font-family:var(--inter); -webkit-font-smoothing:antialiased; padding:40px 16px 90px}
+.wrap{max-width:960px; margin:0 auto}
+h1{font:900 30px/1.15 var(--inter); letter-spacing:-.6px; margin:0 0 10px}
+.lead{font:500 14px/1.65 var(--inter); color:var(--ink-dim); max-width:84ch; margin:0}
+.lead b{color:var(--text)}
+.cases{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:18px 0 0}
+.cases > span{font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-dim); width:80px}
+.ctl{all:unset; cursor:pointer; font:800 12px var(--inter); letter-spacing:1.2px; text-transform:uppercase; background:var(--surface2); border-radius:999px; padding:9px 14px}
+.ctl[aria-pressed="true"]{background:var(--accent); color:var(--onAccent)}
+.stage{display:flex; gap:34px; flex-wrap:wrap; margin-top:24px; align-items:flex-start}
+.notes{flex:1 1 300px; display:grid; gap:20px}
+.note h3{font:900 15px/1.3 var(--inter); margin:0 0 6px}
+.note p,.note li{font:500 13px/1.6 var(--inter); color:var(--ink-dim); margin:0 0 6px}
+.note ul{margin:0; padding-left:18px}
+.note b{color:var(--text)}
+button{all:unset; cursor:pointer; box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ── teléfono ── */
+.phone{flex:0 0 375px; width:375px; height:800px; background:var(--bg); border-radius:24px; border:1px solid #232323; overflow:hidden; position:relative; display:flex; flex-direction:column}
+.sb{display:flex; justify-content:space-between; padding:12px 22px 2px; font:500 11px var(--inter); color:var(--mutedLight)}
+.scroll{flex:1; overflow-y:auto; scrollbar-width:none; padding-bottom:24px}
+.scroll::-webkit-scrollbar{display:none}
+svg.i{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0}
+.caps{font:800 12px/16px var(--inter); letter-spacing:1.6px; text-transform:uppercase; color:var(--mutedLight)}
+
+/* cabecera del detalle */
+.dh{display:flex; align-items:center; gap:12px; padding:var(--md) var(--lg) 0}
+.back{width:36px; height:36px; border-radius:var(--r-md); background:var(--surface); display:grid; place-items:center; color:var(--mutedLight)}
+.dh .av{width:40px; height:40px; border-radius:20px; background:var(--surface2); display:grid; place-items:center; font:800 14px var(--inter); color:var(--mutedLight)}
+.dh .t{flex:1; min-width:0}
+.dh h2{margin:0; font:900 22px/26px var(--inter); letter-spacing:-.5px}
+.dh .s{font:500 12px/16px var(--inter); color:var(--mutedLight)}
+.tabbar{margin:var(--lg) var(--lg) 0; display:flex; background:var(--surface); border-radius:var(--r-md); padding:3px; gap:3px}
+.tabbar span{flex:1; text-align:center; padding:9px 2px; border-radius:var(--r-sm); font:700 14px/19px var(--inter); color:var(--mutedLight)}
+.tabbar span.on{background:var(--accent); color:var(--onAccent)}
+
+/* tarjetas */
+.card{margin:var(--md) var(--lg) 0; background:var(--surface); border-radius:var(--r-lg); padding:var(--lg)}
+.card .hd{display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--md)}
+.lnk{font:700 13px var(--inter); color:var(--mutedLight); display:flex; align-items:center; gap:2px}
+.lnk svg{width:16px; height:16px}
+
+/* programa */
+.pn{font:900 16px/22px var(--inter); letter-spacing:-.2px}
+.pe{font:500 13px/18px var(--inter); color:var(--mutedLight); margin-top:2px}
+.bar{display:flex; gap:3px; margin-top:var(--md)}
+.bar i{flex:1; height:4px; border-radius:2px; background:var(--surface3)}
+.bar i.d{background:var(--accent)}
+.bar i.c{background:var(--accent); opacity:.4}
+
+.edit{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:46px; margin-top:var(--lg); border-radius:var(--r-md); background:var(--surface2); font:800 14px var(--inter)}
+.edit svg{width:18px; height:18px}
+
+/* ── contraste de lo anidado ──
+   A · filas claras: lo de dentro sube a surface3, sus píldoras bajan a surface2
+   B · filo: lo de dentro sigue en surface2 pero con borde de 1px
+   C · sin anidar: las secciones pierden el fondo y solo las filas lo llevan */
+.cA .row:not(.done), .cA .act:not(.lime):not(.blue), .cA .edit{background:var(--surface3)}
+.cA .act:not(.lime):not(.blue) .ic{background:#444}
+.cA .row .pill:not(.prep):not(.sent):not(.done){background:var(--surface2)}
+.cB .row:not(.done), .cB .act:not(.lime):not(.blue), .cB .edit{box-shadow:inset 0 0 0 1px #3d3d3d}
+.cB .row.now{box-shadow:inset 3px 0 0 var(--accent), inset 0 0 0 1px #3d3d3d}
+.cC .card{background:transparent; padding:var(--lg) 0 0; margin:var(--sm) var(--lg) 0}
+.cC .card + .card{border-top:1px solid #1d1d1d}
+.cC .row:not(.done), .cC .act:not(.lime):not(.blue), .cC .edit{background:var(--surface)}
+.cC .act:not(.lime):not(.blue) .ic{background:var(--surface2)}
+.pgx{} .cC .pgx{background:var(--surface); border-radius:var(--r-lg); padding:var(--lg)}
+.cC .edit{background:var(--surface2)}
+
+.act.sm{min-height:52px; padding:8px 14px}
+.act.sm .ic{width:34px; height:34px}
+.act.sm .n{font-size:15px}
+.adj{font:800 12px var(--inter); padding:7px 10px; border-radius:999px; background:var(--surface3); color:var(--text)}
+.opt.sel .adj{background:var(--orange15); color:var(--orange)}
+/* acciones globales */
+.acts{display:grid; gap:var(--sm2)}
+.act{display:flex; align-items:center; gap:12px; min-height:64px; padding:12px 14px; border-radius:var(--r-lg); background:var(--surface2); transition:transform .12s}
+.act:active{transform:scale(.98)}
+.act .ic{width:40px; height:40px; border-radius:var(--r-md); background:var(--surface3); display:grid; place-items:center}
+.act .t{flex:1; min-width:0}
+.act .n{font:900 16px/20px var(--inter); letter-spacing:-.2px}
+.act .m{font:600 13px/18px var(--inter); color:var(--mutedLight); margin-top:1px}
+.act .m.ok{color:var(--accent)}
+.act .chev{color:var(--muted)}
+.act.lime{background:var(--accent); color:var(--onAccent)}
+.act.lime .ic{background:rgba(0,0,0,.12)} .act.lime .m,.act.lime .chev{color:rgba(0,0,0,.62)}
+.act.blue{background:var(--blue); color:#fff}
+.act.blue .ic{background:rgba(255,255,255,.16)} .act.blue .m,.act.blue .chev{color:rgba(255,255,255,.78)}
+
+/* sesiones */
+.row{display:flex; align-items:center; gap:12px; width:100%; padding:12px; margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface2)}
+.row:first-of-type{margin-top:0}
+.row .g{font:italic 800 24px/24px var(--barlow); color:var(--mutedLight); width:18px; text-align:center}
+.row .t{flex:1; min-width:0}
+.row .n{font:800 15px/20px var(--inter); display:flex; align-items:center; gap:6px}
+.row .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.row .m.chg{color:var(--orange)}
+.row.now{box-shadow:inset 3px 0 0 var(--accent)}
+.row.now .g{color:var(--accent)}
+.row.done{background:transparent; padding:9px 12px}
+.row.done .n{color:var(--mutedLight); font-weight:700}
+.tag{font:800 10px/14px var(--inter); letter-spacing:1px; text-transform:uppercase; color:var(--accent)}
+.pill{font:800 11px/14px var(--inter); padding:5px 9px; border-radius:999px; white-space:nowrap; background:var(--surface3); color:var(--mutedLight)}
+.pill.prep{background:var(--orange15); color:var(--orange)}
+.pill.sent{background:var(--blue15); color:var(--blue)}
+.pill.done{background:transparent; color:var(--accent); padding-right:0}
+.sub{margin:var(--lg) 0 var(--xs2) 2px}
+
+/* hojas */
+.scrim{position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:opacity .2s}
+.sheet{position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:24px 24px 0 0; padding:10px var(--xl) 24px; transform:translateY(105%); transition:transform .26s cubic-bezier(.2,.8,.2,1); max-height:88%; overflow-y:auto; scrollbar-width:none}
+.open .scrim{opacity:1; pointer-events:auto}
+.sheet.on{transform:none}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--surface3); margin:0 auto 16px}
+.shd{display:flex; align-items:center; gap:10px}
+.shd .bk{width:32px; height:32px; border-radius:var(--r-md); background:var(--surface2); display:grid; place-items:center; color:var(--mutedLight)}
+.shd .bk svg{width:18px; height:18px}
+.sheet h4{margin:0; font:900 20px/24px var(--inter); letter-spacing:-.4px; flex:1}
+.sheet h4 .g{font:italic 800 26px var(--barlow); color:var(--accent); margin-right:8px}
+.sd{margin:6px 0 0; font:500 13px/18px var(--inter); color:var(--mutedLight); display:flex; align-items:center; gap:8px}
+.opt{display:flex; align-items:center; gap:12px; width:100%; padding:12px; margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface2)}
+.opt .ic{width:38px; height:38px; border-radius:var(--r-md); background:var(--surface3); display:grid; place-items:center}
+.opt.rec .ic{background:var(--accent); color:var(--onAccent)}
+.opt .t{flex:1; min-width:0}
+.opt .n{font:800 15px/20px var(--inter)}
+.opt .m{font:500 12px/16px var(--inter); color:var(--mutedLight); margin-top:1px}
+.chk{width:22px; height:22px; border-radius:11px; border:2px solid var(--surface3); display:grid; place-items:center}
+.opt.sel .chk{background:var(--accent); border-color:var(--accent); color:var(--onAccent)}
+.chk svg{width:14px; height:14px; stroke-width:3; opacity:0}
+.opt.sel .chk svg{opacity:1}
+.chips{display:flex; gap:6px; margin-top:12px}
+.chip{font:800 13px var(--inter); padding:8px 12px; border-radius:999px; background:var(--surface2); color:var(--mutedLight)}
+.chip.on{background:var(--text); color:var(--bg)}
+.msg{margin-top:12px; background:var(--bg); border-radius:var(--r-md); padding:12px 14px; font:500 13px/19px var(--inter); color:var(--mutedLight); white-space:pre-line}
+.msg b{color:var(--text)} .msg em{font-style:normal; color:var(--orange)}
+.ex{display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--surface2); font:700 14px/20px var(--inter)}
+.ex:last-child{border-bottom:0}
+.ex .nm{flex:1}
+.ex .v{color:var(--mutedLight); font-weight:600}
+.ex .v s{color:var(--muted); margin-right:6px}
+.ex.chg .v b{color:var(--orange)}
+.step{display:flex; align-items:center; gap:4px}
+.step button{width:32px; height:32px; border-radius:var(--r-md); background:var(--surface2); display:grid; place-items:center; font:800 16px var(--inter)}
+.step span{min-width:62px; text-align:center; font:800 14px var(--inter)}
+.ex.chg .step span{color:var(--orange)}
+.big{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:16px; border-radius:var(--r-lg); background:var(--accent); color:var(--onAccent); font:900 15px var(--inter)}
+.trio{display:flex; gap:6px; margin-top:16px}
+.trio button{flex:1; height:48px; border-radius:var(--r-md); background:var(--surface2); display:flex; align-items:center; justify-content:center; gap:6px; font:800 14px var(--inter)}
+.trio button svg{width:18px; height:18px}
+.trio button.pri{background:var(--accent); color:var(--onAccent)}
+.note-in{margin-top:12px; padding:10px 12px; border-radius:var(--r-md); background:var(--orange15); color:var(--orange); font:600 12px/17px var(--inter)}
+
+.toast{position:absolute; left:var(--lg); right:var(--lg); bottom:18px; background:var(--surface3); border-radius:var(--r-lg); padding:10px 10px 10px 16px; display:flex; align-items:center; gap:10px; font:700 14px var(--inter); transform:translateY(150%); transition:transform .25s}
+.toast.on{transform:none}
+.toast .ok{width:22px; height:22px; border-radius:11px; background:var(--accent); color:var(--onAccent); display:grid; place-items:center}
+.toast .ok svg{width:14px; height:14px; stroke-width:3}
+.toast span{flex:1}
+.toast button{font:800 13px var(--inter); color:var(--accent); padding:6px 10px}
+/* ── v12 (15-dic-2026): hoja Preparar completa (series, reps, peso, RPE, sustituir, nota) y acciones en orden ── */
+.pex{margin-top:var(--xs2); border-radius:var(--r-md); background:var(--surface2)}
+.pex > button{display:flex; align-items:center; gap:10px; width:100%; padding:12px}
+.pex .t{flex:1; min-width:0}
+.pex .n{font:800 15px/20px var(--inter)}
+.pex .n s{color:var(--muted); font-weight:600; margin-right:4px}
+.pex .m{font:600 12px/16px var(--inter); color:var(--mutedLight); margin-top:2px}
+.pex.chg .m{color:var(--orange)}
+.pex .cv{color:var(--muted); transition:transform .2s}
+.pex.on .cv{transform:rotate(90deg)}
+.pbody{display:none; padding:0 12px 12px}
+.pex.on .pbody{display:block}
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+.stp{background:var(--bg); border-radius:var(--r-md); padding:8px 8px 8px 12px}
+.stp .l{font:800 10px/14px var(--inter); letter-spacing:1.2px; text-transform:uppercase; color:var(--muted)}
+.stp .c{display:flex; align-items:center; gap:4px; margin-top:4px}
+.stp .c b{flex:1; font:900 17px/22px var(--inter)}
+.stp .c button{width:30px; height:30px; border-radius:var(--r-sm); background:var(--surface2); display:grid; place-items:center; font:800 16px var(--inter)}
+.stp.chg .c b{color:var(--orange)}
+.stp .was{font:500 11px/14px var(--inter); color:var(--muted); height:14px}
+.tools{display:flex; gap:6px; margin-top:6px}
+.tools button{flex:1; height:40px; border-radius:var(--r-md); background:var(--surface3); display:flex; align-items:center; justify-content:center; gap:6px; font:800 13px var(--inter)}
+.tools button svg{width:16px; height:16px}
+.tools button.chg{background:var(--orange15); color:var(--orange)}
+.alts{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.alts button{font:700 13px var(--inter); padding:8px 12px; border-radius:999px; background:var(--bg); color:var(--mutedLight)}
+.alts button.cur{background:var(--surface3); color:var(--text)}
+.alts button.on{background:var(--orange15); color:var(--orange)}
+textarea.nt{display:block; width:100%; margin-top:8px; min-height:64px; resize:none; border:0; outline:0; border-radius:var(--r-md); background:var(--bg); color:var(--text); padding:10px 12px; font:500 14px/20px var(--inter)}
+.reset{display:block; margin:8px auto 0; font:700 12px var(--inter); color:var(--mutedLight); padding:6px 10px}
+.sl .nt-l{font:500 12px/16px var(--inter); color:var(--orange); margin-top:2px}
+.pseg{display:flex; background:var(--surface2); border-radius:var(--r-md); padding:3px; gap:3px; margin-top:12px}
+.pseg button{flex:1; text-align:center; padding:8px 0; border-radius:var(--r-sm); font:italic 800 18px/20px var(--barlow); color:var(--mutedLight); position:relative}
+.pseg button.on{background:var(--accent); color:var(--onAccent)}
+.pseg button i{position:absolute; top:6px; right:calc(50% - 16px); width:6px; height:6px; border-radius:3px; background:var(--orange)}
+.prw{display:flex; align-items:center; gap:6px; padding:6px 0; border-top:1px solid var(--surface)}
+.prw .l{flex:1; font:700 14px/18px var(--inter); color:var(--mutedLight)}
+.prw .l small{display:block; font:500 11px/14px var(--inter); color:var(--muted)}
+.prw b{min-width:74px; text-align:center; font:900 16px/20px var(--inter)}
+.prw.chg b{color:var(--orange)}
+.prw button{width:34px; height:34px; border-radius:var(--r-sm); background:var(--surface3); display:grid; place-items:center; font:800 17px var(--inter)}
+.last{display:flex; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:var(--r-sm); background:var(--bg); font:500 12px/16px var(--inter); color:var(--muted)}
+.last b{color:var(--mutedLight); font-weight:700}
+.recline{display:flex; align-items:center; gap:8px; margin:8px 0 2px; font:600 12px/16px var(--inter); color:var(--mutedLight)}
+.recline button{margin-left:auto; font:700 12px var(--inter); color:var(--text); padding:4px 0}
+.ptag{font:800 10px/14px var(--inter); letter-spacing:.6px; text-transform:uppercase; padding:3px 7px; border-radius:999px; white-space:nowrap}
+.ptag.rec{background:var(--accent15); color:var(--accent)}
+.ptag.cus{background:var(--orange15); color:var(--orange)}
+.lnote{font:500 12px/16px var(--inter); color:var(--orange); display:block; margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ficha de cliente sin app · v13</h1>
+  <p class="lead">Sobre la v11. <b>Preparar</b> deja tocar todo lo de la próxima vez con el mismo gesto de − / +: <b>series, reps, peso y RPE</b>, más <b>sustituir</b> el ejercicio y <b>añadir una nota</b>. Las acciones van <b>en el orden de trabajo</b>: Preparar, Enviar, Apuntar. Arriba puedes comparar con la versión de dos botones.</p>
+  
+  <div class="cases"><span>Estado</span>
+    <button class="ctl" data-s="none">Nada</button>
+    <button class="ctl" data-s="prep">C preparada</button>
+    <button class="ctl" data-s="sent">C enviada</button>
+    <button class="ctl" data-s="sent2">C y D enviadas</button>
+    <button class="ctl" data-s="part">C hecha, falta D</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone cC" id="ph">
+      <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+      <div class="scroll">
+        <div class="dh">
+          <button class="back" aria-label="Volver"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="av">MR</div>
+          <div class="t"><h2>Marta Ruiz</h2><div class="s">Sin app · entrenó hace 2 días</div></div>
+        </div>
+        <div class="tabbar"><span class="on">Programa</span><span>Historial</span><span>Progreso</span><span>Perfil</span></div>
+
+        <div class="card">
+          <div class="hd"><span class="caps">Programa</span></div>
+          <div class="pgx">
+          <div class="pn">Fuerza 4 días</div>
+          <div class="pe">Etapa 2 · Fuerza · semana 4 de 6</div>
+          <div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i></div>
+          <button class="edit"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Editar programa</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="caps">Acciones</span></div>
+          <div class="acts" id="acts"></div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="caps">Sesiones</span><span class="caps" style="color:var(--muted)">4</span></div>
+          <div id="rows"></div>
+        </div>
+      </div>
+
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="sheet"></div>
+      <div class="toast" id="toast"><div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><span id="tt"></span><button id="undo">Deshacer</button></div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>Preparar, v13</h3>
+        <ul>
+          <li><b>Control segmentado</b> arriba (C · D · A · B) para saltar de sesión sin volver atrás. Un punto naranja marca las que tienen cambios. Se guardan todas a la vez.</li>
+          <li>Los parámetros van <b>en filas</b>: nombre a la izquierda, − valor + a la derecha.</li>
+          <li><b>Última vez</b> en un hueco oscuro arriba de cada ejercicio: «4×10 · 140 kg».</li>
+          <li><b>La progresión es el punto de partida</b>: los valores ya vienen con lo recomendado y una etiqueta lima «↑ Progresión · +2,5 kg» (o «Repite: hizo 9 de 10»). Sin pasos extra.</li>
+          <li>Al tocar cualquier valor pasa a <b>«Personalizado»</b> en naranja, cada fila cambiada dice «recom. 142,5 kg» y aparece <b>«Volver a lo recomendado»</b>.</li>
+          <li>Al pie: <b>Guardar</b> o <b>Enviar</b>, que guarda y abre la hoja de enviar con las preparadas marcadas.</li>
+        </ul>
+      </div>
+      <div class="note"><h3>Acciones</h3>
+        <ul><li>Tres botones, en el orden de trabajo: Preparar, Enviar, Apuntar.</li></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ejercicio: n nombre · s series · r reps · kg · rpe (null si no lo usa) · alt alternativas
+const fmt = n => String(n).replace('.', ',');
+const E = (n,s,r,kg,rpe,alt) => ({n,s,r,kg,rpe,alt});
+const SES = {
+  A:{n:'Pierna fuerza', ex:[E('Sentadilla',4,5,90,8,['Sentadilla frontal']),E('Peso muerto rumano',3,8,70,null,['Buenos días']),E('Zancada',3,10,16,null,['Búlgara'])]},
+  B:{n:'Torso fuerza', ex:[E('Press banca',4,5,55,8,['Press con mancuernas']),E('Remo con barra',4,6,50,null,['Remo en polea']),E('Press militar',3,8,30,null,['Press Arnold'])]},
+  C:{n:'Pierna volumen', ex:[E('Prensa',4,10,140,null,['Sentadilla hack','Prensa a una pierna']),E('Hip thrust',4,10,80,8,['Puente de glúteo','Hip thrust en máquina']),E('Curl femoral',3,12,35,null,['Curl sentado','Nórdico']),E('Gemelo',3,15,40,null,['Gemelo sentado'])]},
+  D:{n:'Torso volumen', ex:[E('Press inclinado',4,10,20,null,['Press inclinado en máquina']),E('Jalón',4,10,45,8,['Dominada asistida']),E('Elevación lateral',3,15,6,null,['Elevación en polea'])]},
+};
+const ICON = {
+  send:'<svg class="i" viewBox="0 0 24 24"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
+  log:'<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+  paste:'<svg class="i" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h2"/></svg>',
+  play:'<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',
+  tune:'<svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 18h4M12 18h8"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="18" r="2"/></svg>',
+  swap:'<svg class="i" viewBox="0 0 24 24"><path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/></svg>',
+  note:'<svg class="i" viewBox="0 0 24 24"><path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/><path d="M9 9h6M9 13h3"/></svg>',
+  chk:'<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+  chev:'<svg class="i chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>',
+  back:'<svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+};
+const CASES = {
+  none:{C:'none',D:'none'}, prep:{C:'prep',D:'none'}, sent:{C:'sent',D:'none'},
+  sent2:{C:'sent',D:'sent'}, part:{C:'done',D:'sent'}, done:{C:'done',D:'none'},
+};
+// última vez: lo del programa salvo estas excepciones · la progresión sale de ahí
+const LASTX = {C:{1:{r:9}}, D:{2:{r:13}}};
+Object.entries(SES).forEach(([k,ses]) => ses.ex.forEach((e,i) => {
+  e.last = {s:e.s, r:e.r, kg:e.kg, rpe:e.rpe, ...(LASTX[k]?.[i]||{})};
+  if (e.last.r < e.r) { e.rec = {}; e.why = `Repite: hizo ${e.last.r} de ${e.r}`; }
+  else { const inc = e.kg>=30 ? 2.5 : 1; e.rec = {kg: e.kg+inc}; e.why = `+${fmt(inc)} kg`; }
+}));
+const DEMO = {C:{0:{kg:150}, 2:{sub:'Curl sentado'}, 3:{note:'Pausa de 1 s arriba'}}};
+let S = {}, CH = {}, prevS, prevCH; const MODE = '3';   // S: estado por sesión · CH: cambios {C:{i:{s,r,kg,rpe,sub,note}}}
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const st = k => S[k] || 'done';
+const pend = () => ['C','D'].filter(k => st(k)!=='done');
+const toca = () => pend()[0];
+const base = (k,i,f) => SES[k].ex[i].rec?.[f] ?? SES[k].ex[i][f];     // lo recomendado (progresión) o el programa
+const v = (k,i,f,src=CH) => src[k]?.[i]?.[f] ?? base(k,i,f);
+const nCh = k => Object.keys(CH[k]||{}).length;
+const DONE = {A:'lun', B:'mié', C:'jue', D:'vie'};
+const PILL = {none:'Sin enviar', prep:'Preparada', sent:'Enviada', done:'Hecha'};
+const plural = ks => ks.join(' y ') + (ks.length>1 ? ' enviadas' : ' enviada');
+
+// línea de un ejercicio con lo preparado: «4×10 · 150 kg · RPE 8»
+function line(k,i,src=CH){
+  const e = SES[k].ex[i], rpe = v(k,i,'rpe',src);
+  return `${v(k,i,'s',src)}×${v(k,i,'r',src)} · ${fmt(v(k,i,'kg',src))} kg${rpe!=null ? ' · RPE '+fmt(rpe) : ''}`;
+}
+const exName = (k,i,src=CH) => src[k]?.[i]?.sub || SES[k].ex[i].n;
+// resumen corto de lo cambiado, para filas y subtítulos
+function chText(k){
+  return Object.entries(CH[k]||{}).map(([i,c]) => {
+    const e = SES[k].ex[i], bits = [];
+    if (c.s!=null || c.r!=null) bits.push(`${v(k,i,'s')}×${v(k,i,'r')}`);
+    if (c.kg!=null) bits.push(`${fmt(c.kg)} kg`);
+    if (c.rpe!=null) bits.push(`RPE ${fmt(c.rpe)}`);
+    if (c.note) bits.push('✎');
+    return (c.sub ? `${e.n} → ${c.sub}` : e.n) + (bits.length ? ' '+bits.join(' ') : '');
+  }).join(' · ');
+}
+
+function setCase(c){
+  S = {A:'done', B:'done', ...CASES[c]};
+  CH = (c==='prep' || c==='sent') ? clone(DEMO) : {};
+  render();
+}
+
+function render(){
+  const k = toca(), sentK = pend().filter(x => st(x)==='sent'), unsent = pend().filter(x => st(x)!=='sent');
+  const prepK = pend().filter(x => nCh(x));
+  const prepSub = prepK.length ? `<span style="color:var(--orange)">${prepK.map(x => `${x} · ${nCh(x)} cambio${nCh(x)>1?'s':''}`).join(' · ')}</span>` : 'Series, reps, peso, sustituir o notas';
+  const sendSub = unsent.length
+    ? `<div class="m">${unsent.join(' · ')} sin enviar</div>`
+    : `<div class="m ok">✓ ${plural(sentK)} · dom 18:02</div>`;
+  const logSub = sentK.length ? `Esperando ${sentK.join(' y ')} · pega su respuesta` : 'Pega su respuesta o apunta a mano';
+  const move = st(k)==='sent' ? 'log' : 'send';
+  const act = (cls, on, ic, n, m) => `<button class="act ${cls}" onclick="${on}"><span class="ic">${ic}</span><span class="t"><div class="n">${n}</div>${m}</span>${ICON.chev}</button>`;
+  $('acts').innerHTML = (MODE==='3'
+    ? act('', 'openPrep(toca())', ICON.tune, 'Preparar sesión', `<div class="m">${prepSub}</div>`)
+      + act(move==='send'?'lime':'', 'openSend()', ICON.send, 'Enviar sesión', sendSub)
+    : act(move==='send'?'lime':'', 'openSend()', ICON.send, 'Preparar y enviar', unsent.length ? `<div class="m">${unsent.join(' · ')} sin enviar${prepK.filter(x => st(x)!=='sent').map(x => ' · '+x+' preparada').join('')}</div>` : sendSub))
+    + act(move==='log'?'blue':'', 'openLog()', ICON.log, 'Apuntar sesión', `<div class="m">${logSub}</div>`);
+
+  const order = ['C','D','A','B'], open = order.filter(x => st(x)!=='done'), done = order.filter(x => st(x)==='done');
+  const row = x => {
+    const s = st(x);
+    const meta = s==='done' ? `${SES[x].ex.length} ejercicios`
+      : nCh(x) ? `<span class="m chg">${chText(x)}</span>`
+      : `${SES[x].ex.length} ejercicios · última hace 8 días`;
+    return `<button class="row ${x===k?'now':''} ${s==='done'?'done':''}" onclick="openSes('${x}')">
+      <span class="g">${x}</span>
+      <span class="t"><div class="n">${SES[x].n}${x===k?' <span class="tag">· toca</span>':''}</div><div class="m">${meta}</div></span>
+      <span class="pill ${s}">${s==='done' ? '✓ '+DONE[x] : s==='sent' ? 'Enviada · dom' : PILL[s]}</span></button>`;
+  };
+  $('rows').innerHTML = open.map(row).join('') + `<div class="caps sub" style="font-size:11px;color:var(--muted)">Hechas esta semana</div>` + done.map(row).join('');
+  document.querySelectorAll('.ctl[data-s]').forEach(b => b.setAttribute('aria-pressed', JSON.stringify({A:'done',B:'done',...CASES[b.dataset.s]})===JSON.stringify(S)));
+  }
+
+const head = (title, back) => `<div class="grab"></div><div class="shd">${back ? `<button class="bk" onclick="${back}" aria-label="Atrás">${ICON.back}</button>` : ''}<h4>${title}</h4></div>`;
+function sheet(html){ $('sheet').innerHTML = html; $('sheet').classList.add('on'); $('ph').classList.add('open'); $('sheet').scrollTop = 0; }
+function closeSheet(){ $('sheet').classList.remove('on'); $('ph').classList.remove('open'); }
+$('scrim').onclick = closeSheet;
+
+// ── hoja de la sesión: el entreno + Empezar · Preparar · Enviar
+function openSes(k){
+  const s = st(k);
+  sheet(head(`<span class="g">${k}</span>${SES[k].n}`) + `
+    <p class="sd"><span class="pill ${s}">${s==='done' ? '✓ Hecha · '+DONE[k] : s==='sent' ? 'Enviada · dom 18:02' : PILL[s]}</span>${nCh(k) ? `${nCh(k)} cambios preparados` : ''}</p>
+    <div style="margin-top:8px">${SES[k].ex.map((e,i) => {
+      const c = CH[k]?.[i];
+      return `<div class="ex ${c?'chg':''}"><span class="nm">${c?.sub ? `<s style="color:var(--muted);font-weight:600">${e.n}</s> <span style="color:var(--orange)">${c.sub}</span>` : e.n}${c?.note ? `<span class="lnote">✎ ${c.note}</span>` : ''}</span><span class="v">${c && (c.s!=null||c.r!=null||c.kg!=null||c.rpe!=null) ? `<b>${line(k,i)}</b>` : line(k,i)}</span></div>`;
+    }).join('')}</div>
+    ${s==='done' ? `<div class="trio"><button>Ver en Historial</button></div>`
+      : `<div class="trio"><button class="pri" onclick="closeSheet()">${ICON.play}Empezar</button><button onclick="openPrep('${k}', 'ses')">${ICON.tune}Preparar</button><button onclick="openSend('${k}')">${ICON.send}${s==='sent'?'Reenviar':'Enviar'}</button></div>`}`);
+}
+
+// ── elegir qué sesión preparar (entrada global)
+function openPick(){
+  sheet(head('Preparar sesión') + `<p class="sd">Solo cambia la próxima vez que la haga. El programa no cambia.</p>
+    <div style="margin-top:10px">${pend().map(x => `<button class="opt" onclick="openPrep('${x}','openPick()')">
+      <span class="ic" style="font:italic 800 20px var(--barlow)">${x}</span>
+      <span class="t"><div class="n">${SES[x].n}${x===toca()?' <span class="tag">· toca</span>':''}</div><div class="m">${nCh(x) ? `<span style="color:var(--orange)">${chText(x)}</span>` : st(x)==='sent' ? 'Enviada · dom 18:02' : 'Sin cambios'}</div></span>${ICON.chev}</button>`).join('')}</div>`);
+}
+
+// ── preparar: control segmentado de sesiones; cada ejercicio se abre con filas Series · Reps · Peso · RPE,
+//    lo hecho la última vez y la progresión recomendada como punto de partida
+let DR, pk, openI = 0, tool = null, prepBack;
+const STEP = {s:[1,1], r:[1,1], kg:[2.5,0], rpe:[0.5,5]};   // [paso, mínimo]
+const ALL = ['C','D','A','B'];
+function openPrep(k, back){
+  DR = Object.fromEntries(ALL.map(x => [x, clone(CH[x]||{})]));
+  prepBack = back==='ses' ? `openSes('${k}')` : (back || '');
+  switchPrep(k);
+}
+function switchPrep(k){
+  pk = k; openI = 0; tool = null;
+  const fromSend = prepBack.startsWith('openSend');
+  sheet(head('Preparar', prepBack) + `
+    <div class="pseg">${ALL.map(x => `<button class="${x===k?'on':''}" onclick="switchPrep('${x}')">${x}${Object.keys(DR[x]).length ? '<i></i>' : ''}</button>`).join('')}</div>
+    <p class="sd" style="margin-top:10px"><b style="color:var(--text)">${SES[k].n}</b>${st(k)==='sent' ? ' · enviada el dom' : ''}</p>
+    ${st(k)==='sent' ? `<div class="note-in">La ${k} ya está enviada. Si cambias algo, tendrás que reenviarla.</div>` : ''}
+    <div id="pb" style="margin-top:8px"></div>
+    ${fromSend ? `<button class="big" onclick="savePrep('back')">${ICON.chk}Listo, volver a enviar</button>`
+      : `<div class="trio"><button onclick="savePrep()">Guardar</button><button class="pri" onclick="savePrep('send')">${ICON.send}Enviar</button></div>`}`);
+  drawPrep();
+}
+function drawPrep(){
+  const k = pk, draft = DR[k], src = {[k]:draft};
+  document.querySelectorAll('.pseg button').forEach((b,j) => { const has = Object.keys(DR[ALL[j]]).length; if (!!b.querySelector('i') !== !!has) b.innerHTML = ALL[j] + (has ? '<i></i>' : ''); });
+  $('pb').innerHTML = SES[k].ex.map((e,i) => {
+    const c = draft[i] || {}, on = +openI===i, has = Object.keys(c).length;
+    const custom = ['s','r','kg','rpe'].some(f => c[f]!=null);
+    const sum = (c.sub ? `→ ${c.sub} · ` : '') + line(k,i,src) + (c.note ? ' · ✎ nota' : '');
+    const tag = custom ? '<span class="ptag cus">Personalizado</span>' : `<span class="ptag rec">↑ ${e.why}</span>`;
+    const row = (f, label, unit='') => {
+      const changed = c[f]!=null;
+      return `<div class="prw ${changed?'chg':''}"><span class="l">${label}${changed ? `<small>recom. ${fmt(base(k,i,f))}${unit}</small>` : ''}</span>
+        <button onclick="bump(${i},'${f}',-1)" aria-label="Menos ${label}">−</button><b>${fmt(v(k,i,f,src))}${unit}</b><button onclick="bump(${i},'${f}',1)" aria-label="Más ${label}">+</button></div>`;
+    };
+    const L = e.last;
+    return `<div class="pex ${on?'on':''} ${has?'chg':''}">
+      <button onclick="openI=${on?-1:i}; tool=null; drawPrep()"><span class="t"><div class="n">${c.sub ? `<s>${e.n}</s>${c.sub}` : e.n}</div><div class="m">${sum}</div></span>${on ? '' : tag}${ICON.chev.replace('chev','chev cv')}</button>
+      <div class="pbody">
+        <div class="last"><span>Última vez · jue 4</span><b>${L.s}×${L.r} · ${fmt(L.kg)} kg${L.rpe!=null ? ' · RPE '+fmt(L.rpe) : ''}</b></div>
+        <div class="recline">${custom ? `<span class="ptag cus">Personalizado</span><button onclick="toRec(${i})">Volver a lo recomendado</button>` : `<span class="ptag rec">↑ Progresión</span><span>${e.why}</span>`}</div>
+        ${row('s','Series')}${row('r','Reps')}${row('kg','Peso',' kg')}${e.rpe!=null ? row('rpe','RPE') : ''}
+        <div class="tools">
+          <button class="${c.sub?'chg':''}" onclick="tool=tool==='sub'?null:'sub'; drawPrep()">${ICON.swap}${c.sub ? 'Sustituido' : 'Sustituir'}</button>
+          <button class="${c.note?'chg':''}" onclick="tool=tool==='note'?null:'note'; drawPrep()">${ICON.note}${c.note ? 'Nota' : 'Añadir nota'}</button>
+        </div>
+        ${on && tool==='sub' ? `<div class="alts">${[e.n, ...e.alt].map((a,j) => `<button class="${(c.sub||e.n)===a ? (j?'on':'cur') : ''}" onclick="setF(${i},'sub',${j ? `'${a}'` : 'null'})">${j ? a : a+' (programa)'}</button>`).join('')}</div>` : ''}
+        ${on && tool==='note' ? `<textarea class="nt" placeholder="Ej.: pausa de 1 s arriba" oninput="setF(${i},'note',this.value.trim()||null,true)">${c.note||''}</textarea>` : ''}
+      </div></div>`;
+  }).join('');
+}
+function toRec(i){ const c = DR[pk][i]; ['s','r','kg','rpe'].forEach(f => delete c[f]); if (!Object.keys(c).length) delete DR[pk][i]; drawPrep(); }
+function setF(i, f, val, quiet){
+  const d = DR[pk]; d[i] = {...(d[i]||{})};
+  if (val==null || val===base(pk,i,f)) delete d[i][f]; else d[i][f] = val;
+  if (!Object.keys(d[i]).length) delete d[i];
+  if (!quiet) drawPrep();
+}
+function bump(i, f, dir){
+  const [step, min] = STEP[f], cur = v(pk,i,f,{[pk]:DR[pk]});
+  setF(i, f, Math.max(min, Math.round((cur + dir*step)*10)/10));
+}
+function savePrep(then){
+  snap();
+  const touched = [];
+  ALL.forEach(k => {
+    if (JSON.stringify(DR[k]) === JSON.stringify(CH[k]||{})) return;
+    touched.push(k);
+    if (Object.keys(DR[k]).length) CH[k] = DR[k]; else delete CH[k];
+    if (st(k)==='done') return;               // hecha esta semana: lo preparado vale para la próxima vez
+    if (nCh(k)) S[k] = 'prep'; else if (st(k)==='prep') S[k] = 'none';
+  });
+  render();
+  const ready = pend().filter(x => st(x)==='prep');
+  if (then==='back') openSend(window.sendSel);
+  else if (then==='send') openSend(ready.length ? ready : [pk]);
+  else { closeSheet(); toast(touched.length ? `${touched.join(' y ')} preparada${touched.length>1?'s':''}` : 'Sin cambios'); }
+}
+
+// ── enviar: elegir sesiones (cada una con «Ajustar») y ver el mensaje
+function openSend(only){
+  const ks = pend(), pre = Array.isArray(only) ? only : only ? [only] : ks.filter(x => st(x)!=='sent').slice(0,1);
+  sheet(head(MODE==='2' ? 'Preparar y enviar' : 'Enviar por WhatsApp', typeof only==='string' ? `openSes('${only}')` : '') + `<p class="sd">Marca las que van. Salen todas en un mensaje.</p>
+    ${ks.map(x => `<button class="opt ${pre.includes(x)?'sel':''}" data-k="${x}" onclick="this.classList.toggle('sel');msg()">
+      <span class="ic" style="font:italic 800 20px var(--barlow)">${x}</span>
+      <span class="t"><div class="n">${SES[x].n}</div><div class="m">${nCh(x) ? `<span style="color:var(--orange)">${chText(x)}</span>` : st(x)==='sent' ? 'Ya enviada · dom 18:02' : 'Como en el programa'}</div></span>
+      <span class="adj" onclick="event.stopPropagation(); window.sendSel = selNow(); openPrep('${x}', 'openSend(window.sendSel)')">${nCh(x) ? 'Cambiar' : 'Ajustar'}</span><span class="chk">${ICON.chk}</span></button>`).join('')}
+    <div class="msg" id="msg"></div>
+    <button class="big" onclick="doSend()">${ICON.send}Abrir WhatsApp</button>`);
+  msg();
+}
+function selNow(){ return [...document.querySelectorAll('.opt.sel')].map(b => b.dataset.k); }
+function msg(){
+  const ks = selNow();
+  $('msg').innerHTML = ks.length ? ks.map(x => `<b>Sesión ${x} · ${SES[x].n}</b>\n` + SES[x].ex.map((e,i) => {
+    const c = CH[x]?.[i];
+    const txt = `${exName(x,i)} ${line(x,i)}` + (c?.note ? `\n   ${c.note}` : '');
+    return c ? `<em>${txt}</em>` : txt;
+  }).join('\n')).join('\n\n') : 'Marca al menos una sesión.';
+}
+function doSend(){
+  const ks = selNow();
+  if (!ks.length) return;
+  snap(); ks.forEach(x => S[x] = 'sent'); closeSheet(); render(); toast(plural(ks));
+}
+
+// ── apuntar: qué sesión y cómo
+function openLog(pick){
+  const sentK = pend().filter(x => st(x)==='sent'), k = pick || sentK[0] || toca();
+  sheet(head('Apuntar sesión') + `
+    <div class="chips">${pend().map(x => `<button class="chip ${x===k?'on':''}" onclick="openLog('${x}')">${x} · ${st(x)==='sent'?'enviada':'sin enviar'}</button>`).join('')}</div>
+    <div style="margin-top:10px">
+    <button class="opt rec" onclick="doLog('${k}')"><span class="ic">${ICON.paste}</span><span class="t"><div class="n">Pegar su respuesta</div><div class="m">Copia lo que te contestó a la ${k}</div></span>${ICON.chev}</button>
+    <button class="opt" onclick="doLog('${k}')"><span class="ic">${ICON.log}</span><span class="t"><div class="n">Apuntar a mano</div><div class="m">Lo que hizo y qué día</div></span>${ICON.chev}</button>
+    <button class="opt" onclick="closeSheet()"><span class="ic">${ICON.play}</span><span class="t"><div class="n">Empezar ahora con ella</div><div class="m">Está contigo: entreno en vivo</div></span>${ICON.chev}</button>
+    </div>`);
+}
+function doLog(k){ snap(); S[k] = 'done'; delete CH[k]; closeSheet(); render(); toast(`${k} apuntada · jue`); }
+
+let tt;
+function snap(){ prevS = {...S}; prevCH = clone(CH); }
+function toast(t){ $('tt').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 4000); }
+$('undo').onclick = () => { $('toast').classList.remove('on'); S = prevS; CH = prevCH; render(); };
+document.querySelectorAll('.ctl[data-s]').forEach(b => b.onclick = () => { closeSheet(); setCase(b.dataset.s); });
+setCase('prep');
+</script>
+</body>
+</html>
